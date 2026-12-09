@@ -1,0 +1,38 @@
+<% content_for :title, "Letterboxd · #{@item.title}" %>
+<%= link_to media_item_path(@item), class: "back-link" do %><%= icon(:left, size: 19) %> <%= @item.title %><% end %>
+<div class="page-heading"><h1><%= @review_id ? t("reviews.comments") : t("reviews.letterboxd_reviews") %></h1></div>
+<div class="detail-actions">
+  <% if @average %><p class="detail-meta"><%= t("reviews.letterboxd_score") %> <strong><%= number_with_precision(@average, precision: 1) %>/5</strong></p><% end %>
+  <% if @review_id %><%= link_to t("reviews.back_to_reviews"), film_letterboxd_path(@item), class: "back-link" %><% end %>
+  <% if @film_url %><%= link_to t("profiles.open_letterboxd"), @film_url, class: "back-link", rel: "noreferrer" %><% end %>
+</div>
+<section class="catalog-section integration-items">
+  <% entries = Array(@page["items"]) %>
+  <% if entries.empty? %><p class="muted"><%= @review_id ? t("reviews.no_comments") : t("reviews.no_reviews") %></p><% end %>
+  <% entries.each do |entry| %>
+    <% if @review_id %>
+      <% body = LetterboxdItems.review_text(entry["commentLbml"] || entry["comment"]) %>
+      <% next if body.blank? %>
+      <article class="settings-panel integration-item">
+        <h3><%= entry.dig("member", "username") %></h3>
+        <p class="integration-item-body"><%= body %></p>
+      </article>
+    <% else %>
+      <% next unless entry["review"].is_a?(Hash) %>
+      <article class="settings-panel integration-item">
+        <h3><%= entry.dig("owner", "username") %></h3>
+        <% if entry["rating"] %><p><%= entry["rating"] %>/5</p><% end %>
+        <% body = LetterboxdItems.review_text(entry.dig("review", "lbml") || entry.dig("review", "text")) %>
+        <% if entry.dig("review", "containsSpoilers") %>
+          <details><summary><%= t("reviews.show_spoilers") %></summary><p class="integration-item-body"><%= body %></p></details>
+        <% else %>
+          <p class="integration-item-body"><%= body %></p>
+        <% end %>
+        <%= link_to t("reviews.read_comments"), film_letterboxd_path(@item, resena: entry["id"]), class: "back-link" %>
+      </article>
+    <% end %>
+  <% end %>
+  <% if @page["next"].present? %>
+    <%= link_to t("ui.more"), film_letterboxd_path(@item, resena: @review_id, cursor: @page["next"]), class: "button button-secondary" %>
+  <% end %>
+</section>

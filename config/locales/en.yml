@@ -1,0 +1,324 @@
+---
+en:
+  ui:
+    home: Home
+    browse: Browse
+    movies: Films
+    series: Series
+    music: Music
+    videos: Other videos
+    favorites: My list
+    history: History
+    source: Local library
+    manage_source: Manage source
+    library: Library
+    main_menu: Main menu
+    install: Install app
+    skip: Skip to content
+    search_library: Search the library
+    search_hint: Search your library
+    details: View details
+    play: Play
+    resume: Resume
+    remove_from_list: Remove from my list
+    add_to_list: Add to my list
+    profile: My profile
+    previous: Previous
+    next: Next
+    open_library: Open library
+    explore_library: Browse library
+    more: See more
+    pages: Pages
+    progress: Progress
+    see_all: See all
+    profile_label: My profile, %{name}
+    brand_label: Melotron · Home
+    shelf_previous: Go back in %{title}
+    shelf_next: Go forward in %{title}
+  profiles:
+    choose: Choose a profile
+    who: Who’s watching or listening?
+    list: Melotron profiles
+    password: Password
+    enter: Enter
+    choose_another: Choose another profile
+    new: New profile
+    create: Create profile
+    create_title: Create your profile
+    tagline: Your media library
+    create_help: Save your list and pick up where you left off.
+    your_name: Your name
+    name_hint: Profile name
+    optional_password: Password (optional)
+    password_hint: At least 8 characters
+    invite: Invitation code
+    already_have: Already have a profile?
+    select_here: Choose it here
+    choose_avatar: Choose your avatar
+    settings_help: Your list, activity, and connected accounts.
+    switch_profile: Switch profile
+    save_avatar: Save avatar
+    protect: Protect this profile
+    save_password: Save password
+    connected_accounts: Connected accounts
+    lastfm_help: Use your top artists to discover music in your own library.
+    lastfm_artists: View Last.fm artists
+    lastfm_key: Last.fm API key
+    lastfm_key_saved: Key saved
+    lastfm_secret_saved: Secret saved
+    lastfm_secret: API secret (optional)
+    lastfm_secret_help: The secret enables web authorization. If you change the key,
+      enter its new secret to keep using this option.
+    save_credentials: Save credentials
+    lastfm_user: Last.fm username
+    username: Your username
+    sync: Sync
+    lastfm_authorize: Authorize with Last.fm
+    lastfm_disconnect: Disconnect Last.fm
+    letterboxd_help: Sync your public diary or import your films, reviews, and comments.
+    reauthorize: Authorize again
+    letterboxd_connect: Connect with Letterboxd
+    letterboxd_protect: Set a password to connect your account.
+    letterboxd_approval: Signing in requires approved access to the Letterboxd API.
+    letterboxd_user: Letterboxd username
+    export_csv: Export CSV
+    letterboxd_csv_help: Select reviews.csv or comments.csv to import your writing.
+    import_csv: Import CSV
+    letterboxd_disconnect: Remove Letterboxd data
+    imdb_help: Import your rating history to personalize recommendations and show
+      your scores on title pages.
+    imdb_csv: IMDb CSV
+    imdb_disconnect: Remove IMDb data
+    top_artists: Top artists
+    empty_artists: No artists yet
+    open_settings: Open my profile
+    lastfm_empty_help: Connect and sync Last.fm from My profile.
+    letterboxd_review_list: View reviews and comments
+    letterboxd_entries: Reviews and comments
+    letterboxd_empty: No reviews or comments yet
+    letterboxd_empty_help: Sync your public diary or import reviews.csv or comments.csv
+      from My profile.
+    open_letterboxd: Open in Letterboxd
+    authorized_as: Authorized as
+    linked_to: Connected to
+    entry_count:
+      one: "%{count} entry"
+      other: "%{count} entries"
+    artist_count:
+      one: "%{count} artist"
+      other: "%{count} artists"
+    imported_entries:
+      one: "%{count} entry imported."
+      other: "%{count} entries imported."
+    imported_titles:
+      one: "%{count} title imported."
+      other: "%{count} titles imported."
+  catalog:
+    featured: Featured from your library
+    open_collection: Open collection
+    keep_playing: Keep listening and watching
+    picks: For you
+    albums: Albums
+    album: Album
+    show: Series
+    tracks: Tracks
+    episodes: Episodes
+    played: Played
+    empty_title: Your collection, from the couch.
+    empty_scanned: Update the index to see media from your source.
+    empty_source: Set up a media source on the server to start browsing.
+    search: Search
+    titles: Titles
+    collections: Collections
+    tracks_and_episodes: Tracks and episodes
+    loose_episodes: Standalone episodes
+    loose_tracks: Standalone tracks
+    content_type: Media type
+    all: All
+    source_folder: Source folder
+    all_folders: All folders
+    no_results: No results
+    try_search: Try another title or artist.
+    empty_section: This section is empty.
+    empty_favorites: Your list is empty
+    favorite_help: Add titles to your list from their details page.
+    unavailable: Unavailable
+    finished: Finished
+    in_progress: In progress
+    empty_history: Nothing played yet
+    history_help: Find what you watch and listen to with this profile here.
+    file_count: "%{count} files in your library"
+    search_results: Results for “%{query}”
+    season: Season %{number}
+    track_count:
+      one: "%{count} track"
+      other: "%{count} tracks"
+    episode_count:
+      one: "%{count} episode"
+      other: "%{count} episodes"
+    percent: "%{number}% played"
+    date_format: "%m/%d/%Y"
+  weekly:
+    heading: This week
+    cinema: Films to discover
+    records: Albums and songs
+    series: Series to start
+  player:
+    html5: Your browser needs HTML5 audio or video support.
+    preparing: Preparing the file. This may take a while, depending on its size and
+      format.
+    waiting: Preparation is still in progress. You can reopen the title later.
+    preparation_failed: The file could not be prepared. Try again.
+    prepare_title: Prepare for playback
+    prepare_help: The server can convert this file into a format your browser supports.
+    prepare: Prepare file
+    error: The browser could not play this file.
+    adapt: Prepare a compatible format
+    rate_film: Rate this film
+    next_episode: Next episode
+    now_playing: Now playing
+    queue: Play queue
+    previous_track: Previous track
+    next_track: Next track
+  reviews:
+    your_opinion: Your rating and review
+    rating: Rating
+    no_rating: No rating
+    review: Review
+    comment: Comment
+    spoilers: Contains spoilers
+    save: Save in Melotron
+    send: Send to Letterboxd
+    wait: You can rate and review the film after watching it.
+    public_opinions: Ratings and reviews
+    imdb_your_score: Your IMDb rating
+    imdb_score: IMDb rating
+    read_letterboxd: Read Letterboxd reviews
+    view_letterboxd: View on Letterboxd
+    rate_imdb: Rate on IMDb
+    read_imdb: Read IMDb reviews
+    find_imdb: Search IMDb
+    comments: Comments
+    letterboxd_reviews: Letterboxd reviews
+    letterboxd_score: Letterboxd rating
+    back_to_reviews: Back to reviews
+    no_comments: No comments yet.
+    no_reviews: No reviews available yet.
+    show_spoilers: Show review with spoilers
+    read_comments: Read comments
+  library:
+    summary: Source and index for your media files.
+    media_source: Media source
+    reachable: Source reachable
+    scanning: Updating…
+    scan: Update index
+    folders: Folders
+    last_update: Last updated
+    file_total: "%{count} files"
+    configure_html: Set <code>MELOTRON_MEDIA_SOURCE</code> to the SMB address or local
+      folder.
+  avatars:
+    astronaut: Astronaut
+    fox: Fox
+    jellyfish: Jellyfish
+    robot: Robot
+    cat: Cat
+    planet: Planet
+    ghost: Ghost
+    frog: Frog
+  manifest:
+    description: Films, series, and music from your local library.
+  messages:
+    retry_sign_in: Too many attempts. Try signing in again in a few minutes.
+    wrong_password: Check your password and try again.
+    signed_out: Signed out.
+    retry_sign_up: Too many attempts. Try registering again in a few minutes.
+    wrong_invite: The invitation code didn’t match.
+    avatar_saved: Avatar updated.
+    wrong_avatar: Choose an available avatar.
+    password_saved: Password saved.
+    password_length: Choose a password of at least 8 characters and up to 72 bytes.
+    lastfm_synced: Last.fm preferences updated.
+    lastfm_empty: Enter a Last.fm API key or secret.
+    lastfm_saved: Last.fm credentials saved.
+    lastfm_invalid: Enter an API key and check the length of your credentials.
+    lastfm_require_secret: Save your Last.fm key and secret to authorize your account.
+    lastfm_expired: Authorization expired. Reconnect Last.fm.
+    lastfm_connected: Last.fm account connected.
+    lastfm_username: Enter a valid Last.fm username.
+    lastfm_require_key: Save your Last.fm API key in My profile to sync.
+    lastfm_rejected: Last.fm rejected the request. Check your username and API permissions.
+    lastfm_bad_data: Last.fm did not return valid data.
+    letterboxd_synced: Letterboxd diary updated.
+    letterboxd_require_password: Password-protect this profile to connect Letterboxd.
+    letterboxd_auth_cancelled: Authorization did not finish. Reconnect Letterboxd.
+    letterboxd_connected: Letterboxd account connected.
+    letterboxd_bad_username: Enter a valid Letterboxd username.
+    letterboxd_bad_feed: Letterboxd did not return a valid RSS feed.
+    letterboxd_choose_csv: Choose a CSV from your Letterboxd export.
+    letterboxd_csv_kind: Use ratings.csv, watched.csv, watchlist.csv, diary.csv, reviews.csv,
+      or comments.csv from Letterboxd.
+    letterboxd_csv_columns: The CSV must include the Name and Year columns.
+    letterboxd_csv_body: The CSV must include the text of the reviews or comments.
+    letterboxd_bad_account: Letterboxd did not return a valid account.
+    letterboxd_no_film: Could not identify this film on Letterboxd. Check the title,
+      year, or TMDB ID in the NFO file.
+    letterboxd_edit_rejected: Letterboxd rejected the review changes.
+    letterboxd_save_first: Save a rating or review before sending it to Letterboxd.
+    letterboxd_unconfigured: The Letterboxd API is not configured yet.
+    letterboxd_bad_token: Letterboxd did not return a valid token.
+    letterboxd_connect_first: Connect your Letterboxd account from My profile.
+    letterboxd_reconnect: Reconnect your Letterboxd account from My profile.
+    letterboxd_bad_id: Letterboxd did not return a valid identifier.
+    letterboxd_reauthorize: Authorize Letterboxd again from My profile.
+    letterboxd_forbidden: Letterboxd did not enable this action for this account or
+      app.
+    letterboxd_not_found: This entry was not found on Letterboxd.
+    letterboxd_network: The Letterboxd request could not be completed. If you were
+      publishing, check the site before resending.
+    imdb_empty: No IMDb titles were found in the CSV.
+    imdb_choose_csv: Choose a CSV from your IMDb export.
+    imdb_csv_columns: The IMDb CSV must include the Const, Title, and Year columns.
+    csv_too_large: The CSV exceeds the 5 MB limit.
+    bad_csv: The CSV could not be read.
+    account_disconnected: The account’s data was removed from this profile.
+    review_watch_first: Finish the film before rating or reviewing it.
+    review_rating_invalid: Choose a rating between half a star and five stars.
+    review_saved: Your rating and review were saved to your profile.
+    review_too_long: A review can have up to 10,000 characters.
+    review_watch_before_publishing: Finish the film before publishing to Letterboxd.
+    review_sent: Entry sent to Letterboxd.
+    source_unconfigured: Set MELOTRON_MEDIA_SOURCE to add your library.
+    source_folder: The source must be a folder.
+    source_unreadable: The configured folder could not be read. Check the mount and
+      its permissions.
+    source_outside: This file is outside the library.
+    source_missing: This file is no longer available in the library.
+    source_smb: SMB source
+    source_smb_invalid: Use a valid SMB address without credentials in the URL.
+    source_smb_encoded: Use a valid SMB URL and encode spaces as %20.
+    source_smb_mount: Mount the SMB share with gio or set MELOTRON_SMB_MOUNT.
+    source_smb_mount_missing: Mount the SMB share and set MELOTRON_SMB_MOUNT.
+    source_scan_busy: A library update is already in progress.
+    source_scan_interrupted: Reading the source was interrupted. Make sure it is still
+      mounted and update the library again.
+    preparation_started: Preparation in progress.
+    preparation_needed: This file still needs to be prepared.
+    letterboxd_imported: "%{count} Letterboxd entries imported."
+    imdb_imported: "%{count} IMDb titles imported."
+    library_scanned: "%{count} files indexed."
+    consult_failed: Could not reach %{host}. Check the username and try again.
+    response_too_large: The response from %{host} exceeded the size limit.
+    connection_failed: Could not connect to %{host}. Try again in a few minutes.
+    letterboxd_http_error: Letterboxd returned an error (%{status}).
+  subtitles:
+    en: English
+    es: Spanish
+    pt: Portuguese
+    fr: French
+    track: Subtitle %{index}
+  offline:
+    title: Offline
+    heading: Melotron is offline
+    help: Reconnect to your server’s network to access your library.
+    retry: Try again

@@ -1,0 +1,231 @@
+require "nokogiri"
+require "securerandom"
+
+class LibraryScan
+  class Busy < StandardError; end
+
+  VIDEO = %w[.mp4 .m4v .mkv .webm .avi .mov .mpg .mpeg .ts .m2ts .wmv .ogv .flv].freeze
+  AUDIO = %w[.mp3 .flac .m4a .aac .ogg .opus .wav .aiff .ape .wma .alac .mka].freeze
+  ART = %w[.jpg .jpeg .png .webp].freeze
+  SUBTITLES = %w[.vtt .srt].freeze
+  SERIES = %w[series animes anime television tv].freeze
+  MOVIE_YEARS = /[ ._(-]((?:18|19|20)\d{2})(?=[ ._)\[-]|\z)/
+  EPISODE = /s(\d{1,3})[ ._-]*e(\d{1,4})|\b(\d{1,3})x(\d{1,4})\b/i
+  SEASON = /\A(?:season|temporada|s)\s*(\d+)\b/i
+  DISC = /\A(?:cd|disc|disco)\s*(\d+)\z/i
+  BATCH_SIZE = 300
+
+  def initialize(source = MediaSource.new)
+    @source = source
+    @source_key = source.key
+    @scan_token = SecureRandom.hex
+    @directories = {}
+    @metadata = {}
+    @collections = {}
+    @rows = []
+    @count = 0
+  end
+
+  def call
+    @root = @source.root
+    File.open(Rails.root.join("storage", "library-scan.lock"), "w") do |lock|
+      raise Busy, I18n.t("messages.source_scan_busy") unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+      walk(@root)
+      flush
+      MediaItem.transaction do
+        MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
+        MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
+      end
+    end
+    @count
+  rescue SystemCallError => error
+    Rails.logger.warn("Error al leer la biblioteca: #{error.class}")
+    raise MediaSource::Unavailable, I18n.t("messages.source_scan_interrupted")
+  end
+
+  private
+
+  def walk(directory)
+    children(directory).each do |name|
+      next if name.start_with?(".")
+
+      path = File.join(directory, name)
+      stat = File.lstat(path)
+      if stat.directory?
+        walk(path)
+      elsif stat.file?
+        scan_file(path, stat)
+      end
+    end
+  end
+
+  def children(directory)
+    @directories[directory] ||= Dir.children(directory).sort
+  end
+
+  def scan_file(path, stat)
+    extension = File.extname(path).downcase
+    return unless VIDEO.include?(extension) || AUDIO.include?(extension)
+
+    relative_path = relative(path)
+    parts = relative_path.split("/")
+    stem = File.basename(path, File.extname(path))
+    category = parts.size > 1 ? parts.first : "Sin categoría"
+    kind = kind_for(extension, category, stem)
+    info = metadata(File.dirname(path), "#{stem}.nfo", "movie.nfo")
+    collection = collection_for(parts, category, kind)
+    season, episode = episode_numbers(parts, stem) if kind == "episode"
+    title, year = title_and_year(parts, stem, kind, info, episode)
+    if kind == "track"
+      track = stem[/\A(?:\d+-)?(\d{1,3})[ ._-]+/, 1]&.to_i
+      disc = (parts[-2].to_s[DISC, 1] || stem[/\A(\d+)-\d{1,3}[ ._-]+/, 1])&.to_i
+    end
+    artist = info[:artist].presence || collection&.artist
+    subtitle_paths = subtitles_for(path, stem) unless kind == "track"
+
+    @rows << standard_fields.merge(media_collection_id: collection&.id, relative_path: relative_path, kind: kind,
+      category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
+      search_text: MediaText.normalize([title, info[:original_title], collection&.title, artist, year, category, *info[:genres]].join(" ")),
+      season: season, episode: episode, disc: disc, track: track, description: info[:description], genres: info[:genres] || [],
+      imdb_id: info[:imdb_id] || ImdbItems.id_from(relative_path), tmdb_id: info[:tmdb_id],
+      imdb_rating: info[:imdb_rating],
+      artwork_path: artwork(File.dirname(path), ["#{stem}-poster", stem, "poster", "cover", "folder", "fanart"]),
+      subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime)
+    @count += 1
+    flush if @rows.size >= BATCH_SIZE
+  end
+
+  def standard_fields
+    { source_key: @source_key, scan_token: @scan_token, available: true }
+  end
+
+  def flush
+    return if @rows.empty?
+
+    MediaItem.upsert_all(@rows, unique_by: [:source_key, :relative_path])
+    @rows.clear
+  end
+
+  def relative(path)
+    path.delete_prefix("#{@root.chomp("/")}/")
+  end
+
+  def kind_for(extension, category, stem)
+    return "track" if AUDIO.include?(extension)
+    return "episode" if SERIES.include?(MediaText.normalize(category)) || stem.match?(EPISODE)
+    return "video" if %w[documentales recitales charlas].include?(MediaText.normalize(category))
+
+    "movie"
+  end
+
+  def collection_for(parts, category, kind)
+    case kind
+    when "track"
+      return if parts.size < 3
+
+      directory_parts = parts[0...-1]
+      directory_parts.pop if directory_parts.size > 2 && directory_parts.last.match?(DISC)
+      album = directory_parts.last
+      artist = directory_parts[1] if directory_parts.size >= 3
+      collection_for_path(directory_parts, category, "album", album, artist)
+    when "episode"
+      return if parts.size < 3
+
+      directory_parts = parts.first(2)
+      collection_for_path(directory_parts, category, "series", directory_parts.last, nil)
+    end
+  end
+
+  def collection_for_path(parts, category, kind, label, artist)
+    path = File.join(*parts)
+    @collections[path] ||= begin
+      directory = File.join(@root, path)
+      info = metadata(directory, kind == "album" ? "album.nfo" : "tvshow.nfo")
+      year = MediaText.year(info[:year]) || MediaText.year(label)
+      title = info[:title].presence || MediaText.without_year(label).sub(/\A(?:19|20)\d{2}\s+-\s+/, "")
+      artist = info[:artist].presence || artist
+      attrs = standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
+        search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
+        artist: artist, year: year, description: info[:description],
+        artwork_path: artwork(directory, %w[poster cover folder front fanart]))
+      ids = MediaCollection.upsert_all([attrs], unique_by: [:source_key, :relative_path], returning: [:id])
+      MediaCollection.find(ids.rows.first.first)
+    end
+  end
+
+  def title_and_year(parts, stem, kind, info, episode)
+    if kind == "track"
+      label = stem.sub(/\A(?:\d+-)?\d{1,3}[ ._-]+/, "")
+    elsif kind == "episode"
+      suffix = stem.match(EPISODE)&.post_match.to_s.sub(/\A[ ._-]+/, "")
+      technical_suffix = suffix.match?(/\A(?:\[|\d{3,4}p|web[ ._-]|blu[ ._-]?ray|hdtv)/i)
+      label = suffix.presence unless technical_suffix
+      label ||= episode ? "Episodio #{episode}" : stem
+    else
+      folder = parts[-2] if parts.size >= 3
+      label = folder.presence || stem.tr(".", " ")
+      label = label.split(MOVIE_YEARS).first.to_s.strip if folder.nil? && label.match?(MOVIE_YEARS)
+    end
+
+    year = MediaText.year(info[:year]) || MediaText.year(parts[-2]) || stem[MOVIE_YEARS, 1]&.to_i unless kind == "track"
+    [info[:title].presence || MediaText.without_year(label).presence || stem, year]
+  end
+
+  def episode_numbers(parts, stem)
+    match = stem.match(EPISODE)
+    return [(match[1] || match[3]).to_i, (match[2] || match[4]).to_i] if match
+
+    season = parts[2...-1].to_a.filter_map { |part| part[SEASON, 1] }.first
+    number = stem[/\A(\d{1,4})[ ._-]/, 1] || stem[/\s-\s(\d{1,4})(?=\b|_)/, 1]
+    [season&.to_i, number&.to_i]
+  end
+
+  def metadata(directory, *names)
+    name = names.find { |candidate| children(directory).include?(candidate) }
+    return {} unless name
+
+    path = File.join(directory, name)
+    @metadata[path] ||= parse_metadata(path)
+  end
+
+  def parse_metadata(path)
+    return {} unless File.lstat(path).file? && File.size(path) <= 256.kilobytes
+
+    xml = Nokogiri::XML(File.read(path)) { |config| config.nonet }
+    node = xml.root
+    return {} unless node
+
+    {
+      title: node.at_xpath("./title")&.text&.strip,
+      original_title: node.at_xpath("./originaltitle")&.text&.strip,
+      artist: node.at_xpath("./artist")&.text&.strip,
+      year: node.at_xpath("./year | ./premiered")&.text&.strip,
+      description: node.at_xpath("./plot | ./synopsis | ./review | ./outline")&.text&.strip,
+      genres: node.xpath("./genre").map { |genre| genre.text.strip }.reject(&:empty?),
+      imdb_id: ImdbItems.id_from(node.at_xpath('./uniqueid[@type="imdb"] | ./imdbid | ./id')&.text),
+      tmdb_id: node.at_xpath('./uniqueid[@type="tmdb"] | ./tmdbid')&.text.to_i.nonzero?,
+      imdb_rating: ImdbItems.community_rating(node.at_xpath('./ratings/rating[@name="imdb"]/value')&.text)
+    }
+  rescue Nokogiri::XML::SyntaxError
+    {}
+  end
+
+  def artwork(directory, stems)
+    files = children(directory)
+    name = stems.flat_map { |stem| ART.map { |extension| "#{stem.downcase}#{extension}" } }
+      .filter_map { |candidate| files.find { |file| file.downcase == candidate } }.first
+    relative(File.join(directory, name)) if name
+  end
+
+  def subtitles_for(path, stem)
+    directory = File.dirname(path)
+    children(directory).filter_map do |name|
+      ext = File.extname(name).downcase
+      next unless SUBTITLES.include?(ext)
+      next unless name.start_with?("#{stem}.") || name == "#{stem}#{ext}"
+
+      relative(File.join(directory, name))
+    end
+  end
+end

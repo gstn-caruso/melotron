@@ -1,0 +1,35 @@
+<% content_for :title, @item.title %>
+<% if @playing %>
+  <% content_for :player_layout, "playback" %>
+  <%= render @item.audio? ? "audio_player" : "video_player" %>
+<% else %>
+  <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link" do %>
+    <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
+  <% end %>
+  <div class="detail-heading">
+    <div class="detail-cover">
+      <%= icon(entry_icon(@item), size: 40) %>
+      <%= image_tag artwork_url(@item), alt: "", data: { hide_on_error: true } %>
+    </div>
+    <div>
+      <p class="eyebrow"><span></span> <%= @item.category %></p>
+      <h1><%= @item.title %></h1>
+      <p class="detail-meta">
+        <%= entry_meta(@item) %>
+        <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
+        <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
+      </p>
+      <% if @item.description.present? %><p class="detail-description"><%= @item.description %></p><% end %>
+      <div class="detail-actions">
+        <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary" do %>
+          <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
+        <% end %>
+        <%= button_to favorite_media_path(@item), class: "button button-secondary", aria: { pressed: @entry&.favorite? || false } do %>
+          <%= icon(:heart, size: 19) %> <%= t(@entry&.favorite? ? "ui.remove_from_list" : "ui.add_to_list") %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+  <%= render "film_links" if %w[movie episode].include?(@item.kind) %>
+  <%= render "film_activity" if @item.kind == "movie" %>
+<% end %>

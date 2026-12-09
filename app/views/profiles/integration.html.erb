@@ -1,0 +1,59 @@
+<% content_for :title, @integration_name %>
+<%= link_to profiles_path, class: "back-link" do %><%= icon(:left, size: 19) %> <%= t("ui.profile") %><% end %>
+<div class="page-heading"><h1><%= @integration_name %></h1></div>
+
+<% if @provider == "lastfm" %>
+  <% if @artists.present? %>
+    <section class="track-section">
+      <h2><%= t("profiles.top_artists") %></h2>
+      <ol class="track-list">
+        <% @artists.each_with_index do |artist, rank| %>
+          <li>
+            <%= link_to browse_path(q: artist), class: "track-link" do %>
+              <span><%= rank + 1 %></span><strong><%= artist %></strong><%= icon(:search, size: 18) %>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% else %>
+    <section class="empty-state">
+      <%= icon(:music, size: 30) %>
+      <h2><%= t("profiles.empty_artists") %></h2>
+      <p><%= t("profiles.lastfm_empty_help") %></p>
+      <%= link_to t("profiles.open_settings"), profiles_path, class: "button button-primary" %>
+    </section>
+  <% end %>
+<% elsif @integration_items.present? %>
+  <section class="catalog-section">
+    <h2><%= t("profiles.letterboxd_entries") %></h2>
+    <div class="integration-items">
+      <% @integration_items.each do |item| %>
+        <article class="settings-panel integration-item">
+          <div class="integration-item-meta">
+            <span><%= item.kind == "review" ? t("reviews.review") : t("reviews.comment") %></span>
+            <%= activity_date(item.occurred_at) %>
+          </div>
+          <h3><%= item.title.presence || t("reviews.#{item.kind}") %></h3>
+          <p class="integration-item-body"><%= item.body %></p>
+          <% if item.url.present? %>
+            <%= link_to item.url, class: "back-link", rel: "noreferrer" do %><%= t("profiles.open_letterboxd") %> <%= icon(:external, size: 16) %><% end %>
+          <% end %>
+        </article>
+      <% end %>
+    </div>
+    <% if @page > 1 || @more_items %>
+      <nav class="pagination" aria-label="<%= t("ui.pages") %>">
+        <% if @page > 1 %><%= link_to t("ui.previous"), integration_profiles_path(provider: @provider, pagina: @page - 1), class: "button button-secondary" %><% end %>
+        <% if @more_items %><%= link_to t("ui.next"), integration_profiles_path(provider: @provider, pagina: @page + 1), class: "button button-secondary" %><% end %>
+      </nav>
+    <% end %>
+  </section>
+<% else %>
+  <section class="empty-state">
+    <%= icon(:film, size: 30) %>
+    <h2><%= t("profiles.letterboxd_empty") %></h2>
+    <p><%= t("profiles.letterboxd_empty_help") %></p>
+    <%= link_to t("profiles.open_settings"), profiles_path, class: "button button-primary" %>
+  </section>
+<% end %>
