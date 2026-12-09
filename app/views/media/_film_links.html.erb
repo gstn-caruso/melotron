@@ -1,0 +1,28 @@
+<section class="catalog-section film-opinion">
+  <h2><%= t("reviews.public_opinions") %></h2>
+  <% if @imdb&.fetch("rating", nil) %>
+    <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
+  <% end %>
+  <% community_rating = @official_imdb&.rating || @item.imdb_rating || @imdb&.fetch("community_rating", nil) %>
+  <% if community_rating %>
+    <p><%= t("reviews.imdb_score") %> <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong></p>
+  <% end %>
+  <div class="film-links">
+    <% if @item.kind == "movie" %>
+      <% if LetterboxdApi.connected?(current_profile) %>
+        <%= link_to t("reviews.read_letterboxd"), film_letterboxd_path(@item), class: "button button-secondary" %>
+      <% else %>
+        <%= link_to t("reviews.view_letterboxd"), letterboxd_film_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
+      <% end %>
+    <% end %>
+    <% if @imdb_id %>
+      <%= link_to t("reviews.rate_imdb"), imdb_title_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
+      <%= link_to t("reviews.read_imdb"), imdb_title_url(@item, @imdb_id, reviews: true), class: "button button-secondary", rel: "noreferrer" %>
+    <% else %>
+      <%= link_to t("reviews.find_imdb"), imdb_title_url(@item, nil), class: "button button-secondary", rel: "noreferrer" %>
+    <% end %>
+  </div>
+  <% if @official_imdb %>
+    <p class="muted imdb-credit">Information courtesy of IMDb (<%= link_to "https://www.imdb.com", "https://www.imdb.com", rel: "noreferrer" %>). Used with permission.</p>
+  <% end %>
+</section>

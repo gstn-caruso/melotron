@@ -1,0 +1,34 @@
+<% content_for :title, t("profiles.choose") %>
+<% if @selected&.password_digest? %>
+  <div class="auth-intro">
+    <%= avatar_for(@selected) %>
+    <h1><%= @selected.name %></h1>
+  </div>
+  <%= form_with url: sign_in_path, class: "auth-form", local: true do |form| %>
+    <%= hidden_field_tag :profile_id, @selected.id %>
+    <%= form.label :password, t("profiles.password") %>
+    <%= form.password_field :password, required: true, maxlength: 72, autocomplete: "current-password", autofocus: true %>
+    <%= form.button class: "button button-primary auth-submit" do %><%= t("profiles.enter") %> <%= icon(:arrow, size: 18) %><% end %>
+  <% end %>
+  <%= link_to t("profiles.choose_another"), root_path, class: "back-link" %>
+<% else %>
+  <div class="auth-intro">
+    <h1><%= t("profiles.who") %></h1>
+  </div>
+  <div class="profile-choices" aria-label="<%= t("profiles.list") %>">
+    <% @profiles.each do |profile| %>
+      <% if profile.password_digest? %>
+        <%= link_to sign_in_path(perfil: profile.id), class: "profile-choice" do %>
+          <%= avatar_for(profile) %><strong><%= profile.name %></strong>
+        <% end %>
+      <% else %>
+        <%= button_to sign_in_path, params: { profile_id: profile.id }, class: "profile-choice" do %>
+          <%= avatar_for(profile) %><strong><%= profile.name %></strong>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= link_to sign_up_path, class: "profile-choice profile-add" do %>
+      <span class="avatar" aria-hidden="true">+</span><strong><%= t("profiles.new") %></strong>
+    <% end %>
+  </div>
+<% end %>

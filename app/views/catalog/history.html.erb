@@ -1,0 +1,48 @@
+<% content_for :title, t("ui.history") %>
+<div class="page-heading"><h1><%= t("ui.history") %></h1></div>
+<% if @entries.present? %>
+  <ul class="track-list history-list">
+    <% @entries.each do |activity| %>
+      <% entry = activity.media_item %>
+      <% playable = entry.available? && entry.source_key == @source_key %>
+      <% details = capture do %>
+        <span class="history-icon"><%= icon(entry_icon(entry), size: 21) %></span>
+        <span class="history-title">
+          <strong><%= entry.title %></strong>
+          <small><%= entry_meta(entry) %></small>
+        </span>
+        <span class="history-status">
+          <small><%= activity_date(activity.played_at) %></small>
+          <small>
+            <% if !playable %><%= t("catalog.unavailable") %>
+            <% elsif activity.completed? %><%= t("catalog.finished") %>
+            <% elsif activity.percent.positive? %><%= t("catalog.percent", number: activity.percent) %>
+            <% else %><%= t("catalog.in_progress") %>
+            <% end %>
+          </small>
+        </span>
+        <% if playable %><%= icon(:play, size: 17) %><% end %>
+      <% end %>
+      <li>
+        <% if playable %>
+          <%= link_to media_item_path(entry, reproducir: 1), class: "track-link" do %><%= details %><% end %>
+        <% else %>
+          <div class="track-link"><%= details %></div>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <% if @page > 1 || @more_entries %>
+    <nav class="pagination" aria-label="<%= t("ui.pages") %>">
+      <% if @page > 1 %><%= link_to t("ui.previous"), history_path(pagina: @page - 1), class: "button button-secondary" %><% end %>
+      <% if @more_entries %><%= link_to t("ui.next"), history_path(pagina: @page + 1), class: "button button-secondary" %><% end %>
+    </nav>
+  <% end %>
+<% else %>
+  <section class="empty-state">
+    <%= icon(:history, size: 30) %>
+    <h2><%= t("catalog.empty_history") %></h2>
+    <p><%= t("catalog.history_help") %></p>
+    <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+  </section>
+<% end %>

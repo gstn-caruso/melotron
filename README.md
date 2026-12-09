@@ -1,0 +1,51 @@
+# Melotron
+
+Aplicación web instalable para recorrer y reproducir una biblioteca multimedia local. La interfaz sigue el idioma del navegador entre español e inglés. Si el navegador no indica uno compatible, se usa español o el idioma indicado en `MELOTRON_LOCALE`. Se puede navegar con mouse, pantalla táctil, teclado o un mando que envíe flechas y Enter. La tecla `/` lleva al buscador.
+
+## Puesta en marcha
+
+Se necesita Ruby 4.0, SQLite y FFmpeg, incluido `ffprobe`. Para un NAS, el proceso de Rails también necesita acceso a la carpeta compartida.
+
+```sh
+bundle install
+cp -n .env.example .env
+bin/rails db:prepare
+```
+
+Configurá `MELOTRON_MEDIA_SOURCE` en `.env` o en el entorno del servidor. Acepta una ruta local o una dirección SMB.
+
+```dotenv
+MELOTRON_MEDIA_SOURCE=smb://nas.local/public/multimedia
+```
+
+En un escritorio Linux con GVfs, montá primero el recurso SMB y ejecutá Rails como el mismo usuario.
+
+```sh
+gio mount 'smb://nas.local/public'
+bin/rails melotron:scan
+bin/rails server
+```
+
+En un servidor sin sesión gráfica, montá el recurso en el sistema operativo con permisos de lectura y usá `MELOTRON_SMB_MOUNT` para indicar la ruta local que corresponde a **toda** la dirección configurada. Por ejemplo, si `public` está montado en `/mnt/public`, usá `MELOTRON_SMB_MOUNT=/mnt/public/multimedia`. Las credenciales se configuran en el montaje.
+
+Abrí [Melotron en el equipo local](http://localhost:3000) para elegir o crear un perfil. Cada persona elige su nombre y un avatar. La contraseña es opcional y se puede agregar desde **Mi perfil**. Podés limitar los registros con `MELOTRON_SIGNUP_CODE`.
+
+Para abrirlo desde otro dispositivo de la red, ejecutá Rails con `-b 0.0.0.0`. Para instalar la PWA en dispositivos de la red, servila mediante HTTPS con un certificado confiable. Los navegadores también permiten el service worker en `localhost`. El catálogo y la reproducción requieren conexión al servidor.
+
+## Biblioteca y recomendaciones
+
+- Actualizá el índice desde **Biblioteca local** o con `bin/rails melotron:scan`. Melotron lee las carpetas y los nombres de archivo, las fichas NFO y las portadas disponibles. Extrae miniaturas del video o del arte incrustado cuando puede.
+- **Música** abre un reproductor con portada y cola de álbum, con avance automático entre pistas. El reproductor de video usa los controles nativos del navegador, admite subtítulos de texto y puede preparar una copia local compatible para formatos como MKV. El NAS se usa en modo lectura.
+- **Historial**, **Mi lista** y **Para vos** pertenecen a cada perfil. Las recomendaciones tienen en cuenta favoritos, reproducciones, géneros, valoraciones locales y datos importados. Al terminar una película podés guardar una valoración y una reseña en Melotron.
+- **Esta semana** agrupa la biblioteca cada lunes, por perfil e idioma. La primera visita a **Inicio** genera la selección en segundo plano con Ollama en `127.0.0.1:11434`. El modelo predeterminado es `qwen3.5:4b`. Podés usar otro modelo instalado con `MELOTRON_OLLAMA_MODEL` o dejar la variable vacía para usar las selecciones semanales automáticas sin Ollama. Mientras se genera la selección o si Ollama no responde, aparecen grupos de la biblioteca. El modelo recibe metadatos locales y señales de reproducción de Melotron. [Ollama](https://docs.ollama.com/api/generate)
+- **Letterboxd** permite traer el diario público por RSS o importar `reviews.csv`, `comments.csv`, `ratings.csv`, `watched.csv`, `watchlist.csv` y `diary.csv`. Para habilitar el acceso directo a reseñas y comentarios y el envío de valoraciones y reseñas, la instalación necesita acceso aprobado a la API. Configurá `MELOTRON_LETTERBOXD_CLIENT_ID` y `MELOTRON_LETTERBOXD_CLIENT_SECRET`, y registrá como URL de retorno `/perfiles/letterboxd_callback` en el dominio de la app. Esto habilita **Conectar con Letterboxd** en los perfiles protegidos con contraseña. [Acceso a los datos de Letterboxd](https://letterboxd.com/api-beta/) · [Exportación de Letterboxd](https://support.letterboxd.com/hc/en-us/articles/15179196880911-Can-I-get-a-copy-of-my-account-data)
+- **IMDb** acepta el CSV de valoraciones de cada persona. Para mostrar el promedio de la comunidad y enlazar las fichas y reseñas en una instalación personal, ejecutá `bin/rails melotron:imdb` después de indexar la biblioteca. La tarea descarga los archivos de IMDb y conserva coincidencias por identificador NFO o por título y año. El promedio puede actualizarse ejecutando la tarea otra vez. Desde la ficha podés abrir IMDb para puntuar o escribir una reseña. [Exportación de IMDb](https://origin-help.imdb.com/article/imdb/featured-content/ratings-faq/G67Y87TFYYP6TWAV) · [IMDb Non-Commercial Datasets](https://developer.imdb.com/non-commercial-datasets/)
+- **Last.fm** se configura en **Mi perfil**. Cada persona guarda su propia clave de API y puede consultar los artistas más escuchados en **Ver artistas de Last.fm**. El secreto de API es opcional y habilita la autorización web. Ambas credenciales se guardan cifradas. [API de Last.fm](https://www.last.fm/es/api/show/user.getTopArtists)
+
+SQLite, las miniaturas y las conversiones se guardan en `storage/`. Al mover la base de datos, conservá el mismo `secret_key_base` de Rails para que las credenciales guardadas se puedan descifrar. Las conversiones se pueden borrar de `storage/media_cache/` cuando no haya reproducciones ni conversiones en curso.
+
+## Imagen de bienvenida
+
+[Ambiente](public/images/ambiente.webp) se generó con ImageGen integrado. Es una imagen de bienvenida y de biblioteca vacía. Las fichas del catálogo usan el origen configurado.
+
+> Photorealistic cinema still for a dark home cinema web app banner. Widescreen landscape 16:9 JPEG-like, quality film photography. Far above an ocean of clouds at a blazing amber-orange sunset, an enormous ringed gas giant dominates the RIGHT half, with its huge diagonal thin luminous planetary rings sweeeping from upper center across to the upper right. Dense glowing amber, smoke and soft gray clouds below, a single small full-body explorer in a dark space suit with no logos on a craggy dark ridge, standing at 72 percent from the left, low center right, looking up at the planet. Rich copper sunset and warm ivory rim light contrasted with deep ink shadows. Keep the LEFT 40 percent dark neutral twilight with very little hard detail for white text overlay. Distant rocky mountain silhouettes. Atmosphere and grain, grand scale, original sci-fi film aesthetic, editorial still shot on film. Wallpaper, edge-to-edge image, no typography, no characters in foreground left, no words, no border, no interface.

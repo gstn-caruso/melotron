@@ -1,0 +1,12 @@
+<fieldset class="avatar-picker">
+  <legend><%= t("profiles.choose_avatar") %></legend>
+  <div class="avatar-options">
+    <% Profile::AVATARS.each do |key, (emoji, color)| %>
+      <label class="avatar-option">
+        <%= radio_button_tag field, key, selected == key, required: true %>
+        <span class="avatar avatar-<%= color %>" aria-hidden="true"><%= emoji %></span>
+        <span class="sr-only"><%= t("avatars.#{key}") %></span>
+      </label>
+    <% end %>
+  </div>
+</fieldset>

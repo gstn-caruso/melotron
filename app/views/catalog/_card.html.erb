@@ -1,0 +1,12 @@
+<%= link_to entry_url(entry), class: "media-card media-#{entry.kind}" do %>
+  <div class="card-image">
+    <span class="card-fallback"><%= icon(entry_icon(entry), size: 28) %></span>
+    <%= image_tag artwork_url(entry), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
+    <span class="card-action" aria-hidden="true"><%= icon(:play, size: 17) %></span>
+    <% if local_assigns[:activity] && activity.percent.positive? %>
+      <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
+    <% end %>
+  </div>
+  <strong class="card-title" title="<%= entry.title %>"><%= entry.title %></strong>
+  <span class="card-meta"><%= entry_meta(entry) %></span>
+<% end %>

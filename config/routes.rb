@@ -1,0 +1,50 @@
+Rails.application.routes.draw do
+  root "sessions#new"
+  get "inicio", to: "catalog#index", as: :catalog_home
+  get "explorar", to: "catalog#browse", as: :browse
+  get "coleccion/:id", to: "catalog#collection", as: :media_collection
+  get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
+  get "mi-lista", to: "catalog#favorites", as: :favorites
+  get "historial", to: "catalog#history", as: :history
+  get "titulo/:id", to: "media#show", as: :media_item
+  get "titulo/:id/portada", to: "media#art", as: :media_art
+  get "titulo/:id/stream", to: "media#stream", as: :media_stream
+  get "titulo/:id/subtitulo/:track", to: "media#subtitle", as: :media_subtitle
+  post "titulo/:id/preparar", to: "media#prepare", as: :prepare_media
+  get "titulo/:id/estado", to: "media#status", as: :media_status
+  post "titulo/:id/actividad", to: "media#activity", as: :media_activity
+  post "titulo/:id/favorito", to: "media#favorite", as: :favorite_media
+  patch "titulo/:id/resena", to: "film_reviews#save", as: :save_film_review
+  get "titulo/:id/letterboxd", to: "film_reviews#show", as: :film_letterboxd
+  post "titulo/:id/letterboxd", to: "film_reviews#publish"
+
+  get "biblioteca", to: "library#show", as: :library
+  post "biblioteca/actualizar", to: "library#scan", as: :scan_library
+  get "ingresar", to: "sessions#new", as: :sign_in
+  post "ingresar", to: "sessions#create"
+  post "salir", to: "sessions#destroy", as: :sign_out
+  get "registrarse", to: "registrations#new", as: :sign_up
+  post "registrarse", to: "registrations#create"
+  resources :profiles, path: "perfiles", only: [:index] do
+    collection do
+      post :lastfm
+      patch :lastfm_credentials
+      patch :avatar
+      patch :password
+      post :letterboxd
+      post :letterboxd_csv
+      post :authorize_letterboxd
+      get :letterboxd_callback
+      post :imdb_csv
+      post :disconnect
+      get "integraciones/:provider", action: :integration, as: :integration
+      post :authorize_lastfm
+      get :lastfm_callback
+    end
+  end
+
+  get "manifest.webmanifest", to: "pwa#manifest", as: :pwa_manifest
+  get "service-worker.js", to: "pwa#service_worker", as: :pwa_service_worker
+  get "sin-conexion", to: "pwa#offline"
+  get "up", to: "rails/health#show", as: :rails_health_check
+end

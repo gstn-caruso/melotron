@@ -1,0 +1,18 @@
+<div class="video-view">
+  <header class="playback-header">
+    <%= link_to media_item_path(@item), class: "back-link" do %><%= icon(:left, size: 19) %> <%= t("ui.details") %><% end %>
+    <h1><%= @item.title %></h1>
+    <%= link_to catalog_home_path, class: "back-link playback-home" do %><%= icon(:home, size: 20) %> <%= t("ui.home") %><% end %>
+  </header>
+  <div class="player-shell">
+    <%= render "playback_element", player: :video %>
+  </div>
+  <%= render "playback_error" %>
+  <div class="playback-end">
+    <% if @item.kind == "movie" %>
+      <%= link_to t("player.rate_film"), media_item_path(@item, anchor: "resena"),
+        class: "button button-primary", hidden: !(@entry&.completed? || @entry&.completed_at), data: { after_playback: true } %>
+    <% end %>
+    <% if @next_item %><%= link_to t("player.next_episode"), media_item_path(@next_item, reproducir: 1), class: "button button-secondary" %><% end %>
+  </div>
+</div>

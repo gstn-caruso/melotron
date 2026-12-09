@@ -1,0 +1,24 @@
+<% content_for :title, t("profiles.create") %>
+<div class="auth-intro">
+  <p class="eyebrow"><span></span> <%= t("profiles.tagline") %></p>
+  <h1><%= t("profiles.create_title") %></h1>
+  <p><%= t("profiles.create_help") %></p>
+</div>
+<% if @profile.errors.any? %>
+  <div class="notice is-error" role="alert">
+    <% @profile.errors.full_messages.each do |message| %><p><%= message %></p><% end %>
+  </div>
+<% end %>
+<%= form_with model: @profile, url: sign_up_path, class: "auth-form", local: true do |form| %>
+  <%= form.label :name, t("profiles.your_name") %>
+  <%= form.text_field :name, required: true, maxlength: 30, autocomplete: "username", placeholder: t("profiles.name_hint") %>
+  <%= render "shared/avatars", field: "profile[avatar]", selected: @profile.avatar %>
+  <%= form.label :password, t("profiles.optional_password") %>
+  <%= form.password_field :password, minlength: 8, maxlength: 72, autocomplete: "new-password", placeholder: t("profiles.password_hint") %>
+  <% if ENV["MELOTRON_SIGNUP_CODE"].present? %>
+    <%= label_tag :signup_code, t("profiles.invite") %>
+    <%= password_field_tag :signup_code, nil, required: true, autocomplete: "off" %>
+  <% end %>
+  <%= form.button class: "button button-primary auth-submit" do %><%= t("profiles.create") %> <%= icon(:arrow, size: 18) %><% end %>
+<% end %>
+<p class="auth-switch"><%= t("profiles.already_have") %> <%= link_to t("profiles.select_here"), root_path %></p>

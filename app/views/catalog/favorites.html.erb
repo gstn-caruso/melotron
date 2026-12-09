@@ -1,0 +1,14 @@
+<% content_for :title, t("ui.favorites") %>
+<div class="page-heading"><h1><%= t("ui.favorites") %></h1></div>
+<% if @entries.present? %>
+  <div class="media-grid">
+    <% @entries.each do |entry| %><%= render "catalog/card", entry: entry.media_item, activity: entry %><% end %>
+  </div>
+<% else %>
+  <section class="empty-state">
+    <%= icon(:heart, size: 30) %>
+    <h2><%= t("catalog.empty_favorites") %></h2>
+    <p><%= t("catalog.favorite_help") %></p>
+    <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+  </section>
+<% end %>

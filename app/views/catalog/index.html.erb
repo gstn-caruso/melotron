@@ -1,0 +1,46 @@
+<div class="page-heading home-heading">
+  <h1><%= t("ui.home") %></h1>
+  <% if @media_count.positive? %><span class="catalog-total"><span></span> <%= t("catalog.file_count", count: section_count(@media_count)) %></span><% end %>
+</div>
+<% if @featured %>
+  <section class="hero" aria-labelledby="featured-title">
+    <%= image_tag artwork_url(@featured, backdrop: true), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
+    <div class="hero-content">
+      <p class="eyebrow"><span></span> <%= t("catalog.featured") %></p>
+      <h2 id="featured-title"><%= @featured.title %></h2>
+      <p class="hero-meta"><%= entry_meta(@featured) %><% if @featured.respond_to?(:extension) %><span class="format"><%= @featured.extension.delete_prefix(".").upcase %></span><% end %></p>
+      <% if @featured.description.present? %><p class="hero-description"><%= @featured.description.truncate(180) %></p><% end %>
+      <div class="hero-actions">
+        <% if @featured.is_a?(MediaItem) %>
+          <%= link_to media_item_path(@featured, reproducir: 1), class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
+          <%= link_to media_item_path(@featured), class: "button button-glass" do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
+        <% else %>
+          <%= link_to entry_url(@featured), class: "button button-primary" do %><%= t("catalog.open_collection") %> <%= icon(:arrow, size: 18) %><% end %>
+        <% end %>
+      </div>
+    </div>
+  </section>
+  <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
+  <%= render "shelf", id: "picks", title: t("catalog.picks"), entries: @picks %>
+  <% if @weekly_shelves.present? %>
+    <div class="weekly-catalog" aria-labelledby="weekly-title">
+      <h2 id="weekly-title"><%= t("weekly.heading") %></h2>
+      <% @weekly_shelves.each_with_index do |(title, entries), index| %>
+        <%= render "shelf", id: "week-#{index}", title: title, entries: entries %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render "shelf", id: "films", title: t("ui.movies"), entries: @films, url: browse_path(tipo: "movies") %>
+  <%= render "shelf", id: "series", title: t("ui.series"), entries: @series, url: browse_path(tipo: "series") %>
+  <%= render "shelf", id: "albums", title: t("catalog.albums"), entries: @albums, url: browse_path(tipo: "music") %>
+  <%= render "shelf", id: "videos", title: t("ui.videos"), entries: @videos, url: browse_path(tipo: "videos") %>
+<% else %>
+  <section class="hero empty-hero">
+    <div class="hero-content">
+      <p class="eyebrow"><span></span> <%= t("ui.source") %></p>
+      <h2><%= t("catalog.empty_title") %></h2>
+      <p class="hero-description"><%= @source_configured ? t("catalog.empty_scanned") : t("catalog.empty_source") %></p>
+      <div class="hero-actions"><%= link_to t("ui.open_library"), library_path, class: "button button-primary" %></div>
+    </div>
+  </section>
+<% end %>

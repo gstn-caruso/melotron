@@ -1,0 +1,114 @@
+module ApplicationHelper
+  ICONS = {
+    logo: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M5.8 13.8a6.5 6.5 0 0 1 8-8m4.4 4.4a6.5 6.5 0 0 1-8 8"/>',
+    home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/>',
+    film: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 9h4m-4 6h4m10-6h4m-4 6h4M7 12h10"/>',
+    tv: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/>',
+    music: '<path d="M9 18V5l11-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
+    videos: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+    heart: '<path d="M20.8 8.6c0 4.3-8.8 9.7-8.8 9.7S3.2 12.9 3.2 8.6A4.4 4.4 0 0 1 12 7.8a4.4 4.4 0 0 1 8.8.8Z"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 6v5h5m4-4v5l3 2"/>',
+    server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01m4-9h6m-6 9h6"/>',
+    search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.4 4.4"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    play: '<path d="M7 4.8 20 12 7 19.2z" fill="currentColor" stroke-linejoin="round"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+    offline: '<path d="M3 9a15 15 0 0 1 18 0m-15 4a10 10 0 0 1 12 0m-9 4a5 5 0 0 1 6 0m-3 4h.01"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>',
+    external: '<path d="M13 5h6v6m0-6-8 8m7 1v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/>',
+    install: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+    user: '<circle cx="12" cy="8" r="3.2"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
+    logout: '<path d="M11 4H5v16h6m3-12 4 4-4 4m-5-4h11"/>'
+  }.freeze
+
+  def icon(name, size: 22)
+    content_tag(:svg, ICONS.fetch(name).html_safe, width: size, height: size, viewBox: "0 0 24 24",
+      fill: "none", stroke: "currentColor", "stroke-width": 1.65, "stroke-linecap": "round",
+      "stroke-linejoin": "round", "aria-hidden": "true")
+  end
+
+  def brand
+    destination = current_profile && !profile_entry? ? catalog_home_path : root_path
+    link_to(destination, class: "brand", aria: { label: t("ui.brand_label") }) do
+      safe_join([content_tag(:span, icon(:logo, size: 25), class: "brand-mark"), content_tag(:span, "melotron", class: "brand-word")])
+    end
+  end
+
+  def profile_entry?
+    %w[sessions registrations].include?(controller_name)
+  end
+
+  def navigation_link(label, url, symbol, active)
+    link_to(url, class: ["nav-link", ("is-active" if active)].compact.join(" "), aria: { label: label, current: ("page" if active) }) do
+      safe_join([icon(symbol, size: 19), content_tag(:span, label)])
+    end
+  end
+
+  def avatar_for(profile)
+    key = Profile::AVATARS.key?(profile.avatar) ? profile.avatar : "astronaut"
+    emoji, color = Profile::AVATARS.fetch(key)
+    content_tag(:span, emoji, class: "avatar avatar-#{color}", role: "img", aria: { label: t("avatars.#{key}") })
+  end
+
+  def artwork_url(entry, backdrop: false)
+    options = backdrop ? { fondo: 1 } : {}
+    entry.is_a?(MediaCollection) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
+  end
+
+  def entry_url(entry)
+    entry.is_a?(MediaCollection) ? media_collection_path(entry) : media_item_path(entry)
+  end
+
+  def entry_icon(entry)
+    case entry.kind
+    when "movie" then :film
+    when "episode", "series" then :tv
+    when "album", "track" then :music
+    else :videos
+    end
+  end
+
+  def entry_meta(entry)
+    details = case entry.kind
+    when "track", "album" then [entry.artist.presence || entry.category, entry.year]
+    when "episode" then [entry.media_collection&.title || entry.category, ("T#{entry.season} · E#{entry.episode}" if entry.season && entry.episode)]
+    else [entry.category, entry.year]
+    end
+    details.compact.join(" · ")
+  end
+
+  def section_count(count)
+    number_with_delimiter(count)
+  end
+
+  def activity_date(timestamp, include_time: false)
+    return unless timestamp
+
+    format = t("catalog.date_format")
+    format += " · %H:%M" if include_time
+    time_tag(timestamp, timestamp.getlocal.strftime(format))
+  end
+
+  def letterboxd_film_url(item, imdb_id)
+    return "https://letterboxd.com/tmdb/#{item.tmdb_id}/" if item.tmdb_id&.positive?
+    return "https://letterboxd.com/imdb/#{imdb_id}/" if ImdbItems::ID.match?(imdb_id.to_s)
+
+    "https://letterboxd.com/search/films/#{ERB::Util.url_encode(film_lookup(item))}/"
+  end
+
+  def imdb_title_url(item, imdb_id, reviews: false)
+    if ImdbItems::ID.match?(imdb_id.to_s)
+      return "https://www.imdb.com/title/#{imdb_id}/#{'reviews/' if reviews}"
+    end
+
+    "https://www.imdb.com/find/?#{URI.encode_www_form(q: film_lookup(item), s: "tt")}"
+  end
+
+  def film_lookup(item)
+    [item.original_title.presence || item.title, item.year].compact.join(" ")
+  end
+end

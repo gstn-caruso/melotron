@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="<%= I18n.locale %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= t("offline.title") %> · Melotron</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 2rem; box-sizing: border-box; background: #101115; color: #f5f3ee; font-family: system-ui, sans-serif; }
+      h1 { font-size: clamp(2rem, 7vw, 4rem); margin: .4rem 0; }
+      p { color: #c1bfc8; line-height: 1.6; } a { color: #ffc272; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <strong>Melotron</strong>
+      <h1><%= t("offline.heading") %></h1>
+      <p><%= t("offline.help") %></p>
+      <%= link_to t("offline.retry"), root_path %>
+    </main>
+  </body>
+</html>

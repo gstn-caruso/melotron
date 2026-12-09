@@ -1,0 +1,28 @@
+<% content_for :title, t("ui.source") %>
+<div class="page-heading"><div><h1><%= t("ui.source") %></h1><p><%= t("library.summary") %></p></div></div>
+<div class="settings-panel library-panel">
+  <span class="library-icon"><%= icon(:server, size: 28) %></span>
+  <div>
+    <h2><%= t("library.media_source") %></h2>
+    <% if @media_source.configured? %>
+      <code class="source-address"><%= @media_source.label %></code>
+      <p class="source-status <%= "is-error" unless @reachable %>"><span></span><%= @reachable ? t("library.reachable") : @source_error %></p>
+      <% if @last_scan %><p class="muted"><%= t("library.last_update") %> · <%= activity_date(@last_scan, include_time: true) %></p><% end %>
+    <% else %>
+      <p><%= t("library.configure_html") %></p>
+    <% end %>
+  </div>
+  <% if @reachable %>
+    <%= button_to scan_library_path, class: "button button-primary", form: { data: { long_submit: t("library.scanning") } } do %><%= icon(:refresh, size: 18) %> <%= t("library.scan") %><% end %>
+  <% end %>
+</div>
+<% if @counts.present? %>
+  <section class="catalog-section">
+    <div class="section-head"><h2><%= t("library.folders") %></h2><span class="muted"><%= t("library.file_total", count: section_count(@counts.sum(&:last))) %></span></div>
+    <dl class="settings-panel folder-list">
+      <% @counts.each do |category, count| %>
+        <div><dt><%= icon(:grid, size: 18) %> <%= category %></dt><dd><%= section_count(count) %></dd></div>
+      <% end %>
+    </dl>
+  </section>
+<% end %>

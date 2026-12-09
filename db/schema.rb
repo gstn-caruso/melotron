@@ -1,0 +1,151 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000400) do
+  create_table "imdb_title_matches", force: :cascade do |t|
+    t.integer "media_item_id", null: false
+    t.string "media_identity", null: false
+    t.string "imdb_id", null: false
+    t.float "rating"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_item_id"], name: "index_imdb_title_matches_on_media_item_id", unique: true
+  end
+
+  create_table "integration_items", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "provider", null: false
+    t.string "origin", null: false
+    t.string "kind", null: false
+    t.string "title", null: false
+    t.text "body", null: false
+    t.string "url"
+    t.datetime "occurred_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id", "provider", "occurred_at"], name: "idx_on_profile_id_provider_occurred_at_7e0bdffd6b"
+    t.index ["profile_id", "provider", "origin"], name: "index_integration_items_on_profile_id_and_provider_and_origin"
+  end
+
+  create_table "media_activities", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.integer "media_item_id", null: false
+    t.float "position", default: 0.0, null: false
+    t.float "duration", default: 0.0, null: false
+    t.datetime "played_at"
+    t.boolean "completed", default: false, null: false
+    t.boolean "favorite", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "completed_at"
+    t.float "rating"
+    t.text "review"
+    t.boolean "review_spoilers", default: false, null: false
+    t.json "letterboxd_publication", default: {}, null: false
+    t.index ["media_item_id"], name: "index_media_activities_on_media_item_id"
+    t.index ["profile_id", "media_item_id"], name: "index_media_activities_on_profile_id_and_media_item_id", unique: true
+    t.index ["profile_id"], name: "index_media_activities_on_profile_id"
+  end
+
+  create_table "media_collections", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "relative_path", null: false
+    t.string "kind", null: false
+    t.string "category", null: false
+    t.string "title", null: false
+    t.string "search_text", null: false
+    t.string "artist"
+    t.integer "year"
+    t.text "description"
+    t.string "artwork_path"
+    t.string "scan_token", null: false
+    t.boolean "available", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
+    t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
+  end
+
+  create_table "media_items", force: :cascade do |t|
+    t.integer "media_collection_id"
+    t.string "source_key", null: false
+    t.string "relative_path", null: false
+    t.string "kind", null: false
+    t.string "category", null: false
+    t.string "title", null: false
+    t.string "search_text", null: false
+    t.string "original_title"
+    t.string "artist"
+    t.integer "year"
+    t.integer "season"
+    t.integer "episode"
+    t.integer "track"
+    t.text "description"
+    t.json "genres", default: [], null: false
+    t.string "artwork_path"
+    t.json "subtitles", default: [], null: false
+    t.bigint "byte_size", null: false
+    t.datetime "file_modified_at", null: false
+    t.string "scan_token", null: false
+    t.boolean "available", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "imdb_id"
+    t.integer "tmdb_id"
+    t.float "imdb_rating"
+    t.integer "disc"
+    t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
+    t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"
+    t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
+  end
+
+  create_table "profiles", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "color", default: "amber", null: false
+    t.string "lastfm_name"
+    t.json "lastfm_artists", default: [], null: false
+    t.datetime "lastfm_synced_at"
+    t.string "letterboxd_name"
+    t.json "letterboxd_feed", default: [], null: false
+    t.json "letterboxd_import", default: {}, null: false
+    t.datetime "letterboxd_synced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "password_digest"
+    t.string "avatar", default: "astronaut", null: false
+    t.text "lastfm_api_key"
+    t.text "lastfm_api_secret"
+    t.text "letterboxd_oauth"
+    t.json "imdb_import", default: {}, null: false
+    t.index ["name"], name: "index_profiles_on_name", unique: true
+  end
+
+  create_table "weekly_editions", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "source_key", null: false
+    t.date "week", null: false
+    t.json "shelves", default: [], null: false
+    t.datetime "requested_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "locale", default: "es", null: false
+    t.index ["profile_id", "source_key", "week", "locale"], name: "idx_on_profile_id_source_key_week_locale_a52020400e", unique: true
+    t.index ["profile_id"], name: "index_weekly_editions_on_profile_id"
+  end
+
+  add_foreign_key "imdb_title_matches", "media_items"
+  add_foreign_key "integration_items", "profiles"
+  add_foreign_key "media_activities", "media_items"
+  add_foreign_key "media_activities", "profiles"
+  add_foreign_key "media_items", "media_collections"
+  add_foreign_key "weekly_editions", "profiles"
+end

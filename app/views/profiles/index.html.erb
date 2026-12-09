@@ -1,0 +1,111 @@
+<% content_for :title, t("ui.profile") %>
+<div class="page-heading"><h1><%= t("ui.profile") %></h1></div>
+<div class="settings-panel profile-panel">
+  <div class="current-profile">
+    <%= avatar_for(current_profile) %>
+    <div><h2><%= current_profile.name %></h2><p><%= t("profiles.settings_help") %></p></div>
+  </div>
+  <%= button_to sign_out_path, class: "button button-secondary" do %><%= icon(:logout, size: 18) %> <%= t("profiles.switch_profile") %><% end %>
+  <%= link_to library_path, class: "button button-secondary" do %><%= icon(:server, size: 18) %> <%= t("ui.source") %><% end %>
+  <button class="button button-secondary" data-install hidden><%= icon(:install, size: 18) %> <%= t("ui.install") %></button>
+  <%= form_with url: avatar_profiles_path, method: :patch, class: "settings-form avatar-settings", local: true do %>
+    <%= render "shared/avatars", field: "avatar", selected: current_profile.avatar %>
+    <%= submit_tag t("profiles.save_avatar"), class: "button button-secondary" %>
+  <% end %>
+  <% unless current_profile.password_digest? %>
+    <%= form_with url: password_profiles_path, method: :patch, class: "settings-form avatar-settings" do |form| %>
+      <%= form.label :password, t("profiles.protect") %>
+      <%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password" %>
+      <%= form.submit t("profiles.save_password"), class: "button button-secondary" %>
+    <% end %>
+  <% end %>
+</div>
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("profiles.connected_accounts") %></h2></div>
+  <div class="integration-grid">
+    <article class="settings-panel integration">
+      <div class="integration-head"><span class="integration-mark lastfm-mark"><%= icon(:music, size: 22) %></span><h3>Last.fm</h3></div>
+      <p><%= t("profiles.lastfm_help") %></p>
+      <%= link_to t("profiles.lastfm_artists"), integration_profiles_path(provider: "lastfm"), class: "button button-secondary" %>
+      <% if current_profile.lastfm_name.present? %>
+        <p class="linked-account"><%= t("profiles.linked_to") %> <strong><%= current_profile.lastfm_name %></strong> · <%= t("profiles.artist_count", count: current_profile.lastfm_artists.size) %></p>
+      <% end %>
+      <% has_lastfm_key = current_profile.lastfm_api_key.present? %>
+      <%= form_with url: lastfm_credentials_profiles_path, method: :patch, scope: :lastfm, class: "settings-form", local: true do |form| %>
+        <%= form.label :api_key, t("profiles.lastfm_key") %>
+        <%= form.password_field :api_key, required: !has_lastfm_key, maxlength: 255, autocomplete: "new-password",
+          placeholder: (t("profiles.lastfm_key_saved") if has_lastfm_key) %>
+        <%= form.label :api_secret, t("profiles.lastfm_secret") %>
+        <%= form.password_field :api_secret, maxlength: 255, autocomplete: "new-password",
+          placeholder: (t("profiles.lastfm_secret_saved") if current_profile.lastfm_auth?) %>
+        <p class="muted"><%= t("profiles.lastfm_secret_help") %></p>
+        <%= form.submit t("profiles.save_credentials"), class: "button button-secondary" %>
+      <% end %>
+      <% if has_lastfm_key %>
+        <%= form_with url: lastfm_profiles_path, class: "settings-form", local: true do |form| %>
+          <%= form.label :username, t("profiles.lastfm_user") %>
+          <div class="inline-form">
+            <%= form.text_field :username, value: current_profile.lastfm_name, required: true, maxlength: 50, placeholder: t("profiles.username") %>
+            <%= form.submit t("profiles.sync"), class: "button button-secondary" %>
+          </div>
+        <% end %>
+      <% end %>
+      <% if current_profile.lastfm_auth? %>
+        <%= button_to t("profiles.lastfm_authorize"), authorize_lastfm_profiles_path, class: "button button-secondary" %>
+      <% end %>
+      <% if has_lastfm_key || current_profile.lastfm_name.present? %>
+        <%= button_to t("profiles.lastfm_disconnect"), disconnect_profiles_path, params: { service: "lastfm" }, class: "text-button" %>
+      <% end %>
+    </article>
+    <article class="settings-panel integration">
+      <div class="integration-head"><span class="integration-mark letterboxd-mark" aria-hidden="true"><i></i><i></i><i></i></span><h3>Letterboxd</h3></div>
+      <p><%= t("profiles.letterboxd_help") %></p>
+      <% if LetterboxdApi.connected?(current_profile) %>
+        <p class="linked-account"><%= t("profiles.authorized_as") %> <strong><%= current_profile.letterboxd_oauth["username"] %></strong></p>
+        <%= button_to t("profiles.reauthorize"), authorize_letterboxd_profiles_path, class: "button button-secondary" %>
+      <% elsif LetterboxdApi.configured? && current_profile.password_digest? %>
+        <%= button_to t("profiles.letterboxd_connect"), authorize_letterboxd_profiles_path, class: "button button-primary" %>
+      <% elsif LetterboxdApi.configured? %>
+        <p class="muted"><%= t("profiles.letterboxd_protect") %></p>
+      <% else %>
+        <p class="muted"><%= t("profiles.letterboxd_approval") %></p>
+      <% end %>
+      <%= link_to t("profiles.letterboxd_review_list"), integration_profiles_path(provider: "letterboxd"), class: "button button-secondary" %>
+      <% if current_profile.letterboxd_name.present? %>
+        <p class="linked-account"><%= t("profiles.linked_to") %> <strong><%= current_profile.letterboxd_name %></strong> · <%= t("profiles.entry_count", count: current_profile.letterboxd_feed.size) %></p>
+      <% end %>
+      <%= form_with url: letterboxd_profiles_path, class: "settings-form", local: true do |form| %>
+        <%= form.label :username, t("profiles.letterboxd_user"), for: "letterboxd-username" %>
+        <div class="inline-form">
+          <%= form.text_field :username, id: "letterboxd-username", value: current_profile.letterboxd_name, required: true, maxlength: 40, placeholder: t("profiles.username") %>
+          <%= form.submit t("profiles.sync"), class: "button button-secondary" %>
+        </div>
+      <% end %>
+      <%= form_with url: letterboxd_csv_profiles_path, multipart: true, class: "settings-form", local: true do |form| %>
+        <%= form.label :csv, t("profiles.export_csv") %>
+        <%= form.file_field :csv, accept: ".csv,text/csv", required: true %>
+        <p class="muted"><%= t("profiles.letterboxd_csv_help") %></p>
+        <%= form.submit t("profiles.import_csv"), class: "button button-secondary" %>
+      <% end %>
+      <% if current_profile.letterboxd_import.present? %>
+        <p class="muted"><%= t("profiles.imported_entries", count: current_profile.letterboxd_import.values.sum(&:size)) %></p>
+      <% end %>
+      <% if current_profile.letterboxd_oauth.present? || current_profile.letterboxd_name.present? || current_profile.letterboxd_import.present? || current_profile.integration_items.exists?(provider: "letterboxd") %>
+        <%= button_to t("profiles.letterboxd_disconnect"), disconnect_profiles_path, params: { service: "letterboxd" }, class: "text-button" %>
+      <% end %>
+    </article>
+    <article class="settings-panel integration">
+      <div class="integration-head"><span class="integration-mark imdb-mark" aria-hidden="true">IMDb</span><h3>IMDb</h3></div>
+      <p><%= t("profiles.imdb_help") %></p>
+      <%= form_with url: imdb_csv_profiles_path, multipart: true, class: "settings-form" do |form| %>
+        <%= form.label :csv, t("profiles.imdb_csv"), for: "imdb-csv" %>
+        <%= form.file_field :csv, id: "imdb-csv", accept: ".csv,text/csv", required: true %>
+        <%= form.submit t("profiles.import_csv"), class: "button button-secondary" %>
+      <% end %>
+      <% if current_profile.imdb_import.present? %>
+        <p class="muted"><%= t("profiles.imported_titles", count: current_profile.imdb_import.size) %></p>
+        <%= button_to t("profiles.imdb_disconnect"), disconnect_profiles_path, params: { service: "imdb" }, class: "text-button" %>
+      <% end %>
+    </article>
+  </div>
+</section>
