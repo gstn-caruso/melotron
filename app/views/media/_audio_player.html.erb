@@ -22,7 +22,7 @@
         <%= render "playback_error" %>
         <div class="audio-actions">
           <%= link_to t("ui.details"), media_item_path(@item), class: "back-link", data: { audio_details: true } %>
-          <% if @ready && @audio_tracks.size > 1 %>
+          <% if @audio_tracks.size > 1 %>
             <div class="audio-skip" hidden>
               <button type="button" class="icon-button" data-audio-step="-1" aria-label="<%= t("player.previous_track") %>"><%= icon(:left, size: 20) %></button>
               <button type="button" class="icon-button" data-audio-step="1" aria-label="<%= t("player.next_track") %>"><%= icon(:right, size: 20) %></button>
@@ -39,13 +39,12 @@
       <ol class="track-list">
         <% @audio_tracks.each_with_index do |track, index| %>
           <% progress = @audio_progress[track.id] %>
-          <% seamless = MediaFiles::DIRECT.include?(track.extension) || MediaFiles.new(track).ready? %>
           <li>
             <%= link_to media_item_path(track, reproducir: 1), class: "track-link", aria: { current: ("true" if track == @item) },
               data: { audio_track: true, title: track.title, artist: track.artist.presence || album.artist,
                 progress_url: media_activity_path(track), resume: (progress.position if progress && !progress.completed?),
-                details_url: media_item_path(track), adapt_url: media_item_path(track, reproducir: 1, adaptar: 1),
-                stream_url: (media_stream_path(track) if seamless) } do %>
+                details_url: media_item_path(track), stream_url: media_stream_path(track),
+                filename: File.basename(track.relative_path) } do %>
               <span><%= "#{track.disc || 1}." if multidisc %><%= track.track || index + 1 %></span><strong><%= track.title %></strong><%= icon(:play, size: 14) %>
             <% end %>
           </li>

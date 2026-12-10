@@ -57,6 +57,51 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "serves original video and audio directly, including formats that required preparation" do
+    with_library do |source, root|
+      film_file = Pathname(root).join("Aurora (2020).mkv")
+      album = Pathname(root).join("Música/Artista/Álbum")
+      album.mkpath
+      audio_file = album.join("02 Tema.M4A")
+      File.binwrite(album.join("01 Introducción.flac"), "first track")
+      File.binwrite(audio_file, "original audio")
+      assert system("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=32x32:d=1",
+        "-c:v", "libvpx", "-threads", "1", film_file.to_s)
+      File.write(film_file.sub_ext(".es.vtt"), "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHola\n")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).find_by!(kind: "movie")
+      track = MediaItem.in_source(source).find_by!(track: 2)
+      profile = Profile.create!(name: "Julia")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      [[film, film_file, "video/matroska"], [track, audio_file, "audio/mp4"]].each do |item, file, media_type|
+        original = file.binread
+        get media_stream_path(item)
+        assert_response :success
+        assert_equal media_type, response.media_type
+        assert_equal original, response.body.b
+
+        get media_stream_path(item), headers: { "Range" => "bytes=2-6" }
+        assert_response :partial_content
+        assert_equal "bytes 2-6/#{original.bytesize}", response.headers["Content-Range"]
+        assert_equal original.byteslice(2, 5), response.body.b
+      end
+
+      get media_item_path(film, reproducir: 1, adaptar: 1)
+      assert_select "video[src=?] track[kind=subtitles]", media_stream_path(film)
+      assert_select "[data-prepare]", count: 0
+      get media_item_path(track, reproducir: 1)
+      assert_select "audio[src=?]", media_stream_path(track)
+      assert_select "[data-audio-track][data-stream-url]", count: 2
+      assert_select "a[download=?][href=?]", audio_file.basename.to_s, media_stream_path(track)
+
+      post prepare_media_path(film), params: { adaptar: "1" }, as: :json
+      assert_equal({ "status" => "ready" }, response.parsed_body)
+      get media_status_path(film)
+      assert_equal({ "status" => "ready" }, response.parsed_body)
+    end
+  end
+
   test "learns from Letterboxd watchlist and does not recommend already viewed titles" do
     with_library do |source, root|
       %w[Pendiente Terminada].each do |title|

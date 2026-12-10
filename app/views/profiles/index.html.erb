@@ -8,12 +8,23 @@
   <%= button_to sign_out_path, class: "button button-secondary" do %><%= icon(:logout, size: 18) %> <%= t("profiles.switch_profile") %><% end %>
   <%= link_to library_path, class: "button button-secondary" do %><%= icon(:server, size: 18) %> <%= t("ui.source") %><% end %>
   <button class="button button-secondary" data-install hidden><%= icon(:install, size: 18) %> <%= t("ui.install") %></button>
-  <%= form_with url: avatar_profiles_path, method: :patch, class: "settings-form avatar-settings", local: true do %>
+  <%= form_with url: avatar_profiles_path, method: :patch, class: "settings-form profile-setting", local: true do %>
     <%= render "shared/avatars", field: "avatar", selected: current_profile.avatar %>
     <%= submit_tag t("profiles.save_avatar"), class: "button button-secondary" %>
   <% end %>
+  <%= form_with url: accent_profiles_path, method: :patch, class: "settings-form profile-setting", local: true do |form| %>
+    <%= form.label :accent_color, t("profiles.accent_color") %>
+    <p id="accent-color-help"><%= t(current_profile.accent_color? ? "profiles.custom_accent" : "profiles.avatar_accent") %></p>
+    <div class="accent-controls">
+      <%= form.color_field :accent_color, value: current_profile.effective_accent_color, aria: { describedby: "accent-color-help" } %>
+      <%= form.submit t("profiles.save_accent"), class: "button button-secondary" %>
+      <% if current_profile.accent_color? %>
+        <%= button_tag t("profiles.use_avatar_color"), name: "reset", value: "1", class: "button button-secondary" %>
+      <% end %>
+    </div>
+  <% end %>
   <% unless current_profile.password_digest? %>
-    <%= form_with url: password_profiles_path, method: :patch, class: "settings-form avatar-settings" do |form| %>
+    <%= form_with url: password_profiles_path, method: :patch, class: "settings-form profile-setting" do |form| %>
       <%= form.label :password, t("profiles.protect") %>
       <%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password" %>
       <%= form.submit t("profiles.save_password"), class: "button button-secondary" %>

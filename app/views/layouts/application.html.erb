@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<%= I18n.locale %>">
+<html <%= tag.attributes(lang: I18n.locale, style: profile_accent_style(current_profile)) %>>
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

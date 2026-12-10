@@ -4,13 +4,12 @@ class MediaController < ApplicationController
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
-    @force_conversion = params[:adaptar] == "1"
     if @playing
-      @ready = @files.ready? || (!@force_conversion && @files.direct?)
-      @tracks = @files.subtitle_tracks if @ready && !@item.audio?
       if @item.audio?
         @audio_tracks = ordered_collection.to_a.presence || [@item]
         @audio_progress = current_profile.media_activities.where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
+      else
+        @tracks = @files.subtitle_tracks
       end
     end
     @next_item = next_in_collection unless @item.audio?
@@ -43,10 +42,7 @@ class MediaController < ApplicationController
   end
 
   def stream
-    path = params[:original] == "1" ? @files.original : @files.playback
-    serve_file(path)
-  rescue MediaFiles::ConversionError
-    head :conflict
+    serve_file(@files.original, type: @files.stream_type)
   end
 
   def subtitle
@@ -57,17 +53,17 @@ class MediaController < ApplicationController
   end
 
   def prepare
-    @files.retry!
-    PrepareMediaJob.perform_later(@item.id) unless @files.ready? || (@files.direct? && params[:adaptar] != "1")
+    # A player opened before direct streaming may still call these endpoints.
     if request.format.json?
-      render json: { status: @files.status }, status: :accepted
+      status
     else
-      redirect_to media_item_path(@item, reproducir: 1, adaptar: params[:adaptar]), notice: I18n.t("messages.preparation_started")
+      redirect_to media_item_path(@item, reproducir: 1), status: :see_other
     end
   end
 
   def status
-    render json: { status: @files.status }
+    @files.original
+    render json: { status: "ready" }
   end
 
   def activity

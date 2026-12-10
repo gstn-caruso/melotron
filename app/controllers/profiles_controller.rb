@@ -37,6 +37,15 @@ class ProfilesController < ApplicationController
     end
   end
 
+  def accent
+    color = params[:reset] == "1" ? nil : params[:accent_color].to_s
+    if current_profile.update(accent_color: color)
+      redirect_to profiles_path, status: :see_other, notice: t("messages.accent_saved")
+    else
+      redirect_to profiles_path, status: :see_other, alert: t("messages.wrong_accent")
+    end
+  end
+
   def password
     saved = current_profile.with_lock do
       params[:password].present? && !current_profile.password_digest? &&

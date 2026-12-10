@@ -74,6 +74,11 @@ es:
     settings_help: Tu lista, actividad y cuentas vinculadas.
     switch_profile: Cambiar de perfil
     save_avatar: Guardar avatar
+    accent_color: Color de resalte
+    avatar_accent: Estás usando el color de tu avatar.
+    custom_accent: Estás usando un color personalizado.
+    save_accent: Guardar color
+    use_avatar_color: Usar color del avatar
     protect: Proteger este perfil
     save_password: Guardar contraseña
     connected_accounts: Cuentas vinculadas
@@ -185,15 +190,8 @@ es:
     series: Series para empezar
   player:
     html5: Tu navegador necesita soporte de audio o video HTML5.
-    preparing: Preparando el archivo. El tiempo depende de su tamaño y formato.
-    waiting: La preparación sigue en curso. Podés volver a abrir el título más tarde.
-    preparation_failed: No se pudo preparar el archivo. Volvé a intentar.
-    prepare_title: Preparar para reproducir
-    prepare_help: El servidor puede convertir este archivo a un formato compatible
-      con tu navegador.
-    prepare: Preparar archivo
     error: El navegador no pudo reproducir este archivo.
-    adapt: Preparar formato compatible
+    download_original: Descargar original
     rate_film: Valorar película
     next_episode: Siguiente episodio
     now_playing: En reproducción
@@ -264,6 +262,8 @@ es:
     wrong_invite: El código de invitación no coincide.
     avatar_saved: Avatar actualizado.
     wrong_avatar: Elegí un avatar disponible.
+    accent_saved: Color de resalte actualizado.
+    wrong_accent: Elegí un color válido.
     password_saved: Contraseña guardada.
     password_length: Elegí una contraseña de al menos 8 caracteres y hasta 72 bytes.
     lastfm_synced: Gustos de Last.fm actualizados.
@@ -334,8 +334,6 @@ es:
     source_scan_busy: Ya hay una actualización de la biblioteca en curso.
     source_scan_interrupted: La lectura del origen se interrumpió. Verificá que siga
       montado y volvé a actualizar.
-    preparation_started: Preparación en curso.
-    preparation_needed: Todavía falta preparar este archivo.
     letterboxd_imported: "%{count} entradas de Letterboxd importadas."
     imdb_imported: "%{count} títulos de IMDb importados."
     library_scanned: "%{count} archivos indexados."

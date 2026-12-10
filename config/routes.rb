@@ -30,6 +30,7 @@ Rails.application.routes.draw do
       post :lastfm
       patch :lastfm_credentials
       patch :avatar
+      patch :accent
       patch :password
       post :letterboxd
       post :letterboxd_csv
