@@ -1,0 +1,13 @@
+.bundle
+.env*
+.git
+.github
+config/master.key
+config/credentials.yml.enc
+config/credentials/*.key
+log
+public/assets
+storage
+test
+tmp
+vendor/bundle
