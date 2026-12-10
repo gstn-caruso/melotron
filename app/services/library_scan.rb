@@ -72,7 +72,7 @@ class LibraryScan
     parts = relative_path.split("/")
     stem = File.basename(path, File.extname(path))
     category = parts.size > 1 ? parts.first : "Sin categoría"
-    kind = kind_for(extension, category, stem)
+    kind = kind_for(extension, category, stem, parts[-2])
     info = metadata(File.dirname(path), "#{stem}.nfo", "movie.nfo")
     collection = collection_for(parts, category, kind)
     season, episode = episode_numbers(parts, stem) if kind == "episode"
@@ -83,6 +83,8 @@ class LibraryScan
     end
     artist = info[:artist].presence || collection&.artist
     subtitle_paths = subtitles_for(path, stem) unless kind == "track"
+    cover_names = kind == "movie" ? ["poster", stem] : [stem, "poster"]
+    artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
     @rows << standard_fields.merge(media_collection_id: collection&.id, relative_path: relative_path, kind: kind,
       category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
@@ -92,7 +94,7 @@ class LibraryScan
       localized_descriptions: kind == "movie" ? info[:localized_descriptions] || {} : {}, genres: info[:genres] || [],
       imdb_id: info[:imdb_id] || ImdbItems.id_from(relative_path), tmdb_id: info[:tmdb_id],
       imdb_rating: info[:imdb_rating],
-      artwork_path: artwork(File.dirname(path), ["#{stem}-poster", stem, "poster", "cover", "folder", "fanart"]),
+      artwork_path: artwork(File.dirname(path), artwork_stems),
       subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime)
     @count += 1
     flush if @rows.size >= BATCH_SIZE
@@ -113,8 +115,9 @@ class LibraryScan
     path.delete_prefix("#{@root.chomp("/")}/")
   end
 
-  def kind_for(extension, category, stem)
+  def kind_for(extension, category, stem, parent)
     return "track" if AUDIO.include?(extension)
+    return "video" if parent.to_s.casecmp?("extras")
     return "episode" if SERIES.include?(MediaText.normalize(category)) || stem.match?(EPISODE)
     return "video" if %w[documentales recitales charlas].include?(MediaText.normalize(category))
 
@@ -147,10 +150,12 @@ class LibraryScan
       year = MediaText.year(info[:year]) || MediaText.year(label)
       title = info[:title].presence || MediaText.without_year(label).sub(/\A(?:19|20)\d{2}\s+-\s+/, "")
       artist = info[:artist].presence || artist
+      artwork_stems = %w[poster cover folder front fanart]
+      artwork_stems.unshift("#{label}-poster") if kind == "series"
       attrs = standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
-        artist: artist, year: year, description: info[:description],
-        artwork_path: artwork(directory, %w[poster cover folder front fanart]))
+        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], year: year, description: info[:description],
+        artwork_path: artwork(directory, artwork_stems))
       ids = MediaCollection.upsert_all([attrs], unique_by: [:source_key, :relative_path], returning: [:id])
       MediaCollection.find(ids.rows.first.first)
     end

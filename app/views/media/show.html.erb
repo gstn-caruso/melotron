@@ -3,13 +3,14 @@
   <% content_for :player_layout, "playback" %>
   <%= render @item.audio? ? "audio_player" : "video_player" %>
 <% else %>
+  <% movie = @item.kind == "movie" %>
   <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link" do %>
     <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
   <% end %>
-  <div class="<%= class_names('detail-heading', 'film-detail-heading': @item.kind == 'movie') %>">
-    <div class="detail-cover">
+  <div class="<%= class_names('detail-heading', 'film-detail-heading': movie) %>">
+    <div class="<%= class_names('detail-cover', 'detail-poster': movie) %>">
       <%= icon(entry_icon(@item), size: 40) %>
-      <%= image_tag artwork_url(@item), alt: "", data: { hide_on_error: true } %>
+      <%= image_tag(movie ? poster_url(@item) : artwork_url(@item), alt: "", data: { hide_on_error: true }) %>
     </div>
     <div>
       <p class="eyebrow"><span></span> <%= @item.category %></p>
@@ -21,7 +22,7 @@
       </p>
       <% if (description = entry_description(@item)) %>
         <% text = description.fetch("text") %>
-        <% preview = description_preview(text, length: 320) if @item.kind == "movie" %>
+        <% preview = description_preview(text, length: 320) if movie %>
         <% if preview && preview != text.squish %>
           <div class="film-synopsis">
             <%= tag.p preview, class: "detail-description synopsis-preview", lang: description["language"] %>
@@ -54,5 +55,5 @@
     </div>
   </div>
   <%= render "film_links" if %w[movie episode].include?(@item.kind) %>
-  <%= render "film_activity" if @item.kind == "movie" %>
+  <%= render "film_activity" if movie %>
 <% end %>

@@ -184,6 +184,72 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "imports vertical posters for movies and series and serves the same images on their details" do
+    with_library do |source, root|
+      root = Pathname(root)
+      movie_file = root.join("Películas/Faro (2020)/Faro.mp4")
+      landscape_file = root.join("Películas/Isla (2020)/Isla.mp4")
+      episode_file = root.join("Series/Órbita (2024)/S01E01.mp4")
+      video_file = root.join("Documentales/Grabación.mp4")
+      extra_file = movie_file.dirname.join("Extras/Documental.mp4")
+      [movie_file, landscape_file, episode_file, video_file, extra_file].each do |file|
+        file.dirname.mkpath
+        file.binwrite("video")
+      end
+      movie_file.dirname.join("Faro.nfo").write('<movie><uniqueid type="imdb">tt1234567</uniqueid></movie>')
+
+      portrait = root.join("portrait.png")
+      landscape = landscape_file.dirname.join("poster.png")
+      [[portrait, "32x48"], [landscape, "48x32"]].each do |file, size|
+        assert system("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=#{size}",
+          "-frames:v", "1", "-threads", "1", file.to_s)
+      end
+      LibraryScan.new(source).call
+
+      importer = CommercialPosters.new(source)
+      importer.define_singleton_method(:get) do |_host, resource|
+        case resource
+        when "/poster/medium/tt1234567/img", "/poster/medium/tt1234568/img"
+          ["200", portrait.binread]
+        when %r{\A/catalog/series/}
+          ["200", { metas: [
+            { id: "tt1234569", name: "Órbita", type: "series", releaseInfo: "2012" },
+            { id: "tt1234568", name: "Órbita", type: "series", releaseInfo: "2024" }
+          ] }.to_json]
+        else
+          ["404", nil]
+        end
+      end
+      assert_equal 2, importer.import
+      assert_equal 0, importer.import
+
+      movie = MediaItem.in_source(source).find_by!(title: "Faro")
+      without_poster = MediaItem.in_source(source).find_by!(title: "Isla")
+      series = MediaCollection.in_source(source).find_by!(title: "Órbita")
+      video = MediaItem.in_source(source).find_by!(title: "Grabación")
+      post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
+      get browse_path
+      assert_select ".media-card.media-poster", count: 3
+      assert_select ".media-video:not(.media-poster)", count: 2
+      assert_select ".media-video:not(.media-poster) img[src=?]", media_art_path(video)
+      assert_select ".media-movie.media-poster img[src=?]", media_art_path(movie, poster: 1)
+      assert_select ".media-series.media-poster img[src=?]", collection_art_path(series, poster: 1)
+
+      get media_item_path(movie)
+      assert_select ".detail-poster img[src=?]", media_art_path(movie, poster: 1)
+      get media_collection_path(series)
+      assert_select ".detail-poster img[src=?]", collection_art_path(series, poster: 1)
+      [media_art_path(movie, poster: 1), collection_art_path(series, poster: 1)].each do |image_path|
+        get image_path
+        assert_response :success
+        assert_equal "image/png", response.media_type
+        assert_equal portrait.binread, response.body
+      end
+      get media_art_path(without_poster, poster: 1)
+      assert_response :not_found
+    end
+  end
+
   test "replaces truncated Wikipedia excerpts in the database with the complete text" do
     with_library do |source, root|
       File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
