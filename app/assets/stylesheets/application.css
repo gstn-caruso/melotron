@@ -128,7 +128,10 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 }
 .hero-meta { margin-top: 15px; font-size: 13px; color: #e1dce0; font-weight: 700; }
 .format { display: inline-block; margin-left: 8px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 9px; font-weight: 800; vertical-align: middle; }
-.hero-description { max-width: 500px; line-height: 1.6; margin-top: 12px; font-size: 15px; color: #e0dce1; }
+.hero-description {
+  max-width: 500px; line-height: 1.6; margin-top: 12px; font-size: 15px; color: #e0dce1;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
 .hero-actions, .detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .empty-hero { background: #221b23 url("/images/ambiente.webp") center 46% / cover; }
 .button {
@@ -159,7 +162,7 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 }
 .shelf-row::-webkit-scrollbar { display: none; }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(175px, 100%), 1fr)); gap: 22px 16px; }
-.media-card { display: block; min-width: 0; scroll-snap-align: start; border-radius: 10px; }
+.media-card { display: block; min-width: 0; align-self: start; scroll-snap-align: start; border-radius: 10px; }
 .media-card:focus-visible { outline-offset: 1px; }
 .card-image {
   position: relative; overflow: hidden; border: 1px solid #ffffff14; border-radius: 9px; aspect-ratio: 1.65;
@@ -178,6 +181,13 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 .media-card:is(:hover, :focus-visible) .card-action { opacity: 1; transform: translateY(0); }
 .card-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 800; margin-top: 8px; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.card-description, .history-description {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--muted); font-size: 12px; line-height: 1.4;
+}
+.card-description { margin-top: 5px; }
+.history-description { -webkit-line-clamp: 2; }
 .card-image progress { position: absolute; inset: auto 0 0; width: 100%; height: 4px; accent-color: var(--accent); }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
 .chip {
@@ -198,12 +208,27 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 .detail-heading { display: flex; align-items: center; gap: clamp(16px, 4vw, 44px); padding: 12px 0 20px; }
 .detail-heading h1 { margin: 8px 0 11px; font-size: clamp(27px, 5vw, 63px); letter-spacing: -.065em; line-height: 1.05; overflow-wrap: anywhere; }
 .detail-meta { color: var(--muted); font-size: 14px; margin-bottom: 15px; }
-.detail-description { max-width: 72ch; white-space: pre-line; line-height: 1.6; color: #dedce1; margin-bottom: 20px; }
+.detail-description { max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; color: #dedce1; margin-bottom: 20px; }
+.film-synopsis { margin-bottom: 20px; }
+.detail-description:has(+ .synopsis-source), .film-synopsis:has(+ .synopsis-source) { margin-bottom: 5px; }
+.film-synopsis .synopsis-preview { margin-bottom: 6px; }
+.film-synopsis details .detail-description { margin: 8px 0 0; }
+.film-synopsis summary { width: fit-content; padding-block: 5px; cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 750; }
+.film-synopsis:has(details[open]) .synopsis-preview,
+.film-synopsis details[open] .synopsis-more,
+.film-synopsis details:not([open]) .synopsis-less { display: none; }
+.synopsis-source { color: var(--muted); font-size: 12px; }
+.synopsis-source a { text-decoration: underline; text-underline-offset: 2px; }
 .detail-cover {
   flex: 0 0 min(250px, 35%); position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden;
   border-radius: 12px; border: 1px solid var(--border); background: linear-gradient(145deg, #453128, #292638); color: #ffffff60;
 }
 .detail-cover img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: center 40%; }
+.film-detail-heading {
+  display: grid; grid-template-columns: min(38%, 360px) minmax(0, 1fr); align-items: start;
+}
+.film-detail-heading .detail-cover { aspect-ratio: 2 / 3; }
+.film-detail-heading .detail-cover img { object-fit: contain; object-position: center top; background: var(--surface); }
 .track-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .track-link { display: flex; align-items: center; min-height: 53px; gap: 14px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .track-link:hover { background: var(--surface); }
@@ -337,6 +362,7 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
   .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 11px; }
   .detail-heading { align-items: flex-start; }
   .detail-cover { flex-basis: 26%; }
+  .film-detail-heading .detail-actions .button { white-space: normal; }
   .auth-image { inset-inline-start: 0; opacity: .48; }
   .auth-page::after { background: #1112169c; }
   .auth-content { max-width: 100%; }
@@ -462,6 +488,14 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 .audio-queue .track-link[aria-current] span, .audio-queue .track-link[aria-current] svg { color: inherit; }
 
 .film-opinion { max-width: 720px; }
+.film-scores { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 18px; }
+.film-score, .film-score-link { display: inline-flex; align-items: center; gap: 6px; }
+.film-score .imdb-mark { border-radius: 4px; padding: 2px 5px; font-size: 11px; line-height: 1.3; }
+.film-score-tomato { font-size: 19px; line-height: 1; }
+.film-score-link:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+.film-score small { color: var(--muted); }
+.film-rating a { text-decoration: underline; text-underline-offset: 2px; }
+.film-rating small { color: var(--muted); margin-inline-start: 6px; }
 .film-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .film-opinion form + form { margin-top: 10px; }
 .film-opinion :is(select, textarea) {

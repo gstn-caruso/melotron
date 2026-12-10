@@ -87,7 +87,9 @@ class LibraryScan
     @rows << standard_fields.merge(media_collection_id: collection&.id, relative_path: relative_path, kind: kind,
       category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
       search_text: MediaText.normalize([title, info[:original_title], collection&.title, artist, year, category, *info[:genres]].join(" ")),
-      season: season, episode: episode, disc: disc, track: track, description: info[:description], genres: info[:genres] || [],
+      season: season, episode: episode, disc: disc, track: track,
+      description: kind == "movie" ? info[:unlabeled_description] : info[:description],
+      localized_descriptions: kind == "movie" ? info[:localized_descriptions] || {} : {}, genres: info[:genres] || [],
       imdb_id: info[:imdb_id] || ImdbItems.id_from(relative_path), tmdb_id: info[:tmdb_id],
       imdb_rating: info[:imdb_rating],
       artwork_path: artwork(File.dirname(path), ["#{stem}-poster", stem, "poster", "cover", "folder", "fanart"]),
@@ -196,19 +198,38 @@ class LibraryScan
     node = xml.root
     return {} unless node
 
+    descriptions = node.xpath("./plot | ./synopsis | ./review | ./outline")
     {
       title: node.at_xpath("./title")&.text&.strip,
       original_title: node.at_xpath("./originaltitle")&.text&.strip,
       artist: node.at_xpath("./artist")&.text&.strip,
       year: node.at_xpath("./year | ./premiered")&.text&.strip,
-      description: node.at_xpath("./plot | ./synopsis | ./review | ./outline")&.text&.strip,
+      description: descriptions.first&.text&.strip,
       genres: node.xpath("./genre").map { |genre| genre.text.strip }.reject(&:empty?),
       imdb_id: ImdbItems.id_from(node.at_xpath('./uniqueid[@type="imdb"] | ./imdbid | ./id')&.text),
       tmdb_id: node.at_xpath('./uniqueid[@type="tmdb"] | ./tmdbid')&.text.to_i.nonzero?,
       imdb_rating: ImdbItems.community_rating(node.at_xpath('./ratings/rating[@name="imdb"]/value')&.text)
-    }
+    }.merge(description_languages(descriptions))
   rescue Nokogiri::XML::SyntaxError
     {}
+  end
+
+  def description_languages(descriptions)
+    translations = {}
+    unlabeled = nil
+    descriptions.each do |node|
+      text = node.text.strip.presence
+      next unless text
+
+      language = node.lang.presence || node["lang"].presence
+      if language
+        code = language.downcase.split(/[-_]/).first
+        translations[code] ||= text
+      else
+        unlabeled ||= text
+      end
+    end
+    { localized_descriptions: translations, unlabeled_description: unlabeled }
   end
 
   def artwork(directory, stems)

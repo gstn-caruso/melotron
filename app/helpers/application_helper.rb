@@ -81,6 +81,21 @@ module ApplicationHelper
     details.compact.join(" · ")
   end
 
+  def entry_description(entry)
+    return entry.film_synopsis if entry.kind == "movie"
+
+    { "text" => entry.description } if entry.description.present?
+  end
+
+  def description_preview(text, length: 180)
+    text.squish.truncate(length, separator: " ", omission: "…")
+  end
+
+  def wikipedia_article_url(synopsis)
+    title = URI.encode_www_form_component(synopsis.fetch("article").tr(" ", "_"))
+    "https://#{synopsis.fetch('language')}.wikipedia.org/wiki/#{title}"
+  end
+
   def section_count(count)
     number_with_delimiter(count)
   end
@@ -106,6 +121,10 @@ module ApplicationHelper
     end
 
     "https://www.imdb.com/find/?#{URI.encode_www_form(q: film_lookup(item), s: "tt")}"
+  end
+
+  def rotten_tomatoes_search_url(item)
+    "https://www.rottentomatoes.com/search?#{URI.encode_www_form(search: film_lookup(item))}"
   end
 
   def film_lookup(item)

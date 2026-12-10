@@ -200,6 +200,10 @@ es:
     queue: Cola de reproducción
     previous_track: Pista anterior
     next_track: Pista siguiente
+  films:
+    synopsis_source: Extracto de Wikipedia
+    show_more: Ver más
+    show_less: Ver menos
   reviews:
     your_opinion: Tu valoración y reseña
     rating: Valoración
@@ -221,6 +225,10 @@ es:
     comments: Comentarios
     letterboxd_reviews: Reseñas de Letterboxd
     letterboxd_score: Valoración de Letterboxd
+    rotten_tomatoes_score: Tomatometer de Rotten Tomatoes
+    view_rotten_tomatoes: Ver en Rotten Tomatoes
+    find_rotten_tomatoes: Buscar en Rotten Tomatoes
+    wikidata_sources: Ver datos registrados en Wikidata
     back_to_reviews: Volver a las reseñas
     no_comments: Todavía no hay comentarios.
     no_reviews: Todavía no hay reseñas disponibles.

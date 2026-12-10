@@ -4,15 +4,42 @@
     <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
   <% end %>
   <% community_rating = @official_imdb&.rating || @item.imdb_rating || @imdb&.fetch("community_rating", nil) %>
-  <% if community_rating %>
-    <p><%= t("reviews.imdb_score") %> <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong></p>
+  <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
+  <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
+  <% if community_rating || rotten_tomatoes&.rating %>
+    <div class="film-scores">
+      <% if community_rating %>
+        <p class="film-score">
+          <span class="imdb-mark" aria-hidden="true">IMDb</span>
+          <span class="sr-only"><%= t("reviews.imdb_score") %></span>
+          <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong>
+        </p>
+      <% end %>
+      <% if rotten_tomatoes&.rating %>
+        <p class="film-score">
+          <%= link_to rotten_tomatoes.url, class: "film-score-link", title: t("reviews.rotten_tomatoes_score"), rel: "noreferrer" do %>
+            <span class="film-score-tomato" aria-hidden="true">🍅</span>
+            <span class="sr-only"><%= t("reviews.rotten_tomatoes_score") %></span>
+            <strong><%= number_to_percentage(rotten_tomatoes.rating, precision: 0) %></strong>
+          <% end %>
+          <% if rotten_tomatoes.rating_date %><small><%= time_tag(rotten_tomatoes.rating_date, format: t("catalog.date_format")) %></small><% end %>
+        </p>
+      <% end %>
+    </div>
+  <% end %>
+  <% if letterboxd&.rating %>
+    <p class="film-rating">
+      <%= link_to t("reviews.letterboxd_score"), letterboxd.url, rel: "noreferrer" %>
+      <strong><%= number_with_precision(letterboxd.rating, precision: 2, strip_insignificant_zeros: true) %>/5</strong>
+      <% if letterboxd.rating_date %><small><%= time_tag(letterboxd.rating_date, format: t("catalog.date_format")) %></small><% end %>
+    </p>
   <% end %>
   <div class="film-links">
     <% if @item.kind == "movie" %>
       <% if LetterboxdApi.connected?(current_profile) %>
         <%= link_to t("reviews.read_letterboxd"), film_letterboxd_path(@item), class: "button button-secondary" %>
-      <% else %>
-        <%= link_to t("reviews.view_letterboxd"), letterboxd_film_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
+      <% elsif !letterboxd&.rating %>
+        <%= link_to t("reviews.view_letterboxd"), letterboxd&.url || letterboxd_film_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
       <% end %>
     <% end %>
     <% if @imdb_id %>
@@ -21,8 +48,16 @@
     <% else %>
       <%= link_to t("reviews.find_imdb"), imdb_title_url(@item, nil), class: "button button-secondary", rel: "noreferrer" %>
     <% end %>
+    <% if rotten_tomatoes && !rotten_tomatoes.rating %>
+      <%= link_to t("reviews.view_rotten_tomatoes"), rotten_tomatoes.url, class: "button button-secondary", rel: "noreferrer" %>
+    <% elsif !rotten_tomatoes && @item.kind == "movie" %>
+      <%= link_to t("reviews.find_rotten_tomatoes"), rotten_tomatoes_search_url(@item), class: "button button-secondary", rel: "noreferrer" %>
+    <% end %>
   </div>
   <% if @official_imdb %>
     <p class="muted imdb-credit">Information courtesy of IMDb (<%= link_to "https://www.imdb.com", "https://www.imdb.com", rel: "noreferrer" %>). Used with permission.</p>
+  <% end %>
+  <% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>
+    <p class="muted imdb-credit"><%= link_to t("reviews.wikidata_sources"), wikidata_url, rel: "noreferrer" %></p>
   <% end %>
 </section>

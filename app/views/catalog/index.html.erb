@@ -9,7 +9,9 @@
       <p class="eyebrow"><span></span> <%= t("catalog.featured") %></p>
       <h2 id="featured-title"><%= @featured.title %></h2>
       <p class="hero-meta"><%= entry_meta(@featured) %><% if @featured.respond_to?(:extension) %><span class="format"><%= @featured.extension.delete_prefix(".").upcase %></span><% end %></p>
-      <% if @featured.description.present? %><p class="hero-description"><%= @featured.description.truncate(180) %></p><% end %>
+      <% if (description = entry_description(@featured)) %>
+        <%= tag.p description_preview(description.fetch("text")), class: "hero-description", lang: description["language"] %>
+      <% end %>
       <div class="hero-actions">
         <% if @featured.is_a?(MediaItem) %>
           <%= link_to media_item_path(@featured, reproducir: 1), class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>

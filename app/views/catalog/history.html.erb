@@ -10,6 +10,9 @@
         <span class="history-title">
           <strong><%= entry.title %></strong>
           <small><%= entry_meta(entry) %></small>
+          <% if entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
+            <%= tag.small description_preview(synopsis.fetch("text")), class: "history-description", lang: synopsis["language"] %>
+          <% end %>
         </span>
         <span class="history-status">
           <small><%= activity_date(activity.played_at) %></small>

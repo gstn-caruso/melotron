@@ -180,6 +180,10 @@ en:
     queue: Play queue
     previous_track: Previous track
     next_track: Next track
+  films:
+    synopsis_source: Wikipedia excerpt
+    show_more: Show more
+    show_less: Show less
   reviews:
     your_opinion: Your rating and review
     rating: Rating
@@ -201,6 +205,10 @@ en:
     comments: Comments
     letterboxd_reviews: Letterboxd reviews
     letterboxd_score: Letterboxd rating
+    rotten_tomatoes_score: Rotten Tomatoes Tomatometer
+    view_rotten_tomatoes: View on Rotten Tomatoes
+    find_rotten_tomatoes: Search Rotten Tomatoes
+    wikidata_sources: View records on Wikidata
     back_to_reviews: Back to reviews
     no_comments: No comments yet.
     no_reviews: No reviews available yet.

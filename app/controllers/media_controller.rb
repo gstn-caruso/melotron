@@ -18,6 +18,7 @@ class MediaController < ApplicationController
       @official_imdb = @item.official_imdb_match
       @imdb = ImdbItems.match(@item, current_profile.imdb_import, imdb_id: @official_imdb&.imdb_id)
       @imdb_id = @item.imdb_id || ImdbItems.id_from(@item.relative_path) || @official_imdb&.imdb_id || @imdb&.fetch("id")
+      @film_sources = @item.external_film_sources if @item.kind == "movie"
     end
   end
 

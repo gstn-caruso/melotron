@@ -10,7 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000600) do
+  create_table "film_sources", force: :cascade do |t|
+    t.integer "media_item_id", null: false
+    t.string "media_identity", null: false
+    t.string "provider", null: false
+    t.string "origin", null: false
+    t.string "url", null: false
+    t.string "origin_url"
+    t.float "rating"
+    t.date "rating_date"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_item_id", "provider", "origin"], name: "index_film_sources_on_media_item_id_and_provider_and_origin", unique: true
+    t.index ["media_item_id"], name: "index_film_sources_on_media_item_id"
+  end
+
   create_table "imdb_title_matches", force: :cascade do |t|
     t.integer "media_item_id", null: false
     t.string "media_identity", null: false
@@ -103,6 +118,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000400) do
     t.integer "tmdb_id"
     t.float "imdb_rating"
     t.integer "disc"
+    t.json "localized_descriptions", default: {}, null: false
+    t.json "wikipedia_synopses", default: {}, null: false
     t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
     t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
@@ -142,6 +159,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000400) do
     t.index ["profile_id"], name: "index_weekly_editions_on_profile_id"
   end
 
+  add_foreign_key "film_sources", "media_items"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
   add_foreign_key "media_activities", "media_items"

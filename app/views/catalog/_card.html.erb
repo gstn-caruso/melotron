@@ -9,4 +9,7 @@
   </div>
   <strong class="card-title" title="<%= entry.title %>"><%= entry.title %></strong>
   <span class="card-meta"><%= entry_meta(entry) %></span>
+  <% if entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
+    <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
+  <% end %>
 <% end %>
