@@ -32,6 +32,27 @@ Abrí [Melotron en el equipo local](http://localhost:3000) para elegir o crear u
 
 Para abrirlo desde otro dispositivo de la red, ejecutá Rails con `-b 0.0.0.0`. Para instalar la PWA en dispositivos de la red, servila mediante HTTPS con un certificado confiable. Los navegadores también permiten el service worker en `localhost`. El catálogo y la reproducción requieren conexión al servidor.
 
+## CI y releases
+
+GitHub Actions ejecuta `bin/ci` y verifica el arranque del contenedor para los pull requests a `main` y sus merges. Usá [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en el título del PR y en los commits que lleguen a `main`.
+
+Cada merge a `main` que pase CI genera un tag `vMAJOR.MINOR.PATCH` y una release de GitHub con `Dockerfile.yml` adjunto. El cálculo toma el cambio de mayor impacto entre el título del PR y los commits incorporados. La versión de partida es `0.0.0`.
+
+- **Major** para un cambio incompatible marcado con `!` en el título o `BREAKING CHANGE:` en el pie de un commit.
+- **Minor** para una funcionalidad con `feat:`.
+- **Patch** para correcciones con `fix:` y para el resto de los cambios.
+
+Para construir la imagen localmente, usá el código del tag correspondiente a la release:
+
+```sh
+version=v0.0.1
+git fetch --tags
+git switch --detach "$version"
+docker build -f Dockerfile.yml -t "melotron:$version" .
+```
+
+Al ejecutar el contenedor, configurá `SECRET_KEY_BASE` con un valor estable, montá un volumen en `/rails/storage` y montá la biblioteca en modo de solo lectura. Indicá su ruta dentro del contenedor con `MELOTRON_MEDIA_SOURCE`. Rails escucha en el puerto 3000 y espera un proxy que termine HTTPS.
+
 ## Biblioteca y recomendaciones
 
 - Actualizá el índice desde **Biblioteca local** o con `bin/rails melotron:scan`. Melotron lee las carpetas y los nombres de archivo, las fichas NFO y las portadas disponibles. Extrae miniaturas del video o del arte incrustado cuando puede.
