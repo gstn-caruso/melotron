@@ -1,9 +1,16 @@
 namespace :melotron do
   desc "Indexa la biblioteca configurada en MELOTRON_MEDIA_SOURCE"
   task scan: :environment do
-    puts "#{LibraryScan.new.call} archivos indexados."
+    source = MediaSource.new
+    puts "#{LibraryScan.new(source).call} archivos indexados."
+    puts "#{CommercialPosters.new(source).import} pósters comerciales incorporados."
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     abort error.message
+  end
+
+  desc "Importa los pósters comerciales de los títulos ya indexados"
+  task posters: :environment do
+    puts "#{CommercialPosters.new.import} pósters comerciales incorporados."
   end
 
   desc "Vincula las películas locales con los datasets de IMDb para uso personal"

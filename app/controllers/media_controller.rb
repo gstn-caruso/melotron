@@ -23,12 +23,16 @@ class MediaController < ApplicationController
   end
 
   def art
+    return serve_poster(@item) if params[:poster] == "1"
+
     file = @files.artwork(backdrop: params[:fondo] == "1")
     file ? serve_file(file, cache: "private, max-age=3600") : head(:not_found)
   end
 
   def collection_art
     collection = collections.find(params[:id])
+    return serve_poster(collection) if params[:poster] == "1"
+
     if collection.artwork_path.present? && params[:fondo] != "1"
       return serve_file(source.file(collection.artwork_path), cache: "private, max-age=3600")
     end
@@ -92,6 +96,11 @@ class MediaController < ApplicationController
   end
 
   private
+
+  def serve_poster(entry)
+    file = CommercialPosters.path(entry) if %w[movie series].include?(entry.kind)
+    file ? serve_file(file, cache: "private, max-age=3600") : head(:not_found)
+  end
 
   def load_media
     @item = items.find(params[:id])

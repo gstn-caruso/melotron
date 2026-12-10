@@ -173,6 +173,8 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 .media-video .card-image { background: linear-gradient(145deg, #403246, #282336 80%); }
 .card-image img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: center 41%; }
 .media-album .card-image img { object-position: center; }
+.media-poster .card-image { aspect-ratio: 2 / 3; }
+.media-poster .card-image img { object-fit: contain; object-position: center; }
 .card-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #ffffff59; }
 .card-action {
   position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 34px; height: 34px;
@@ -227,8 +229,8 @@ kbd { font-family: inherit; border: 1px solid #393b44; border-radius: 4px; paddi
 .film-detail-heading {
   display: grid; grid-template-columns: min(38%, 360px) minmax(0, 1fr); align-items: start;
 }
-.film-detail-heading .detail-cover { aspect-ratio: 2 / 3; }
-.film-detail-heading .detail-cover img { object-fit: contain; object-position: center top; background: var(--surface); }
+.detail-poster { aspect-ratio: 2 / 3; }
+.detail-poster img { object-fit: contain; object-position: center; background: var(--surface); }
 .track-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .track-link { display: flex; align-items: center; min-height: 53px; gap: 14px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .track-link:hover { background: var(--surface); }

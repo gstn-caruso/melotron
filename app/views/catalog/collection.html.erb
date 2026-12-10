@@ -1,8 +1,9 @@
 <% content_for :title, @collection.title %>
+<% series = @collection.kind == "series" %>
 <div class="detail-heading">
-  <div class="detail-cover">
+  <div class="<%= class_names('detail-cover', 'detail-poster': series) %>">
     <%= icon(entry_icon(@collection), size: 40) %>
-    <%= image_tag artwork_url(@collection), alt: "", data: { hide_on_error: true } %>
+    <%= image_tag(series ? poster_url(@collection) : artwork_url(@collection), alt: "", data: { hide_on_error: true }) %>
   </div>
   <div>
     <p class="eyebrow"><span></span> <%= @collection.kind == "album" ? t("catalog.album") : t("catalog.show") %></p>

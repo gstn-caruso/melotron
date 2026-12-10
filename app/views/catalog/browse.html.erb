@@ -28,7 +28,7 @@
     <% next if entries.empty? %>
     <section class="catalog-section">
       <% if @sections.size > 1 || @query.present? %><h2><%= label %></h2><% end %>
-      <div class="media-grid"><%= render partial: "catalog/card", collection: entries, as: :entry %></div>
+      <div class="media-grid"><%= render partial: "catalog/card", collection: entries, as: :entry, locals: { show_posters: true } %></div>
       <% if type && more %>
         <%= link_to t("ui.see_all"), browse_path(tipo: type), class: "button button-secondary more-link", aria: { label: label } %>
       <% end %>
