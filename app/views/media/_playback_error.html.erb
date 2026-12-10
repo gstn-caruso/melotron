@@ -1,7 +1,5 @@
-<% if @ready %>
-  <div class="player-error" data-player-error hidden>
-    <p role="status"><%= t("player.error") %></p>
-    <%= link_to t("player.adapt"), media_item_path(@item, reproducir: 1, adaptar: 1), class: "back-link",
-      hidden: @files.ready?, data: { adapt_link: true } %>
-  </div>
-<% end %>
+<div class="player-error" data-player-error hidden>
+  <p role="status"><%= t("player.error") %></p>
+  <%= link_to t("player.download_original"), media_stream_path(@item), class: "back-link",
+    download: File.basename(@item.relative_path), data: { download_link: true } %>
+</div>

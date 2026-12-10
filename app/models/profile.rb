@@ -1,13 +1,13 @@
 class Profile < ApplicationRecord
   AVATARS = {
-    "astronaut" => ["👨‍🚀", "violet"],
-    "fox" => ["🦊", "orange"],
-    "jellyfish" => ["🪼", "teal"],
-    "robot" => ["🤖", "blue"],
-    "cat" => ["🐱", "pink"],
-    "planet" => ["🪐", "gold"],
-    "ghost" => ["👻", "slate"],
-    "frog" => ["🐸", "green"]
+    "astronaut" => ["👨‍🚀", "#977bbf"],
+    "fox" => ["🦊", "#c7744e"],
+    "jellyfish" => ["🪼", "#52a6a1"],
+    "robot" => ["🤖", "#6b92c8"],
+    "cat" => ["🐱", "#c97d9d"],
+    "planet" => ["🪐", "#cc9c57"],
+    "ghost" => ["👻", "#858898"],
+    "frog" => ["🐸", "#7c9f65"]
   }.freeze
 
   has_secure_password validations: false
@@ -20,13 +20,23 @@ class Profile < ApplicationRecord
   encrypts :letterboxd_oauth
 
   normalizes :name, with: ->(name) { name.strip }
+  normalizes :accent_color, with: ->(color) { color.downcase }
   validates :name, presence: true, length: { maximum: 30 }, uniqueness: { case_sensitive: false }
   validates :avatar, inclusion: { in: AVATARS.keys }
+  validates :accent_color, format: { with: /\A#[0-9a-f]{6}\z/ }, allow_nil: true
   validates :password, length: { minimum: 8 }, allow_nil: true
   validate do
     errors.add(:password, :password_too_long) if password && password.bytesize > 72
   end
   validates :lastfm_api_key, :lastfm_api_secret, length: { maximum: 255 }, allow_nil: true
+
+  def avatar_key
+    AVATARS.key?(avatar) ? avatar : "astronaut"
+  end
+
+  def effective_accent_color
+    accent_color || AVATARS.fetch(avatar_key).last
+  end
 
   def lastfm_auth?
     lastfm_api_key.present? && lastfm_api_secret.present?

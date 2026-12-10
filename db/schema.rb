@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000800) do
   create_table "film_sources", force: :cascade do |t|
     t.integer "media_item_id", null: false
     t.string "media_identity", null: false
@@ -145,6 +145,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000700) do
     t.text "lastfm_api_secret"
     t.text "letterboxd_oauth"
     t.json "imdb_import", default: {}, null: false
+    t.string "accent_color"
     t.index ["name"], name: "index_profiles_on_name", unique: true
   end
 

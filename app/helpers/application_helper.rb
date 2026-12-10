@@ -49,9 +49,31 @@ module ApplicationHelper
   end
 
   def avatar_for(profile)
-    key = Profile::AVATARS.key?(profile.avatar) ? profile.avatar : "astronaut"
+    key = profile.avatar_key
     emoji, color = Profile::AVATARS.fetch(key)
-    content_tag(:span, emoji, class: "avatar avatar-#{color}", role: "img", aria: { label: t("avatars.#{key}") })
+    tag.span(emoji, class: "avatar", style: "--avatar-color: #{color}", role: "img", aria: { label: t("avatars.#{key}") })
+  end
+
+  def profile_accent_style(profile)
+    return unless profile
+
+    color = profile.effective_accent_color
+    red, green, blue = color.delete_prefix("#").scan(/../).map do |hex|
+      channel = hex.to_i(16) / 255.0
+      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055)**2.4
+    end
+    luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    foreground = luminance < 0.179 ? "#fff" : "#000"
+
+    text_color = color
+    minimum_text_luminance = 0.28
+    if luminance < minimum_text_luminance
+      # Linear sRGB lets the white mix reach the target luminance directly.
+      white_mix = (100 * (minimum_text_luminance - luminance) / (1 - luminance)).round(2)
+      text_color = "color-mix(in srgb-linear, #{color}, white #{white_mix}%)"
+    end
+
+    "--accent: #{color}; --on-accent: #{foreground}; --accent-text: #{text_color}"
   end
 
   def artwork_url(entry, backdrop: false)

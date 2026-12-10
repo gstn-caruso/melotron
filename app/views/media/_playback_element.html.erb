@@ -1,21 +1,8 @@
-<% if @ready %>
-  <%= content_tag player, controls: true, autoplay: true, preload: "metadata", playsinline: true,
-      poster: (artwork_url(@item, backdrop: true) if player == :video),
-      data: { player: true, progress_url: media_activity_path(@item), resume: (@entry.position if @entry && !@entry.completed?) } do %>
-    <source src="<%= media_stream_path(@item) %>">
-    <% @tracks&.each do |track, label| %>
-      <track kind="subtitles" label="<%= label %>" src="<%= media_subtitle_path(@item, track) %>">
-    <% end %>
-    <%= t("player.html5") %>
+<%= content_tag player, src: media_stream_path(@item), controls: true, autoplay: true, preload: "metadata", playsinline: true,
+    poster: (artwork_url(@item, backdrop: true) if player == :video),
+    data: { player: true, progress_url: media_activity_path(@item), resume: (@entry.position if @entry && !@entry.completed?) } do %>
+  <% @tracks&.each do |track, label| %>
+    <track kind="subtitles" label="<%= label %>" src="<%= media_subtitle_path(@item, track) %>">
   <% end %>
-<% else %>
-  <div class="prepare-panel" data-prepare data-status-url="<%= media_status_path(@item) %>"
-       data-preparing="<%= t("player.preparing") %>" data-waiting="<%= t("player.waiting") %>" data-failed="<%= t("player.preparation_failed") %>">
-    <%= icon(entry_icon(@item), size: 38) %>
-    <h2><%= t("player.prepare_title") %></h2>
-    <p data-prepare-message aria-live="polite"><%= t("player.prepare_help") %></p>
-    <%= button_to prepare_media_path(@item, adaptar: (1 if @force_conversion)), class: "button button-primary", form: { data: { prepare_form: true } } do %>
-      <%= icon(:play, size: 17) %> <%= t("player.prepare") %>
-    <% end %>
-  </div>
+  <%= t("player.html5") %>
 <% end %>

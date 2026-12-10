@@ -58,6 +58,11 @@ en:
     settings_help: Your list, activity, and connected accounts.
     switch_profile: Switch profile
     save_avatar: Save avatar
+    accent_color: Accent color
+    avatar_accent: You’re using your avatar’s color.
+    custom_accent: You’re using a custom color.
+    save_accent: Save color
+    use_avatar_color: Use avatar color
     protect: Protect this profile
     save_password: Save password
     connected_accounts: Connected accounts
@@ -165,15 +170,8 @@ en:
     series: Series to start
   player:
     html5: Your browser needs HTML5 audio or video support.
-    preparing: Preparing the file. This may take a while, depending on its size and
-      format.
-    waiting: Preparation is still in progress. You can reopen the title later.
-    preparation_failed: The file could not be prepared. Try again.
-    prepare_title: Prepare for playback
-    prepare_help: The server can convert this file into a format your browser supports.
-    prepare: Prepare file
     error: The browser could not play this file.
-    adapt: Prepare a compatible format
+    download_original: Download original
     rate_film: Rate this film
     next_episode: Next episode
     now_playing: Now playing
@@ -244,6 +242,8 @@ en:
     wrong_invite: The invitation code didn’t match.
     avatar_saved: Avatar updated.
     wrong_avatar: Choose an available avatar.
+    accent_saved: Accent color updated.
+    wrong_accent: Choose a valid color.
     password_saved: Password saved.
     password_length: Choose a password of at least 8 characters and up to 72 bytes.
     lastfm_synced: Last.fm preferences updated.
@@ -310,8 +310,6 @@ en:
     source_scan_busy: A library update is already in progress.
     source_scan_interrupted: Reading the source was interrupted. Make sure it is still
       mounted and update the library again.
-    preparation_started: Preparation in progress.
-    preparation_needed: This file still needs to be prepared.
     letterboxd_imported: "%{count} Letterboxd entries imported."
     imdb_imported: "%{count} IMDb titles imported."
     library_scanned: "%{count} files indexed."

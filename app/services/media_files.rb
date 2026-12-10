@@ -7,9 +7,17 @@ require "securerandom"
 class MediaFiles
   class ConversionError < StandardError; end
 
-  DIRECT = %w[.mp3 .flac .wav .ogg .opus .webm .ogv .aac].freeze
-  MP4 = %w[.mp4 .mov .m4v .m4a].freeze
-  H264_PIXELS = %w[yuv420p yuvj420p].freeze
+  STREAM_TYPES = {
+    ".aac" => "audio/aac",
+    ".flac" => "audio/flac",
+    ".m4a" => "audio/mp4",
+    ".mka" => "audio/matroska",
+    ".mkv" => "video/matroska",
+    ".m2ts" => "video/mp2t",
+    ".ogg" => "audio/ogg",
+    ".opus" => "audio/ogg",
+    ".wav" => "audio/wav"
+  }.freeze
   TEXT_SUBTITLES = %w[subrip ass ssa webvtt mov_text text].freeze
   CACHE_VERSION = 1
 
@@ -22,58 +30,8 @@ class MediaFiles
     @original ||= @source.file(@item.relative_path)
   end
 
-  def direct?
-    return true if DIRECT.include?(@item.extension)
-    return false unless MP4.include?(@item.extension) && formats.include?("mp4")
-
-    audio_codecs = streams("audio").map { |stream| stream["codec_name"] }
-    video = streams("video").reject { |stream| stream.dig("disposition", "attached_pic") == 1 }.first
-    return audio_codecs.present? && (audio_codecs - %w[aac mp3]).empty? if @item.audio?
-    compatible_h264?(video) && (audio_codecs - %w[aac mp3]).empty?
-  end
-
-  def playback
-    return artifact_path("play#{output_extension}") if ready?
-    return original if direct?
-
-    raise ConversionError, I18n.t("messages.preparation_needed")
-  end
-
-  def ready?
-    File.file?(artifact_path("play#{output_extension}"))
-  end
-
-  def status
-    return "ready" if ready?
-    return "failed" if File.file?(artifact_path("failed"))
-
-    "waiting"
-  end
-
-  def retry!
-    FileUtils.rm_f(artifact_path("failed"))
-  end
-
-  def prepare
-    build("play#{output_extension}", wait: false) do |target|
-      primary_audio = streams("audio").find { |stream| stream.dig("disposition", "default") == 1 }
-      audio_input = primary_audio ? "0:#{primary_audio.fetch('index')}" : "0:a:0?"
-      audio = ["-map", audio_input, "-c:a", "aac", "-b:a", "192k"]
-      arguments = if @item.audio?
-        ["-vn", *audio]
-      else
-        video = streams("video").find { |stream| stream.dig("disposition", "attached_pic") != 1 }
-        encoding = if compatible_h264?(video)
-          ["-c:v", "copy"]
-        else
-          ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-threads", "2"]
-        end
-        ["-map", "0:V:0", *encoding, *audio]
-      end
-      ffmpeg("-i", original, *arguments, "-sn", "-movflags", "+faststart", target)
-    end
-  rescue ConversionError, MediaSource::Unavailable
-    FileUtils.touch(artifact_path("failed"))
+  def stream_type
+    STREAM_TYPES.fetch(@item.extension) { Rack::Mime.mime_type(@item.extension) }
   end
 
   def artwork(backdrop: false)
@@ -140,27 +98,15 @@ class MediaFiles
 
   private
 
-  def output_extension
-    @item.audio? ? ".m4a" : ".mp4"
-  end
-
-  def compatible_h264?(stream)
-    stream && stream["codec_name"] == "h264" && H264_PIXELS.include?(stream["pix_fmt"])
-  end
-
   def streams(type)
     Array(probe["streams"]).select { |stream| stream["codec_type"] == type }
-  end
-
-  def formats
-    probe.dig("format", "format_name").to_s.split(",")
   end
 
   def probe
     @probe ||= begin
       json_path = build("probe-v2.json") do |target|
         output, status = Open3.capture2("ffprobe", "-v", "error", "-protocol_whitelist", "file",
-          "-probesize", "5000000", "-analyzeduration", "5000000", "-show_streams", "-show_format", "-of", "json", original)
+          "-probesize", "5000000", "-analyzeduration", "5000000", "-show_streams", "-of", "json", original)
         raise ConversionError unless status.success?
 
         File.write(target, output)
@@ -176,14 +122,13 @@ class MediaFiles
     Rails.root.join("storage", "media_cache", signature.first(2), "#{signature}-#{name}")
   end
 
-  def build(name, wait: true)
+  def build(name)
     path = artifact_path(name)
     return path if File.file?(path)
 
     FileUtils.mkdir_p(path.dirname)
     File.open("#{path}.lock", "w") do |lock|
-      mode = wait ? File::LOCK_EX : File::LOCK_EX | File::LOCK_NB
-      return unless lock.flock(mode)
+      return unless lock.flock(File::LOCK_EX)
       return path if File.file?(path)
 
       extension = path.extname

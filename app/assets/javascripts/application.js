@@ -128,40 +128,6 @@ document.querySelectorAll("[data-long-submit]").forEach((form) => {
   });
 });
 
-const prepare = document.querySelector("[data-prepare]");
-if (prepare) {
-  const form = prepare.querySelector("[data-prepare-form]");
-  const message = prepare.querySelector("[data-prepare-message]");
-  const button = form.querySelector("button");
-  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    message.textContent = prepare.dataset.preparing;
-    try {
-      const queued = await fetch(form.action, { method: "POST", headers: { "Accept": "application/json", "X-CSRF-Token": csrfToken } });
-      if (!queued.ok) throw new Error("Queue");
-      for (let attempt = 0; attempt < 450; attempt += 1) {
-        await delay(4000);
-        const response = await fetch(prepare.dataset.statusUrl, { headers: { "Accept": "application/json" } });
-        if (!response.ok) throw new Error("Status");
-        const { status } = await response.json();
-        if (status === "ready") {
-          location.reload();
-          return;
-        }
-        if (status === "failed") throw new Error("Conversion");
-      }
-      message.textContent = prepare.dataset.waiting;
-    } catch {
-      message.textContent = prepare.dataset.failed;
-    } finally {
-      button.disabled = false;
-    }
-  });
-}
-
 const player = document.querySelector("[data-player]");
 if (player) {
   let lastWrite = 0;
@@ -212,7 +178,7 @@ if (player) {
     if (feedback) feedback.hidden = false;
   };
   player.addEventListener("error", showPlaybackError);
-  player.querySelector("source")?.addEventListener("error", showPlaybackError);
+  if (player.error) showPlaybackError();
 
   const audioView = document.querySelector("[data-audio-view]");
   if (audioView) {
@@ -222,7 +188,7 @@ if (player) {
     const album = audioView.querySelector("[data-audio-album]");
     const cover = audioView.querySelector("[data-audio-cover]");
     const details = audioView.querySelector("[data-audio-details]");
-    const adapt = audioView.querySelector("[data-adapt-link]");
+    const download = audioView.querySelector("[data-download-link]");
     const skipControls = audioView.querySelector(".audio-skip");
     const skipButtons = Array.from(audioView.querySelectorAll("[data-audio-step]"));
     const mediaSession = navigator.mediaSession;
@@ -245,10 +211,6 @@ if (player) {
     function selectTrack(index) {
       const track = tracks[index];
       if (!track) return;
-      if (!track.dataset.streamUrl) {
-        location.assign(track.href);
-        return;
-      }
       if (index === current && !player.ended) {
         player.play().catch(() => {});
         return;
@@ -265,10 +227,8 @@ if (player) {
       heading.textContent = track.dataset.title;
       artist.textContent = track.dataset.artist || "";
       details.href = track.dataset.detailsUrl;
-      if (adapt) {
-        adapt.hidden = false;
-        adapt.href = track.dataset.adaptUrl;
-      }
+      download.href = track.dataset.streamUrl;
+      download.download = track.dataset.filename;
       if (feedback) feedback.hidden = true;
       player.dataset.progressUrl = track.dataset.progressUrl;
       player.dataset.resume = track.dataset.resume || "";
