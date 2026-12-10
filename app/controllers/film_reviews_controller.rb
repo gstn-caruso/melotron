@@ -25,10 +25,12 @@ class FilmReviewsController < ApplicationController
   def show
     @film = api.film_for(@item)
     @film_url = LetterboxdItems.official_url(@film["link"])
-    begin
-      @average = api.statistics(@film["id"])["rating"]
-    rescue LetterboxdApi::Error
-      # Some API clients can read reviews but do not have access to ratings.
+    @average = FilmSource.letterboxd_rating(@film["rating"]) || letterboxd_average
+    if @average && @film_url
+      FilmSource.upsert({
+        media_item_id: @item.id, media_identity: @item.imdb_identity, provider: "letterboxd", origin: "letterboxd",
+        url: @film_url, rating: @average, rating_date: Date.current
+      }, unique_by: [:media_item_id, :provider, :origin])
     end
     load_reviews
   end
@@ -58,6 +60,13 @@ class FilmReviewsController < ApplicationController
     else
       @page = api.reviews(@film["id"], cursor: cursor)
     end
+  end
+
+  def letterboxd_average
+    FilmSource.letterboxd_rating(api.statistics(@film["id"])["rating"])
+  rescue LetterboxdApi::Error
+    # Some API clients can read reviews but do not have access to ratings.
+    nil
   end
 
   def finished?

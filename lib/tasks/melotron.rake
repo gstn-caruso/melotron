@@ -13,4 +13,20 @@ namespace :melotron do
   rescue ImdbCatalog::Unavailable => error
     abort error.message
   end
+
+  desc "Importa sinopsis de Wikipedia en castellano e inglés para las películas locales"
+  task synopses: :environment do
+    count = WikipediaFilmSynopses.new.import
+    puts "#{count} películas con sinopsis importadas o actualizadas."
+  rescue WikipediaFilmSynopses::Unavailable => error
+    abort error.message
+  end
+
+  desc "Importa fichas y valoraciones de Rotten Tomatoes y Letterboxd registradas en Wikidata"
+  task film_sources: :environment do
+    count = WikidataFilmSources.new.refresh
+    puts "#{count} películas con fuentes actualizadas."
+  rescue WikidataFilmSources::Unavailable => error
+    abort error.message
+  end
 end

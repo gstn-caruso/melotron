@@ -6,7 +6,7 @@
   <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link" do %>
     <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
   <% end %>
-  <div class="detail-heading">
+  <div class="<%= class_names('detail-heading', 'film-detail-heading': @item.kind == 'movie') %>">
     <div class="detail-cover">
       <%= icon(entry_icon(@item), size: 40) %>
       <%= image_tag artwork_url(@item), alt: "", data: { hide_on_error: true } %>
@@ -19,7 +19,30 @@
         <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
         <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
       </p>
-      <% if @item.description.present? %><p class="detail-description"><%= @item.description %></p><% end %>
+      <% if (description = entry_description(@item)) %>
+        <% text = description.fetch("text") %>
+        <% preview = description_preview(text, length: 320) if @item.kind == "movie" %>
+        <% if preview && preview != text.squish %>
+          <div class="film-synopsis">
+            <%= tag.p preview, class: "detail-description synopsis-preview", lang: description["language"] %>
+            <details>
+              <summary>
+                <span class="synopsis-more"><%= t("films.show_more") %></span>
+                <span class="synopsis-less"><%= t("films.show_less") %></span>
+              </summary>
+              <%= tag.p text, class: "detail-description", lang: description["language"] %>
+            </details>
+          </div>
+        <% else %>
+          <%= tag.p text, class: "detail-description", lang: description["language"] %>
+        <% end %>
+        <% if description["article"] %>
+          <p class="synopsis-source">
+            <%= link_to t("films.synopsis_source"), wikipedia_article_url(description) %> ·
+            <%= link_to "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/" %>
+          </p>
+        <% end %>
+      <% end %>
       <div class="detail-actions">
         <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary" do %>
           <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>

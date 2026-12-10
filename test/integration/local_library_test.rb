@@ -83,6 +83,177 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "shows the saved film synopsis after the year in the interface language or English" do
+    with_library do |source, root|
+      File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
+      spanish_synopsis = "Una astrónoma busca una señal. " * 24 + "Su expedición llega al observatorio."
+      File.write(File.join(root, "Aurora (2020).nfo"), <<~XML)
+        <movie>
+          <plot xml:lang="es-AR">#{spanish_synopsis}</plot>
+          <plot lang="en">An astronomer searches for a signal.</plot>
+        </movie>
+      XML
+      second_film = File.join(root, "Cielo (2021).mp4")
+      File.binwrite(second_film, "video")
+      File.utime(Time.at(1), Time.at(1), second_film)
+      LibraryScan.new(source).call
+      aurora = MediaItem.in_source(source).find_by!(year: 2020)
+      cielo = MediaItem.in_source(source).find_by!(year: 2021)
+      cielo.update!(wikipedia_synopses: {
+        identity: cielo.imdb_identity, imdb_id: "tt1234567", translations: {
+          en: { text: "A pilot returns home.", language: "en", article: "Cielo (2021 film)" }
+        }
+      })
+
+      LibraryScan.new(source).call
+      assert_equal "A pilot returns home.", cielo.reload.wikipedia_synopses.dig("translations", "en", "text")
+
+      post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
+      spanish_preview = /\AUna astrónoma busca una señal\..*…\z/
+      get catalog_home_path, headers: { "Accept-Language" => "es-AR" }
+      assert_select ".hero-meta + .hero-description[lang='es']", text: spanish_preview
+
+      get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
+      assert_select ".media-card[href=?]", media_item_path(aurora) do
+        assert_select ".card-meta + .card-description[lang='es']", text: spanish_preview
+      end
+      assert_select ".media-card[href=?]", media_item_path(cielo) do
+        assert_select ".card-meta + .card-description[lang='en']", text: "A pilot returns home."
+      end
+
+      get media_item_path(aurora), headers: { "Accept-Language" => "en-US" }
+      assert_select ".detail-meta", text: /2020/
+      assert_select ".detail-meta + .detail-description[lang='en']", text: "An astronomer searches for a signal."
+      assert_select ".film-synopsis", count: 0
+
+      get media_item_path(aurora), headers: { "Accept-Language" => "es-AR" }
+      assert_select ".detail-meta + .film-synopsis" do
+        assert_select ".synopsis-preview[lang='es']", text: spanish_preview
+        assert_select "details:not([open]) > summary .synopsis-more", text: "Ver más"
+        assert_select "details > summary .synopsis-less", text: "Ver menos"
+        assert_select "details > .detail-description[lang='es']", text: spanish_synopsis
+      end
+
+      get media_item_path(cielo), headers: { "Accept-Language" => "es" }
+      assert_select ".detail-description[lang='en']", text: "A pilot returns home."
+      assert_select '.synopsis-source a[href="https://en.wikipedia.org/wiki/Cielo_%282021_film%29"]', text: "Extracto de Wikipedia"
+
+      post media_activity_path(cielo), params: { position: 22, duration: 100 }, as: :json
+      post media_activity_path(aurora), params: { position: 22, duration: 100 }, as: :json
+      get history_path, headers: { "Accept-Language" => "es" }
+      assert_select ".history-title .history-description[lang='en']", text: "A pilot returns home."
+      assert_select ".history-title .history-description[lang='es']", text: spanish_preview
+
+      cielo.update!(year: 2022)
+      get media_item_path(cielo)
+      assert_select ".detail-description", count: 0
+    end
+  end
+
+  test "imports Wikipedia synopses by title and release year when IMDb is unavailable" do
+    with_library do |source, root|
+      File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).sole
+
+      importer = WikipediaFilmSynopses.new(source)
+      importer.define_singleton_method(:json) do |_url, **parameters|
+        if parameters[:generator] == "search"
+          pages = [
+            { "title" => "Aurora (película de 1980)", "extract" => "Aurora es una película de 1980." },
+            { "title" => "Aurora (película de 2020)", "extract" => "Aurora es una película de 2020.",
+              "langlinks" => [{ "lang" => "en", "title" => "Aurora (2020 film)" }] },
+            { "title" => "Aurora", "extract" => "Aurora puede referirse a una película de 2020.",
+              "pageprops" => { "disambiguation" => "" } }
+          ]
+        else
+          title = parameters.fetch(:titles)
+          extracts = {
+            "Aurora (película de 2020)" => "Aurora es una película de 2020.\n\n== Argumento ==\n\nUna astrónoma busca una señal.",
+            "Aurora (2020 film)" => "An astronomer searches for a signal."
+          }
+          pages = [{ "title" => title, "extract" => extracts.fetch(title) }]
+        end
+        { "query" => { "pages" => pages } }
+      end
+
+      assert_equal 1, importer.import
+      translations = film.reload.wikipedia_synopses.fetch("translations")
+      assert_equal "Una astrónoma busca una señal.", translations.dig("es", "text")
+      assert_equal "An astronomer searches for a signal.", translations.dig("en", "text")
+    end
+  end
+
+  test "replaces truncated Wikipedia excerpts in the database with the complete text" do
+    with_library do |source, root|
+      File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).sole
+      title = "Aurora (película de 2020)"
+      synopsis = "Una astrónoma busca una señal. " * 24 + "Su expedición llega al observatorio."
+      film.update!(wikipedia_synopses: {
+        identity: film.imdb_identity, imdb_id: nil, translations: {
+          es: { text: synopsis.truncate(650), language: "es", article: title }
+        }
+      })
+
+      importer = WikipediaFilmSynopses.new(source)
+      importer.define_singleton_method(:json) do |_url, **parameters|
+        article = { "title" => parameters.fetch(:titles), "extract" => "== Argumento ==\n\n#{synopsis}" }
+        { "query" => { "pages" => [article] } }
+      end
+
+      assert_equal 1, importer.import
+      assert_equal synopsis, film.reload.wikipedia_synopses.dig("translations", "es", "text")
+      assert_equal 0, importer.import
+    end
+  end
+
+  test "persists film sources and displays their scores and direct links" do
+    with_library do |source, root|
+      File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).sole
+      film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: film.imdb_identity, rating: 7.8)
+      entity = "http://www.wikidata.org/entity/"
+      common = { "localId" => film.id.to_s, "film" => "#{entity}Q123", "rottenTomatoes" => "m/aurora",
+        "letterboxd" => "aurora" }
+      tomatometer = common.merge("provider" => "#{entity}Q105584", "method" => "#{entity}Q108403393")
+      importer = WikidataFilmSources.new(source)
+      importer.define_singleton_method(:query) do |sparql|
+        raise "Missing IMDb identifier" unless sparql.include?("tt1234567")
+
+        [
+          tomatometer.merge("score" => "80%", "date" => "2020-05-01T00:00:00Z"),
+          tomatometer.merge("score" => "91%", "date" => "2021-05-01T00:00:00Z"),
+          common.merge("provider" => "#{entity}Q105584", "method" => "#{entity}Q108403540", "score" => "8.8/10"),
+          common.merge("provider" => "#{entity}Q18709181", "score" => "3.8/5")
+        ]
+      end
+
+      assert_equal 1, importer.refresh
+      assert_equal 1, importer.refresh
+      assert_equal 2, film.film_sources.count
+      assert_equal 91, film.external_film_sources.fetch("rotten_tomatoes").rating
+      LibraryScan.new(source).call
+
+      post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".film-score .imdb-mark[aria-hidden='true']", text: "IMDb"
+      assert_select ".film-score strong", text: "7,8/10"
+      assert_select ".film-rating strong", text: "3,8/5"
+      assert_select '.film-score a[href="https://www.rottentomatoes.com/m/aurora"]' do
+        assert_select ".film-score-tomato[aria-hidden='true']", text: "🍅"
+        assert_select ".sr-only", text: "Tomatometer de Rotten Tomatoes"
+        assert_select "strong", text: "91%"
+      end
+      assert_select ".film-score time[datetime='2021-05-01']", text: "01/05/2021"
+      assert_select '.film-opinion a[href="https://letterboxd.com/film/aurora/"]', minimum: 1
+      assert_select '.film-opinion a[href="https://www.wikidata.org/wiki/Q123"]'
+    end
+  end
+
   private
 
   def with_library
