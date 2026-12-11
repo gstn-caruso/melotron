@@ -128,22 +128,13 @@ function initializeAlbumPlayer(view, player, changeSource) {
     if (!queue.hidden) renderQueue();
   }
 
-  function formatTime(seconds) {
-    const total = Math.floor(seconds);
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const remainder = String(total % 60).padStart(2, "0");
-    if (hours) return hours + ":" + String(minutes).padStart(2, "0") + ":" + remainder;
-    return minutes + ":" + remainder;
-  }
-
   function updateTimeline(position, duration) {
     seek.disabled = duration <= 0;
     seek.max = duration;
     seek.value = position;
     seek.style.setProperty("--slider-fill", (duration > 0 ? 100 * position / duration : 0) + "%");
-    positionText.textContent = formatTime(position);
-    durationText.textContent = duration > 0 ? formatTime(duration) : "–:––";
+    positionText.textContent = playbackTime(position);
+    durationText.textContent = duration > 0 ? playbackTime(duration) : "–:––";
     seek.setAttribute("aria-valuetext", positionText.textContent);
   }
 
@@ -151,7 +142,7 @@ function initializeAlbumPlayer(view, player, changeSource) {
     const duration = Number.isFinite(player.duration) ? player.duration : 0;
     updateTimeline(Math.min(player.currentTime, duration), duration);
     if (current >= 0 && duration > 0) {
-      tracks[current].querySelector("[data-track-time]").textContent = formatTime(duration);
+      tracks[current].querySelector("[data-track-time]").textContent = playbackTime(duration);
     }
   }
 

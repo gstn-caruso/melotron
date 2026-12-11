@@ -126,7 +126,7 @@ function directionalTarget(active, direction) {
   let best;
   let bestScore = Infinity;
 
-  const scope = active.closest("dialog[open]") || document;
+  const scope = active.closest("dialog[open], .video-options[open]") || document;
   scope.querySelectorAll(focusable).forEach((element) => {
     if (element === active || element.getAttribute("tabindex") === "-1" || element.classList.contains("skip-link") || !visibleControl(element)) return;
     if (direction[0] && grid?.contains(element)) return;
@@ -210,6 +210,8 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const active = document.activeElement;
   const direction = directions[event.key];
+  const onVideoSlider = active?.matches("[data-video-timeline], [data-video-volume]");
+  const leaveVideoSlider = onVideoSlider && (direction?.[1] || remoteBackKeys.includes(event.key));
   if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
@@ -217,7 +219,7 @@ document.addEventListener("keydown", (event) => {
       return;
     }
     if (!direction?.[1]) return;
-  } else if (active?.closest("input, select, textarea, video, audio, [contenteditable]")) {
+  } else if (!leaveVideoSlider && active?.closest("input, select, textarea, video, audio, [contenteditable]")) {
     return;
   }
 
@@ -268,6 +270,15 @@ function showMediaMetadata({ title, artist, album, cover }) {
   });
 }
 
+function playbackTime(seconds) {
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = String(total % 60).padStart(2, "0");
+  if (hours) return hours + ":" + String(minutes).padStart(2, "0") + ":" + remainder;
+  return minutes + ":" + remainder;
+}
+
 const player = document.querySelector("[data-player]");
 if (player) {
   let lastWrite = 0;
@@ -277,52 +288,6 @@ if (player) {
   const feedback = document.querySelector("[data-player-error]");
   const afterPlayback = document.querySelector("[data-after-playback]");
   const albumView = document.querySelector("[data-album-player]");
-  const videoControls = document.querySelector("[data-video-controls]");
-  if (videoControls) {
-    const toggle = videoControls.querySelector("[data-video-toggle]");
-    const playLabel = toggle.querySelector("[data-video-play]");
-    const pauseLabel = toggle.querySelector("[data-video-pause]");
-    const seekButtons = videoControls.querySelectorAll("[data-video-seek]");
-    const canSeek = () => Number.isFinite(player.duration) && player.duration > 0;
-    const updateControls = () => {
-      playLabel.hidden = !player.paused;
-      pauseLabel.hidden = player.paused;
-      seekButtons.forEach((button) => { button.disabled = !canSeek(); });
-    };
-    const playVideo = () => player.play().catch(updateControls);
-    const togglePlayback = () => {
-      if (player.paused) playVideo();
-      else player.pause();
-    };
-    const seek = (seconds) => {
-      if (canSeek()) player.currentTime = Math.max(0, Math.min(player.duration, player.currentTime + seconds));
-    };
-
-    toggle.addEventListener("click", togglePlayback);
-    seekButtons.forEach((button) => {
-      button.addEventListener("click", () => seek(Number(button.dataset.videoSeek)));
-    });
-    ["play", "pause", "ended", "durationchange", "emptied"].forEach((event) => {
-      player.addEventListener(event, updateControls);
-    });
-
-    const mediaActions = {
-      MediaPlayPause: togglePlayback,
-      MediaPlay: playVideo,
-      MediaPause: () => player.pause(),
-      MediaRewind: () => seek(-10),
-      MediaFastForward: () => seek(10)
-    };
-    document.addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (!Object.hasOwn(mediaActions, event.key)) return;
-
-      event.preventDefault();
-      if (event.key !== "MediaPlayPause" || !event.repeat) mediaActions[event.key]();
-    });
-    updateControls();
-    videoControls.hidden = false;
-  }
   const resumePlayback = () => {
     const resume = Number(player.dataset.resume);
     if (resume > 0 && resume < player.duration - 5) player.currentTime = resume;
@@ -367,6 +332,9 @@ if (player) {
   };
   player.addEventListener("error", showPlaybackError);
   if (player.error) showPlaybackError();
+
+  const videoView = document.querySelector("[data-video-view]");
+  if (videoView) initializeVideoPlayer(videoView, player, () => saveProgress(true));
 
   if (albumView) {
     initializeAlbumPlayer(albumView, player, (track) => {

@@ -63,4 +63,60 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
   ensure
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source
   end
+
+  test "remembers the selected subtitles for each profile when resuming a title" do
+    original_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir("melotron-subtitles") do |directory|
+      ENV["MELOTRON_MEDIA_SOURCE"] = directory
+      film_path = Pathname(directory).join("Horizonte (2025).webm")
+      spanish = film_path.sub_ext(".es.vtt")
+      english = film_path.sub_ext(".en.vtt")
+      film_path.binwrite("test film")
+      spanish.write("WEBVTT\n")
+      LibraryScan.new.call
+      source = MediaSource.new
+      film = MediaItem.in_source(source).sole
+      selection = MediaFiles.new(film, source).subtitle_preference_key("file-0")
+      jose = Profile.create!(name: "José")
+      luna = Profile.create!(name: "Luna")
+
+      post sign_in_path, params: { profile_id: jose.id }
+      post media_activity_path(film), params: { position: 43, duration: 100 }, as: :json
+      progress = jose.media_activities.sole
+      patch media_subtitle_preference_path(film), params: { track: selection }, as: :json
+      assert_response :no_content
+      assert_equal [43.0, progress.played_at], progress.reload.values_at(:position, :played_at)
+      post media_activity_path(film), params: { position: 48, duration: 100 }, as: :json
+
+      english.write("WEBVTT\n")
+      LibraryScan.new.call
+      get media_item_path(film, reproducir: 1)
+      assert_select "video[data-resume='48.0'] track[default][src=?]", media_subtitle_path(film, "file-1")
+      assert_select "button[data-video-subtitle=?][aria-pressed=true]", selection
+
+      patch media_subtitle_preference_path(film), params: { track: "file-0" }, as: :json
+      assert_response :unprocessable_content
+      assert_equal selection, progress.reload.subtitle_track
+
+      post sign_in_path, params: { profile_id: luna.id }
+      get media_item_path(film, reproducir: 1)
+      assert_select "track[default]", count: 0
+      assert_empty luna.media_activities
+      patch media_subtitle_preference_path(film), params: { track: "off" }, as: :json
+      assert_response :no_content
+      assert_nil luna.media_activities.sole.played_at
+      get media_item_path(film, reproducir: 1)
+      assert_select "[data-saved-subtitle=off] button[data-video-subtitle=off][aria-pressed=true]"
+      assert_equal selection, progress.reload.subtitle_track
+
+      spanish.delete
+      LibraryScan.new.call
+      post sign_in_path, params: { profile_id: jose.id }
+      get media_item_path(film, reproducir: 1)
+      assert_select "track[default]", count: 0
+      assert_select "button[data-video-subtitle=off][aria-pressed=true]"
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = original_source
+  end
 end

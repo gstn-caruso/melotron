@@ -272,10 +272,6 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 .history-title strong { color: var(--text); }
 .history-status { text-align: right; flex-shrink: 0; }
 .history-list .track-link > svg { flex-shrink: 0; }
-.player-shell { background: #09090c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 18px; }
-.player-shell video { width: 100%; display: block; max-height: 72vh; aspect-ratio: 16 / 9; }
-.player-audio { padding: 18px; }
-.player-shell audio { display: block; width: 100%; }
 .player-error { margin-top: 12px; color: var(--muted); }
 
 .settings-panel { border-radius: 13px; background: var(--surface); border: 1px solid var(--border); padding: 21px; }
@@ -517,23 +513,6 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 }
 .playback-header .back-link { margin: 0; flex-shrink: 0; }
 .playback-header h1 { font-size: clamp(15px, 2.5vw, 23px); text-align: center; overflow-wrap: anywhere; }
-.video-view {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #000;
-}
-.video-view .playback-header { padding: 8px var(--gutter); }
-.video-view .player-shell { position: relative; flex: 1 0 0; min-height: max(120px, 45dvh); margin: 0; border: 0; border-radius: 0; background: #000; }
-.video-view video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: contain; }
-.video-view .player-error { padding-inline: var(--gutter); }
-.video-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 10px var(--gutter); }
-.video-controls .button { min-height: 48px; border-radius: 999px; font-size: 16px; }
-.video-controls [data-video-toggle] { min-width: 136px; }
-.video-controls [data-video-toggle] span { display: inline-flex; align-items: center; gap: 8px; }
-.playback-end { display: flex; gap: 10px; justify-content: flex-end; padding: 0 var(--gutter); }
-.playback-end .button { margin-bottom: 10px; }
 
 @media (min-width: 960px) and (min-height: 540px) {
   .nav-link, .button, .chip { min-height: 48px; font-size: 16px; }
@@ -609,5 +588,4 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
   .audio-cover { width: min(70vw, 300px); justify-self: center; }
   .audio-info h1 { font-size: clamp(30px, 9vw, 46px); }
   .playback-header { flex-wrap: wrap; }
-  .video-view .playback-header h1 { order: 2; flex-basis: 100%; text-align: left; }
 }

@@ -72,6 +72,13 @@ class MediaFiles
     external + embedded
   end
 
+  def subtitle_preference_key(track)
+    return track unless track.start_with?("file-")
+
+    path = @item.subtitles.fetch(track.delete_prefix("file-").to_i)
+    "file-#{Digest::SHA256.hexdigest(path)}"
+  end
+
   def subtitle(key)
     return unless subtitle_tracks.any? { |id, _| id == key }
 

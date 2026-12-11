@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   get "titulo/:id/portada", to: "media#art", as: :media_art
   get "titulo/:id/stream", to: "media#stream", as: :media_stream
   get "titulo/:id/subtitulo/:track", to: "media#subtitle", as: :media_subtitle
+  patch "titulo/:id/subtitulos", to: "media#subtitle_preference", as: :media_subtitle_preference
   post "titulo/:id/preparar", to: "media#prepare", as: :prepare_media
   get "titulo/:id/estado", to: "media#status", as: :media_status
   post "titulo/:id/actividad", to: "media#activity", as: :media_activity
