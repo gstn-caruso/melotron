@@ -3,6 +3,7 @@ namespace :melotron do
   task scan: :environment do
     source = MediaSource.new
     puts "#{LibraryScan.new(source).call} archivos indexados."
+    puts "#{MediaProbe.new(source).refresh} archivos con metadatos técnicos actualizados."
     puts "#{CommercialPosters.new(source).import} pósters comerciales incorporados."
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     abort error.message

@@ -10,24 +10,25 @@
     <%= form.password_field :password, required: true, maxlength: 72, autocomplete: "current-password", autofocus: true %>
     <%= form.button class: "button button-primary auth-submit" do %><%= t("profiles.enter") %> <%= icon(:arrow, size: 18) %><% end %>
   <% end %>
-  <%= link_to t("profiles.choose_another"), root_path, class: "back-link" %>
+    <%= link_to t("profiles.choose_another"), root_path, class: "back-link", data: { remote_return: true } %>
 <% else %>
   <div class="auth-intro">
     <h1><%= t("profiles.who") %></h1>
   </div>
   <div class="profile-choices" aria-label="<%= t("profiles.list") %>">
-    <% @profiles.each do |profile| %>
+    <% @profiles.each_with_index do |profile, index| %>
+      <% remote_start = { remote_focus: (true if index.zero?) } %>
       <% if profile.password_digest? %>
-        <%= link_to sign_in_path(perfil: profile.id), class: "profile-choice" do %>
+        <%= link_to sign_in_path(perfil: profile.id), class: "profile-choice", data: remote_start do %>
           <%= avatar_for(profile) %><strong><%= profile.name %></strong>
         <% end %>
       <% else %>
-        <%= button_to sign_in_path, params: { profile_id: profile.id }, class: "profile-choice" do %>
+        <%= button_to sign_in_path, params: { profile_id: profile.id }, class: "profile-choice", data: remote_start do %>
           <%= avatar_for(profile) %><strong><%= profile.name %></strong>
         <% end %>
       <% end %>
     <% end %>
-    <%= link_to sign_up_path, class: "profile-choice profile-add" do %>
+    <%= link_to sign_up_path, class: "profile-choice profile-add", data: { remote_focus: (true if @profiles.empty?) } do %>
       <span class="avatar" aria-hidden="true">+</span><strong><%= t("profiles.new") %></strong>
     <% end %>
   </div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   create_table "film_sources", force: :cascade do |t|
     t.integer "media_item_id", null: false
     t.string "media_identity", null: false
@@ -92,6 +92,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000800) do
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
   end
 
+  create_table "media_file_metadata", force: :cascade do |t|
+    t.integer "media_item_id", null: false
+    t.bigint "byte_size", null: false
+    t.datetime "file_modified_at", null: false
+    t.json "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_item_id"], name: "index_media_file_metadata_on_media_item_id", unique: true
+  end
+
   create_table "media_items", force: :cascade do |t|
     t.integer "media_collection_id"
     t.string "source_key", null: false
@@ -167,6 +177,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000800) do
   add_foreign_key "integration_items", "profiles"
   add_foreign_key "media_activities", "media_items"
   add_foreign_key "media_activities", "profiles"
+  add_foreign_key "media_file_metadata", "media_items"
   add_foreign_key "media_items", "media_collections"
   add_foreign_key "weekly_editions", "profiles"
 end

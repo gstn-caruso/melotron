@@ -1,19 +1,22 @@
 <% if entries.present? %>
   <section class="shelf" aria-labelledby="<%= id %>-title" data-shelf>
     <div class="section-head">
-      <h2 id="<%= id %>-title"><%= title %></h2>
+      <%= content_tag local_assigns.fetch(:heading, :h2), title, id: "#{id}-title" %>
       <div class="section-actions">
-        <% if local_assigns[:url] %><%= link_to t("ui.see_all"), url, class: "subtle-link" %><% end %>
-        <button class="icon-button shelf-arrow" type="button" data-scroll="-1" aria-label="<%= t("ui.shelf_previous", title: title) %>"><%= icon(:left, size: 18) %></button>
-        <button class="icon-button shelf-arrow" type="button" data-scroll="1" aria-label="<%= t("ui.shelf_next", title: title) %>"><%= icon(:right, size: 18) %></button>
+        <% if (url = local_assigns[:url]) %>
+          <%= link_to t("ui.see_all"), url, id: "#{id}-all", class: "subtle-link shelf-all",
+            aria: { label: t("home.see_all_category", title: title) }, data: { shelf_all: true } %>
+        <% end %>
+        <button class="icon-button shelf-arrow" type="button" tabindex="-1" data-scroll="-1" aria-label="<%= t("ui.shelf_previous", title: title) %>" hidden><%= icon(:left, size: 18) %></button>
+        <button class="icon-button shelf-arrow" type="button" tabindex="-1" data-scroll="1" aria-label="<%= t("ui.shelf_next", title: title) %>" hidden><%= icon(:right, size: 18) %></button>
       </div>
     </div>
     <div class="shelf-row" data-shelf-row>
       <% entries.each do |entry| %>
         <% if entry.is_a?(MediaActivity) %>
-          <%= render "catalog/card", entry: entry.media_item, activity: entry %>
+          <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, focus_prefix: id, compact_movie: true %>
         <% else %>
-          <%= render "catalog/card", entry: entry %>
+          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true %>
         <% end %>
       <% end %>
     </div>

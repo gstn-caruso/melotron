@@ -16,6 +16,20 @@ module ApplicationHelper
     down: '<path d="m6 9 6 6 6-6"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     play: '<path d="M7 4.8 20 12 7 19.2z" fill="currentColor" stroke-linejoin="round"/>',
+    pause: '<path d="M9 5v14m6-14v14" stroke-width="3.5"/>',
+    previous: '<path d="M5 5v14m14-14L8 12l11 7z" fill="currentColor"/>',
+    next: '<path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/>',
+    shuffle: '<path d="M4 6h2c5 0 7 12 12 12h2m-3-3 3 3-3 3M4 18h2c2 0 3.3-2 4.4-4.4M14 8.8C15.2 7.2 16.4 6 18 6h2m-3-3 3 3-3 3"/>',
+    repeat: '<path d="M4 12V7h15m-3-3 3 3-3 3m4 2v5H5m3-3-3 3 3 3"/>',
+    repeat_one: '<path d="M4 12V7h15m-3-3 3 3-3 3m4 2v5H5m3-3-3 3 3 3m3-10 1.5-1v6"/>',
+    volume: '<path d="M4 9v6h4l5 4V5L8 9zm12 0a4 4 0 0 1 0 6m2.5-8a7 7 0 0 1 0 10"/>',
+    muted: '<path d="M4 9v6h4l5 4V5L8 9zm12 1 4 4m0-4-4 4"/>',
+    queue: '<path d="M4 6h16M4 11h16M4 16h8m4-1 4 2.5-4 2.5z"/>',
+    clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7v5l3 2"/>',
+    close: '<path d="m6 6 12 12M6 18 18 6"/>',
+    expand: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
+    collapse: '<path d="M4 9h5V4m11 5h-5V4m5 11h-5v5M4 15h5v5"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     offline: '<path d="M3 9a15 15 0 0 1 18 0m-15 4a10 10 0 0 1 12 0m-9 4a5 5 0 0 1 6 0m-3 4h.01"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/>',
@@ -111,6 +125,12 @@ module ApplicationHelper
     return entry.film_synopsis if entry.kind == "movie"
 
     { "text" => entry.description } if entry.description.present?
+  end
+
+  def playback_time(seconds)
+    hours, remainder = seconds.to_i.divmod(3600)
+    minutes, seconds = remainder.divmod(60)
+    hours.positive? ? format("%d:%02d:%02d", hours, minutes, seconds) : format("%d:%02d", minutes, seconds)
   end
 
   def description_preview(text, length: 180)

@@ -1,0 +1,220 @@
+require "test_helper"
+require "tmpdir"
+
+class CatalogHomeTest < ActionDispatch::IntegrationTest
+  test "groups the whole library while keeping the film and series recommendations" do
+    with_library(model: "local-test") do |root|
+      add_file(root, "Cine Argentino/Faro (1972)/Faro.mp4")
+      add_file(root, "Cine Argentino/Faro (1972)/Faro.nfo", "<movie><genre>Acción / Thriller</genre></movie>")
+      add_file(root, "Películas/Bruma (2024).mp4")
+      add_file(root, "Películas/Desconocida.mp4")
+      add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
+      add_file(root, "Series/Órbita/S01E01 - Caída.nfo", "<episodedetails><genre>Science Fiction</genre></episodedetails>")
+      add_file(root, "Series/Órbita/S01E02.mp4")
+      add_file(root, "Series/Antigua/S01E01.mp4")
+      add_file(root, "Animes/Luna/S01E01.mp4")
+      add_file(root, "Música/Artista/Álbum/01 Canción.flac")
+      add_file(root, "Música/Artista/Álbum/album.nfo", "<album><year>1972</year></album>")
+      add_file(root, "Recitales/Grabación.mp4")
+      add_file(root, "Charlas/Conversación.mp4")
+      add_file(root, "Charlas/Retirada.mp4")
+      source = MediaSource.new
+      LibraryScan.new(source).call
+
+      catalog_items = MediaItem.in_source(source)
+      movie = catalog_items.find_by!(title: "Faro")
+      episode = catalog_items.find_by!(title: "Caída")
+      series = episode.media_collection
+      unavailable_series = MediaCollection.in_source(source).find_by!(title: "Antigua")
+      unavailable_series.update!(available: false)
+      catalog_items.find_by!(title: "Retirada").update!(available: false)
+      track = catalog_items.find_by!(kind: "track")
+      video = catalog_items.find_by!(title: "Grabación")
+      profile = Profile.create!(name: "Ana", letterboxd_import: {
+        "watchlist" => [{ "title" => "Bruma", "year" => 2024 }, { "title" => video.title, "year" => 0 }]
+      })
+      [episode, track, video].each do |item|
+        profile.media_activities.create!(media_item: item, position: 24, duration: 120, played_at: Time.current)
+      end
+      profile.weekly_editions.create!(source_key: source.key, week: Date.current.beginning_of_week, locale: "es", shelves: [
+        { "title" => "Películas y canciones", "ids" => ["m#{movie.id}", "m#{track.id}"] },
+        { "title" => "Álbumes", "ids" => ["c#{track.media_collection_id}"] },
+        { "title" => "Series para empezar", "ids" => ["c#{series.id}", "c#{unavailable_series.id}"] }
+      ])
+
+      post sign_in_path, params: { profile_id: profile.id }
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select "#home-catalog-title", text: "Explorá por categoría"
+      assert_select '#home-feature-details[data-remote-focus]', count: 1
+      assert_select '[aria-labelledby="category-argentine_cinema-title"] .card-title', text: "Faro"
+      assert_select '[aria-labelledby="category-action_adventure-title"] .card-title', text: "Faro"
+      assert_select '[aria-labelledby="category-suspense-title"] .card-title', text: "Faro"
+      assert_select '[aria-labelledby="category-classics-title"] .card-title', text: "Faro"
+      assert_select '[aria-labelledby="category-2020-title"] .card-title', text: "Bruma"
+      assert_select '[aria-labelledby="category-movies-title"] .card-title', text: "Desconocida"
+      assert_select '[aria-labelledby="category-anime-title"] .card-title', text: "Luna"
+      assert_select '[aria-labelledby="category-series-title"] .media-series.media-poster .card-title', text: "Órbita"
+      assert_select '[aria-labelledby="category-sci_fi_fantasy-title"] .card-title', text: "Órbita", count: 1
+      assert_select '#category-romance-title', count: 0
+      assert_select '[aria-labelledby="continue-title"] a[href=?]', media_item_path(episode, reproducir: 1), text: /Caída/
+      assert_select '[aria-labelledby="picks-title"] .card-title', text: "Bruma"
+      assert_select '.weekly-catalog .shelf', count: 1
+      assert_select '.weekly-catalog .card-title', text: "Órbita"
+      assert_select '.weekly-catalog .media-album, .weekly-catalog .media-track, .weekly-catalog .media-video', count: 0
+      assert_select '#category-live_music-title', text: "Desde la primera fila"
+      assert_select '[aria-labelledby="category-live_music-title"] .media-video .card-title', text: "Grabación"
+      assert_select '#category-talks-title', text: "Ideas en voz alta"
+      assert_select '[aria-labelledby="category-vintage_albums-title"] .media-album .card-title', text: "Álbum"
+      assert_select 'a#home-all[href=?]', catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+
+      folder_shelf = css_select('section[aria-labelledby="home-folders-title"] .shelf').find do |shelf|
+        shelf.at_css("h3").text == "Música"
+      end
+      assert folder_shelf
+      get folder_shelf.at_css("a.shelf-all")["href"]
+      assert_select "h1", text: "Música"
+      assert_select ".media-grid .media-card", count: 1
+      assert_select ".media-album .card-title", text: "Álbum"
+
+      get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+      assert_select "h1", text: "Todo el catálogo"
+      assert_select ".media-track .card-title", text: "Canción"
+      assert_select ".media-episode .card-title", text: "Caída"
+      assert_select ".media-series .card-title", text: "Antigua", count: 0
+      assert_select ".media-card .card-title", text: "Retirada", count: 0
+
+      get browse_path(tipo: "music")
+      assert_select '.media-album .card-title', text: "Álbum"
+      get browse_path(tipo: "videos")
+      assert_select '.media-video .card-title', text: "Grabación"
+    end
+  end
+
+  test "features music and generic video even when the index has no films or series" do
+    with_library do |root|
+      add_file(root, "Música/Artista/Álbum/01 Canción.flac")
+      add_file(root, "Documentales/Grabación.mp4")
+      LibraryScan.new.call
+      profile = Profile.create!(name: "Ana")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      get catalog_home_path, headers: { "Accept-Language" => "en" }
+      assert_response :success
+      assert_select "#featured-title", text: "Grabación"
+      assert_select 'section[aria-labelledby="home-folders-title"] h3', text: "Música"
+      assert_select '.media-album .card-title', text: "Álbum"
+      assert_select '#category-documentary-title', text: "The world up close"
+      assert_empty profile.weekly_editions
+
+      MediaItem.in_source(MediaSource.new).where(kind: "video").update_all(available: false)
+      get catalog_home_path, headers: { "Accept-Language" => "en" }
+      assert_select "#featured-title", text: "Álbum"
+      assert_select "#home-feature-album", text: "Open album"
+
+      MediaCollection.in_source(MediaSource.new).update_all(available: false)
+      MediaItem.in_source(MediaSource.new).update_all(available: false)
+      get catalog_home_path, headers: { "Accept-Language" => "en" }
+      assert_select "#empty-library-title", text: "Your library is empty"
+      assert_select ".empty-hero a[href=?]", library_path
+    end
+  end
+
+  test "opens the full category from its preview and paginates without including unrelated titles" do
+    with_library do |root|
+      38.times do |index|
+        title = format("Título %02d", index + 1)
+        file = add_file(root, "Películas/#{title} (1998).mp4")
+        modified_at = Time.utc(2024, 1, 1) - index.days
+        File.utime(modified_at, modified_at, file)
+      end
+      add_file(root, "Cine Argentino/Faro (1972)/Faro.mp4")
+      add_file(root, "Animes/Luna/S01E01.mp4")
+      add_file(root, "Recitales/Grabación (1998).mp4")
+      LibraryScan.new.call
+      profile = Profile.create!(name: "Ana")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      category_path = catalog_home_path(categoria: "1990")
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '[aria-labelledby="category-1990-title"]' do
+        assert_select '.media-card', count: 12
+        assert_select '.card-title', text: "Título 13", count: 0
+        assert_select 'a#category-1990-all[data-shelf-all][href=?]', category_path, text: "Ver todo"
+      end
+      assert_select '[aria-labelledby="category-classics-title"] .subtle-link', count: 0
+
+      get category_path
+      assert_response :success
+      assert_select 'h1', text: "Cine de 1990 a 1999"
+      assert_select '.media-grid .media-poster', count: 36
+      assert_select '.media-grid[data-remote-grid] .media-card[data-remote-focus]', count: 1
+      assert_select '.media-grid .card-title', text: "Título 13"
+      assert_select '.media-grid .card-title', text: /Faro|Luna|Grabación/, count: 0
+      assert_select 'a.back-link[data-remote-return][href=?]', catalog_home_path(anchor: "category-1990-all"), text: "Inicio"
+      second_page = catalog_home_path(categoria: "1990", pagina: 2)
+      assert_select '.pagination a[rel=next][href=?]', second_page
+
+      get second_page
+      assert_response :success
+      assert_select '.media-grid .media-card', count: 2
+      assert_select '.media-grid .card-title', text: "Título 38"
+      assert_select '.pagination a[rel=next]', count: 0
+
+      get catalog_home_path(categoria: "musica")
+      assert_response :not_found
+
+      get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+      assert_select ".page-heading p", text: "42 entradas"
+      assert_select ".media-grid .media-card", count: 36
+      assert_select 'a.back-link[href=?]', catalog_home_path(anchor: "home-all")
+      page_two = catalog_home_path(categoria: HomeCatalog::ALL_KEY, pagina: 2)
+      assert_select 'a[rel=next][href=?]', page_two
+      get page_two
+      assert_select ".media-grid .media-card", count: 6
+      assert_select ".media-grid .card-title", text: "Título 38"
+      assert_select "a[rel=next]", count: 0
+    end
+  end
+
+  test "uses an indexed series as the feature when there are no movies" do
+    with_library do |root|
+      add_file(root, "Series/Órbita/S01E01.mp4")
+      add_file(root, "Series/S01E05.mp4")
+      LibraryScan.new.call
+      series = MediaCollection.in_source(MediaSource.new).sole
+      profile = Profile.create!(name: "Ana")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      get catalog_home_path
+      assert_response :success
+      assert_select "#featured-title", text: "Órbita"
+      assert_select ".hero a[href=?]", media_collection_path(series), text: "Ver serie"
+      assert_select '[aria-labelledby="category-series-title"] .media-episode', count: 1
+      assert_select '.weekly-catalog .media-series .card-title', text: "Órbita"
+    end
+  end
+
+  private
+
+  def with_library(model: "")
+    previous_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    previous_model = ENV["MELOTRON_OLLAMA_MODEL"]
+    Dir.mktmpdir("melotron-home") do |root|
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      ENV["MELOTRON_OLLAMA_MODEL"] = model
+      yield Pathname.new(root)
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = previous_source
+    ENV["MELOTRON_OLLAMA_MODEL"] = previous_model
+  end
+
+  def add_file(root, relative_path, content = "indexed media")
+    file = root.join(relative_path)
+    file.dirname.mkpath
+    file.write(content)
+    file
+  end
+end

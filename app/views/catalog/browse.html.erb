@@ -7,37 +7,43 @@
 </div>
 <% if @query.blank? %>
   <nav class="chips" aria-label="<%= t("catalog.content_type") %>">
-    <%= link_to t("catalog.all"), browse_path, class: "chip #{"selected" unless @tab}" %>
+    <%= link_to t("catalog.all"), browse_path, id: "browse-type-all", class: "chip #{"selected" unless @tab}",
+      data: { remote_focus: (true unless @tab) } %>
     <% @tabs.each do |type, label| %>
-      <%= link_to label, browse_path(tipo: type), class: "chip #{"selected" if @tab == type}" %>
+      <%= link_to label, browse_path(tipo: type), id: "browse-type-#{type}", class: "chip #{"selected" if @tab == type}",
+        data: { remote_focus: (true if @tab == type && !@category) } %>
     <% end %>
   </nav>
   <% if @categories.size > 1 %>
     <nav class="chips secondary-chips" aria-label="<%= t("catalog.source_folder") %>">
-      <%= link_to t("catalog.all_folders"), browse_path(tipo: @tab), class: "chip #{"selected" unless @category}" %>
-      <% @categories.each do |category| %>
-        <%= link_to category, browse_path(tipo: @tab, categoria: category), class: "chip #{"selected" if @category == category}" %>
+      <%= link_to t("catalog.all_folders"), browse_path(tipo: @tab), id: "browse-folder-all", class: "chip #{"selected" unless @category}" %>
+      <% @categories.each_with_index do |category, index| %>
+        <%= link_to category, browse_path(tipo: @tab, categoria: category), id: "browse-folder-#{index}", class: "chip #{"selected" if @category == category}",
+          data: { remote_focus: (true if @category == category) } %>
       <% end %>
     </nav>
   <% end %>
 <% end %>
-<% if @sections.all? { |_, rows, _| rows.empty? } %>
+<% visible_sections = @sections.reject { |_, rows, _| rows.empty? } %>
+<% if visible_sections.empty? %>
   <section class="empty-state"><%= icon(:search, size: 30) %><h2><%= t("catalog.no_results") %></h2><p><%= @query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p></section>
 <% else %>
-  <% @sections.each do |label, entries, more, type| %>
-    <% next if entries.empty? %>
+  <% visible_sections.each_with_index do |(label, entries, more, type), index| %>
     <section class="catalog-section">
       <% if @sections.size > 1 || @query.present? %><h2><%= label %></h2><% end %>
-      <div class="media-grid"><%= render partial: "catalog/card", collection: entries, as: :entry, locals: { show_posters: true } %></div>
+      <div class="media-grid" data-remote-grid>
+        <%= render partial: "catalog/card", collection: entries, as: :entry,
+          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: @query.present? && index.zero? } %>
+      </div>
       <% if type && more %>
-        <%= link_to t("ui.see_all"), browse_path(tipo: type), class: "button button-secondary more-link", aria: { label: label } %>
+        <%= link_to t("ui.see_all"), browse_path(tipo: type), id: "browse-all-#{type}", class: "button button-secondary more-link", aria: { label: label } %>
       <% end %>
     </section>
   <% end %>
 <% end %>
 <% if @query.blank? && @tab.present? %>
   <nav class="pagination" aria-label="<%= t("ui.pages") %>">
-    <% if @page > 1 %><%= link_to t("ui.previous"), browse_path(tipo: @tab, categoria: @category, pagina: @page - 1), class: "button button-secondary" %><% end %>
-    <% if @sections.any? { |_, _, more| more } %><%= link_to t("ui.next"), browse_path(tipo: @tab, categoria: @category, pagina: @page + 1), class: "button button-secondary" %><% end %>
+    <% if @page > 1 %><%= link_to t("ui.previous"), browse_path(tipo: @tab, categoria: @category, pagina: @page - 1), id: "browse-prev", class: "button button-secondary" %><% end %>
+    <% if @sections.any? { |_, _, more| more } %><%= link_to t("ui.next"), browse_path(tipo: @tab, categoria: @category, pagina: @page + 1), id: "browse-next", class: "button button-secondary" %><% end %>
   </nav>
 <% end %>

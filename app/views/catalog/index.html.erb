@@ -1,48 +1,86 @@
-<div class="page-heading home-heading">
-  <h1><%= t("ui.home") %></h1>
-  <% if @media_count.positive? %><span class="catalog-total"><span></span> <%= t("catalog.file_count", count: section_count(@media_count)) %></span><% end %>
-</div>
+<% content_for :title, t("ui.home") %>
+<div class="home-screen">
 <% if @featured %>
+  <% featured_movie = @featured.kind == "movie" %>
   <section class="hero" aria-labelledby="featured-title">
-    <%= image_tag artwork_url(@featured, backdrop: true), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
+    <% if %w[movie series].include?(@featured.kind) %>
+      <%= image_tag poster_url(@featured), class: "hero-poster", alt: "", decoding: "async", data: { hide_on_error: true } %>
+    <% end %>
+    <%= image_tag artwork_url(@featured, backdrop: !%w[album track].include?(@featured.kind)), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <div class="hero-content">
-      <p class="eyebrow"><span></span> <%= t("catalog.featured") %></p>
-      <h2 id="featured-title"><%= @featured.title %></h2>
-      <p class="hero-meta"><%= entry_meta(@featured) %><% if @featured.respond_to?(:extension) %><span class="format"><%= @featured.extension.delete_prefix(".").upcase %></span><% end %></p>
+      <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
+      <h1 id="featured-title"><%= @featured.title %></h1>
+      <% if featured_movie %>
+        <%= tag.p @featured.year, class: "hero-meta" if @featured.year %>
+      <% else %>
+        <p class="hero-meta"><%= [t("home.kinds.#{@featured.kind}"), @featured.year].compact.join(" · ") %></p>
+      <% end %>
       <% if (description = entry_description(@featured)) %>
         <%= tag.p description_preview(description.fetch("text")), class: "hero-description", lang: description["language"] %>
       <% end %>
       <div class="hero-actions">
         <% if @featured.is_a?(MediaItem) %>
-          <%= link_to media_item_path(@featured, reproducir: 1), class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-          <%= link_to media_item_path(@featured), class: "button button-glass" do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
+          <%= link_to media_item_path(@featured, reproducir: 1), id: "home-feature-play", class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
+          <%= link_to media_item_path(@featured), id: "home-feature-details", class: "button button-glass", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
         <% else %>
-          <%= link_to entry_url(@featured), class: "button button-primary" do %><%= t("catalog.open_collection") %> <%= icon(:arrow, size: 18) %><% end %>
+          <%= link_to entry_url(@featured), id: "home-feature-#{@featured.kind}", class: "button button-primary", data: { remote_focus: true } do %><%= t("home.open_#{@featured.kind}") %> <%= icon(:arrow, size: 18) %><% end %>
         <% end %>
       </div>
     </div>
   </section>
+<% else %>
+  <section class="hero empty-hero" aria-labelledby="empty-library-title">
+    <div class="hero-content">
+      <h1 id="empty-library-title"><%= t("home.empty_title") %></h1>
+      <p class="hero-description"><%= @source_configured ? t("home.empty_index") : t("catalog.empty_source") %></p>
+      <div class="hero-actions"><%= link_to t("ui.open_library"), library_path, id: "home-library", class: "button button-primary", data: { remote_focus: true } %></div>
+    </div>
+  </section>
+<% end %>
+<nav class="home-catalog-links" aria-label="<%= t("ui.library") %>">
+  <% if @featured %>
+    <%= link_to catalog_home_path(categoria: HomeCatalog::ALL_KEY), id: "home-all", class: "chip home-all-link" do %><%= icon(:grid, size: 18) %> <%= t("home.all_catalog") %><% end %>
+  <% end %>
+  <%= link_to browse_path(tipo: "movies"), id: "home-movies", class: "chip" do %><%= icon(:film, size: 18) %> <%= t("ui.movies") %><% end %>
+  <%= link_to browse_path(tipo: "series"), id: "home-series", class: "chip" do %><%= icon(:tv, size: 18) %> <%= t("ui.series") %><% end %>
+  <%= link_to browse_path(tipo: "music"), id: "home-music", class: "chip" do %><%= icon(:music, size: 18) %> <%= t("ui.music") %><% end %>
+  <%= link_to browse_path(tipo: "videos"), id: "home-videos", class: "chip" do %><%= icon(:videos, size: 18) %> <%= t("ui.videos") %><% end %>
+</nav>
+<% if @featured %>
   <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
-  <%= render "shelf", id: "picks", title: t("catalog.picks"), entries: @picks %>
+  <% if @home_categories.present? %>
+    <section class="home-catalog" aria-labelledby="home-catalog-title">
+      <div class="section-head home-catalog-heading">
+        <h2 id="home-catalog-title"><%= t("home.browse_categories") %></h2>
+        <% if @home_folders.present? %>
+          <%= link_to t("home.original_folders"), "#home-folders-title", class: "chip" %>
+        <% end %>
+      </div>
+      <% @home_categories.each do |category| %>
+        <%= render "shelf", id: "category-#{category.key}", title: category.title, entries: category.preview_entries,
+          heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries?) %>
+      <% end %>
+    </section>
+  <% end %>
+  <% if @home_folders.present? %>
+    <section class="home-catalog" aria-labelledby="home-folders-title">
+      <div class="section-head home-catalog-heading">
+        <h2 id="home-folders-title" tabindex="-1"><%= t("home.original_folders") %></h2>
+      </div>
+      <% @home_folders.each do |folder| %>
+        <%= render "shelf", id: "category-#{folder.key}", title: folder.title, entries: folder.preview_entries,
+          heading: :h3, show_posters: true, url: catalog_home_path(categoria: folder.key) %>
+      <% end %>
+    </section>
+  <% end %>
+  <%= render "shelf", id: "picks", title: t("catalog.picks"), entries: @picks, show_posters: true %>
   <% if @weekly_shelves.present? %>
     <div class="weekly-catalog" aria-labelledby="weekly-title">
       <h2 id="weekly-title"><%= t("weekly.heading") %></h2>
       <% @weekly_shelves.each_with_index do |(title, entries), index| %>
-        <%= render "shelf", id: "week-#{index}", title: title, entries: entries %>
+        <%= render "shelf", id: "week-#{index}", title: title, entries: entries, heading: :h3, show_posters: true %>
       <% end %>
     </div>
   <% end %>
-  <%= render "shelf", id: "films", title: t("ui.movies"), entries: @films, url: browse_path(tipo: "movies") %>
-  <%= render "shelf", id: "series", title: t("ui.series"), entries: @series, url: browse_path(tipo: "series") %>
-  <%= render "shelf", id: "albums", title: t("catalog.albums"), entries: @albums, url: browse_path(tipo: "music") %>
-  <%= render "shelf", id: "videos", title: t("ui.videos"), entries: @videos, url: browse_path(tipo: "videos") %>
-<% else %>
-  <section class="hero empty-hero">
-    <div class="hero-content">
-      <p class="eyebrow"><span></span> <%= t("ui.source") %></p>
-      <h2><%= t("catalog.empty_title") %></h2>
-      <p class="hero-description"><%= @source_configured ? t("catalog.empty_scanned") : t("catalog.empty_source") %></p>
-      <div class="hero-actions"><%= link_to t("ui.open_library"), library_path, class: "button button-primary" %></div>
-    </div>
-  </section>
 <% end %>
+</div>

@@ -3,7 +3,7 @@
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#101115">
+    <meta name="theme-color" content="#110f14">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
@@ -11,54 +11,48 @@
     <link rel="icon" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <%= stylesheet_link_tag :application %>
+    <% if content_for?(:album_player) %>
+      <%= stylesheet_link_tag "album_player" %>
+      <%= javascript_include_tag "album_player", defer: true %>
+    <% end %>
     <%= javascript_include_tag "application", defer: true %>
   </head>
   <body class="<%= current_profile && !profile_entry? ? "signed-in" : "signed-out" %>">
     <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
     <% if current_profile && !profile_entry? && !content_for?(:player_layout) %>
-      <aside class="sidebar">
+      <% home_page = controller_name == "catalog" && action_name == "index" %>
+      <header class="topbar">
         <%= brand %>
         <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
-          <%= navigation_link(t("ui.home"), catalog_home_path, :home, current_page?(catalog_home_path)) %>
-          <%= navigation_link(t("ui.browse"), browse_path, :grid, controller_name == "catalog" && action_name == "browse" && @tab.nil?) %>
-          <span class="nav-label"><%= t("ui.library") %></span>
-          <%= navigation_link(t("ui.movies"), browse_path(tipo: "movies"), :film, @tab == "movies") %>
-          <%= navigation_link(t("ui.series"), browse_path(tipo: "series"), :tv, @tab == "series") %>
-          <%= navigation_link(t("ui.music"), browse_path(tipo: "music"), :music, @tab == "music") %>
-          <%= navigation_link(t("ui.videos"), browse_path(tipo: "videos"), :videos, @tab == "videos") %>
-          <span class="nav-rule"></span>
+          <%= navigation_link(t("ui.home"), catalog_home_path, :home, home_page) %>
+          <%= navigation_link(t("ui.browse"), browse_path, :grid, controller_name == "catalog" && action_name == "browse") %>
           <%= navigation_link(t("ui.favorites"), favorites_path, :heart, current_page?(favorites_path)) %>
           <%= navigation_link(t("ui.history"), history_path, :history, current_page?(history_path)) %>
         </nav>
-        <div class="sidebar-bottom">
-          <button class="nav-link" data-install hidden><%= icon(:install, size: 19) %> <%= t("ui.install") %></button>
-          <%= link_to library_path, class: "source-link" do %>
-            <span class="source-icon"><%= icon(:server, size: 19) %></span>
-            <span><strong><%= t("ui.source") %></strong><small><%= t("ui.manage_source") %></small></span>
-            <%= icon(:right, size: 15) %>
-          <% end %>
-        </div>
-      </aside>
-      <div class="workspace">
-        <header class="topbar">
-          <div class="mobile-brand"><%= brand %></div>
+        <div class="topbar-tools">
           <%= form_with url: browse_path, method: :get, class: "top-search", role: "search", local: true do |form| %>
             <label for="catalog-search" class="sr-only"><%= t("ui.search_library") %></label>
             <%= icon(:search, size: 20) %>
             <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
-            <kbd>/</kbd>
+            <kbd aria-hidden="true">/</kbd>
+          <% end %>
+          <button class="utility-link" type="button" title="<%= t("ui.install") %>" aria-label="<%= t("ui.install") %>" data-install hidden>
+            <%= icon(:install, size: 19) %>
+          </button>
+          <%= link_to library_path, class: "utility-link source-link", title: t("ui.source"),
+              aria: { label: t("ui.source"), current: ("page" if current_page?(library_path)) } do %>
+            <%= icon(:server, size: 20) %>
+            <span><%= t("ui.source") %></span>
           <% end %>
           <%= link_to profiles_path, class: "profile-link", aria: { label: t("ui.profile_label", name: current_profile.name) } do %>
             <%= avatar_for(current_profile) %>
-            <span><%= current_profile.name %></span>
-            <%= icon(:down, size: 16) %>
           <% end %>
-        </header>
-        <main class="page" id="contenido">
-          <%= render "shared/flash" %>
-          <%= yield %>
-        </main>
-      </div>
+        </div>
+      </header>
+      <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
+        <%= render "shared/flash" %>
+        <%= yield %>
+      </main>
     <% elsif content_for?(:player_layout) %>
       <main class="playback-page" id="contenido">
         <%= render "shared/flash" %>

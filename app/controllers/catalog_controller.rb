@@ -6,22 +6,22 @@ class CatalogController < ApplicationController
 
   def index
     @source_configured = source.configured?
-    @media_count = items.count
-    return if @media_count.zero?
+    catalog = HomeCatalog.new(items: items, collections: collections)
+    return render_home_category(catalog) if params.key?(:categoria)
 
-    @featured = items.where(kind: "movie").where.not(artwork_path: nil).order(file_modified_at: :desc, id: :asc).first ||
-      items.where(kind: %w[movie video]).order(file_modified_at: :desc, id: :asc).first ||
-      collections.order(:title).first || items.first
+    @featured = catalog.featured
+    return unless @featured
 
-    @continue = current_profile.media_activities.where(media_item_id: items.select(:id), completed: false)
-      .where("position > 0").includes(:media_item).order(played_at: :desc).limit(8)
-    @picks = Recommendations.new(current_profile, items).picks
+    @home_categories = catalog.editorial_categories
+    @home_folders = catalog.folder_categories
+    screen_items = items.where(kind: %w[movie episode])
+    return unless screen_items.exists? || @featured.kind == "series"
+
+    @continue = current_profile.media_activities.where(media_item_id: screen_items.select(:id), completed: false)
+      .where("position > 0").includes(media_item: :media_collection).order(played_at: :desc, id: :desc).limit(8)
+    @picks = Recommendations.new(current_profile, screen_items.includes(:media_collection)).picks
+      .map(&:series_or_self).uniq
     @weekly_shelves = WeeklyCuration.new(current_profile, source).shelves
-    @films = items.where(kind: "movie").where.not(id: @featured.is_a?(MediaItem) ? @featured.id : nil)
-      .order(Arel.sql("artwork_path IS NULL"), file_modified_at: :desc, id: :asc).limit(12)
-    @series = collections.where(kind: "series").order(:title).limit(12)
-    @albums = collections.where(kind: "album").order(Arel.sql("artwork_path IS NULL"), :artist, :title).limit(12)
-    @videos = items.where(kind: "video").order(:category, file_modified_at: :desc, id: :asc).limit(12)
   end
 
   def browse
@@ -45,8 +45,9 @@ class CatalogController < ApplicationController
   def collection
     @collection = collections.find(params[:id])
     @entries = items.where(media_collection: @collection).in_playback_order
-    @first = @entries.first
+    @first = @entries.first unless @collection.kind == "album"
     @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
+    @tab = "music" if @collection.kind == "album"
   end
 
   def favorites
@@ -65,6 +66,17 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  def render_home_category(catalog)
+    @home_category = catalog.category(params[:categoria])
+    return head :not_found unless @home_category
+
+    @page_count = [@home_category.entries.size.ceildiv(PAGE_SIZE), 1].max
+    @page = params[:pagina].to_s.to_i.clamp(1, @page_count)
+    @entries = @home_category.entries.slice((@page - 1) * PAGE_SIZE, PAGE_SIZE)
+    @more_entries = @page < @page_count
+    render :home_category
+  end
 
   def category_choices
     case @tab

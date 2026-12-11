@@ -16,7 +16,7 @@ en:
     install: Install app
     skip: Skip to content
     search_library: Search the library
-    search_hint: Search your library
+    search_hint: Search
     details: View details
     play: Play
     resume: Resume
@@ -120,8 +120,7 @@ en:
       other: "%{count} titles imported."
   catalog:
     featured: Featured from your library
-    open_collection: Open collection
-    keep_playing: Keep listening and watching
+    keep_playing: Continue watching
     picks: For you
     albums: Albums
     album: Album
@@ -129,8 +128,6 @@ en:
     tracks: Tracks
     episodes: Episodes
     played: Played
-    empty_title: Your collection, from the couch.
-    empty_scanned: Update the index to see media from your source.
     empty_source: Set up a media source on the server to start browsing.
     search: Search
     titles: Titles
@@ -152,7 +149,6 @@ en:
     in_progress: In progress
     empty_history: Nothing played yet
     history_help: Find what you watch and listen to with this profile here.
-    file_count: "%{count} files in your library"
     search_results: Results for “%{query}”
     season: Season %{number}
     track_count:
@@ -163,21 +159,78 @@ en:
       other: "%{count} episodes"
     percent: "%{number}% played"
     date_format: "%m/%d/%Y"
+  home:
+    browse_categories: Browse by category
+    original_folders: Your library folders
+    all_catalog: Entire catalog
+    entry_count:
+      one: 1 entry
+      other: "%{formatted_count} entries"
+    page_number: Page %{page} of %{total}
+    see_all_category: See all in %{title}
+    open_series: View series
+    open_album: Open album
+    empty_title: Your library is empty
+    empty_index: Add media files to your source folder and update the index.
+    kinds:
+      movie: Movie
+      series: Series
+      episode: Episode
+      album: Album
+      track: Track
+      video: Video
+    categories:
+      argentine_cinema: Argentine cinema
+      series: Series
+      anime: Anime
+      action_adventure: Full throttle
+      comedy: Laughs from start to finish
+      suspense: Nothing is as it seems
+      sci_fi_fantasy: Worlds to discover
+      drama: Drama
+      documentary: The world up close
+      horror: With the lights out
+      animation: Animation
+      romance: Romance
+      live_music: From the front row
+      talks: Ideas out loud
+      vintage_albums: Records from another era
+      classics: Classics through 1979
+      decade: Cinema from %{first_year} to %{last_year}
+      movies: Movies
   weekly:
     heading: This week
     cinema: Films to discover
-    records: Albums and songs
     series: Series to start
   player:
     html5: Your browser needs HTML5 audio or video support.
+    controls: Playback controls
+    rewind_seconds: Go back %{seconds} seconds
+    forward_seconds: Go forward %{seconds} seconds
+    seconds: "%{seconds} s"
     error: The browser could not play this file.
     download_original: Download original
     rate_film: Rate this film
     next_episode: Next episode
     now_playing: Now playing
+    open_fullscreen: Open full-screen player
+    minimize: Minimize player
     queue: Play queue
     previous_track: Previous track
     next_track: Next track
+    play_album: Play album
+    pause: Pause
+    shuffle: Shuffle
+    repeat_off: Repeat off
+    repeat_album: Repeat album
+    repeat_track: Repeat track
+    seek: Playback position
+    volume: Volume
+    mute: Mute
+    track_title: Title
+    duration: Duration
+    queue_empty: There are no more tracks in the queue.
+    close_queue: Close queue
   films:
     synopsis_source: Wikipedia excerpt
     show_more: Show more
@@ -216,8 +269,8 @@ en:
     summary: Source and index for your media files.
     media_source: Media source
     reachable: Source reachable
-    scanning: Updating…
-    scan: Update index
+    scanning: Reindexing…
+    scan: Reindex catalog
     folders: Folders
     last_update: Last updated
     file_total: "%{count} files"
@@ -312,7 +365,9 @@ en:
       mounted and update the library again.
     letterboxd_imported: "%{count} Letterboxd entries imported."
     imdb_imported: "%{count} IMDb titles imported."
-    library_scanned: "%{count} files indexed."
+    library_scanned:
+      one: 1 file indexed.
+      other: "%{formatted_count} files indexed."
     consult_failed: Could not reach %{host}. Check the username and try again.
     response_too_large: The response from %{host} exceeded the size limit.
     connection_failed: Could not connect to %{host}. Try again in a few minutes.

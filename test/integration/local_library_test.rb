@@ -89,10 +89,25 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_item_path(film, reproducir: 1, adaptar: 1)
       assert_select "video[src=?] track[kind=subtitles]", media_stream_path(film)
+      assert_select ".playback-header a[data-remote-return][href=?]", media_item_path(film)
+      assert_select "[data-video-controls]" do
+        assert_select "button[data-remote-focus][data-video-toggle]"
+        assert_select 'button[data-video-seek="-10"]'
+        assert_select 'button[data-video-seek="10"]'
+      end
       assert_select "[data-prepare]", count: 0
+
+      get media_collection_path(track.media_collection)
+      assert_select "h1", text: "Álbum"
+      assert_select "audio[src]", count: 0
+      assert_select "a[data-audio-track][href=?]", media_item_path(track, reproducir: 1)
+      assert_select "a[data-audio-track][aria-current]", count: 0
+
       get media_item_path(track, reproducir: 1)
+      assert_select "h1", text: "Álbum"
       assert_select "audio[src=?]", media_stream_path(track)
       assert_select "[data-audio-track][data-stream-url]", count: 2
+      assert_select "[data-audio-track][aria-current=true][data-stream-url=?]", media_stream_path(track)
       assert_select "a[download=?][href=?]", audio_file.basename.to_s, media_stream_path(track)
 
       post prepare_media_path(film), params: { adaptar: "1" }, as: :json
@@ -156,9 +171,16 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
       spanish_preview = /\AUna astrónoma busca una señal\..*…\z/
       get catalog_home_path, headers: { "Accept-Language" => "es-AR" }
+      assert_select "#featured-title", text: "Aurora"
+      assert_select ".hero-meta", text: "2020"
       assert_select ".hero-meta + .hero-description[lang='es']", text: spanish_preview
+      assert_select ".media-movie .card-description", count: 0
+      assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), text: "2020"
+      assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
+      assert_select '#browse-type-movies[data-remote-focus]'
+      assert_select '.media-grid[data-remote-grid] a[id][href=?]', media_item_path(aurora)
       assert_select ".media-card[href=?]", media_item_path(aurora) do
         assert_select ".card-meta + .card-description[lang='es']", text: spanish_preview
       end

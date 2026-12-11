@@ -32,7 +32,7 @@ es:
     install: Instalar aplicación
     skip: Saltar al contenido
     search_library: Buscar en la biblioteca
-    search_hint: Buscar en tu biblioteca
+    search_hint: Buscar
     details: Ver ficha
     play: Reproducir
     resume: Continuar
@@ -139,8 +139,7 @@ es:
       other: "%{count} títulos importados."
   catalog:
     featured: Destacado de tu biblioteca
-    open_collection: Abrir colección
-    keep_playing: Seguí disfrutando
+    keep_playing: Seguí viendo
     picks: Para vos
     albums: Álbumes
     album: Álbum
@@ -148,8 +147,6 @@ es:
     tracks: Pistas
     episodes: Episodios
     played: Reproducido
-    empty_title: Tu colección, desde el sillón.
-    empty_scanned: Actualizá el índice para ver el contenido del origen.
     empty_source: Configurá un origen en el servidor para empezar a explorar.
     search: Buscar
     titles: Títulos
@@ -172,7 +169,6 @@ es:
     in_progress: En curso
     empty_history: Todavía no hay reproducciones
     history_help: Acá vas a encontrar lo que veas y escuches con este perfil.
-    file_count: "%{count} archivos en tu biblioteca"
     search_results: Resultados para «%{query}»
     season: Temporada %{number}
     track_count:
@@ -183,21 +179,78 @@ es:
       other: "%{count} episodios"
     percent: "%{number} % reproducido"
     date_format: "%d/%m/%Y"
+  home:
+    browse_categories: Explorá por categoría
+    original_folders: Carpetas de tu biblioteca
+    all_catalog: Todo el catálogo
+    entry_count:
+      one: 1 entrada
+      other: "%{formatted_count} entradas"
+    page_number: Página %{page} de %{total}
+    see_all_category: Ver todo en %{title}
+    open_series: Ver serie
+    open_album: Abrir álbum
+    empty_title: Todavía no hay contenido en la biblioteca
+    empty_index: Agregá archivos multimedia a tu carpeta de origen y actualizá el índice.
+    kinds:
+      movie: Película
+      series: Serie
+      episode: Episodio
+      album: Álbum
+      track: Canción
+      video: Video
+    categories:
+      argentine_cinema: Cine argentino
+      series: Series
+      anime: Anime
+      action_adventure: A toda máquina
+      comedy: Risas de principio a fin
+      suspense: Nada es lo que parece
+      sci_fi_fantasy: Mundos por descubrir
+      drama: Drama
+      documentary: El mundo de cerca
+      horror: Con las luces apagadas
+      animation: Animación
+      romance: Romance
+      live_music: Desde la primera fila
+      talks: Ideas en voz alta
+      vintage_albums: Discos de otra época
+      classics: Clásicos hasta 1979
+      decade: Cine de %{first_year} a %{last_year}
+      movies: Películas
   weekly:
     heading: Esta semana
     cinema: Cine para descubrir
-    records: Álbumes y canciones
     series: Series para empezar
   player:
     html5: Tu navegador necesita soporte de audio o video HTML5.
+    controls: Controles de reproducción
+    rewind_seconds: Retroceder %{seconds} segundos
+    forward_seconds: Avanzar %{seconds} segundos
+    seconds: "%{seconds} s"
     error: El navegador no pudo reproducir este archivo.
     download_original: Descargar original
     rate_film: Valorar película
     next_episode: Siguiente episodio
     now_playing: En reproducción
+    open_fullscreen: Abrir reproductor en pantalla completa
+    minimize: Minimizar reproductor
     queue: Cola de reproducción
     previous_track: Pista anterior
     next_track: Pista siguiente
+    play_album: Reproducir álbum
+    pause: Pausar
+    shuffle: Reproducción aleatoria
+    repeat_off: Repetición desactivada
+    repeat_album: Repetir álbum
+    repeat_track: Repetir pista
+    seek: Posición de reproducción
+    volume: Volumen
+    mute: Silenciar
+    track_title: Título
+    duration: Duración
+    queue_empty: No hay más pistas en la cola.
+    close_queue: Cerrar cola
   films:
     synopsis_source: Extracto de Wikipedia
     show_more: Ver más
@@ -236,8 +289,8 @@ es:
     summary: Origen e índice de tus archivos multimedia.
     media_source: Origen multimedia
     reachable: Origen accesible
-    scanning: Actualizando…
-    scan: Actualizar índice
+    scanning: Reindexando…
+    scan: Reindexar catálogo
     folders: Carpetas
     last_update: Última actualización
     file_total: "%{count} archivos"
@@ -336,7 +389,9 @@ es:
       montado y volvé a actualizar.
     letterboxd_imported: "%{count} entradas de Letterboxd importadas."
     imdb_imported: "%{count} títulos de IMDb importados."
-    library_scanned: "%{count} archivos indexados."
+    library_scanned:
+      one: 1 archivo indexado.
+      other: "%{formatted_count} archivos indexados."
     consult_failed: No se pudo consultar %{host}. Verificá el usuario y volvé a intentar.
     response_too_large: La respuesta de %{host} supera el límite de lectura.
     connection_failed: No se pudo conectar con %{host}. Volvé a intentar en unos minutos.

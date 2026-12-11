@@ -1,13 +1,18 @@
 <% content_for :title, @item.title %>
-<% if @playing %>
+<% if @album %>
+  <%= render "album_player", album: @album, tracks: @audio_tracks, activity: @audio_progress, selected_track: @item %>
+<% elsif @playing %>
   <% content_for :player_layout, "playback" %>
   <%= render @item.audio? ? "audio_player" : "video_player" %>
 <% else %>
   <% movie = @item.kind == "movie" %>
-  <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link" do %>
+  <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link", data: { remote_return: true } do %>
     <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
   <% end %>
-  <div class="<%= class_names('detail-heading', 'film-detail-heading': movie) %>">
+  <div class="<%= class_names('detail-heading', 'film-detail-heading cinematic-detail': movie) %>">
+    <% if movie %>
+      <%= image_tag artwork_url(@item, backdrop: true), class: "detail-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
+    <% end %>
     <div class="<%= class_names('detail-cover', 'detail-poster': movie) %>">
       <%= icon(entry_icon(@item), size: 40) %>
       <%= image_tag(movie ? poster_url(@item) : artwork_url(@item), alt: "", data: { hide_on_error: true }) %>
@@ -45,7 +50,7 @@
         <% end %>
       <% end %>
       <div class="detail-actions">
-        <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary" do %>
+        <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
           <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
         <% end %>
         <%= button_to favorite_media_path(@item), class: "button button-secondary", aria: { pressed: @entry&.favorite? || false } do %>
