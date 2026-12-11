@@ -1,0 +1,39 @@
+<% content_for :title, @home_category.title %>
+<% shelf_id = "category-#{@home_category.key}" %>
+<% return_anchor = if @home_category.key == HomeCatalog::ALL_KEY
+  "home-all" if @entries.present?
+elsif @home_category.more_entries? || @home_category.key.to_s.start_with?("carpeta-")
+  "#{shelf_id}-all"
+else
+  dom_id(@home_category.entries.first, shelf_id)
+end %>
+<div class="home-category-screen">
+  <%= link_to catalog_home_path(anchor: return_anchor), class: "back-link", data: { remote_return: true } do %>
+    <%= icon(:left, size: 19) %> <%= t("ui.home") %>
+  <% end %>
+  <div class="page-heading">
+    <div>
+      <h1><%= @home_category.title %></h1>
+      <p><%= t("home.entry_count", count: @home_category.entries.size, formatted_count: section_count(@home_category.entries.size)) %></p>
+    </div>
+  </div>
+  <% if @entries.present? %>
+    <div class="media-grid" data-remote-grid>
+      <%= render partial: "catalog/card", collection: @entries, as: :entry,
+        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: true } %>
+    </div>
+  <% else %>
+    <section class="empty-state"><p><%= t("catalog.empty_section") %></p></section>
+  <% end %>
+  <% if @page > 1 || @more_entries %>
+    <nav class="pagination" aria-label="<%= t("ui.pages") %>">
+      <% if @page > 1 %>
+        <%= link_to t("ui.previous"), catalog_home_path(categoria: @home_category.key, pagina: @page - 1), id: "category-prev", class: "button button-secondary", rel: "prev" %>
+      <% end %>
+      <span class="catalog-page-number"><%= t("home.page_number", page: @page, total: @page_count) %></span>
+      <% if @more_entries %>
+        <%= link_to t("ui.next"), catalog_home_path(categoria: @home_category.key, pagina: @page + 1), id: "category-next", class: "button button-secondary", rel: "next" %>
+      <% end %>
+    </nav>
+  <% end %>
+</div>

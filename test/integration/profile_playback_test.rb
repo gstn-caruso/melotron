@@ -8,7 +8,7 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
 
     get root_path, headers: headers
     assert_select "html[lang=en] h1", text: "Who’s watching or listening?"
-    assert_select ".profile-choice strong", text: "Ana"
+    assert_select ".profile-choice[data-remote-focus] strong", text: "Ana"
     post sign_up_path, params: { profile: { name: "Luz", avatar: "fox" } }
     assert_redirected_to catalog_home_path
     shared = Profile.find_by!(name: "Luz")

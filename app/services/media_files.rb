@@ -1,7 +1,5 @@
 require "digest"
 require "fileutils"
-require "json"
-require "open3"
 require "securerandom"
 
 class MediaFiles
@@ -99,22 +97,8 @@ class MediaFiles
   private
 
   def streams(type)
-    Array(probe["streams"]).select { |stream| stream["codec_type"] == type }
-  end
-
-  def probe
-    @probe ||= begin
-      json_path = build("probe-v2.json") do |target|
-        output, status = Open3.capture2("ffprobe", "-v", "error", "-protocol_whitelist", "file",
-          "-probesize", "5000000", "-analyzeduration", "5000000", "-show_streams", "-of", "json", original)
-        raise ConversionError unless status.success?
-
-        File.write(target, output)
-      end
-      JSON.parse(File.read(json_path))
-    rescue ConversionError, JSON::ParserError, Errno::ENOENT
-      {}
-    end
+    @metadata ||= MediaProbe.new(@source).read(@item) || {}
+    Array(@metadata["streams"]).select { |stream| stream["codec_type"] == type }
   end
 
   def artifact_path(name)

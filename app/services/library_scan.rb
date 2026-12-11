@@ -18,27 +18,24 @@ class LibraryScan
   def initialize(source = MediaSource.new)
     @source = source
     @source_key = source.key
-    @scan_token = SecureRandom.hex
-    @directories = {}
-    @metadata = {}
-    @collections = {}
-    @rows = []
-    @count = 0
   end
 
   def call
-    @root = @source.root
+    root = @source.root
     File.open(Rails.root.join("storage", "library-scan.lock"), "w") do |lock|
       raise Busy, I18n.t("messages.source_scan_busy") unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
-      walk(@root)
-      flush
-      MediaItem.transaction do
-        MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
-        MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
-      end
+      @root = root
+      @scan_token = SecureRandom.hex
+      @directories = {}
+      @metadata = {}
+      @collections = {}
+      @rows = []
+
+      walk(root)
+      persist
+      @rows.size
     end
-    @count
   rescue SystemCallError => error
     Rails.logger.warn("Error al leer la biblioteca: #{error.class}")
     raise MediaSource::Unavailable, I18n.t("messages.source_scan_interrupted")
@@ -81,14 +78,14 @@ class LibraryScan
       track = stem[/\A(?:\d+-)?(\d{1,3})[ ._-]+/, 1]&.to_i
       disc = (parts[-2].to_s[DISC, 1] || stem[/\A(\d+)-\d{1,3}[ ._-]+/, 1])&.to_i
     end
-    artist = info[:artist].presence || collection&.artist
+    artist = info[:artist].presence || collection&.fetch(:artist)
     subtitle_paths = subtitles_for(path, stem) unless kind == "track"
     cover_names = kind == "movie" ? ["poster", stem] : [stem, "poster"]
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
-    @rows << standard_fields.merge(media_collection_id: collection&.id, relative_path: relative_path, kind: kind,
+    attributes = standard_fields.merge(relative_path: relative_path, kind: kind,
       category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
-      search_text: MediaText.normalize([title, info[:original_title], collection&.title, artist, year, category, *info[:genres]].join(" ")),
+      search_text: MediaText.normalize([title, info[:original_title], collection&.fetch(:title), artist, year, category, *info[:genres]].join(" ")),
       season: season, episode: episode, disc: disc, track: track,
       description: kind == "movie" ? info[:unlabeled_description] : info[:description],
       localized_descriptions: kind == "movie" ? info[:localized_descriptions] || {} : {}, genres: info[:genres] || [],
@@ -96,19 +93,29 @@ class LibraryScan
       imdb_rating: info[:imdb_rating],
       artwork_path: artwork(File.dirname(path), artwork_stems),
       subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime)
-    @count += 1
-    flush if @rows.size >= BATCH_SIZE
+    @rows << [collection&.fetch(:relative_path), attributes]
   end
 
   def standard_fields
     { source_key: @source_key, scan_token: @scan_token, available: true }
   end
 
-  def flush
-    return if @rows.empty?
+  def persist
+    MediaItem.transaction(requires_new: true) do
+      collection_ids = @collections.values.each_slice(BATCH_SIZE).flat_map do |batch|
+        MediaCollection.upsert_all(batch, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
+      end.to_h
 
-    MediaItem.upsert_all(@rows, unique_by: [:source_key, :relative_path])
-    @rows.clear
+      @rows.each_slice(BATCH_SIZE) do |batch|
+        items = batch.map do |collection_path, attributes|
+          attributes.merge(media_collection_id: collection_path && collection_ids.fetch(collection_path))
+        end
+        MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path])
+      end
+
+      MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
+      MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
+    end
   end
 
   def relative(path)
@@ -152,12 +159,10 @@ class LibraryScan
       artist = info[:artist].presence || artist
       artwork_stems = %w[poster cover folder front fanart]
       artwork_stems.unshift("#{label}-poster") if kind == "series"
-      attrs = standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
+      standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
         artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], year: year, description: info[:description],
         artwork_path: artwork(directory, artwork_stems))
-      ids = MediaCollection.upsert_all([attrs], unique_by: [:source_key, :relative_path], returning: [:id])
-      MediaCollection.find(ids.rows.first.first)
     end
   end
 

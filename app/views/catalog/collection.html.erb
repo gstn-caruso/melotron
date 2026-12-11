@@ -1,34 +1,41 @@
 <% content_for :title, @collection.title %>
-<% series = @collection.kind == "series" %>
-<div class="detail-heading">
-  <div class="<%= class_names('detail-cover', 'detail-poster': series) %>">
-    <%= icon(entry_icon(@collection), size: 40) %>
-    <%= image_tag(series ? poster_url(@collection) : artwork_url(@collection), alt: "", data: { hide_on_error: true }) %>
-  </div>
-  <div>
-    <p class="eyebrow"><span></span> <%= @collection.kind == "album" ? t("catalog.album") : t("catalog.show") %></p>
-    <h1><%= @collection.title %></h1>
-    <p class="detail-meta"><%= entry_meta(@collection) %> · <%= t(@collection.kind == "album" ? "catalog.track_count" : "catalog.episode_count", count: @entries.size) %></p>
-    <% if @collection.description.present? %><p class="detail-description"><%= @collection.description %></p><% end %>
-    <% if @first %>
-      <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-    <% end %>
-  </div>
-</div>
-<% @entries.group_by(&:season).each do |season, entries| %>
-  <section class="track-section">
-    <h2><%= @collection.kind == "album" ? t("catalog.tracks") : (season ? t("catalog.season", number: season) : t("catalog.episodes")) %></h2>
-    <ol class="track-list">
-      <% entries.each do |entry| %>
-        <li>
-          <%= link_to media_item_path(entry, reproducir: (1 if @collection.kind == "album")), class: "track-link" do %>
-            <span><%= (entry.track || entry.episode).presence || icon(entry_icon(entry), size: 18) %></span>
-            <strong><%= entry.title %></strong>
-            <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
-            <%= icon(:right, size: 17) %>
-          <% end %>
-        </li>
+<% if @collection.kind == "album" %>
+  <%= render "media/album_player", album: @collection, tracks: @entries.to_a, activity: @progress, selected_track: nil %>
+<% else %>
+  <%= link_to browse_path(tipo: "series"), class: "back-link", data: { remote_return: true } do %>
+    <%= icon(:left, size: 19) %> <%= t("ui.series") %>
+  <% end %>
+  <div class="detail-heading cinematic-detail">
+    <%= image_tag artwork_url(@collection, backdrop: true), class: "detail-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
+    <div class="detail-cover detail-poster">
+      <%= icon(entry_icon(@collection), size: 40) %>
+      <%= image_tag poster_url(@collection), alt: "", data: { hide_on_error: true } %>
+    </div>
+    <div>
+      <p class="eyebrow"><span></span> <%= t("catalog.show") %></p>
+      <h1><%= @collection.title %></h1>
+      <p class="detail-meta"><%= entry_meta(@collection) %> · <%= t("catalog.episode_count", count: @entries.size) %></p>
+      <% if @collection.description.present? %><p class="detail-description"><%= @collection.description %></p><% end %>
+      <% if @first %>
+        <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
       <% end %>
-    </ol>
-  </section>
+    </div>
+  </div>
+  <% @entries.group_by(&:season).each do |season, entries| %>
+    <section class="track-section">
+      <h2><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></h2>
+      <ol class="track-list">
+        <% entries.each do |entry| %>
+          <li>
+            <%= link_to media_item_path(entry), id: "episode-#{entry.id}", class: "track-link" do %>
+              <span><%= (entry.track || entry.episode).presence || icon(entry_icon(entry), size: 18) %></span>
+              <strong><%= entry.title %></strong>
+              <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
+              <%= icon(:right, size: 17) %>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
 <% end %>

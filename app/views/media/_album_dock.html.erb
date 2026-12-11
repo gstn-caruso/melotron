@@ -1,0 +1,80 @@
+<%= tag.audio src: (media_stream_path(item) if selected), controls: true, autoplay: selected, hidden: !selected,
+  preload: (selected ? "metadata" : "none"), playsinline: true, class: "album-native-player",
+  data: { player: true, progress_url: (media_activity_path(item) if selected), resume: (entry.position if entry && !entry.completed?) } do %>
+  <%= t("player.html5") %>
+<% end %>
+
+<div class="album-dock" data-album-dock aria-label="<%= t("player.now_playing") %>" role="region" hidden>
+  <section class="album-queue" id="album-play-queue" data-album-queue aria-labelledby="album-queue-title" hidden>
+    <div class="album-queue-header">
+      <h2 id="album-queue-title"><%= t("player.queue") %></h2>
+      <button type="button" class="album-control" data-queue-close aria-label="<%= t("player.close_queue") %>"><%= icon(:close, size: 20) %></button>
+    </div>
+    <ol data-queue-tracks></ol>
+    <p data-queue-empty><%= t("player.queue_empty") %></p>
+  </section>
+  <%= render "media/playback_error", item: item %>
+  <div class="album-dock-body">
+    <div class="album-dock-track">
+      <div class="album-cover">
+        <%= icon(:music, size: 23) %>
+        <%= image_tag cover, alt: "", data: { hide_on_error: true } %>
+      </div>
+      <div class="album-dock-name">
+        <%= link_to item.title, media_item_path(item), data: { audio_title: true }, aria: { live: "polite" } %>
+        <span data-audio-artist><%= item.artist.presence || album.artist.presence || item.category %></span>
+      </div>
+    </div>
+    <div class="album-transport">
+      <div class="album-buttons">
+        <button type="button" class="album-control album-toggle" data-audio-shuffle aria-label="<%= t("player.shuffle") %>" title="<%= t("player.shuffle") %>" aria-pressed="false">
+          <%= icon(:shuffle, size: 19) %>
+        </button>
+        <button type="button" class="album-control" data-audio-previous aria-label="<%= t("player.previous_track") %>" title="<%= t("player.previous_track") %>" disabled>
+          <%= icon(:previous, size: 18) %>
+        </button>
+        <button type="button" class="album-control album-control-primary" data-audio-play data-play-label="<%= t("ui.play") %>" aria-label="<%= t("ui.play") %>" title="<%= t("ui.play") %>">
+          <span data-icon-play><%= icon(:play, size: 20) %></span><span data-icon-pause><%= icon(:pause, size: 19) %></span>
+        </button>
+        <button type="button" class="album-control" data-audio-next aria-label="<%= t("player.next_track") %>" title="<%= t("player.next_track") %>" disabled>
+          <%= icon(:next, size: 18) %>
+        </button>
+        <button type="button" class="album-control album-toggle" data-audio-repeat aria-label="<%= t("player.repeat_off") %>" title="<%= t("player.repeat_off") %>" aria-pressed="false"
+          data-off-label="<%= t("player.repeat_off") %>" data-album-label="<%= t("player.repeat_album") %>" data-track-label="<%= t("player.repeat_track") %>">
+          <span data-repeat-all><%= icon(:repeat, size: 19) %></span><span data-repeat-one hidden><%= icon(:repeat_one, size: 19) %></span>
+        </button>
+      </div>
+      <div class="album-timeline">
+        <span data-audio-position>0:00</span>
+        <input type="range" class="album-slider" data-audio-seek min="0" max="0" value="0" step="any" aria-label="<%= t("player.seek") %>" disabled>
+        <span data-audio-duration>–:––</span>
+      </div>
+    </div>
+    <div class="album-dock-tools">
+      <button type="button" class="album-control" data-queue-toggle aria-label="<%= t("player.queue") %>" title="<%= t("player.queue") %>" aria-controls="album-play-queue" aria-expanded="false">
+        <%= icon(:queue, size: 21) %>
+      </button>
+      <div class="album-volume">
+        <button type="button" class="album-control" data-audio-mute aria-label="<%= t("player.mute") %>" title="<%= t("player.mute") %>" aria-pressed="false">
+          <span data-volume-on><%= icon(:volume, size: 20) %></span><span data-volume-off hidden><%= icon(:muted, size: 20) %></span>
+        </button>
+        <input type="range" class="album-slider" data-audio-volume min="0" max="1" value="1" step="0.01" aria-label="<%= t("player.volume") %>">
+      </div>
+      <button type="button" class="album-control" data-album-expand aria-label="<%= t("player.open_fullscreen") %>" title="<%= t("player.open_fullscreen") %>" aria-haspopup="dialog" aria-controls="album-fullscreen" hidden>
+        <%= icon(:expand, size: 20) %>
+      </button>
+    </div>
+  </div>
+</div>
+
+<dialog class="album-fullscreen" id="album-fullscreen" data-album-fullscreen aria-labelledby="album-fullscreen-title">
+  <header class="album-fullscreen-header">
+    <div>
+      <h2 id="album-fullscreen-title"><%= t("player.now_playing") %></h2>
+      <p><%= album.title %></p>
+    </div>
+    <button type="button" class="album-control" data-album-collapse aria-label="<%= t("player.minimize") %>" title="<%= t("player.minimize") %>" autofocus>
+      <%= icon(:collapse, size: 22) %>
+    </button>
+  </header>
+</dialog>

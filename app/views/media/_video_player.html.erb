@@ -1,13 +1,25 @@
 <div class="video-view">
   <header class="playback-header">
-    <%= link_to media_item_path(@item), class: "back-link" do %><%= icon(:left, size: 19) %> <%= t("ui.details") %><% end %>
+    <%= link_to media_item_path(@item), class: "back-link", data: { remote_return: true } do %><%= icon(:left, size: 19) %> <%= t("ui.details") %><% end %>
     <h1><%= @item.title %></h1>
     <%= link_to catalog_home_path, class: "back-link playback-home" do %><%= icon(:home, size: 20) %> <%= t("ui.home") %><% end %>
   </header>
   <div class="player-shell">
     <%= render "playback_element", player: :video %>
   </div>
-  <%= render "playback_error" %>
+  <div class="video-controls" role="group" aria-label="<%= t("player.controls") %>" data-video-controls hidden>
+    <button type="button" class="button button-secondary" data-video-seek="-10" aria-label="<%= t("player.rewind_seconds", seconds: 10) %>" disabled>
+      <%= icon(:left, size: 22) %> <%= t("player.seconds", seconds: "−10") %>
+    </button>
+    <button type="button" class="button button-primary" data-remote-focus data-video-toggle>
+      <span data-video-play><%= icon(:play, size: 20) %> <%= t("ui.play") %></span>
+      <span data-video-pause hidden><%= icon(:pause, size: 20) %> <%= t("player.pause") %></span>
+    </button>
+    <button type="button" class="button button-secondary" data-video-seek="10" aria-label="<%= t("player.forward_seconds", seconds: 10) %>" disabled>
+      <%= t("player.seconds", seconds: "+10") %> <%= icon(:right, size: 22) %>
+    </button>
+  </div>
+  <%= render "playback_error", item: @item %>
   <div class="playback-end">
     <% if @item.kind == "movie" %>
       <%= link_to t("player.rate_film"), media_item_path(@item, anchor: "resena"),

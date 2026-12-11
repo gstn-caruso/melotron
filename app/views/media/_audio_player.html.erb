@@ -1,55 +1,26 @@
-<% album = @item.media_collection %>
-<% cover = artwork_url(album || @item) %>
 <div class="audio-view" data-audio-view>
   <header class="playback-header">
-    <%= link_to(album ? media_collection_path(album) : browse_path(tipo: "music"), class: "back-link") do %>
-      <%= icon(:left, size: 19) %> <%= album ? t("catalog.album") : t("ui.music") %>
+    <%= link_to browse_path(tipo: "music"), class: "back-link" do %>
+      <%= icon(:left, size: 19) %> <%= t("ui.music") %>
     <% end %>
     <%= link_to catalog_home_path, class: "back-link playback-home" do %><%= icon(:home, size: 20) %> <%= t("ui.home") %><% end %>
   </header>
   <div class="audio-stage">
     <div class="audio-cover">
       <%= icon(:music, size: 65) %>
-      <%= image_tag cover, alt: "", data: { hide_on_error: true, audio_cover: true } %>
+      <%= image_tag artwork_url(@item), alt: "", data: { hide_on_error: true, audio_cover: true } %>
     </div>
     <div class="audio-info">
       <p class="eyebrow"><span></span> <%= t("player.now_playing") %></p>
-      <h1 data-audio-title aria-live="polite"><%= @item.title %></h1>
+      <h1 data-audio-title><%= @item.title %></h1>
       <p class="detail-meta" data-audio-artist><%= @item.artist.presence || @item.category %></p>
-      <% if album %><p class="audio-album" data-audio-album><%= album.title %></p><% end %>
       <div class="audio-controls">
         <%= render "playback_element", player: :audio %>
-        <%= render "playback_error" %>
+        <%= render "playback_error", item: @item %>
         <div class="audio-actions">
-          <%= link_to t("ui.details"), media_item_path(@item), class: "back-link", data: { audio_details: true } %>
-          <% if @audio_tracks.size > 1 %>
-            <div class="audio-skip" hidden>
-              <button type="button" class="icon-button" data-audio-step="-1" aria-label="<%= t("player.previous_track") %>"><%= icon(:left, size: 20) %></button>
-              <button type="button" class="icon-button" data-audio-step="1" aria-label="<%= t("player.next_track") %>"><%= icon(:right, size: 20) %></button>
-            </div>
-          <% end %>
+          <%= link_to t("ui.details"), media_item_path(@item), class: "back-link" %>
         </div>
       </div>
     </div>
   </div>
-  <% if album %>
-    <section class="track-section audio-queue">
-      <h2><%= t("player.queue") %></h2>
-      <% multidisc = @audio_tracks.any? { |track| track.disc.to_i > 1 } %>
-      <ol class="track-list">
-        <% @audio_tracks.each_with_index do |track, index| %>
-          <% progress = @audio_progress[track.id] %>
-          <li>
-            <%= link_to media_item_path(track, reproducir: 1), class: "track-link", aria: { current: ("true" if track == @item) },
-              data: { audio_track: true, title: track.title, artist: track.artist.presence || album.artist,
-                progress_url: media_activity_path(track), resume: (progress.position if progress && !progress.completed?),
-                details_url: media_item_path(track), stream_url: media_stream_path(track),
-                filename: File.basename(track.relative_path) } do %>
-              <span><%= "#{track.disc || 1}." if multidisc %><%= track.track || index + 1 %></span><strong><%= track.title %></strong><%= icon(:play, size: 14) %>
-            <% end %>
-          </li>
-        <% end %>
-      </ol>
-    </section>
-  <% end %>
 </div>

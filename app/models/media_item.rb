@@ -3,6 +3,7 @@ class MediaItem < ApplicationRecord
   has_many :media_activities, dependent: :destroy
   has_many :film_sources, dependent: :delete_all
   has_one :imdb_title_match, dependent: :delete
+  has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
 
   scope :in_source, ->(source) { where(source_key: source.key, available: true) }
   scope :matching, ->(query) { where("search_text LIKE ?", "%#{sanitize_sql_like(MediaText.normalize(query))}%") }
@@ -12,6 +13,15 @@ class MediaItem < ApplicationRecord
 
   def audio?
     kind == "track"
+  end
+
+  def series_or_self
+    return self unless kind == "episode"
+
+    series = media_collection
+    return self unless series&.kind == "series" && series.available? && series.source_key == source_key
+
+    series
   end
 
   def imdb_identity
