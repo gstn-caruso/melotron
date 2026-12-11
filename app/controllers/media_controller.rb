@@ -13,7 +13,9 @@ class MediaController < ApplicationController
           @audio_progress = current_profile.media_activities.where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
         end
       else
-        @tracks = @files.subtitle_tracks
+        @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
+        @selected_subtitle = @entry&.subtitle_track
+        @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
       end
     end
     @next_item = next_in_collection unless @item.audio?
@@ -54,6 +56,20 @@ class MediaController < ApplicationController
     file ? serve_file(file, type: "text/vtt; charset=utf-8") : head(:not_found)
   rescue MediaFiles::ConversionError
     head :unprocessable_content
+  end
+
+  def subtitle_preference
+    return head :unprocessable_content if @item.audio?
+
+    selection = params[:track]
+    available = selection == "off" || @files.subtitle_tracks.any? do |track, _|
+      @files.subtitle_preference_key(track) == selection
+    end
+    return head :unprocessable_content unless available
+
+    entry = current_profile.media_activities.find_or_create_by!(media_item: @item)
+    entry.update!(subtitle_track: selection)
+    head :no_content
   end
 
   def prepare
@@ -122,7 +138,7 @@ class MediaController < ApplicationController
   end
 
   def next_in_collection
-    ordered = ordered_collection.ids
+    ordered = @video_episodes ? @video_episodes.map(&:id) : ordered_collection.ids
     index = ordered.index(@item.id)
     ordered[index + 1] if index
   end

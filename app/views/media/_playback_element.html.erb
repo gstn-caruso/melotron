@@ -1,8 +1,9 @@
 <%= content_tag player, src: media_stream_path(@item), controls: true, autoplay: true, preload: "metadata", playsinline: true,
     poster: (artwork_url(@item, backdrop: true) if player == :video),
     data: { player: true, progress_url: media_activity_path(@item), resume: (@entry.position if @entry && !@entry.completed?) } do %>
-  <% @tracks&.each do |track, label| %>
-    <track kind="subtitles" label="<%= label %>" src="<%= media_subtitle_path(@item, track) %>">
+  <% @tracks&.each do |track, label, key| %>
+    <%= tag.track kind: "subtitles", label: label, src: media_subtitle_path(@item, track),
+      default: key == @selected_subtitle, data: { subtitle_key: key } %>
   <% end %>
   <%= t("player.html5") %>
 <% end %>

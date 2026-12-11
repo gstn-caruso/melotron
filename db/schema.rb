@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
   create_table "film_sources", force: :cascade do |t|
     t.integer "media_item_id", null: false
     t.string "media_identity", null: false
@@ -66,6 +66,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.text "review"
     t.boolean "review_spoilers", default: false, null: false
     t.json "letterboxd_publication", default: {}, null: false
+    t.string "subtitle_track"
     t.index ["media_item_id"], name: "index_media_activities_on_media_item_id"
     t.index ["profile_id", "media_item_id"], name: "index_media_activities_on_profile_id_and_media_item_id", unique: true
     t.index ["profile_id"], name: "index_media_activities_on_profile_id"

@@ -207,13 +207,15 @@ en:
     controls: Playback controls
     rewind_seconds: Go back %{seconds} seconds
     forward_seconds: Go forward %{seconds} seconds
-    seconds: "%{seconds} s"
     error: The browser could not play this file.
     download_original: Download original
     rate_film: Rate this film
     next_episode: Next episode
+    episode_position: "S%{season} · E%{episode}"
     now_playing: Now playing
     open_fullscreen: Open full-screen player
+    enter_fullscreen: Full screen
+    exit_fullscreen: Exit full screen
     minimize: Minimize player
     queue: Play queue
     previous_track: Previous track
@@ -227,6 +229,11 @@ en:
     seek: Playback position
     volume: Volume
     mute: Mute
+    unmute: Unmute
+    subtitles: Subtitles
+    subtitles_off: Off
+    speed: Playback speed
+    normal_speed: Normal
     track_title: Title
     duration: Duration
     queue_empty: There are no more tracks in the queue.

@@ -227,13 +227,15 @@ es:
     controls: Controles de reproducción
     rewind_seconds: Retroceder %{seconds} segundos
     forward_seconds: Avanzar %{seconds} segundos
-    seconds: "%{seconds} s"
     error: El navegador no pudo reproducir este archivo.
     download_original: Descargar original
     rate_film: Valorar película
     next_episode: Siguiente episodio
+    episode_position: "T%{season} · E%{episode}"
     now_playing: En reproducción
     open_fullscreen: Abrir reproductor en pantalla completa
+    enter_fullscreen: Pantalla completa
+    exit_fullscreen: Salir de pantalla completa
     minimize: Minimizar reproductor
     queue: Cola de reproducción
     previous_track: Pista anterior
@@ -247,6 +249,11 @@ es:
     seek: Posición de reproducción
     volume: Volumen
     mute: Silenciar
+    unmute: Activar sonido
+    subtitles: Subtítulos
+    subtitles_off: Desactivados
+    speed: Velocidad de reproducción
+    normal_speed: Normal
     track_title: Título
     duration: Duración
     queue_empty: No hay más pistas en la cola.

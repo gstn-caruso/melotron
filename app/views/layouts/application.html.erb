@@ -15,6 +15,10 @@
       <%= stylesheet_link_tag "album_player" %>
       <%= javascript_include_tag "album_player", defer: true %>
     <% end %>
+    <% if content_for?(:video_player) %>
+      <%= stylesheet_link_tag "video_player" %>
+      <%= javascript_include_tag "video_player", defer: true %>
+    <% end %>
     <%= javascript_include_tag "application", defer: true %>
   </head>
   <body class="<%= current_profile && !profile_entry? ? "signed-in" : "signed-out" %>">

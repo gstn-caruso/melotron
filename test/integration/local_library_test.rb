@@ -87,13 +87,16 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
         assert_equal original.byteslice(2, 5), response.body.b
       end
 
-      get media_item_path(film, reproducir: 1, adaptar: 1)
-      assert_select "video[src=?] track[kind=subtitles]", media_stream_path(film)
+      get media_item_path(film, reproducir: 1, adaptar: 1), headers: { "Accept-Language" => "es" }
+      assert_select "video[controls][src=?] track[kind=subtitles]", media_stream_path(film)
       assert_select ".playback-header a[data-remote-return][href=?]", media_item_path(film)
       assert_select "[data-video-controls]" do
         assert_select "button[data-remote-focus][data-video-toggle]"
         assert_select 'button[data-video-seek="-10"]'
         assert_select 'button[data-video-seek="10"]'
+        assert_select 'input[type="range"][data-video-timeline]'
+        assert_select "button[data-video-subtitle]", text: "Español"
+        assert_select 'button[data-video-fullscreen]'
       end
       assert_select "[data-prepare]", count: 0
 
