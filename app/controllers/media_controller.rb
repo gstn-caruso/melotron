@@ -9,7 +9,7 @@ class MediaController < ApplicationController
         @album = @item.media_collection
         if @album
           @tab = "music"
-          @audio_tracks = ordered_collection.to_a.presence || [@item]
+          @audio_tracks = ordered_collection.includes(:file_metadata).to_a.presence || [@item]
           @audio_progress = current_profile.media_activities.where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
         end
       else

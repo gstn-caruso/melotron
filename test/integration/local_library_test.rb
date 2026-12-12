@@ -89,6 +89,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_item_path(film, reproducir: 1, adaptar: 1), headers: { "Accept-Language" => "es" }
       assert_select "video[controls][src=?] track[kind=subtitles]", media_stream_path(film)
+      assert_select "[data-music-session][hidden]"
       assert_select ".playback-header a[data-remote-return][href=?]", media_item_path(film)
       assert_select "[data-video-controls]" do
         assert_select "button[data-remote-focus][data-video-toggle]"
@@ -102,16 +103,20 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_collection_path(track.media_collection)
       assert_select "h1", text: "Álbum"
-      assert_select "audio[src]", count: 0
+      assert_select "[data-site-page] audio", count: 0
+      assert_select "[data-music-session] audio[data-music-audio]:not([src])"
       assert_select "a[data-audio-track][href=?]", media_item_path(track, reproducir: 1)
       assert_select "a[data-audio-track][aria-current]", count: 0
 
       get media_item_path(track, reproducir: 1)
       assert_select "h1", text: "Álbum"
-      assert_select "audio[src=?]", media_stream_path(track)
+      assert_select "[data-music-session] audio[data-music-audio][src=?]", media_stream_path(track)
       assert_select "[data-audio-track][data-stream-url]", count: 2
       assert_select "[data-audio-track][aria-current=true][data-stream-url=?]", media_stream_path(track)
       assert_select "a[download=?][href=?]", audio_file.basename.to_s, media_stream_path(track)
+
+      get favorites_path
+      assert_select "[data-music-session] [data-album-dock]"
 
       post prepare_media_path(film), params: { adaptar: "1" }, as: :json
       assert_equal({ "status" => "ready" }, response.parsed_body)

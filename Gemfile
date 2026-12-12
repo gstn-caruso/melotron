@@ -34,3 +34,5 @@ end
 gem "dotenv-rails"
 gem "csv"
 gem "bcrypt", "~> 3.1"
+
+gem "turbo-rails", "~> 2.0"

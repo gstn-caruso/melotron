@@ -1,15 +1,14 @@
-function initializeAlbumPlayer(view, player, changeSource) {
-  const tracks = Array.from(view.querySelectorAll("[data-audio-track]"));
-  const cover = view.querySelector("[data-audio-cover]");
-  const dock = view.querySelector("[data-album-dock]");
-  const fullscreen = view.querySelector("[data-album-fullscreen]");
+function initializeAlbumPlayer(session) {
+  const player = session.querySelector("[data-music-audio]");
+  const dock = session.querySelector("[data-album-dock]");
+  const fullscreen = session.querySelector("[data-album-fullscreen]");
+  const canExpand = typeof fullscreen.showModal === "function";
   const expand = dock.querySelector("[data-album-expand]");
   const collapse = fullscreen.querySelector("[data-album-collapse]");
-  const canExpand = typeof fullscreen.showModal === "function";
+  const fullscreenAlbum = fullscreen.querySelector("[data-fullscreen-album]");
   const title = dock.querySelector("[data-audio-title]");
   const artist = dock.querySelector("[data-audio-artist]");
-  const album = view.querySelector("#album-title").textContent;
-  const albumPlay = view.querySelector("[data-album-play]");
+  const cover = dock.querySelector("[data-audio-cover]");
   const play = dock.querySelector("[data-audio-play]");
   const previous = dock.querySelector("[data-audio-previous]");
   const next = dock.querySelector("[data-audio-next]");
@@ -27,20 +26,26 @@ function initializeAlbumPlayer(view, player, changeSource) {
   const queueClose = dock.querySelector("[data-queue-close]");
   const queueTracks = dock.querySelector("[data-queue-tracks]");
   const queueEmpty = dock.querySelector("[data-queue-empty]");
-  const canonicalOrder = tracks.map((_, index) => index);
+  const progress = trackPlaybackProgress(player, { feedback });
   const repeatModes = ["off", "album", "track"];
 
-  let current = tracks.findIndex((track) => track.hasAttribute("aria-current"));
-  const directlyOpenedTrack = current >= 0;
+  let release;
+  let tracks = [];
+  let current = -1;
   let shuffleEnabled = false;
   let repeatMode = "off";
-  let order = canonicalOrder;
+  let order = [];
+  let page;
+  let pageTracks = [];
+  let albumPlay;
+  let listening;
+  let listeningCover;
   let fullscreenOpener;
 
-  function openFullscreen(opener) {
+  function openFullscreen() {
     if (!canExpand || fullscreen.open) return;
 
-    fullscreenOpener = opener;
+    fullscreenOpener = document.activeElement;
     setQueueOpen(false);
     expand.hidden = true;
     fullscreen.append(dock);
@@ -48,12 +53,10 @@ function initializeAlbumPlayer(view, player, changeSource) {
   }
 
   function setPlayOrder(anchor) {
-    if (!shuffleEnabled) {
-      order = canonicalOrder;
-      return;
-    }
+    order = tracks.map((_, index) => index);
+    if (!shuffleEnabled) return;
 
-    order = canonicalOrder.filter((index) => index !== anchor);
+    order = order.filter((index) => index !== anchor);
     for (let index = order.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(Math.random() * (index + 1));
       [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
@@ -62,12 +65,10 @@ function initializeAlbumPlayer(view, player, changeSource) {
   }
 
   function trackAfterCurrent() {
-    if (current < 0) return;
     return order[order.indexOf(current) + 1] ?? (repeatMode === "album" ? order[0] : undefined);
   }
 
   function upcomingTracks() {
-    if (current < 0) return order;
     if (repeatMode === "track") return [current];
 
     const position = order.indexOf(current);
@@ -86,9 +87,9 @@ function initializeAlbumPlayer(view, player, changeSource) {
       const link = document.createElement("a");
       link.href = track.href;
       const name = document.createElement("strong");
-      name.textContent = track.dataset.title;
+      name.textContent = track.title;
       const creator = document.createElement("small");
-      creator.textContent = track.dataset.artist;
+      creator.textContent = track.artist;
       link.append(name, creator);
       link.addEventListener("click", (event) => {
         if (!isPlainClick(event)) return;
@@ -115,7 +116,7 @@ function initializeAlbumPlayer(view, player, changeSource) {
   }
 
   function updateOrderControls() {
-    previous.disabled = current < 0 || (order.indexOf(current) === 0 && player.readyState === 0);
+    previous.disabled = current < 0 || (order[0] === current && player.readyState === 0);
     next.disabled = trackAfterCurrent() === undefined;
     shuffle.disabled = tracks.length < 2;
     shuffle.setAttribute("aria-pressed", String(shuffleEnabled));
@@ -138,25 +139,78 @@ function initializeAlbumPlayer(view, player, changeSource) {
     seek.setAttribute("aria-valuetext", positionText.textContent);
   }
 
+  function currentRow() {
+    if (!page || page.dataset.releaseId !== release?.id) return;
+
+    return pageTracks.find((row) => row.dataset.streamUrl === tracks[current]?.streamUrl);
+  }
+
+  function syncTrackDuration() {
+    if (!Number.isFinite(player.duration) || player.currentSrc !== player.src) return;
+
+    const time = currentRow()?.querySelector("[data-track-time]");
+    if (time) time.textContent = playbackTime(player.duration);
+  }
+
   function syncTimeline() {
-    const duration = Number.isFinite(player.duration) ? player.duration : 0;
+    const duration = Number.isFinite(player.duration) && player.currentSrc === player.src ? player.duration : 0;
     updateTimeline(Math.min(player.currentTime, duration), duration);
-    if (current >= 0 && duration > 0) {
-      tracks[current].querySelector("[data-track-time]").textContent = playbackTime(duration);
-    }
   }
 
   function updatePlaying() {
     const playing = current >= 0 && !player.paused && !player.ended && !player.error;
-    view.dataset.playing = String(playing);
-    const playLabel = playing ? albumPlay.dataset.pauseLabel : play.dataset.playLabel;
+    const pauseLabel = dock.dataset.pauseLabel;
+    const playLabel = playing ? pauseLabel : play.dataset.playLabel;
+    dock.dataset.playing = String(playing);
     play.setAttribute("aria-label", playLabel);
     play.title = playLabel;
-    albumPlay.querySelector("[data-play-text]").textContent = playing ? playLabel : albumPlay.dataset.playLabel;
+    if (albumPlay) {
+      const playingThisRelease = playing && page.dataset.releaseId === release.id;
+      page.dataset.playing = String(playingThisRelease);
+      albumPlay.querySelector("[data-play-text]").textContent = playingThisRelease ? pauseLabel : albumPlay.dataset.playLabel;
+    }
+  }
+
+  function displayCover(image, source) {
+    if (image.getAttribute("src") === source) return;
+
+    image.hidden = false;
+    image.src = source;
   }
 
   function updateMetadata() {
-    if (current >= 0) showMediaMetadata({ title: title.textContent, artist: artist.textContent, album, cover });
+    if (current < 0 || session.hidden) return;
+
+    const track = tracks[current];
+    showMediaMetadata({ title: track.title, artist: track.artist, album: release.title, cover });
+  }
+
+  function syncPageTrack() {
+    const row = currentRow();
+    pageTracks.forEach((element) => {
+      if (!element.matches("a")) return;
+
+      if (element === row) element.setAttribute("aria-current", "true");
+      else element.removeAttribute("aria-current");
+    });
+    syncTrackDuration();
+    updatePlaying();
+
+    if (!listening || current < 0) return;
+
+    const track = tracks[current];
+    const trackLink = listening.querySelector("[data-listening-track]");
+    const releaseLink = listening.querySelector("[data-listening-release]");
+    trackLink.textContent = track.title;
+    trackLink.href = track.detailsUrl;
+    listening.querySelector("[data-listening-artist]").textContent = track.artist;
+    releaseLink.hidden = !release.url || page.dataset.releaseId === release.id;
+    if (!releaseLink.hidden) {
+      releaseLink.href = release.url;
+      releaseLink.textContent = release.title;
+    }
+    displayCover(listeningCover, release.cover);
+    listening.hidden = false;
   }
 
   function playCurrent() {
@@ -164,7 +218,13 @@ function initializeAlbumPlayer(view, player, changeSource) {
       feedback.hidden = true;
       player.load();
     }
-    player.play().catch(() => {});
+    player.play().catch(updatePlaying);
+  }
+
+  function rememberPosition() {
+    if (current >= 0 && player.readyState > 0) {
+      tracks[current].resume = player.ended ? "" : player.currentTime;
+    }
   }
 
   function selectTrack(index, resetOrder = false) {
@@ -177,45 +237,53 @@ function initializeAlbumPlayer(view, player, changeSource) {
       return;
     }
 
-    if (current >= 0) {
-      const lastTrack = tracks[current];
-      lastTrack.removeAttribute("aria-current");
-      if (player.readyState > 0) {
-        lastTrack.dataset.resume = player.ended ? "" : player.currentTime;
-      }
-    }
-
+    rememberPosition();
     current = index;
     if (resetOrder) setPlayOrder(current);
-    track.setAttribute("aria-current", "true");
-    title.textContent = track.dataset.title;
-    title.href = track.dataset.detailsUrl;
-    artist.textContent = track.dataset.artist;
-    download.href = track.dataset.streamUrl;
-    download.download = track.dataset.filename;
-    feedback.hidden = true;
-    if (directlyOpenedTrack) {
-      history.replaceState(null, "", track.href);
-      document.title = track.dataset.title + " · Melotron";
+    title.textContent = track.title;
+    title.href = track.detailsUrl;
+    artist.textContent = track.artist;
+    download.href = track.streamUrl;
+    download.download = track.filename;
+    fullscreenAlbum.hidden = !release.title;
+    fullscreenAlbum.textContent = release.title || "";
+    displayCover(cover, release.cover);
+    if (player.getAttribute("src") !== track.streamUrl) {
+      feedback.hidden = true;
+      progress.changeSource(track);
     }
-    changeSource(track.dataset);
-    updateTimeline(0, 0);
+    dock.hidden = false;
+    session.dataset.active = "true";
+    syncPageTrack();
+    syncTimeline();
     updateOrderControls();
     updateMetadata();
     playCurrent();
   }
 
-  function togglePlayback(opener, restartAlbum = false) {
-    if (current < 0 || (restartAlbum && player.ended && trackAfterCurrent() === undefined)) {
-      if (player.ended) setPlayOrder(-1);
+  function startRelease(index) {
+    const { releaseId, releaseTitle, releaseUrl, releaseCover } = page.dataset;
+    if (release?.id !== releaseId) {
+      release = { id: releaseId, title: releaseTitle, url: releaseUrl, cover: releaseCover };
+      tracks = pageTracks.map((row) => ({
+        ...row.dataset,
+        href: row.href || row.dataset.detailsUrl
+      }));
+      current = -1;
+      setPlayOrder(index ?? -1);
+    }
+    selectTrack(index ?? order[0], index !== undefined);
+  }
+
+  function togglePlayback(restartAlbum = false) {
+    if (restartAlbum && player.ended && trackAfterCurrent() === undefined) {
+      setPlayOrder(-1);
       selectTrack(order[0]);
     } else if (player.paused || player.ended) {
       playCurrent();
     } else {
       player.pause();
-      return;
     }
-    openFullscreen(opener);
   }
 
   function previousTrack() {
@@ -241,27 +309,59 @@ function initializeAlbumPlayer(view, player, changeSource) {
     mute.querySelector("[data-volume-off]").hidden = level !== 0;
   }
 
-  tracks.forEach((track, index) => track.addEventListener("click", (event) => {
-    if (!isPlainClick(event)) return;
-    event.preventDefault();
-    if (index === current) {
-      togglePlayback(track);
-    } else {
-      selectTrack(index, true);
-      openFullscreen(track);
+  function showPage(view, { video, autoplay }) {
+    if (fullscreen.open) fullscreen.close();
+    setQueueOpen(false);
+    session.hidden = video;
+    if (video) {
+      player.pause();
+      if (navigator.mediaSession) navigator.mediaSession.metadata = null;
     }
-  }));
 
-  albumPlay.addEventListener("click", () => togglePlayback(albumPlay, true));
-  play.addEventListener("click", () => togglePlayback(play));
-  expand.addEventListener("click", () => openFullscreen(expand));
+    page = view;
+    pageTracks = Array.from(view?.querySelectorAll("[data-audio-track]") || []);
+    albumPlay = view?.querySelector("[data-album-play]");
+    listening = view?.querySelector("[data-album-listening]");
+    listeningCover = listening?.querySelector("[data-listening-cover]");
+    listeningCover?.addEventListener("error", (event) => { event.currentTarget.hidden = true; });
+    syncPageTrack();
+    updateMetadata();
+    if (!albumPlay) return;
+
+    const fallback = view.querySelector("[data-album-fallback]");
+    if (fallback) fallback.hidden = true;
+    albumPlay.hidden = false;
+    albumPlay.addEventListener("click", () => {
+      if (release?.id === view.dataset.releaseId) togglePlayback(true);
+      else startRelease();
+    });
+    pageTracks.forEach((row, index) => {
+      if (!row.matches("a")) return;
+
+      row.addEventListener("click", (event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        if (row === currentRow()) togglePlayback();
+        else startRelease(index);
+      });
+    });
+
+    const start = pageTracks.findIndex((row) => row.hasAttribute("data-start-track"));
+    if (!autoplay || start < 0) return;
+
+    if (pageTracks[start] === currentRow()) playCurrent();
+    else startRelease(start);
+  }
+
+  play.addEventListener("click", () => togglePlayback());
+  expand.addEventListener("click", openFullscreen);
   collapse.addEventListener("click", () => fullscreen.close());
   fullscreen.addEventListener("close", () => {
     if (fullscreen.open) return;
     fullscreen.before(dock);
-    expand.hidden = false;
+    expand.hidden = !canExpand;
     setQueueOpen(false);
-    (fullscreenOpener || expand).focus({ preventScroll: true });
+    if (fullscreenOpener?.isConnected && !session.hidden) fullscreenOpener.focus({ preventScroll: true });
   });
   previous.addEventListener("click", previousTrack);
   next.addEventListener("click", nextTrack);
@@ -298,10 +398,10 @@ function initializeAlbumPlayer(view, player, changeSource) {
     setQueueOpen(false);
     queueToggle.focus();
   });
-  view.addEventListener("keydown", (event) => {
+  session.addEventListener("keydown", (event) => {
     if (!remoteBackKeys.includes(event.key)) return;
 
-    if (!queue.hidden && (fullscreen.open || dock.contains(event.target))) {
+    if (!queue.hidden) {
       event.preventDefault();
       if (event.repeat) return;
       setQueueOpen(false);
@@ -313,22 +413,30 @@ function initializeAlbumPlayer(view, player, changeSource) {
   });
 
   player.addEventListener("ended", () => {
-    tracks[current].querySelector("[data-track-played]").hidden = false;
+    const played = currentRow()?.querySelector("[data-track-played]");
+    if (played) played.hidden = false;
     updatePlaying();
-    if (repeatMode === "track") {
-      selectTrack(current);
-    } else {
-      nextTrack();
-    }
+    if (repeatMode === "track") selectTrack(current);
+    else nextTrack();
   });
   ["play", "pause", "error"].forEach((event) => player.addEventListener(event, updatePlaying));
   ["timeupdate", "loadedmetadata", "durationchange"].forEach((event) => player.addEventListener(event, syncTimeline));
-  player.addEventListener("loadedmetadata", updateOrderControls);
+  player.addEventListener("loadedmetadata", () => {
+    syncTrackDuration();
+    updateOrderControls();
+  });
   player.addEventListener("volumechange", updateVolume);
   cover.addEventListener("load", updateMetadata);
+  cover.addEventListener("error", () => {
+    cover.hidden = true;
+    updateMetadata();
+  });
 
   if (navigator.mediaSession) {
-    const handlers = { previoustrack: previousTrack, nexttrack: nextTrack };
+    const handlers = {
+      previoustrack: () => { if (!session.hidden) previousTrack(); },
+      nexttrack: () => { if (!session.hidden) nextTrack(); }
+    };
     for (const [action, handler] of Object.entries(handlers)) {
       try {
         navigator.mediaSession.setActionHandler(action, handler);
@@ -338,16 +446,8 @@ function initializeAlbumPlayer(view, player, changeSource) {
     }
   }
 
-  updateOrderControls();
-  updatePlaying();
-  syncTimeline();
-  updateVolume();
-  updateMetadata();
-  view.querySelector("[data-album-fallback]").hidden = true;
-  albumPlay.hidden = false;
   player.hidden = true;
-  dock.hidden = false;
   expand.hidden = !canExpand;
-  view.classList.add("is-player-ready");
-  if (directlyOpenedTrack) openFullscreen();
+  updateVolume();
+  return { showPage };
 }

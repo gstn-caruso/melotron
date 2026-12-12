@@ -133,6 +133,22 @@ module ApplicationHelper
     { "text" => entry.description } if entry.description.present?
   end
 
+  def audio_track_data(track, artist:, entry:)
+    { audio_track: true, title: track.title, artist: artist, progress_url: media_activity_path(track),
+      resume: (entry.position if entry && !entry.completed?), details_url: media_item_path(track),
+      stream_url: media_stream_path(track), filename: File.basename(track.relative_path) }
+  end
+
+  def audio_track_duration(track, entry)
+    metadata = track.file_metadata
+    if metadata && metadata.byte_size == track.byte_size && metadata.file_modified_at == track.file_modified_at
+      duration = Float(metadata.data.dig("format", "duration"), exception: false)
+      return duration if duration&.finite? && duration.positive?
+    end
+
+    entry&.duration if entry&.duration.to_f.positive?
+  end
+
   def playback_time(seconds)
     hours, remainder = seconds.to_i.divmod(3600)
     minutes, seconds = remainder.divmod(60)

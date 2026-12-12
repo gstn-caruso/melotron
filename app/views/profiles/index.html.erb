@@ -5,7 +5,7 @@
     <%= avatar_for(current_profile) %>
     <div><h2><%= current_profile.name %></h2><p><%= t("profiles.settings_help") %></p></div>
   </div>
-  <%= button_to sign_out_path, class: "button button-secondary" do %><%= icon(:logout, size: 18) %> <%= t("profiles.switch_profile") %><% end %>
+  <%= button_to sign_out_path, class: "button button-secondary", form: { data: { turbo: false } } do %><%= icon(:logout, size: 18) %> <%= t("profiles.switch_profile") %><% end %>
   <%= link_to library_path, class: "button button-secondary" do %><%= icon(:server, size: 18) %> <%= t("ui.source") %><% end %>
   <button class="button button-secondary" data-install hidden><%= icon(:install, size: 18) %> <%= t("ui.install") %></button>
   <%= form_with url: avatar_profiles_path, method: :patch, class: "settings-form profile-setting", local: true do %>
@@ -62,7 +62,7 @@
         <% end %>
       <% end %>
       <% if current_profile.lastfm_auth? %>
-        <%= button_to t("profiles.lastfm_authorize"), authorize_lastfm_profiles_path, class: "button button-secondary" %>
+        <%= button_to t("profiles.lastfm_authorize"), authorize_lastfm_profiles_path, class: "button button-secondary", form: { data: { turbo: false } } %>
       <% end %>
       <% if has_lastfm_key || current_profile.lastfm_name.present? %>
         <%= button_to t("profiles.lastfm_disconnect"), disconnect_profiles_path, params: { service: "lastfm" }, class: "text-button" %>
@@ -73,9 +73,9 @@
       <p><%= t("profiles.letterboxd_help") %></p>
       <% if LetterboxdApi.connected?(current_profile) %>
         <p class="linked-account"><%= t("profiles.authorized_as") %> <strong><%= current_profile.letterboxd_oauth["username"] %></strong></p>
-        <%= button_to t("profiles.reauthorize"), authorize_letterboxd_profiles_path, class: "button button-secondary" %>
+        <%= button_to t("profiles.reauthorize"), authorize_letterboxd_profiles_path, class: "button button-secondary", form: { data: { turbo: false } } %>
       <% elsif LetterboxdApi.configured? && current_profile.password_digest? %>
-        <%= button_to t("profiles.letterboxd_connect"), authorize_letterboxd_profiles_path, class: "button button-primary" %>
+        <%= button_to t("profiles.letterboxd_connect"), authorize_letterboxd_profiles_path, class: "button button-primary", form: { data: { turbo: false } } %>
       <% elsif LetterboxdApi.configured? %>
         <p class="muted"><%= t("profiles.letterboxd_protect") %></p>
       <% else %>

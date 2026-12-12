@@ -1,35 +1,30 @@
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+function csrfToken() {
+  return document.querySelector('meta[name="csrf-token"]')?.content || "";
+}
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("/service-worker.js").catch(() => {});
 }
 
-const installButtons = document.querySelectorAll("[data-install]");
-if (installButtons.length) {
-  let installation;
-  window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
-    installation = event;
-    installButtons.forEach((button) => { button.hidden = false; });
-  });
-  installButtons.forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!installation) return;
-      await installation.prompt();
-      installation = null;
-      installButtons.forEach((control) => { control.hidden = true; });
-    });
-  });
-}
-
-document.querySelectorAll("[data-hide-on-error]").forEach((image) => {
-  const hide = () => { image.hidden = true; };
-  image.addEventListener("error", hide, { once: true });
-  if (image.complete && image.naturalWidth === 0) hide();
+let installation;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installation = event;
+  const button = document.querySelector("[data-install]");
+  if (button) button.hidden = false;
 });
 
-document.querySelectorAll("[data-shelf]").forEach((shelf) => {
+document.addEventListener("click", async (event) => {
+  if (!event.target.closest?.("[data-install]") || !installation) return;
+  const prompt = installation;
+  installation = null;
+  await prompt.prompt();
+  const button = document.querySelector("[data-install]");
+  if (button) button.hidden = true;
+});
+
+function initializeShelf(shelf, observer) {
   const row = shelf.querySelector("[data-shelf-row]");
   const buttons = Array.from(shelf.querySelectorAll("[data-scroll]"));
   const update = () => {
@@ -44,9 +39,10 @@ document.querySelectorAll("[data-shelf]").forEach((shelf) => {
     });
   });
   row.addEventListener("scroll", update, { passive: true });
-  if ("ResizeObserver" in window) new ResizeObserver(update).observe(row);
+  if (observer) observer.observe(row);
   update();
-});
+  return update;
+}
 
 const directions = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] };
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]';
@@ -189,13 +185,15 @@ function remoteBack(event, active) {
   }
 }
 
-window.addEventListener("pageshow", () => {
+function restorePageFocus() {
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
   const initial = document.querySelector("[data-remote-focus]");
   const target = [previous, anchor, initial].find((element) => element?.matches(focusable) && visibleControl(element));
   if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
-});
+}
+
+window.addEventListener("pageshow", restorePageFocus);
 
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
@@ -253,13 +251,12 @@ document.addEventListener("keydown", (event) => {
   if (target !== active) focusControl(target);
 });
 
-document.querySelectorAll("[data-long-submit]").forEach((form) => {
-  form.addEventListener("submit", () => {
-    const button = form.querySelector("button");
-    button.textContent = form.dataset.longSubmit;
-    button.setAttribute("aria-busy", "true");
-    button.disabled = true;
-  });
+document.addEventListener("submit", ({ target: form }) => {
+  if (!form.matches("[data-long-submit]")) return;
+
+  const button = form.querySelector("button");
+  button.textContent = form.dataset.longSubmit;
+  button.setAttribute("aria-busy", "true");
 });
 
 function showMediaMetadata({ title, artist, album, cover }) {
@@ -279,25 +276,21 @@ function playbackTime(seconds) {
   return minutes + ":" + remainder;
 }
 
-const player = document.querySelector("[data-player]");
-if (player) {
+function trackPlaybackProgress(player, { feedback, signal } = {}) {
   let lastWrite = 0;
   let lastPosition;
   let lastCompleted;
   let queued = Promise.resolve();
-  const feedback = document.querySelector("[data-player-error]");
-  const afterPlayback = document.querySelector("[data-after-playback]");
-  const albumView = document.querySelector("[data-album-player]");
   const resumePlayback = () => {
     const resume = Number(player.dataset.resume);
     if (resume > 0 && resume < player.duration - 5) player.currentTime = resume;
   };
-  player.addEventListener("loadedmetadata", resumePlayback);
+  player.addEventListener("loadedmetadata", resumePlayback, { signal });
   if (player.readyState > 0) resumePlayback();
 
   function saveProgress(force = false, immediate = false) {
     const url = player.dataset.progressUrl;
-    if (!url || (albumView && player.currentSrc !== player.src)) return;
+    if (!url || player.currentSrc !== player.src) return;
     if (!Number.isFinite(player.currentTime) || !Number.isFinite(player.duration)) return;
     if (!force && Date.now() - lastWrite < 10000) return;
     if (lastPosition === player.currentTime && lastCompleted === player.ended) return queued;
@@ -307,7 +300,7 @@ if (player) {
     lastCompleted = player.ended;
     const options = {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify({ position: player.currentTime, duration: player.duration, completed: player.ended }),
       keepalive: true
     };
@@ -320,24 +313,19 @@ if (player) {
     }
   }
 
-  player.addEventListener("timeupdate", () => { if (!player.paused && player.currentTime > 0) saveProgress(); });
-  player.addEventListener("pause", () => saveProgress(true));
-  player.addEventListener("ended", async () => {
-    const saved = await saveProgress(true);
-    if (saved?.ok && afterPlayback) afterPlayback.hidden = false;
-  });
-  window.addEventListener("pagehide", () => { if (player.currentTime > 0) saveProgress(true, true); });
+  player.addEventListener("timeupdate", () => { if (!player.paused && player.currentTime > 0) saveProgress(); }, { signal });
+  player.addEventListener("pause", () => saveProgress(true), { signal });
+  player.addEventListener("ended", () => saveProgress(true), { signal });
+  window.addEventListener("pagehide", () => { if (player.currentTime > 0) saveProgress(true, true); }, { signal });
   const showPlaybackError = () => {
     if (feedback) feedback.hidden = false;
   };
-  player.addEventListener("error", showPlaybackError);
+  player.addEventListener("error", showPlaybackError, { signal });
   if (player.error) showPlaybackError();
 
-  const videoView = document.querySelector("[data-video-view]");
-  if (videoView) initializeVideoPlayer(videoView, player, () => saveProgress(true));
-
-  if (albumView) {
-    initializeAlbumPlayer(albumView, player, (track) => {
+  return {
+    save: () => saveProgress(true),
+    changeSource(track) {
       saveProgress(true);
       lastWrite = 0;
       lastPosition = undefined;
@@ -345,16 +333,94 @@ if (player) {
       player.dataset.progressUrl = track.progressUrl;
       player.dataset.resume = track.resume || "";
       player.src = track.streamUrl;
+    }
+  };
+}
+
+let page;
+let music;
+let pageCleanup;
+let restoringVisit = false;
+
+function initializePage(autoplay = true) {
+  const nextPage = document.querySelector("[data-site-page]");
+  if (!nextPage || nextPage === page) return;
+
+  pageCleanup?.();
+  page = nextPage;
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  const shelfUpdates = new Map();
+  const shelfObserver = "ResizeObserver" in window
+    ? new ResizeObserver((entries) => entries.forEach(({ target }) => shelfUpdates.get(target)?.()))
+    : null;
+  page.querySelectorAll("[data-shelf]").forEach((shelf) => {
+    shelfUpdates.set(shelf.querySelector("[data-shelf-row]"), initializeShelf(shelf, shelfObserver));
+  });
+  page.querySelectorAll("[data-hide-on-error]").forEach((image) => {
+    const hide = () => { image.hidden = true; };
+    image.addEventListener("error", hide, { once: true, signal });
+    if (image.complete && image.naturalWidth === 0) hide();
+  });
+  const install = page.querySelector("[data-install]");
+  if (install) install.hidden = !installation;
+
+  const session = document.querySelector("[data-music-session]");
+  if (session && !music) music = initializeAlbumPlayer(session);
+  const video = page.querySelector("[data-video-view]");
+  music?.showPage(page.querySelector("[data-album-player]"), { video: Boolean(video), autoplay });
+
+  let leaveVideo;
+  if (video) {
+    const player = video.querySelector("video");
+    const progress = trackPlaybackProgress(player, {
+      feedback: video.querySelector("[data-player-error]"),
+      signal
     });
+    const disposeVideo = initializeVideoPlayer(video, player, progress.save, signal);
+    leaveVideo = () => {
+      progress.save();
+      player.pause();
+      disposeVideo();
+    };
+  }
+  pageCleanup = () => {
+    leaveVideo?.();
+    lifecycle.abort();
+    shelfObserver?.disconnect();
+  };
+}
+
+document.addEventListener("turbo:before-render", (event) => {
+  const incoming = event.detail.newBody.querySelector("[data-site-page]");
+  const profile = document.body.dataset.profileId;
+  if (!profile || !incoming) return;
+  if (event.detail.newBody.dataset.profileId !== profile) {
+    event.detail.render = () => window.location.reload();
+    return;
   }
 
-  const audioView = document.querySelector("[data-audio-view]");
-  if (audioView) {
-    const heading = audioView.querySelector("[data-audio-title]");
-    const artist = audioView.querySelector("[data-audio-artist]");
-    const cover = audioView.querySelector("[data-audio-cover]");
-    const updateMetadata = () => showMediaMetadata({ title: heading.textContent, artist: artist.textContent, cover });
-    cover.addEventListener("load", updateMetadata);
-    updateMetadata();
-  }
-}
+  event.detail.render = () => {
+    // Keeping the audio connected also keeps its buffer and playback position.
+    pageCleanup?.();
+    pageCleanup = undefined;
+    document.querySelector("[data-site-page]").replaceWith(incoming);
+    document.documentElement.style.cssText = incoming.dataset.accentStyle;
+  };
+});
+
+document.addEventListener("turbo:visit", (event) => {
+  restoringVisit = event.detail.action === "restore";
+});
+
+document.addEventListener("turbo:render", () => {
+  initializePage(!restoringVisit);
+});
+
+document.addEventListener("turbo:load", () => {
+  initializePage(!restoringVisit);
+  restoringVisit = false;
+  restorePageFocus();
+});
+
+document.addEventListener("DOMContentLoaded", () => initializePage());

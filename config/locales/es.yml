@@ -145,6 +145,7 @@ es:
     album: Álbum
     show: Serie
     tracks: Pistas
+    disc: Disco %{number}
     episodes: Episodios
     played: Reproducido
     empty_source: Configurá un origen en el servidor para empezar a explorar.

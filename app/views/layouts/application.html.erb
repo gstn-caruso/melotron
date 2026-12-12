@@ -1,5 +1,7 @@
+<% signed_in = current_profile && !profile_entry? %>
+<% accent_style = profile_accent_style(current_profile) %>
 <!DOCTYPE html>
-<html <%= tag.attributes(lang: I18n.locale, style: profile_accent_style(current_profile)) %>>
+<html <%= tag.attributes(lang: I18n.locale, style: accent_style) %>>
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,67 +12,70 @@
     <link rel="manifest" href="<%= pwa_manifest_path %>">
     <link rel="icon" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <%= stylesheet_link_tag :application %>
-    <% if content_for?(:album_player) %>
-      <%= stylesheet_link_tag "album_player" %>
-      <%= javascript_include_tag "album_player", defer: true %>
+    <meta name="turbo-cache-control" content="no-cache">
+    <% unless signed_in %>
+      <meta name="turbo-visit-control" content="reload">
     <% end %>
-    <% if content_for?(:video_player) %>
-      <%= stylesheet_link_tag "video_player" %>
-      <%= javascript_include_tag "video_player", defer: true %>
-    <% end %>
-    <%= javascript_include_tag "application", defer: true %>
+    <%= stylesheet_link_tag :application, "album_player", "video_player", data: { turbo_track: "reload" } %>
+    <%= javascript_include_tag "album_player", "video_player", "application", defer: true, data: { turbo_track: "reload" } %>
+    <%= javascript_include_tag "turbo.min", type: "module", data: { turbo_track: "reload" } %>
   </head>
-  <body class="<%= current_profile && !profile_entry? ? "signed-in" : "signed-out" %>">
-    <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
-    <% if current_profile && !profile_entry? && !content_for?(:player_layout) %>
-      <% home_page = controller_name == "catalog" && action_name == "index" %>
-      <header class="topbar">
-        <%= brand %>
-        <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
-          <%= navigation_link(t("ui.home"), catalog_home_path, :home, home_page) %>
-          <%= navigation_link(t("ui.browse"), browse_path, :grid, controller_name == "catalog" && action_name == "browse") %>
-          <%= navigation_link(t("ui.favorites"), favorites_path, :heart, current_page?(favorites_path)) %>
-          <%= navigation_link(t("ui.history"), history_path, :history, current_page?(history_path)) %>
-        </nav>
-        <div class="topbar-tools">
-          <%= form_with url: browse_path, method: :get, class: "top-search", role: "search", local: true do |form| %>
-            <label for="catalog-search" class="sr-only"><%= t("ui.search_library") %></label>
-            <%= icon(:search, size: 20) %>
-            <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
-            <kbd aria-hidden="true">/</kbd>
-          <% end %>
-          <button class="utility-link" type="button" title="<%= t("ui.install") %>" aria-label="<%= t("ui.install") %>" data-install hidden>
-            <%= icon(:install, size: 19) %>
-          </button>
-          <%= link_to library_path, class: "utility-link source-link", title: t("ui.source"),
-              aria: { label: t("ui.source"), current: ("page" if current_page?(library_path)) } do %>
-            <%= icon(:server, size: 20) %>
-            <span><%= t("ui.source") %></span>
-          <% end %>
-          <%= link_to profiles_path, class: "profile-link", aria: { label: t("ui.profile_label", name: current_profile.name) } do %>
-            <%= avatar_for(current_profile) %>
-          <% end %>
-        </div>
-      </header>
-      <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
-        <%= render "shared/flash" %>
-        <%= yield %>
-      </main>
-    <% elsif content_for?(:player_layout) %>
-      <main class="playback-page" id="contenido">
-        <%= render "shared/flash" %>
-        <%= yield %>
-      </main>
-    <% else %>
-      <main class="auth-page <%= "profile-gate" if controller_name == "sessions" %>" id="contenido">
-        <div class="auth-image" aria-hidden="true"></div>
-        <div class="auth-content">
+  <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",
+    data: { profile_id: (current_profile.id if signed_in), turbo: ("false" unless signed_in), turbo_prefetch: "false" }) %>>
+    <div data-site-page data-accent-style="<%= accent_style %>">
+      <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
+      <% if signed_in && !content_for?(:player_layout) %>
+        <% home_page = controller_name == "catalog" && action_name == "index" %>
+        <header class="topbar">
           <%= brand %>
+          <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
+            <%= navigation_link(t("ui.home"), catalog_home_path, :home, home_page) %>
+            <%= navigation_link(t("ui.browse"), browse_path, :grid, controller_name == "catalog" && action_name == "browse") %>
+            <%= navigation_link(t("ui.favorites"), favorites_path, :heart, current_page?(favorites_path)) %>
+            <%= navigation_link(t("ui.history"), history_path, :history, current_page?(history_path)) %>
+          </nav>
+          <div class="topbar-tools">
+            <%= form_with url: browse_path, method: :get, class: "top-search", role: "search", local: true do |form| %>
+              <label for="catalog-search" class="sr-only"><%= t("ui.search_library") %></label>
+              <%= icon(:search, size: 20) %>
+              <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
+              <kbd aria-hidden="true">/</kbd>
+            <% end %>
+            <button class="utility-link" type="button" title="<%= t("ui.install") %>" aria-label="<%= t("ui.install") %>" data-install hidden>
+              <%= icon(:install, size: 19) %>
+            </button>
+            <%= link_to library_path, class: "utility-link source-link", title: t("ui.source"),
+                aria: { label: t("ui.source"), current: ("page" if current_page?(library_path)) } do %>
+              <%= icon(:server, size: 20) %>
+              <span><%= t("ui.source") %></span>
+            <% end %>
+            <%= link_to profiles_path, class: "profile-link", aria: { label: t("ui.profile_label", name: current_profile.name) } do %>
+              <%= avatar_for(current_profile) %>
+            <% end %>
+          </div>
+        </header>
+        <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
           <%= render "shared/flash" %>
           <%= yield %>
-        </div>
-      </main>
+        </main>
+      <% elsif content_for?(:player_layout) %>
+        <main class="playback-page" id="contenido">
+          <%= render "shared/flash" %>
+          <%= yield %>
+        </main>
+      <% else %>
+        <main class="auth-page <%= "profile-gate" if controller_name == "sessions" %>" id="contenido">
+          <div class="auth-image" aria-hidden="true"></div>
+          <div class="auth-content">
+            <%= brand %>
+            <%= render "shared/flash" %>
+            <%= yield %>
+          </div>
+        </main>
+      <% end %>
+    </div>
+    <% if signed_in %>
+      <%= render "media/album_dock", item: (@item if @playing && @item.audio?), entry: @entry, video: content_for?(:player_layout) %>
     <% end %>
   </body>
 </html>

@@ -126,6 +126,7 @@ en:
     album: Album
     show: Series
     tracks: Tracks
+    disc: Disc %{number}
     episodes: Episodes
     played: Played
     empty_source: Set up a media source on the server to start browsing.

@@ -1,5 +1,5 @@
 <div class="player-error" data-player-error hidden>
   <p role="status"><%= t("player.error") %></p>
-  <%= link_to t("player.download_original"), media_stream_path(item), class: "back-link",
-    download: File.basename(item.relative_path), data: { download_link: true } %>
+  <%= tag.a t("player.download_original"), href: (media_stream_path(item) if item), class: "back-link",
+    download: (File.basename(item.relative_path) if item), data: { download_link: true } %>
 </div>
