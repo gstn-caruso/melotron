@@ -1,6 +1,7 @@
 <% content_for :title, @collection.title %>
 <% if @collection.kind == "album" %>
-  <%= render "media/album_player", album: @collection, tracks: @entries.to_a, activity: @progress, selected_track: nil %>
+  <%= render "media/album_player", album: @collection, tracks: @entries, activity: @progress,
+    file_durations: @audio_durations, selected_track: nil %>
 <% else %>
   <%= link_to browse_path(tipo: "series"), class: "back-link", data: { remote_return: true } do %>
     <%= icon(:left, size: 19) %> <%= t("ui.series") %>

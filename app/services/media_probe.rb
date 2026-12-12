@@ -18,6 +18,10 @@ class MediaProbe
     0
   end
 
+  def audio_durations(tracks)
+    tracks.to_h { |track| [track.id, audio_duration(read(track))] }
+  end
+
   def read(item)
     return unless item.source_key == @source.key
 
@@ -46,6 +50,22 @@ class MediaProbe
   end
 
   private
+
+  def audio_duration(data)
+    return unless data
+
+    duration = positive_duration(data.dig("format", "duration"))
+    return duration if duration
+
+    Array(data["streams"]).filter_map do |stream|
+      positive_duration(stream["duration"]) if stream["codec_type"] == "audio"
+    end.max
+  end
+
+  def positive_duration(value)
+    duration = Float(value, exception: false)
+    duration if duration&.finite? && duration.positive?
+  end
 
   def matches_file?(item, stat)
     stat.size == item.byte_size && stat.mtime.floor(6) == item.file_modified_at

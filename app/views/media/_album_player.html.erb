@@ -1,5 +1,8 @@
 <% cover = artwork_url(album) %>
-<% durations = tracks.to_h { |track| [track.id, audio_track_duration(track, activity[track.id])] } %>
+<% durations = tracks.to_h do |track|
+  duration = file_durations[track.id] || activity[track.id]&.duration.to_f
+  [track.id, duration.finite? && duration.positive? ? duration : nil]
+end %>
 <% total_duration = durations.values.sum if tracks.any? && durations.values.all? %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
