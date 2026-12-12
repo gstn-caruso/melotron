@@ -239,6 +239,9 @@ es:
     cinema: Cine para descubrir
     series: Series para empezar
   player:
+    audio_tracks: Pistas de audio
+    audio_track: "Pista %{index}"
+    adapting: Adaptando el archivo para este navegador…
     html5: Tu navegador necesita soporte de audio o video HTML5.
     controls: Controles de reproducción
     rewind_seconds: Retroceder %{seconds} segundos

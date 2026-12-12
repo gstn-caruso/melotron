@@ -12,6 +12,7 @@ class MediaFiles
     ".mka" => "audio/matroska",
     ".mkv" => "video/matroska",
     ".m2ts" => "video/mp2t",
+    ".m4v" => "video/mp4",
     ".ogg" => "audio/ogg",
     ".opus" => "audio/ogg",
     ".wav" => "audio/wav"
@@ -30,6 +31,10 @@ class MediaFiles
 
   def stream_type
     STREAM_TYPES.fetch(@item.extension) { Rack::Mime.mime_type(@item.extension) }
+  end
+
+  def metadata
+    @metadata ||= MediaProbe.new(@source).read(@item) || {}
   end
 
   def artwork(backdrop: false)
@@ -104,8 +109,7 @@ class MediaFiles
   private
 
   def streams(type)
-    @metadata ||= MediaProbe.new(@source).read(@item) || {}
-    Array(@metadata["streams"]).select { |stream| stream["codec_type"] == type }
+    Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }
   end
 
   def artifact_path(name)

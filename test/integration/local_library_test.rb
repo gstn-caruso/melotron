@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 require "tmpdir"
 
 class LocalLibraryTest < ActionDispatch::IntegrationTest
@@ -168,6 +169,59 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select "#album-track-#{last.id} [data-track-time]", text: "0:04"
       assert_select ".album-meta span", text: "1:05"
       assert_in_delta 4.0, last.reload.file_metadata.data.dig("format", "duration").to_f
+    end
+  end
+
+  test "negotiates authenticated playback and remuxes video with the selected audio on demand" do
+    with_library do |source, root|
+      file = Pathname(root).join("Faro (2020).mkv")
+      assert system("ffmpeg", "-loglevel", "error",
+        "-f", "lavfi", "-i", "testsrc2=size=96x64:rate=10:duration=3",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=3",
+        "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=3",
+        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "libx264", "-threads:v", "1",
+        "-g", "10", "-c:a", "ac3", "-metadata:s:a:0", "title=Original", "-metadata:s:a:1", "title=Doblaje",
+        file.to_s)
+
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).sole
+      get media_playback_path(film)
+      assert_redirected_to sign_in_path
+      get media_adapted_stream_path(film, "mp4-lossless")
+      assert_redirected_to sign_in_path
+
+      profile = Profile.create!(name: "Julia")
+      post sign_in_path, params: { profile_id: profile.id }
+      get media_item_path(film, reproducir: 1)
+      assert_select "video[data-playback-url=?]", media_playback_path(film)
+      assert_select "button[data-video-audio=?][aria-pressed=false]", media_playback_path(film, pista: 2), text: "Doblaje"
+
+      get media_playback_path(film, pista: 2)
+      assert_response :success
+      candidates = response.parsed_body.fetch("variants")
+      assert_equal media_adapted_stream_path(film, "mp4-copy", pista: 2), candidates.first.fetch("url")
+      adapted = candidates.find { |candidate| candidate.fetch("type").end_with?(',flac"') }
+      assert_equal media_adapted_stream_path(film, "mp4-lossless", pista: 2), adapted.fetch("url")
+
+      get adapted.fetch("url"), params: { inicio: 1.5 }
+      assert_response :success
+      assert_equal "video/mp4", response.media_type
+      assert_equal "no", response.headers["X-Accel-Buffering"]
+      assert_in_delta 1, Float(response.headers.fetch("X-Media-Start")), 0.05
+      assert_includes response.body.b, "moof".b
+
+      captured = Pathname(root).join("adapted.mp4")
+      captured.binwrite(response.body)
+      output, status = Open3.capture2("ffprobe", "-v", "error", "-show_streams", "-of", "json", captured.to_s)
+      assert status.success?
+      video, audio = JSON.parse(output).fetch("streams")
+      assert_equal ["h264", 96, 64], video.values_at("codec_name", "width", "height")
+      assert_equal ["flac", "48000"], audio.values_at("codec_name", "sample_rate")
+
+      get media_adapted_stream_path(film, "mp4-lossless", pista: 99)
+      assert_response :not_found
+      get media_stream_path(film)
+      assert_equal file.binread, response.body.b
     end
   end
 

@@ -71,6 +71,18 @@
             </div>
           </details>
         <% end %>
+        <% if @video_audio_tracks.many? %>
+          <details class="video-options" data-video-enhanced hidden>
+            <summary class="video-icon" aria-label="<%= t("player.audio_tracks") %>" title="<%= t("player.audio_tracks") %>">
+              <%= icon(:music, size: 22) %>
+            </summary>
+            <div class="video-menu" role="group" aria-label="<%= t("player.audio_tracks") %>">
+              <% @video_audio_tracks.each do |index, label, selected| %>
+                <button type="button" data-video-audio="<%= media_playback_path(@item, pista: (index unless selected)) %>" aria-pressed="<%= selected %>"><%= label %><%= icon(:check, size: 16) %></button>
+              <% end %>
+            </div>
+          </details>
+        <% end %>
         <% if @tracks.present? %>
           <details class="video-options" data-video-enhanced hidden>
             <summary class="video-icon video-text-control" aria-label="<%= t("player.subtitles") %>" title="<%= t("player.subtitles") %>">

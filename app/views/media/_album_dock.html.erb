@@ -1,5 +1,5 @@
 <%= tag.div class: "music-session", data: { music_session: true }, hidden: video do %>
-  <%= tag.audio src: (media_stream_path(item) if item), controls: true, autoplay: item.present?, hidden: item.nil?,
+  <%= tag.audio src: (media_stream_path(item) if item), controls: true, hidden: item.nil?,
     preload: (item ? "metadata" : "none"), playsinline: true, class: "album-native-player",
     data: { music_audio: true, progress_url: (media_activity_path(item) if item), resume: (entry.position if item && entry && !entry.completed?) } do %>
     <%= t("player.html5") %>

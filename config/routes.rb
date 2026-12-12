@@ -9,6 +9,8 @@ Rails.application.routes.draw do
   get "titulo/:id", to: "media#show", as: :media_item
   get "titulo/:id/portada", to: "media#art", as: :media_art
   get "titulo/:id/stream", to: "media#stream", as: :media_stream
+  get "titulo/:id/reproduccion", to: "media#playback", as: :media_playback
+  get "titulo/:id/compatible/:variant", to: "media#adapted_stream", as: :media_adapted_stream
   get "titulo/:id/subtitulo/:track", to: "media#subtitle", as: :media_subtitle
   patch "titulo/:id/subtitulos", to: "media#subtitle_preference", as: :media_subtitle_preference
   post "titulo/:id/preparar", to: "media#prepare", as: :prepare_media

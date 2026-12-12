@@ -219,6 +219,9 @@ en:
     cinema: Films to discover
     series: Series to start
   player:
+    audio_tracks: Audio tracks
+    audio_track: "Track %{index}"
+    adapting: Adapting the file for this browser…
     html5: Your browser needs HTML5 audio or video support.
     controls: Playback controls
     rewind_seconds: Go back %{seconds} seconds
