@@ -1,5 +1,5 @@
 <section id="resena" class="catalog-section film-opinion">
-  <h2><%= t("reviews.your_opinion") %></h2>
+  <h2><%= t("reviews.private_review") %></h2>
   <% if @entry && (@entry.completed? || @entry.completed_at.present?) %>
     <%= form_with url: save_film_review_path(@item), method: :patch, scope: :review, class: "settings-form" do |form| %>
       <%= form.label :rating, t("reviews.rating") %>

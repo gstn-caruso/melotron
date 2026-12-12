@@ -48,6 +48,18 @@ class ApplicationController < ActionController::Base
     MediaCollection.in_source(source)
   end
 
+  def load_discussion(title)
+    @discussion = MediaDiscussion.new(title, profile: current_profile, before: params[:comentarios_antes])
+  end
+
+  def load_external_scores(title)
+    @official_imdb = title.official_imdb_match
+    @imdb_id = @official_imdb&.imdb_id || title.local_imdb_id
+    @imdb = ImdbItems.match(title, current_profile.imdb_import, imdb_id: @imdb_id)
+    @imdb_id ||= @imdb&.fetch("id")
+    @film_sources = title.external_film_sources
+  end
+
   def prevent_shared_cache
     response.headers["Cache-Control"] = "no-store"
   end

@@ -64,9 +64,13 @@
         <%= button_to favorite_media_path(@item), class: "button button-secondary", aria: { pressed: @entry&.favorite? || false } do %>
           <%= icon(:heart, size: 19) %> <%= t(@entry&.favorite? ? "ui.remove_from_list" : "ui.add_to_list") %>
         <% end %>
+        <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
       </div>
     </div>
   </div>
-  <%= render "film_links" if %w[movie episode].include?(@item.kind) %>
+  <% if @discussion %>
+    <%= render "film_links", item: @item %>
+    <%= render "discussion", entry: @item, discussion: @discussion %>
+  <% end %>
   <%= render "film_activity" if movie %>
 <% end %>

@@ -108,8 +108,13 @@ module ApplicationHelper
     entry.kind == "series" ? collection_art_path(entry, poster: 1) : media_art_path(entry, poster: 1)
   end
 
-  def entry_url(entry)
-    entry.is_a?(MediaCollection) ? media_collection_path(entry) : media_item_path(entry)
+  def entry_url(entry, **options)
+    entry.is_a?(MediaCollection) ? media_collection_path(entry, **options) : media_item_path(entry, **options)
+  end
+
+  def catalog_score(score, order)
+    value = number_with_precision(score, precision: 1, strip_insignificant_zeros: true)
+    t("catalog.score.#{order}", value: value)
   end
 
   def entry_icon(entry)

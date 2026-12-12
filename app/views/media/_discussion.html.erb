@@ -1,0 +1,73 @@
+<% route = { tipo: (entry.kind == "series" ? "serie" : "titulo"), id: entry.id } %>
+<section id="comunidad" class="catalog-section film-opinion discussion" aria-labelledby="discussion-heading" tabindex="-1">
+  <h2 id="discussion-heading"><%= t("community.title") %></h2>
+  <%= render "shared/flash", messages: flash[:community] if flash[:community] %>
+  <% if discussion.average %>
+    <p class="discussion-average">
+      <strong><%= number_with_precision(discussion.average, precision: 1, strip_insignificant_zeros: true) %>/5</strong>
+      <span><%= t("community.rating_count", count: discussion.count) %></span>
+    </p>
+  <% else %>
+    <p class="muted"><%= t("community.no_ratings") %></p>
+  <% end %>
+  <%= form_with url: rate_media_discussion_path(**route), method: :patch, scope: :rating, class: "settings-form discussion-rating" do |form| %>
+    <%= form.label :value, t("community.your_rating") %>
+    <div class="discussion-rating-controls">
+      <%= form.select :value, MediaActivity::RATINGS.reverse.map { |rating| ["#{number_with_precision(rating, precision: 1, strip_insignificant_zeros: true)} / 5", rating] },
+        { include_blank: t("reviews.no_rating"), selected: discussion.rating } %>
+      <%= form.submit t("community.save_rating"), class: "button button-secondary" %>
+    </div>
+  <% end %>
+
+  <div class="discussion-comments">
+    <h3><%= t("reviews.comments") %></h3>
+    <%= form_with url: media_discussion_comments_path(**route), scope: :comment, class: "settings-form discussion-comment-form" do |form| %>
+      <%= form.label :body, t("community.write_comment") %>
+      <%= form.text_area :body, rows: 3, maxlength: MediaComment::MAX_LENGTH, required: true %>
+      <div class="discussion-comment-controls">
+        <label class="review-checkbox"><%= form.check_box :spoilers %> <%= t("reviews.spoilers") %></label>
+        <%= form.submit t("community.post_comment"), class: "button button-primary" %>
+      </div>
+    <% end %>
+
+    <% if discussion.comments.empty? %>
+      <p class="muted"><%= t("reviews.no_comments") %></p>
+    <% else %>
+      <ul class="discussion-list">
+        <% discussion.comments.each do |comment| %>
+          <li class="discussion-comment">
+            <div class="discussion-author">
+              <%= avatar_for(comment.profile) %>
+              <div>
+                <strong><%= comment.profile.name %></strong>
+                <%= activity_date(comment.created_at, include_time: true) %>
+              </div>
+              <% if comment.profile_id == current_profile.id %>
+                <%= button_to t("community.delete_comment"), media_discussion_comment_path(**route, comment_id: comment.id),
+                  method: :delete, class: "text-button", form: { data: { turbo_confirm: t("community.confirm_delete") } } %>
+              <% end %>
+            </div>
+            <% if comment.spoilers? %>
+              <details>
+                <summary><%= t("community.show_spoilers") %></summary>
+                <%= tag.p comment.body, class: "discussion-body" %>
+              </details>
+            <% else %>
+              <%= tag.p comment.body, class: "discussion-body" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if discussion.before || discussion.next_before %>
+      <div class="discussion-pages">
+        <% if discussion.before %>
+          <%= link_to t("community.latest_comments"), entry_url(entry, anchor: "comunidad"), class: "button button-secondary" %>
+        <% end %>
+        <% if discussion.next_before %>
+          <%= link_to t("community.older_comments"), entry_url(entry, comentarios_antes: discussion.next_before, anchor: "comunidad"), class: "button button-secondary" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</section>

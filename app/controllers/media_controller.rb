@@ -20,11 +20,9 @@ class MediaController < ApplicationController
       end
     end
     @next_item = next_in_collection unless @item.audio?
-    if !@playing && %w[movie episode].include?(@item.kind)
-      @official_imdb = @item.official_imdb_match
-      @imdb = ImdbItems.match(@item, current_profile.imdb_import, imdb_id: @official_imdb&.imdb_id)
-      @imdb_id = @item.imdb_id || ImdbItems.id_from(@item.relative_path) || @official_imdb&.imdb_id || @imdb&.fetch("id")
-      @film_sources = @item.external_film_sources if @item.kind == "movie"
+    if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
+      load_discussion(@item)
+      load_external_scores(@item)
     end
   end
 

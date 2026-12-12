@@ -10,9 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_000000) do
   create_table "film_sources", force: :cascade do |t|
-    t.integer "media_item_id", null: false
+    t.integer "media_item_id"
     t.string "media_identity", null: false
     t.string "provider", null: false
     t.string "origin", null: false
@@ -22,18 +22,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
     t.date "rating_date"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "media_collection_id"
+    t.index ["media_collection_id", "provider", "origin"], name: "idx_on_media_collection_id_provider_origin_6e0ede98b1", unique: true
+    t.index ["media_collection_id"], name: "index_film_sources_on_media_collection_id"
     t.index ["media_item_id", "provider", "origin"], name: "index_film_sources_on_media_item_id_and_provider_and_origin", unique: true
     t.index ["media_item_id"], name: "index_film_sources_on_media_item_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "film_sources_one_title"
   end
 
   create_table "imdb_title_matches", force: :cascade do |t|
-    t.integer "media_item_id", null: false
+    t.integer "media_item_id"
     t.string "media_identity", null: false
     t.string "imdb_id", null: false
     t.float "rating"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "media_collection_id"
+    t.index ["media_collection_id"], name: "index_imdb_title_matches_on_media_collection_id", unique: true
     t.index ["media_item_id"], name: "index_imdb_title_matches_on_media_item_id", unique: true
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "imdb_title_matches_one_title"
   end
 
   create_table "integration_items", force: :cascade do |t|
@@ -89,8 +96,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
     t.datetime "updated_at", null: false
     t.string "original_title"
     t.string "imdb_id"
+    t.float "imdb_rating"
     t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
+  end
+
+  create_table "media_comments", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.text "body", null: false
+    t.boolean "spoilers", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id"], name: "index_media_comments_on_media_collection_id"
+    t.index ["media_item_id"], name: "index_media_comments_on_media_item_id"
+    t.index ["profile_id"], name: "index_media_comments_on_profile_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_comments_one_title"
   end
 
   create_table "media_file_metadata", force: :cascade do |t|
@@ -138,6 +160,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
     t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
   end
 
+  create_table "media_ratings", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.float "rating", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id", "profile_id"], name: "index_media_ratings_on_media_collection_id_and_profile_id", unique: true
+    t.index ["media_item_id", "profile_id"], name: "index_media_ratings_on_media_item_id_and_profile_id", unique: true
+    t.index ["profile_id"], name: "index_media_ratings_on_profile_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_ratings_one_title"
+  end
+
   create_table "profiles", force: :cascade do |t|
     t.string "name", null: false
     t.string "color", default: "amber", null: false
@@ -173,12 +208,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000100) do
     t.index ["profile_id"], name: "index_weekly_editions_on_profile_id"
   end
 
+  add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
+  add_foreign_key "imdb_title_matches", "media_collections"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
   add_foreign_key "media_activities", "media_items"
   add_foreign_key "media_activities", "profiles"
+  add_foreign_key "media_comments", "media_collections"
+  add_foreign_key "media_comments", "media_items"
+  add_foreign_key "media_comments", "profiles"
   add_foreign_key "media_file_metadata", "media_items"
   add_foreign_key "media_items", "media_collections"
+  add_foreign_key "media_ratings", "media_collections"
+  add_foreign_key "media_ratings", "media_items"
+  add_foreign_key "media_ratings", "profiles"
   add_foreign_key "weekly_editions", "profiles"
 end

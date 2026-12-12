@@ -159,6 +159,19 @@ es:
     all: Todo
     source_folder: Carpeta de origen
     all_folders: Todas las carpetas
+    sort_by: Ordenar por
+    no_scores_for_order: Todavía no hay puntajes para este orden en los resultados.
+    sort:
+      title: Título
+      imdb: IMDb
+      rotten_tomatoes: Rotten Tomatoes
+      average: Popularidad
+      profiles: Promedio de perfiles
+    score:
+      imdb: IMDb %{value}/10
+      rotten_tomatoes: Rotten Tomatoes %{value}%
+      average: Popularidad %{value}/10
+      profiles: Perfiles %{value}/5
     no_results: Sin resultados
     try_search: Probá con otro título o artista.
     empty_section: Esta sección está vacía.
@@ -272,7 +285,7 @@ es:
     show_more: Ver más
     show_less: Ver menos
   reviews:
-    your_opinion: Tu valoración y reseña
+    private_review: Tu puntaje y reseña privados
     rating: Valoración
     no_rating: Sin valoración
     review: Reseña
@@ -301,6 +314,25 @@ es:
     no_reviews: Todavía no hay reseñas disponibles.
     show_spoilers: Mostrar reseña con spoilers
     read_comments: Ver comentarios
+  community:
+    title: Comentarios y puntajes de los perfiles
+    your_rating: Tu puntaje
+    save_rating: Guardar puntaje
+    rating_saved: Se actualizó tu puntaje.
+    no_ratings: Todavía no hay puntajes de los perfiles.
+    rating_count:
+      one: "%{count} puntaje"
+      other: "%{count} puntajes"
+    write_comment: Escribí un comentario
+    post_comment: Publicar comentario
+    comment_saved: Se publicó tu comentario.
+    comment_invalid: Escribí un comentario de hasta %{limit} caracteres.
+    show_spoilers: Mostrar comentario con spoilers
+    delete_comment: Eliminar comentario
+    confirm_delete: ¿Eliminar este comentario?
+    comment_deleted: Se eliminó el comentario.
+    latest_comments: Comentarios recientes
+    older_comments: Comentarios anteriores
   library:
     summary: Origen e índice de tus archivos multimedia.
     media_source: Origen multimedia

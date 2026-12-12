@@ -14,10 +14,10 @@ namespace :melotron do
     puts "#{CommercialPosters.new.import} pósters comerciales incorporados."
   end
 
-  desc "Vincula las películas locales con los datasets de IMDb para uso personal"
+  desc "Vincula las películas, series y episodios con los datasets de IMDb para uso personal"
   task :imdb, [:directory] => :environment do |_task, arguments|
     count = ImdbCatalog.new.refresh(directory: arguments[:directory])
-    puts "#{count} películas vinculadas con IMDb."
+    puts "#{count} títulos vinculados con IMDb."
   rescue ImdbCatalog::Unavailable => error
     abort error.message
   end
@@ -33,7 +33,7 @@ namespace :melotron do
   desc "Importa fichas y valoraciones de Rotten Tomatoes y Letterboxd registradas en Wikidata"
   task film_sources: :environment do
     count = WikidataFilmSources.new.refresh
-    puts "#{count} películas con fuentes actualizadas."
+    puts "#{count} títulos con fuentes actualizadas."
   rescue WikidataFilmSources::Unavailable => error
     abort error.message
   end

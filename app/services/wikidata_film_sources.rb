@@ -5,37 +5,44 @@ class WikidataFilmSources
 
   ENDPOINT = "https://query.wikidata.org/sparql".freeze
   ENTITY = %r{\Ahttps?://www\.wikidata\.org/entity/(Q\d+)\z}
-  ROTTEN_TOMATOES_ID = %r{\Am/[a-z0-9_]+\z}
+  ROTTEN_TOMATOES_IDS = {
+    "movie" => %r{\Am/[a-z0-9_-]+\z},
+    "series" => %r{\Atv/[a-z0-9_-]+\z},
+    "episode" => %r{\Atv/[a-z0-9_-]+/s\d+/e\d+\z}
+  }.freeze
   LETTERBOXD_ID = /\A[a-z0-9_:-]+\z/
 
   def initialize(source = MediaSource.new)
-    @films = MediaItem.in_source(source).where(kind: "movie").includes(:imdb_title_match)
+    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :media_collection)
+    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match)
   end
 
   def refresh
-    @films.to_a.each_slice(25).sum do |batch|
-      films = batch.filter_map do |film|
-        identifier = lookup_identifier(film)
-        [film, identifier] if identifier
-      end
-      next 0 if films.empty?
-
-      matches = lookup(films)
-      records = films.flat_map do |film, _identifier|
-        sources_for(film, matches.fetch(film.id.to_s, []))
-      end
-      FilmSource.upsert_all(records, unique_by: [:media_item_id, :provider, :origin]) if records.present?
-      records.map { |record| record.fetch(:media_item_id) }.uniq.size
-    end
+    refresh_titles(@series, :media_collection_id) + refresh_titles(@items, :media_item_id)
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError => error
     raise Unavailable, "No se pudieron actualizar las fuentes de Wikidata (#{error.class})."
   end
 
   private
 
+  def refresh_titles(scope, title_key)
+    scope.filter_map do |title|
+      identifier = lookup_identifier(title)
+      [title, identifier] if identifier
+    end.each_slice(25).sum do |titles|
+      matches = lookup(titles)
+      records = titles.flat_map do |title, _identifier|
+        sources_for(title, matches.fetch(title.id.to_s, [])).each { |record| record[title_key] = title.id }
+      end
+      FilmSource.upsert_all(records, unique_by: [title_key, :provider, :origin]) if records.present?
+      records.map { |record| record.fetch(title_key) }.uniq.size
+    end
+  end
+
   def lookup_identifier(film)
-    imdb_id = film.imdb_id || film.official_imdb_match&.imdb_id
+    imdb_id = film.official_imdb_match&.imdb_id || film.local_imdb_id
     return %("#{imdb_id}") if ImdbItems::ID.match?(imdb_id.to_s)
+    return unless film.kind == "movie"
 
     data = film.wikipedia_synopses
     return unless data["identity"] == film.imdb_identity
@@ -48,11 +55,14 @@ class WikidataFilmSources
   end
 
   def lookup(films)
-    identifiers = films.map { |film, identifier| "(#{film.id} #{identifier})" }.join(" ")
+    branches = films.group_by { |_film, identifier| identifier.start_with?('"') }.map do |by_imdb, entries|
+      identifiers = entries.map { |film, identifier| "(#{film.id} #{identifier})" }.join(" ")
+      match = by_imdb ? "?film wdt:P345 ?identifier." : "?identifier schema:about ?film."
+      "{ VALUES (?localId ?identifier) { #{identifiers} } #{match} }"
+    end
     sparql = <<~SPARQL
       SELECT DISTINCT ?localId ?film ?rottenTomatoes ?letterboxd ?provider ?score ?method ?date WHERE {
-        VALUES (?localId ?identifier) { #{identifiers} }
-        { ?film wdt:P345 ?identifier. } UNION { ?identifier schema:about ?film. }
+        #{branches.join(" UNION ")}
         OPTIONAL { ?film wdt:P1258 ?rottenTomatoes. }
         OPTIONAL { ?film wdt:P6127 ?letterboxd. }
         OPTIONAL {
@@ -76,13 +86,13 @@ class WikidataFilmSources
     sources = []
     rotten_id = matches.pluck("rottenTomatoes").compact.uniq
     letterboxd_id = matches.pluck("letterboxd").compact.uniq
-    if rotten_id.one? && ROTTEN_TOMATOES_ID.match?(rotten_id.first)
+    if rotten_id.one? && ROTTEN_TOMATOES_IDS.fetch(film.kind).match?(rotten_id.first)
       rating = latest_rating(matches, "Q105584") do |row|
         row["score"].to_s[/\A(100|[0-9]{1,2})%\z/, 1]&.to_i if row["method"].to_s[ENTITY, 1] == "Q108403393"
       end
       sources << source_row(film, "rotten_tomatoes", "https://www.rottentomatoes.com/#{rotten_id.first}", entity, rating)
     end
-    if letterboxd_id.one? && LETTERBOXD_ID.match?(letterboxd_id.first)
+    if film.kind == "movie" && letterboxd_id.one? && LETTERBOXD_ID.match?(letterboxd_id.first)
       rating = latest_rating(matches, "Q18709181") do |row|
         score = row["score"].to_s[/\A(\d+(?:\.\d+)?)\/5\z/, 1]
         FilmSource.letterboxd_rating(score)
@@ -109,7 +119,7 @@ class WikidataFilmSources
 
   def source_row(film, provider, url, entity, rating)
     score, date = rating
-    { media_item_id: film.id, media_identity: film.imdb_identity, provider: provider, origin: "wikidata",
+    { media_identity: film.imdb_identity, provider: provider, origin: "wikidata",
       url: url, origin_url: "https://www.wikidata.org/wiki/#{entity}", rating: score, rating_date: date }
   end
 
