@@ -33,18 +33,21 @@ class CatalogController < ApplicationController
     @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
     return browse_artists if @tab == "music" && @query.blank? && params[:vista] == "artist"
 
-    @score_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
-    @sort = params[:orden] if @score_orders&.include?(params[:orden])
+    @sort_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
+    @sort_orders = ["year", *@sort_orders] if @tab.in?(%w[movies series])
+    @sort = params[:orden] if @sort_orders&.include?(params[:orden])
+    sort_by_scores = CatalogScores::ORDERS.include?(@sort)
     offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
 
     @sections = browse_sections.map do |label, scope, type|
       scope = scope.where(category: @category) if @category
       scope = scope.matching(@query) if @query.present?
+      scope = scope.order(year: :desc) if @sort == "year"
       scope = scope.order(:title, :id)
-      entries = @sort ? scope.to_a : scope.offset(offset).limit(PAGE_SIZE + 1).to_a
+      entries = sort_by_scores ? scope.to_a : scope.offset(offset).limit(PAGE_SIZE + 1).to_a
       [t(label), entries, type]
     end
-    sort_by_score(offset) if @sort
+    sort_by_score(offset) if sort_by_scores
     @sections.map! do |label, entries, type|
       [label, entries.first(PAGE_SIZE), entries.size > PAGE_SIZE, type]
     end

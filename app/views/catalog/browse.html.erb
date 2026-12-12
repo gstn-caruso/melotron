@@ -25,11 +25,11 @@
     </nav>
   <% end %>
 <% end %>
-<% if @score_orders %>
+<% if @sort_orders %>
   <% sort_options = { tipo: @tab, categoria: @category, q: @query.presence } %>
   <nav class="chips secondary-chips browse-sort" aria-label="<%= t("catalog.sort_by") %>">
     <span><%= t("catalog.sort_by") %></span>
-    <% [nil, *@score_orders].each do |order| %>
+    <% [nil, *@sort_orders].each do |order| %>
       <% selected = @sort == order %>
       <%= link_to t("catalog.sort.#{order || 'title'}"), browse_path(**sort_options, orden: order),
         class: class_names("chip", selected: selected), aria: { current: ("true" if selected) },
@@ -38,7 +38,7 @@
   </nav>
 <% end %>
 <% visible_sections = @sections.reject { |_, rows, _| rows.empty? } %>
-<% if @sort && @scores.empty? && visible_sections.any? %>
+<% if @scores&.empty? && visible_sections.any? %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
 <% end %>
 <% if visible_sections.empty? %>

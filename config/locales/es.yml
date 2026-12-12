@@ -169,6 +169,7 @@ es:
     no_scores_for_order: Todavía no hay puntajes para este orden en los resultados.
     sort:
       title: Título
+      year: Año
       imdb: IMDb
       rotten_tomatoes: Rotten Tomatoes
       average: Popularidad
