@@ -64,6 +64,66 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source
   end
 
+  test "counts separate completed listens and shows the profile's listened tracks" do
+    original_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir("melotron-listens") do |directory|
+      ENV["MELOTRON_MEDIA_SOURCE"] = directory
+      album_path = Pathname(directory).join("Música/Artista/Álbum")
+      album_path.mkpath
+      album_path.join("01 Repetida.mp3").binwrite("test track")
+      album_path.join("02 Parcial.mp3").binwrite("test track")
+      Pathname(directory).join("Película (2026).webm").binwrite("test film")
+      LibraryScan.new.call
+      track = MediaItem.find_by!(title: "Repetida")
+      partial = MediaItem.find_by!(title: "Parcial")
+      film = MediaItem.find_by!(kind: "movie")
+      profile = Profile.create!(name: "Ana")
+      other = Profile.create!(name: "Julia")
+      first_playback = "1" * 32
+      second_playback = "2" * 32
+      finish = { position: 100, duration: 100, completed: true }
+
+      post sign_in_path, params: { profile_id: profile.id }
+      post media_activity_path(partial), params: { position: 45, duration: 100, playback_id: first_playback }, as: :json
+      assert_response :no_content
+      post media_activity_path(film), params: finish, as: :json
+      assert_response :no_content
+      get media_collection_path(track.media_collection)
+      assert_select "#album-track-#{track.id} [data-track-played='0'][hidden]"
+
+      post media_activity_path(track), params: { position: 97, duration: 100, playback_id: first_playback }, as: :json
+      assert_equal 1, response.parsed_body.fetch("listen_count")
+      post media_activity_path(track), params: finish.merge(playback_id: first_playback), as: :json
+      assert_equal 1, response.parsed_body.fetch("listen_count")
+      get media_collection_path(track.media_collection)
+      assert_select "#album-track-#{track.id} [data-track-played='1']:not([hidden]) [data-track-listen-count][hidden]"
+
+      post media_activity_path(track), params: finish.merge(playback_id: second_playback), as: :json
+      assert_equal 2, response.parsed_body.fetch("listen_count")
+      post media_activity_path(track), params: finish.merge(playback_id: first_playback), as: :json
+      assert_equal 2, response.parsed_body.fetch("listen_count")
+      post media_activity_path(track), params: { position: 10, duration: 100 }, as: :json
+      get media_collection_path(track.media_collection)
+      assert_select "#album-track-#{track.id} [data-track-played='2'] [data-track-listen-count]:not([hidden])", text: "2"
+
+      get profiles_path
+      assert_select "a[href=?]", history_path(tipo: "music"), text: "Canciones escuchadas"
+      get history_path(tipo: "music")
+      assert_select "h1", text: "Canciones escuchadas"
+      assert_select ".history-list li", count: 1 do
+        assert_select "a[href=?] strong", media_item_path(track, reproducir: 1), text: "Repetida"
+        assert_select ".history-status small", text: "Escuchada 2 veces"
+      end
+
+      post sign_in_path, params: { profile_id: other.id }
+      get history_path(tipo: "music")
+      assert_select ".history-list li", count: 0
+      assert_select ".empty-state h2", text: "Todavía no hay canciones escuchadas"
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = original_source
+  end
+
   test "remembers the selected subtitles for each profile when resuming a title" do
     original_source = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir("melotron-subtitles") do |directory|

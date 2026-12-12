@@ -11,7 +11,8 @@ class MediaController < ApplicationController
           @tab = "music"
           @audio_tracks = ordered_collection.includes(:file_metadata).to_a.presence || [@item]
           @audio_durations = MediaProbe.new(source).audio_durations(@audio_tracks)
-          @audio_progress = current_profile.media_activities.where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
+          @audio_progress = current_profile.media_activities.with_listen_totals
+            .where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
         end
       else
         @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
@@ -94,14 +95,23 @@ class MediaController < ApplicationController
       return head :no_content unless entry
     end
 
+    playback_id = params[:playback_id].to_s[/\A[0-9a-f]{32}\z/]
+    listened = @item.audio? && completed
     entry ||= current_profile.media_activities.create_or_find_by!(media_item: @item)
     entry.with_lock do
       now = Time.current
+      entry.record_listen(playback_id) if listened
       entry.completed_at ||= now if completed
       entry.update!(position: duration.positive? ? position.clamp(0, duration) : position,
         duration: duration, completed: completed, played_at: now)
     end
-    head :no_content
+
+    if listened && playback_id
+      count = entry.track_listens.count
+      render json: { listen_count: count, listen_label: t("player.listen_count", count: count) }
+    else
+      head :no_content
+    end
   end
 
   def favorite

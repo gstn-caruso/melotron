@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_000200) do
   create_table "film_sources", force: :cascade do |t|
     t.integer "media_item_id"
     t.string "media_identity", null: false
@@ -195,6 +195,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_000000) do
     t.index ["name"], name: "index_profiles_on_name", unique: true
   end
 
+  create_table "track_listens", force: :cascade do |t|
+    t.integer "media_activity_id", null: false
+    t.string "playback_id"
+    t.datetime "created_at", null: false
+    t.index ["media_activity_id", "playback_id"], name: "index_track_listens_on_media_activity_id_and_playback_id", unique: true
+  end
+
   create_table "weekly_editions", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -223,5 +230,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_000000) do
   add_foreign_key "media_ratings", "media_collections"
   add_foreign_key "media_ratings", "media_items"
   add_foreign_key "media_ratings", "profiles"
+  add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"
 end

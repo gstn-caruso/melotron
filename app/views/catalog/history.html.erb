@@ -1,5 +1,9 @@
-<% content_for :title, t("ui.history") %>
-<div class="page-heading"><h1><%= t("ui.history") %></h1></div>
+<% heading = t(@listened_tracks ? "profiles.listened_tracks" : "ui.history") %>
+<% content_for :title, heading %>
+<% if @listened_tracks %>
+  <%= link_to profiles_path, class: "back-link" do %><%= icon(:left, size: 19) %> <%= t("ui.profile") %><% end %>
+<% end %>
+<div class="page-heading"><h1><%= heading %></h1></div>
 <% if @entries.present? %>
   <ul class="track-list history-list">
     <% @entries.each do |activity| %>
@@ -15,14 +19,19 @@
           <% end %>
         </span>
         <span class="history-status">
-          <small><%= activity_date(activity.played_at) %></small>
-          <small>
-            <% if !playable %><%= t("catalog.unavailable") %>
-            <% elsif activity.completed? %><%= t("catalog.finished") %>
-            <% elsif activity.percent.positive? %><%= t("catalog.percent", number: activity.percent) %>
-            <% else %><%= t("catalog.in_progress") %>
-            <% end %>
-          </small>
+          <small><%= activity_date(@listened_tracks ? activity.last_listened_at : activity.played_at) %></small>
+          <% if @listened_tracks %>
+            <%= tag.small t("player.listen_count", count: activity.listen_count) if activity.listen_count > 1 %>
+            <%= tag.small t("catalog.unavailable") unless playable %>
+          <% else %>
+            <small>
+              <% if !playable %><%= t("catalog.unavailable") %>
+              <% elsif activity.completed? %><%= t("catalog.finished") %>
+              <% elsif activity.percent.positive? %><%= t("catalog.percent", number: activity.percent) %>
+              <% else %><%= t("catalog.in_progress") %>
+              <% end %>
+            </small>
+          <% end %>
         </span>
         <% if playable %><%= icon(:play, size: 17) %><% end %>
       <% end %>
@@ -35,7 +44,7 @@
       </li>
     <% end %>
   </ul>
-  <% if @page > 1 || @more_entries %>
+  <% if !@listened_tracks && (@page > 1 || @more_entries) %>
     <nav class="pagination" aria-label="<%= t("ui.pages") %>">
       <% if @page > 1 %><%= link_to t("ui.previous"), history_path(pagina: @page - 1), class: "button button-secondary" %><% end %>
       <% if @more_entries %><%= link_to t("ui.next"), history_path(pagina: @page + 1), class: "button button-secondary" %><% end %>
@@ -44,8 +53,13 @@
 <% else %>
   <section class="empty-state">
     <%= icon(:history, size: 30) %>
-    <h2><%= t("catalog.empty_history") %></h2>
-    <p><%= t("catalog.history_help") %></p>
-    <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+    <% if @listened_tracks %>
+      <h2><%= t("profiles.empty_listened_tracks") %></h2>
+      <%= link_to t("ui.music"), browse_path(tipo: "music"), class: "button button-primary" %>
+    <% else %>
+      <h2><%= t("catalog.empty_history") %></h2>
+      <p><%= t("catalog.history_help") %></p>
+      <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+    <% end %>
   </section>
 <% end %>

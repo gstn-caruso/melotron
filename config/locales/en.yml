@@ -36,6 +36,8 @@ en:
     shelf_previous: Go back in %{title}
     shelf_next: Go forward in %{title}
   profiles:
+    listened_tracks: Listening history
+    empty_listened_tracks: No songs listened to yet
     choose: Choose a profile
     who: Who’s watching or listening?
     list: Melotron profiles
@@ -250,6 +252,9 @@ en:
     speed: Playback speed
     normal_speed: Normal
     track_title: Title
+    listen_count:
+      one: Listened to
+      other: Listened to %{count} times
     duration: Duration
     queue_empty: There are no more tracks in the queue.
     close_queue: Close queue
@@ -257,6 +262,8 @@ en:
     add_to_queue: Add to queue
     add_track_to_queue: Add “%{title}” to queue
     track_added_to_queue: Added “%{title}” to the queue.
+    enqueue_album: Add to end of queue
+    album_added_to_queue: Added all tracks from “%{title}” to the queue.
     remove_from_queue: Remove from queue
     move_track: Move track
     move_track_hint: Use ↑ and ↓ to move. Press OK to finish.

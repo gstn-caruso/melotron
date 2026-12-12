@@ -5,6 +5,7 @@
     <%= avatar_for(current_profile) %>
     <div><h2><%= current_profile.name %></h2><p><%= t("profiles.settings_help") %></p></div>
   </div>
+  <%= link_to history_path(tipo: "music"), class: "button button-secondary" do %><%= icon(:music, size: 18) %> <%= t("profiles.listened_tracks") %><% end %>
   <%= button_to sign_out_path, class: "button button-secondary", form: { data: { turbo: false } } do %><%= icon(:logout, size: 18) %> <%= t("profiles.switch_profile") %><% end %>
   <%= link_to library_path, class: "button button-secondary" do %><%= icon(:server, size: 18) %> <%= t("ui.source") %><% end %>
   <button class="button button-secondary" data-install hidden><%= icon(:install, size: 18) %> <%= t("ui.install") %></button>

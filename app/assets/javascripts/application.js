@@ -277,11 +277,24 @@ function playbackTime(seconds) {
   return minutes + ":" + remainder;
 }
 
-function trackPlaybackProgress(player, { feedback, signal } = {}) {
+function trackPlaybackProgress(player, { feedback, signal, onListen } = {}) {
   let lastWrite = 0;
   let lastPosition;
   let lastCompleted;
+  let playbackId;
   let queued = Promise.resolve();
+
+  function resetProgress() {
+    lastWrite = 0;
+    lastPosition = undefined;
+    lastCompleted = undefined;
+    if (onListen) {
+      const randomWords = crypto.getRandomValues(new Uint32Array(4));
+      playbackId = Array.from(randomWords, (word) => word.toString(16).padStart(8, "0")).join("");
+    }
+  }
+
+  resetProgress();
   const resumePlayback = () => {
     const resume = Number(player.dataset.resume);
     if (resume > 0 && resume < player.duration - 5) player.currentTime = resume;
@@ -302,10 +315,14 @@ function trackPlaybackProgress(player, { feedback, signal } = {}) {
     const options = {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
-      body: JSON.stringify({ position: player.currentTime, duration: player.duration, completed: player.ended }),
+      body: JSON.stringify({
+        position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
+      }),
       keepalive: true
     };
-    const persist = () => fetch(url, options).catch(() => {});
+    const persist = () => fetch(url, options).then(async (response) => {
+      if (onListen && response.ok && response.status !== 204) onListen(url, await response.json());
+    }).catch(() => {});
     if (immediate) {
       return persist();
     } else {
@@ -326,11 +343,13 @@ function trackPlaybackProgress(player, { feedback, signal } = {}) {
 
   return {
     save: () => saveProgress(true),
+    restart() {
+      saveProgress(true);
+      resetProgress();
+    },
     changeSource(track) {
       saveProgress(true);
-      lastWrite = 0;
-      lastPosition = undefined;
-      lastCompleted = undefined;
+      resetProgress();
       player.dataset.progressUrl = track.progressUrl;
       player.dataset.resume = track.resume || "";
       player.src = track.streamUrl;
