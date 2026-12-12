@@ -162,7 +162,6 @@ es:
     music_views:
       artist: Por artista
     unknown_artist: Artista desconocido
-    content_type: Tipo de contenido
     all: Todo
     source_folder: Carpeta de origen
     all_folders: Todas las carpetas

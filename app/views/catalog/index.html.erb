@@ -37,15 +37,6 @@
     </div>
   </section>
 <% end %>
-<nav class="home-catalog-links" aria-label="<%= t("ui.library") %>">
-  <% if @featured %>
-    <%= link_to catalog_home_path(categoria: HomeCatalog::ALL_KEY), id: "home-all", class: "chip home-all-link" do %><%= icon(:grid, size: 18) %> <%= t("home.all_catalog") %><% end %>
-  <% end %>
-  <%= link_to browse_path(tipo: "movies"), id: "home-movies", class: "chip" do %><%= icon(:film, size: 18) %> <%= t("ui.movies") %><% end %>
-  <%= link_to browse_path(tipo: "series"), id: "home-series", class: "chip" do %><%= icon(:tv, size: 18) %> <%= t("ui.series") %><% end %>
-  <%= link_to browse_path(tipo: "music"), id: "home-music", class: "chip" do %><%= icon(:music, size: 18) %> <%= t("ui.music") %><% end %>
-  <%= link_to browse_path(tipo: "videos"), id: "home-videos", class: "chip" do %><%= icon(:videos, size: 18) %> <%= t("ui.videos") %><% end %>
-</nav>
 <% if @featured %>
   <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
   <% if @home_categories.present? %>

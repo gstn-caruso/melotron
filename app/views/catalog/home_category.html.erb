@@ -1,11 +1,11 @@
 <% content_for :title, @home_category.title %>
 <% shelf_id = "category-#{@home_category.key}" %>
-<% return_anchor = if @home_category.key == HomeCatalog::ALL_KEY
-  "home-all" if @entries.present?
-elsif @home_category.more_entries? || @home_category.key.to_s.start_with?("carpeta-")
-  "#{shelf_id}-all"
-else
-  dom_id(@home_category.entries.first, shelf_id)
+<% return_anchor = unless @home_category.key == HomeCatalog::ALL_KEY
+  if @home_category.more_entries? || @home_category.key.to_s.start_with?("carpeta-")
+    "#{shelf_id}-all"
+  else
+    dom_id(@home_category.entries.first, shelf_id)
+  end
 end %>
 <div class="home-category-screen">
   <%= link_to catalog_home_path(anchor: return_anchor), class: "back-link", data: { remote_return: true } do %>

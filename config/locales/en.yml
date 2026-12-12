@@ -143,7 +143,6 @@ en:
     music_views:
       artist: By artist
     unknown_artist: Unknown artist
-    content_type: Media type
     all: All
     source_folder: Source folder
     all_folders: All folders

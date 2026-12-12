@@ -66,7 +66,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-live_music-title"] .media-video .card-title', text: "Grabación"
       assert_select '#category-talks-title', text: "Ideas en voz alta"
       assert_select '[aria-labelledby="category-vintage_albums-title"] .media-album .card-title', text: "Álbum"
-      assert_select 'a#home-all[href=?]', catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+      assert_select ".home-catalog-links", count: 0
 
       folder_shelf = css_select('section[aria-labelledby="home-folders-title"] .shelf').find do |shelf|
         shelf.at_css("h3").text == "Música"
@@ -84,7 +84,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-series .card-title", text: "Antigua", count: 0
       assert_select ".media-card .card-title", text: "Retirada", count: 0
 
+      get browse_path
+      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
+      %w[movies series music videos].each do |type|
+        assert_select ".catalog-section .section-head a[href=?]", browse_path(tipo: type), text: "Ver todo"
+      end
+
       get browse_path(tipo: "music")
+      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
       assert_select '.media-album .card-title', text: "Álbum"
       get browse_path(tipo: "videos")
       assert_select '.media-video .card-title', text: "Grabación"
@@ -168,7 +175,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_select ".page-heading p", text: "42 entradas"
       assert_select ".media-grid .media-card", count: 36
-      assert_select 'a.back-link[href=?]', catalog_home_path(anchor: "home-all")
+      assert_select 'a.back-link[href=?]', catalog_home_path
       page_two = catalog_home_path(categoria: HomeCatalog::ALL_KEY, pagina: 2)
       assert_select 'a[rel=next][href=?]', page_two
       get page_two

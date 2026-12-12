@@ -26,7 +26,6 @@ class CatalogController < ApplicationController
 
   def browse
     @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
-    @tabs = TABS.transform_values { |label| t(label) }
     @query = params[:q].to_s.strip.first(120)
     @category = params[:categoria].presence
     @categories = category_choices
@@ -160,7 +159,10 @@ class CatalogController < ApplicationController
     when "videos" then [["ui.videos", items.where(kind: "video")]]
     else
       [["ui.movies", items.where(kind: "movie"), "movies"], ["ui.series", collections.where(kind: "series"), "series"],
-        ["catalog.albums", collections.where(kind: "album"), "music"], ["ui.videos", items.where(kind: "video"), "videos"]]
+        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil), "series"],
+        ["catalog.albums", collections.where(kind: "album"), "music"],
+        ["catalog.loose_tracks", items.where(kind: "track", media_collection_id: nil), "music"],
+        ["ui.videos", items.where(kind: "video"), "videos"]]
     end
   end
 end
