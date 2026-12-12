@@ -11,14 +11,23 @@
       data: { remote_focus: (true unless @tab) } %>
     <% @tabs.each do |type, label| %>
       <%= link_to label, browse_path(tipo: type, orden: (@sort if type.in?(%w[movies series]))), id: "browse-type-#{type}", class: "chip #{"selected" if @tab == type}",
-        data: { remote_focus: (true if @tab == type && !@category) } %>
+        data: { remote_focus: (true if @tab == type && !@category && !@music_view) } %>
     <% end %>
   </nav>
+  <% if @tab == "music" %>
+    <nav class="chips" aria-label="<%= t("catalog.music_view") %>">
+      <%= link_to t("catalog.all"), browse_path(tipo: "music", categoria: @category),
+        class: class_names("chip", selected: !@music_view), aria: { current: ("true" unless @music_view) } %>
+      <%= link_to t("catalog.music_views.artist"), browse_path(tipo: "music", vista: "artist", categoria: @category),
+        id: "browse-music-artist", class: class_names("chip", selected: @music_view),
+        aria: { current: ("true" if @music_view) }, data: { remote_focus: (true if @music_view && !@category) } %>
+    </nav>
+  <% end %>
   <% if @categories.size > 1 %>
     <nav class="chips secondary-chips" aria-label="<%= t("catalog.source_folder") %>">
-      <%= link_to t("catalog.all_folders"), browse_path(tipo: @tab, orden: @sort), id: "browse-folder-all", class: "chip #{"selected" unless @category}" %>
+      <%= link_to t("catalog.all_folders"), browse_path(tipo: @tab, vista: @music_view, orden: @sort), id: "browse-folder-all", class: "chip #{"selected" unless @category}" %>
       <% @categories.each_with_index do |category, index| %>
-        <%= link_to category, browse_path(tipo: @tab, categoria: category, orden: @sort), id: "browse-folder-#{index}", class: "chip #{"selected" if @category == category}",
+        <%= link_to category, browse_path(tipo: @tab, vista: @music_view, categoria: category, orden: @sort), id: "browse-folder-#{index}", class: "chip #{"selected" if @category == category}",
           data: { remote_focus: (true if @category == category) } %>
       <% end %>
     </nav>
@@ -44,11 +53,15 @@
 <% else %>
   <% visible_sections.each_with_index do |(label, entries, more, type), index| %>
     <section class="catalog-section">
-      <% if @sections.size > 1 || @query.present? %><h2><%= label %></h2><% end %>
+      <% if @music_view == "artist" %>
+        <h2><%= music_artist_link(entries.first.artist, fallback: label, id: "browse-artist-#{index}") %></h2>
+      <% elsif @sections.size > 1 || @query.present? %>
+        <h2><%= label %></h2>
+      <% end %>
       <div class="media-grid" data-remote-grid>
         <%= render partial: "catalog/card", collection: entries, as: :entry,
           locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: @query.present? && index.zero?,
-            scores: @scores, score_order: @sort } %>
+            audio_formats_by_entry: @audio_formats, scores: @scores, score_order: @sort } %>
       </div>
       <% if type && more %>
         <%= link_to t("ui.see_all"), browse_path(tipo: type, orden: @sort), id: "browse-all-#{type}", class: "button button-secondary more-link", aria: { label: label } %>
@@ -56,7 +69,7 @@
     </section>
   <% end %>
 <% end %>
-<% if @query.blank? && @tab.present? %>
+<% if @query.blank? && @tab.present? && !@music_view %>
   <nav class="pagination" aria-label="<%= t("ui.pages") %>">
     <% if @page > 1 %><%= link_to t("ui.previous"), browse_path(tipo: @tab, categoria: @category, orden: @sort, pagina: @page - 1), id: "browse-prev", class: "button button-secondary" %><% end %>
     <% if @sections.any? { |_, _, more| more } %><%= link_to t("ui.next"), browse_path(tipo: @tab, categoria: @category, orden: @sort, pagina: @page + 1), id: "browse-next", class: "button button-secondary" %><% end %>

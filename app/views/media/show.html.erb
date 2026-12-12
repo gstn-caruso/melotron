@@ -25,7 +25,12 @@
       <p class="eyebrow"><span></span> <%= @item.category %></p>
       <h1><%= @item.title %></h1>
       <p class="detail-meta">
-        <%= entry_meta(@item) %>
+        <% if @item.audio? && @item.media_collection_id.nil? %>
+          <%= music_artist_link(@item.artist, fallback: @item.category, id: "track-artist") %>
+          <% if @item.year %> · <%= @item.year %><% end %>
+        <% else %>
+          <%= entry_meta(@item) %>
+        <% end %>
         <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
         <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
       </p>

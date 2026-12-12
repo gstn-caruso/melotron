@@ -20,6 +20,9 @@
   <% if (score = local_assigns[:scores]&.[](entry)) %>
     <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
   <% end %>
+  <% if (format = local_assigns[:audio_formats_by_entry]&.[](entry)) %>
+    <%= tag.span format, class: "card-meta card-audio-meta" %>
+  <% end %>
   <% if !compact_movie && entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
     <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
   <% end %>

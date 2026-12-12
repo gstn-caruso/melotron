@@ -6,7 +6,7 @@ end %>
 <% total_duration = durations.values.sum if tracks.any? && durations.values.all? %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
-<article class="album-view" <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
+<article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
   <div class="album-layout">
     <div class="album-presentation">
       <header class="album-header">
@@ -23,7 +23,7 @@ end %>
             <p class="album-type"><%= icon(:logo, size: 17) %> <%= t("catalog.album") %></p>
             <h1 id="album-title"><%= album.title %></h1>
             <p class="album-meta">
-              <strong><%= album.artist.presence || album.category %></strong>
+              <strong><%= music_artist_link(album.artist, fallback: album.category, id: "album-artist") %></strong>
               <% if album.year %><span><%= album.year %></span><% end %>
               <span><%= t("catalog.track_count", count: tracks.size) %></span>
               <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>

@@ -194,6 +194,7 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 .media-card:is(:hover, :focus-visible) .card-image { border-color: #ffffff91; }
 .card-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; margin-top: 9px; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; margin-top: 3px; }
+.card-audio-meta { white-space: normal; overflow-wrap: anywhere; }
 .card-description, .history-description {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   overflow-wrap: anywhere;
@@ -241,6 +242,14 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
   border-radius: 15px; border: 1px solid #ffffff24; background: linear-gradient(145deg, #453128, #292638); color: #ffffff60;
 }
 .detail-cover img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: center 40%; }
+.artist-heading {
+  display: grid; grid-template-columns: clamp(76px, 24%, 200px) minmax(0, 1fr);
+  padding: clamp(14px, 4vw, 38px); border: 1px solid var(--border); border-radius: 20px;
+  background: radial-gradient(ellipse at top left, var(--accent-tint), var(--surface) 75%);
+}
+.artist-heading .album-play { text-align: start; }
+.music-artist-link { text-decoration: underline; text-decoration-color: var(--accent-border); text-underline-offset: .17em; }
+.music-artist-link:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 .film-detail-heading {
   display: grid; grid-template-columns: min(31%, 280px) minmax(0, 1fr);
 }
