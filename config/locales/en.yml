@@ -223,6 +223,7 @@ en:
     next_track: Next track
     play_album: Play album
     pause: Pause
+    stop: Stop playback
     shuffle: Shuffle
     repeat_off: Repeat off
     repeat_album: Repeat album

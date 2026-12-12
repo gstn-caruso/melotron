@@ -52,6 +52,9 @@
         </div>
       </div>
       <div class="album-dock-tools">
+        <button type="button" class="album-control" data-audio-stop aria-label="<%= t("player.stop") %>" title="<%= t("player.stop") %>">
+          <%= icon(:stop, size: 17) %>
+        </button>
         <button type="button" class="album-control" data-queue-toggle aria-label="<%= t("player.queue") %>" title="<%= t("player.queue") %>" aria-controls="album-play-queue" aria-expanded="false">
           <%= icon(:queue, size: 21) %>
         </button>
