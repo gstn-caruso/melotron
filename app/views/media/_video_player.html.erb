@@ -38,23 +38,22 @@
       </button>
     </div>
 
-    <div class="video-timeline" data-video-overlay data-video-enhanced hidden>
-      <input type="range" data-video-timeline min="0" max="0" value="0" step="1" aria-label="<%= t("player.seek") %>" disabled>
-      <span class="video-time"><span data-video-elapsed>0:00</span><span aria-hidden="true"> / </span><span data-video-duration>0:00</span></span>
-    </div>
-
     <div class="video-footer" data-video-overlay>
-      <div class="video-volume" data-video-enhanced hidden>
-        <button type="button" class="video-icon" data-video-mute
-          data-mute-label="<%= t("player.mute") %>" data-unmute-label="<%= t("player.unmute") %>"
-          aria-label="<%= t("player.mute") %>" title="<%= t("player.mute") %>">
-          <span data-video-sound><%= icon(:volume, size: 24) %></span>
-          <span data-video-silent hidden><%= icon(:muted, size: 24) %></span>
-        </button>
-        <input type="range" data-video-volume min="0" max="1" step="0.05" value="1" aria-label="<%= t("player.volume") %>">
+      <div class="video-timeline" data-video-enhanced hidden>
+        <input type="range" data-video-timeline min="0" max="0" value="0" step="1" aria-label="<%= t("player.seek") %>" disabled>
+        <span class="video-time"><span data-video-elapsed>0:00</span><span aria-hidden="true"> / </span><span data-video-duration>0:00</span></span>
       </div>
 
       <div class="video-tools">
+        <div class="video-volume" data-video-enhanced hidden>
+          <button type="button" class="video-icon" data-video-mute
+            data-mute-label="<%= t("player.mute") %>" data-unmute-label="<%= t("player.unmute") %>"
+            aria-label="<%= t("player.mute") %>" title="<%= t("player.mute") %>">
+            <span data-video-sound><%= icon(:volume, size: 24) %></span>
+            <span data-video-silent hidden><%= icon(:muted, size: 24) %></span>
+          </button>
+          <input type="range" data-video-volume min="0" max="1" step="0.05" value="1" aria-label="<%= t("player.volume") %>">
+        </div>
         <% if @video_episodes&.many? %>
           <details class="video-options" data-video-enhanced hidden>
             <summary class="video-icon video-text-control" aria-label="<%= t("catalog.episodes") %>" title="<%= t("catalog.episodes") %>">
@@ -99,9 +98,6 @@
             <%= icon(:star, size: 22) %><span><%= t("player.rate_film") %></span>
           <% end %>
         <% end %>
-      </div>
-
-      <div class="video-display">
         <details class="video-options" data-video-enhanced hidden>
           <summary class="video-icon" aria-label="<%= t("player.speed") %>" title="<%= t("player.speed") %>">
             <%= icon(:speed, size: 24) %>
