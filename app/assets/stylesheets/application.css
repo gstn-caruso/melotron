@@ -553,7 +553,6 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 .audio-info h1 { font-size: clamp(35px, 6vw, 78px); line-height: 1; margin-block: 10px; letter-spacing: -.06em; overflow-wrap: anywhere; }
 .audio-info .detail-meta { margin-bottom: 2px; font-size: 18px; }
 .audio-controls { margin-top: 23px; max-width: 500px; }
-.audio-controls audio { width: 100%; display: block; }
 .audio-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 7px; }
 .audio-actions > .back-link { margin: 0; }
 

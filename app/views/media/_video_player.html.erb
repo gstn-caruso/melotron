@@ -1,4 +1,3 @@
-<% content_for :video_player, "true" %>
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(@item) %>"
   data-saved-subtitle="<%= @selected_subtitle %>">
   <%= render "playback_element", player: :video %>

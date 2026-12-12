@@ -45,9 +45,13 @@ class CatalogController < ApplicationController
   def collection
     @collection = collections.find(params[:id])
     @entries = items.where(media_collection: @collection).in_playback_order
-    @first = @entries.first unless @collection.kind == "album"
     @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
-    @tab = "music" if @collection.kind == "album"
+    if @collection.kind == "album"
+      @tab = "music"
+      @entries = @entries.includes(:file_metadata)
+    else
+      @first = @entries.first
+    end
   end
 
   def favorites

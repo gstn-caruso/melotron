@@ -1,4 +1,4 @@
-function initializeVideoPlayer(view, player, savePausedProgress) {
+function initializeVideoPlayer(view, player, savePausedProgress, signal) {
   const toggle = view.querySelector("[data-video-toggle]");
   const playIcon = toggle.querySelector("[data-video-play]");
   const pauseIcon = toggle.querySelector("[data-video-pause]");
@@ -179,7 +179,7 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
   function saveSubtitlePreference(selection) {
     const options = {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify({ track: selection }),
       keepalive: true
     };
@@ -217,7 +217,7 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
     player.muted = false;
   });
   fullscreen.addEventListener("click", toggleFullscreen);
-  document.addEventListener("fullscreenchange", syncFullscreen);
+  document.addEventListener("fullscreenchange", syncFullscreen, { signal });
   player.addEventListener("webkitbeginfullscreen", syncFullscreen);
   player.addEventListener("webkitendfullscreen", syncFullscreen);
 
@@ -261,8 +261,9 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
   });
   player.addEventListener("loadedmetadata", syncPictureBounds);
   player.addEventListener("resize", syncPictureBounds);
-  if ("ResizeObserver" in window) new ResizeObserver(syncPictureBounds).observe(view);
-  else window.addEventListener("resize", syncPictureBounds);
+  const resizeObserver = "ResizeObserver" in window ? new ResizeObserver(syncPictureBounds) : null;
+  if (resizeObserver) resizeObserver.observe(view);
+  else window.addEventListener("resize", syncPictureBounds, { signal });
   view.addEventListener("click", (event) => {
     menus.filter((menu) => menu.open && !menu.contains(event.target)).forEach((menu) => closeMenu(menu));
   });
@@ -282,7 +283,7 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
 
     draggingSlider = false;
     showControls();
-  }));
+  }, { signal }));
 
   const mediaActions = {
     MediaPlayPause: togglePlayback,
@@ -319,7 +320,7 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
 
     event.preventDefault();
     if (!event.repeat || ["j", "l", "mediarewind", "mediafastforward"].includes(key)) action();
-  }, { capture: true });
+  }, { capture: true, signal });
 
   syncPlayback();
   syncTimeline();
@@ -334,4 +335,8 @@ function initializeVideoPlayer(view, player, savePausedProgress) {
   view.querySelectorAll("[data-video-enhanced]").forEach((control) => { control.hidden = false; });
   player.controls = false;
   view.classList.add("is-ready");
+  return () => {
+    window.clearTimeout(hideTimer);
+    resizeObserver?.disconnect();
+  };
 }

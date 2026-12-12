@@ -1,9 +1,11 @@
 <% content_for :title, @item.title %>
 <% if @album %>
   <%= render "album_player", album: @album, tracks: @audio_tracks, activity: @audio_progress, selected_track: @item %>
+<% elsif @playing && @item.audio? %>
+  <%= render "audio_player" %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
-  <%= render @item.audio? ? "audio_player" : "video_player" %>
+  <%= render "video_player" %>
 <% else %>
   <% movie = @item.kind == "movie" %>
   <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link", data: { remote_return: true } do %>
