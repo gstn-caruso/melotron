@@ -135,6 +135,13 @@ module ApplicationHelper
     details.compact.join(" · ")
   end
 
+  def music_artist_link(name, fallback: nil, **options)
+    key = MusicCatalog.artist_key(name)
+    return fallback unless key
+
+    link_to name.squish, music_artist_path(nombre: key), class: "music-artist-link", **options
+  end
+
   def entry_description(entry)
     return entry.film_synopsis if entry.kind == "movie"
 
@@ -149,7 +156,7 @@ module ApplicationHelper
 
   def audio_release_data(entry)
     album = entry.is_a?(MediaCollection) ? entry : entry.media_collection
-    { album_player: true, release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
+    { release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
       release_title: album&.title, release_cover: artwork_url(album || entry) }
   end
 

@@ -124,6 +124,7 @@ en:
     featured: Featured from your library
     keep_playing: Continue watching
     picks: For you
+    artist: Artist
     albums: Albums
     album: Album
     show: Series
@@ -138,6 +139,10 @@ en:
     tracks_and_episodes: Tracks and episodes
     loose_episodes: Standalone episodes
     loose_tracks: Standalone tracks
+    music_view: Music view
+    music_views:
+      artist: By artist
+    unknown_artist: Unknown artist
     content_type: Media type
     all: All
     source_folder: Source folder
@@ -167,6 +172,9 @@ en:
     history_help: Find what you watch and listen to with this profile here.
     search_results: Results for “%{query}”
     season: Season %{number}
+    album_count:
+      one: "%{count} album"
+      other: "%{count} albums"
     track_count:
       one: "%{count} track"
       other: "%{count} tracks"
@@ -240,11 +248,12 @@ en:
     previous_track: Previous track
     next_track: Next track
     play_album: Play album
+    play_all_albums: Play all albums
     pause: Pause
     stop: Stop playback
     shuffle: Shuffle
     repeat_off: Repeat off
-    repeat_album: Repeat album
+    repeat_all: Repeat all
     repeat_track: Repeat track
     seek: Playback position
     volume: Volume

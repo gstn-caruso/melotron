@@ -143,6 +143,7 @@ es:
     featured: Destacado de tu biblioteca
     keep_playing: Seguí viendo
     picks: Para vos
+    artist: Artista
     albums: Álbumes
     album: Álbum
     show: Serie
@@ -157,6 +158,10 @@ es:
     tracks_and_episodes: Pistas y episodios
     loose_episodes: Episodios sueltos
     loose_tracks: Pistas sueltas
+    music_view: Vista de música
+    music_views:
+      artist: Por artista
+    unknown_artist: Artista desconocido
     content_type: Tipo de contenido
     all: Todo
     source_folder: Carpeta de origen
@@ -187,6 +192,9 @@ es:
     history_help: Acá vas a encontrar lo que veas y escuches con este perfil.
     search_results: Resultados para «%{query}»
     season: Temporada %{number}
+    album_count:
+      one: "%{count} álbum"
+      other: "%{count} álbumes"
     track_count:
       one: "%{count} pista"
       other: "%{count} pistas"
@@ -260,11 +268,12 @@ es:
     previous_track: Pista anterior
     next_track: Pista siguiente
     play_album: Reproducir álbum
+    play_all_albums: Reproducir todos los álbumes
     pause: Pausar
     stop: Detener reproducción
     shuffle: Reproducción aleatoria
     repeat_off: Repetición desactivada
-    repeat_album: Repetir álbum
+    repeat_all: Repetir todo
     repeat_track: Repetir pista
     seek: Posición de reproducción
     volume: Volumen

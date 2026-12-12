@@ -1,0 +1,51 @@
+<% content_for :title, @artist.name %>
+<% cover = @artist.albums.find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
+<%= link_to browse_path(tipo: "music", vista: "artist"), class: "back-link", data: { remote_return: true } do %>
+  <%= icon(:left, size: 19) %> <%= t("ui.music") %>
+<% end %>
+
+<article data-album-player data-playlist-id="artist-<%= MusicCatalog.artist_key(@artist.name) %>" aria-labelledby="artist-name">
+  <header class="detail-heading artist-heading">
+    <div class="detail-cover">
+      <%= icon(:music, size: 44) %>
+      <%= image_tag artwork_url(cover), alt: "", decoding: "async", data: { hide_on_error: true } %>
+    </div>
+    <div>
+      <p class="eyebrow"><%= t("catalog.artist") %></p>
+      <h1 id="artist-name"><%= @artist.name %></h1>
+      <% if @artist.albums.any? %>
+        <p class="detail-meta"><%= t("catalog.album_count", count: @artist.albums.size) %></p>
+      <% end %>
+      <% if @album_tracks.any? %>
+        <%= render "media/album_play", label: t("player.play_all_albums"), remote_focus: true %>
+      <% end %>
+    </div>
+  </header>
+
+  <% [["albums", @artist.albums], ["loose_tracks", @artist.tracks]].each do |section, entries| %>
+    <% if entries.any? %>
+      <section class="catalog-section" aria-labelledby="artist-<%= section %>">
+        <h2 id="artist-<%= section %>"><%= t("catalog.#{section}") %></h2>
+        <div class="media-grid" data-remote-grid>
+          <%= render partial: "catalog/card", collection: entries, as: :entry,
+            locals: { focus_prefix: "artist", audio_formats_by_entry: @audio_formats } %>
+        </div>
+      </section>
+    <% end %>
+  <% end %>
+
+  <% if @album_tracks.any? %>
+    <div hidden>
+      <% @artist.albums.each do |album| %>
+        <% tracks = @album_tracks[album.id] %>
+        <% if tracks %>
+          <%= tag.div data: audio_release_data(album) do %>
+            <% tracks.each do |track| %>
+              <%= tag.span data: audio_track_data(track, artist: track.artist.presence || album.artist, entry: @progress[track.id]) %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</article>

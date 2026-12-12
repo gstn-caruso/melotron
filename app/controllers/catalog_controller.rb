@@ -32,6 +32,8 @@ class CatalogController < ApplicationController
     @categories = category_choices
     @page = [params[:pagina].to_i, 1].max
     @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
+    return browse_artists if @tab == "music" && @query.blank? && params[:vista] == "artist"
+
     @score_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
     @sort = params[:orden] if @score_orders&.include?(params[:orden])
     offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
@@ -47,6 +49,17 @@ class CatalogController < ApplicationController
     @sections.map! do |label, entries, type|
       [label, entries.first(PAGE_SIZE), entries.size > PAGE_SIZE, type]
     end
+  end
+
+  def artist
+    @artist = music_catalog.artist(params[:nombre])
+    return head :not_found unless @artist
+
+    @tab = "music"
+    @audio_formats = AudioFormats.for_entries(@artist.albums + @artist.tracks, items: items)
+    tracks = items.where(kind: "track", media_collection_id: @artist.albums.map(&:id))
+    @album_tracks = tracks.in_playback_order.group_by(&:media_collection_id)
+    @progress = current_profile.media_activities.where(media_item_id: tracks.select(:id)).index_by(&:media_item_id)
   end
 
   def collection
@@ -89,6 +102,16 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  def browse_artists
+    @music_view = "artist"
+    @sections = music_catalog(category: @category).artist_sections
+    @audio_formats = AudioFormats.for_entries(@sections.flat_map(&:second), items: items)
+  end
+
+  def music_catalog(category: nil)
+    MusicCatalog.new(items: items, collections: collections, category: category)
+  end
 
   def sort_by_score(offset)
     @scores = CatalogScores.for(@sections.flat_map(&:second), @sort)
