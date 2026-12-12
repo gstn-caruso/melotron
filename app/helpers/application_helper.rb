@@ -150,8 +150,7 @@ module ApplicationHelper
   def audio_release_data(entry)
     album = entry.is_a?(MediaCollection) ? entry : entry.media_collection
     { album_player: true, release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
-      release_title: album&.title, release_url: (media_collection_path(album) if album),
-      release_cover: artwork_url(album || entry) }
+      release_title: album&.title, release_cover: artwork_url(album || entry) }
   end
 
   def playback_time(seconds)

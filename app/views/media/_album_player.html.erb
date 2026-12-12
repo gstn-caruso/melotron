@@ -40,16 +40,6 @@ end %>
         </div>
       </header>
 
-      <section class="album-listening" data-album-listening aria-labelledby="album-listening-title" hidden>
-        <h2 id="album-listening-title"><%= t("player.now_playing") %></h2>
-        <div class="album-cover">
-          <%= icon(:music, size: 38) %>
-          <%= tag.img alt: "", hidden: true, data: { listening_cover: true } %>
-        </div>
-        <a data-listening-track></a>
-        <p data-listening-artist></p>
-        <a class="album-listening-release" data-listening-release hidden></a>
-      </section>
       <% if album.description.present? || genres.present? %>
         <section class="album-notes" aria-labelledby="album-notes-title">
           <h2 id="album-notes-title"><%= t("ui.details") %></h2>
