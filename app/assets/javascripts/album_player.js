@@ -28,12 +28,14 @@ function initializeAlbumPlayer(session) {
   const queueClose = queue.querySelector("[data-queue-close]");
   const queueTracks = queue.querySelector("[data-queue-tracks]");
   const queueEmpty = queue.querySelector("[data-queue-empty]");
+  const queueMoveHint = queue.querySelector("[data-queue-move-hint]");
   const queueCurrent = queue.querySelector("[data-queue-current]");
   const queueEntryTemplate = queue.querySelector("[data-queue-entry-template]");
   const queueStatus = session.querySelector("[data-queue-status]");
   const narrowScreen = window.matchMedia("(max-width: 760px)");
   const progress = trackPlaybackProgress(player, { feedback });
   const repeatModes = ["off", "album", "track"];
+  const movingGripSelector = "[data-queue-action='move'][aria-pressed='true']";
 
   let releaseId;
   let current;
@@ -149,6 +151,12 @@ function initializeAlbumPlayer(session) {
     displayCover(image, track.release.cover);
   }
 
+  function setMovingGrip(grip) {
+    queueTracks.querySelector(movingGripSelector)?.setAttribute("aria-pressed", "false");
+    grip?.setAttribute("aria-pressed", "true");
+    queueMoveHint.hidden = !grip;
+  }
+
   function renderQueue() {
     const upcoming = upcomingTracks();
     if (current === renderedCurrent && upcoming.length === renderedTracks.length &&
@@ -157,8 +165,8 @@ function initializeAlbumPlayer(session) {
     const active = document.activeElement;
     const focusedIndex = queueEntryIndex(active);
     const focusedTrack = renderedTracks[focusedIndex];
-    const focusedAction = active.dataset.queueAction;
-    const menuWasOpen = active.closest("details")?.open;
+    const focusedAction = active?.dataset.queueAction;
+    const moving = active?.matches(movingGripSelector);
     queueCurrent.hidden = !current;
     if (current) {
       fillQueueTrack(queueCurrent, current);
@@ -167,8 +175,10 @@ function initializeAlbumPlayer(session) {
     const entries = upcoming.map((track, index) => {
       const entry = queueEntryTemplate.content.firstElementChild.cloneNode(true);
       fillQueueTrack(entry, track);
-      entry.querySelector("[data-queue-action='up']").disabled = index === 0;
-      entry.querySelector("[data-queue-action='down']").disabled = index === upcoming.length - 1;
+      const trackTitleId = `album-queue-track-title-${index}`;
+      entry.querySelector("[data-queue-title]").id = trackTitleId;
+      entry.querySelector("[data-queue-action='move']").setAttribute("aria-describedby", `${trackTitleId} album-queue-move-hint`);
+      entry.querySelector("[data-queue-action='remove']").setAttribute("aria-describedby", trackTitleId);
       return entry;
     });
     resetQueueDrag();
@@ -180,18 +190,9 @@ function initializeAlbumPlayer(session) {
 
     const updatedIndex = upcoming.indexOf(focusedTrack);
     const entry = entries[updatedIndex >= 0 ? updatedIndex : Math.min(focusedIndex, entries.length - 1)];
-    if (!entry) {
-      focusControl(queueClose);
-      return;
-    }
-    if (updatedIndex >= 0 && menuWasOpen) entry.querySelector("details").open = true;
-    const selector = `[data-queue-action="${focusedAction}"]:not(:disabled)`;
-    let control = updatedIndex >= 0 ? entry.querySelector(selector) : null;
-    if (!control && updatedIndex >= 0 && menuWasOpen) {
-      const direction = focusedAction === "up" ? "down" : "up";
-      control = entry.querySelector(`[data-queue-action="${direction}"]:not(:disabled)`);
-    }
-    focusControl(control || entry.querySelector("[data-queue-action='options']"));
+    const control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
+    if (moving) setMovingGrip(updatedIndex >= 0 ? control : undefined);
+    focusControl(control || queueClose);
   }
 
   function syncQueueLayout() {
@@ -202,12 +203,8 @@ function initializeAlbumPlayer(session) {
   function setQueueOpen(open) {
     queue.hidden = !open;
     queueToggle.setAttribute("aria-expanded", String(open));
-    if (open) {
-      renderQueue();
-    } else {
-      const menu = queueTracks.querySelector("details[open]");
-      if (menu) menu.open = false;
-    }
+    if (open) renderQueue();
+    else setMovingGrip();
     syncQueueLayout();
   }
 
@@ -582,33 +579,28 @@ function initializeAlbumPlayer(session) {
 
   queueTracks.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-queue-action]");
-    if (!button || button.disabled) return;
+    if (!button) return;
 
-    const index = queueEntryIndex(button);
-    const track = renderedTracks[index];
+    const track = renderedTracks[queueEntryIndex(button)];
     switch (button.dataset.queueAction) {
       case "play": selectTrack(track); break;
-      case "add": addToQueue(track); break;
       case "remove": removeQueueTrack(track); break;
-      case "up": moveQueueTrack(track, index - 1); break;
-      case "down": moveQueueTrack(track, index + 1); break;
+      case "move":
+        setMovingGrip(button.matches(movingGripSelector) ? undefined : button);
+        focusControl(button);
+        break;
     }
   });
-  queueTracks.addEventListener("toggle", (event) => {
-    const menu = event.target;
-    if (menu.open && menu.firstElementChild === document.activeElement) {
-      focusControl(menu.querySelector("button:not(:disabled)"));
-    }
-  }, true);
+  queueTracks.addEventListener("focusout", (event) => {
+    if (event.target.matches(movingGripSelector)) setMovingGrip();
+  });
   queueTracks.addEventListener("keydown", (event) => {
-    const menu = event.target.closest(".album-queue-actions[open]");
-    if (!menu || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!event.target.matches(movingGripSelector) || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
 
-    const controls = Array.from(menu.querySelectorAll("summary, button:not(:disabled)"));
+    const index = queueEntryIndex(event.target);
     const direction = event.key === "ArrowUp" ? -1 : 1;
-    const nextControl = controls[controls.indexOf(event.target) + direction];
     event.preventDefault();
-    if (nextControl) focusControl(nextControl);
+    moveQueueTrack(renderedTracks[index], index + direction);
   });
 
   function clearDropTarget() {
@@ -622,8 +614,9 @@ function initializeAlbumPlayer(session) {
   }
 
   queueTracks.addEventListener("dragstart", (event) => {
-    const grip = event.target.closest("[data-queue-grip]");
+    const grip = event.target.closest("[data-queue-action='move']");
     if (!grip) return;
+    setMovingGrip();
     draggedTrack = renderedTracks[queueEntryIndex(grip)];
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", draggedTrack.title);
@@ -665,13 +658,8 @@ function initializeAlbumPlayer(session) {
     if (!queue.hidden) {
       event.preventDefault();
       if (event.repeat) return;
-      const menu = active?.closest(".album-queue-actions[open]");
-      if (menu) {
-        menu.open = false;
-        focusControl(menu.firstElementChild);
-      } else {
-        closeQueue();
-      }
+      if (active?.matches(movingGripSelector)) setMovingGrip();
+      else closeQueue();
     } else if (fullscreen.open) {
       event.preventDefault();
       if (!event.repeat) fullscreen.close();

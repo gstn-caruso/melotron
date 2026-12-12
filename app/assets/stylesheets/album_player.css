@@ -328,7 +328,7 @@ body {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   border-radius: 9px;
 }
 .album-queue-entry:is(:hover, :focus-within) { background: var(--surface-hover); }
@@ -344,8 +344,10 @@ body {
   pointer-events: none;
 }
 .album-queue-entry[data-drop="after"]::after { top: auto; bottom: 0; }
-.album-queue-grip { display: grid; place-items: center; width: 20px; height: 50px; color: var(--muted); cursor: grab; }
+.album-queue-grip { cursor: grab; }
 .album-queue-grip:active { cursor: grabbing; }
+.album-queue-entry:has(.album-queue-grip[aria-pressed="true"]) { background: var(--accent-tint); }
+.album-queue-grip[aria-pressed="true"] { color: var(--accent-text); }
 .album-queue-track {
   display: flex;
   align-items: center;
@@ -364,34 +366,7 @@ body {
 .album-queue-name :is(a, strong) { font-size: 13px; font-weight: 800; }
 .album-queue-name small, .album-queue p { color: var(--muted); font-size: 12px; }
 .album-queue p { padding: 5px 4px; }
-.album-queue-actions { display: contents; }
-.album-queue-actions > summary { margin-block: 8px; list-style: none; }
-.album-queue-actions > summary::-webkit-details-marker { display: none; }
-.album-queue-actions[open] > summary { color: var(--accent-text); }
-.album-queue-actions > div {
-  grid-column: 2 / -1;
-  display: grid;
-  gap: 3px;
-  padding: 4px;
-  margin: 0 4px 6px 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--background);
-}
-.album-queue-actions button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  text-align: start;
-  font-size: 12px;
-}
-.album-queue-actions button:not(:disabled):is(:hover, :focus-visible) { background: var(--surface-hover); }
-.album-queue-actions button:disabled { opacity: .45; cursor: default; }
+.album-queue [data-queue-move-hint] { color: var(--accent-text); margin-bottom: 7px; }
 .album-queue :focus-visible { outline-offset: -2px; }
 .album-queue-status:not(.sr-only) {
   position: fixed;

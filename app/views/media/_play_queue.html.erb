@@ -19,13 +19,15 @@
     </section>
     <section aria-labelledby="album-queue-upcoming-title">
       <h3 id="album-queue-upcoming-title"><%= t("player.upcoming_tracks") %></h3>
+      <p id="album-queue-move-hint" data-queue-move-hint hidden><%= t("player.move_track_hint") %></p>
       <ol data-queue-tracks></ol>
       <p data-queue-empty><%= t("player.queue_empty") %></p>
     </section>
   </div>
   <template data-queue-entry-template>
     <li class="album-queue-entry">
-      <span class="album-queue-grip" data-queue-grip draggable="true" aria-hidden="true"><%= icon(:grip, size: 16) %></span>
+      <button type="button" class="album-control album-queue-grip" data-queue-action="move" draggable="true"
+          aria-pressed="false" aria-label="<%= t("player.move_track") %>" title="<%= t("player.move_track") %>"><%= icon(:grip, size: 18) %></button>
       <button type="button" class="album-queue-track" data-queue-action="play">
         <span class="album-cover">
           <%= icon(:music, size: 18) %>
@@ -36,15 +38,8 @@
           <small data-queue-artist></small>
         </span>
       </button>
-      <details class="album-queue-actions" name="queue-track-actions">
-        <summary class="album-control" data-queue-action="options" aria-label="<%= t("player.queue_track_options") %>" title="<%= t("player.queue_track_options") %>"><%= icon(:more, size: 20) %></summary>
-        <div>
-          <button type="button" data-queue-action="add"><%= icon(:plus, size: 17) %> <%= t("player.add_to_queue") %></button>
-          <button type="button" data-queue-action="up"><%= icon(:up, size: 17) %> <%= t("player.move_track_up") %></button>
-          <button type="button" data-queue-action="down"><%= icon(:down, size: 17) %> <%= t("player.move_track_down") %></button>
-          <button type="button" data-queue-action="remove"><%= icon(:close, size: 17) %> <%= t("player.remove_from_queue") %></button>
-        </div>
-      </details>
+      <button type="button" class="album-control" data-queue-action="remove" aria-label="<%= t("player.remove_from_queue") %>"
+          title="<%= t("player.remove_from_queue") %>"><%= icon(:close, size: 18) %></button>
     </li>
   </template>
 </aside>

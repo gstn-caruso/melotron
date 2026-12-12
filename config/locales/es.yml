@@ -264,10 +264,9 @@ es:
     add_to_queue: Agregar a la cola
     add_track_to_queue: Agregar «%{title}» a la cola
     track_added_to_queue: Se agregó «%{title}» a la cola.
-    queue_track_options: Opciones de la canción
     remove_from_queue: Quitar de la cola
-    move_track_up: Mover hacia arriba
-    move_track_down: Mover hacia abajo
+    move_track: Mover canción
+    move_track_hint: Usá ↑ y ↓ para mover. Presioná OK para terminar.
   films:
     synopsis_source: Extracto de Wikipedia
     show_more: Ver más

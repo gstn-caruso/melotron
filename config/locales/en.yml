@@ -244,10 +244,9 @@ en:
     add_to_queue: Add to queue
     add_track_to_queue: Add “%{title}” to queue
     track_added_to_queue: Added “%{title}” to the queue.
-    queue_track_options: Track options
     remove_from_queue: Remove from queue
-    move_track_up: Move up
-    move_track_down: Move down
+    move_track: Move track
+    move_track_hint: Use ↑ and ↓ to move. Press OK to finish.
   films:
     synopsis_source: Wikipedia excerpt
     show_more: Show more
