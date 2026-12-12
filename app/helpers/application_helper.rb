@@ -149,16 +149,6 @@ module ApplicationHelper
       release_cover: artwork_url(album || entry) }
   end
 
-  def audio_track_duration(track, entry)
-    metadata = track.file_metadata
-    if metadata && metadata.byte_size == track.byte_size && metadata.file_modified_at == track.file_modified_at
-      duration = Float(metadata.data.dig("format", "duration"), exception: false)
-      return duration if duration&.finite? && duration.positive?
-    end
-
-    entry&.duration if entry&.duration.to_f.positive?
-  end
-
   def playback_time(seconds)
     hours, remainder = seconds.to_i.divmod(3600)
     minutes, seconds = remainder.divmod(60)

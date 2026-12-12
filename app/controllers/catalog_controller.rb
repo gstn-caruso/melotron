@@ -48,7 +48,8 @@ class CatalogController < ApplicationController
     @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
     if @collection.kind == "album"
       @tab = "music"
-      @entries = @entries.includes(:file_metadata)
+      @entries = @entries.includes(:file_metadata).to_a
+      @audio_durations = MediaProbe.new(source).audio_durations(@entries)
     else
       @first = @entries.first
     end

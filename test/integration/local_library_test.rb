@@ -130,6 +130,43 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "shows file durations for unplayed album tracks before the metadata refresh" do
+    with_library do |source, root|
+      album_path = Pathname(root).join("Música/Artista/Álbum")
+      album_path.mkpath
+      audio_input = ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono"]
+      assert system(*audio_input, "-t", "61", album_path.join("01 Tema.flac").to_s)
+      closing_track_path = album_path.join("02 Cierre.flac").to_s
+      assert system(*audio_input, "-t", "2", closing_track_path)
+      LibraryScan.new(source).call
+      first, last = MediaItem.in_source(source).in_playback_order.to_a
+      assert_nil first.file_metadata
+      assert_nil last.file_metadata
+
+      profile = Profile.create!(name: "Julia")
+      post sign_in_path, params: { profile_id: profile.id }
+      get media_collection_path(first.media_collection)
+      assert_response :success
+      assert_select "#album-track-#{first.id} [data-track-time]", text: "1:01"
+      assert_select "#album-track-#{last.id} [data-track-time]", text: "0:02"
+      assert_select ".album-meta span", text: "1:03"
+      assert_equal 0, MediaProbe.new(source).refresh
+      assert_empty profile.media_activities
+
+      metadata = first.reload.file_metadata
+      metadata.update!(data: metadata.data.except("format"))
+      assert system(*audio_input, "-t", "4", closing_track_path)
+      LibraryScan.new(source).call
+
+      get media_item_path(last, reproducir: 1)
+      assert_response :success
+      assert_select "#album-track-#{first.id} [data-track-time]", text: "1:01"
+      assert_select "#album-track-#{last.id} [data-track-time]", text: "0:04"
+      assert_select ".album-meta span", text: "1:05"
+      assert_in_delta 4.0, last.reload.file_metadata.data.dig("format", "duration").to_f
+    end
+  end
+
   test "learns from Letterboxd watchlist and does not recommend already viewed titles" do
     with_library do |source, root|
       %w[Pendiente Terminada].each do |title|
