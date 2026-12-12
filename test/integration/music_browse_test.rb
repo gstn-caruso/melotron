@@ -2,6 +2,32 @@ require "test_helper"
 require "tmpdir"
 
 class MusicBrowseTest < ActionDispatch::IntegrationTest
+  test "groups albums and standalone tracks by artist and orders the discography by year" do
+    with_library do |root|
+      add_file(root, "Música/Álvaro/Amanecer (2020)/01 Tema.flac")
+      add_file(root, "Música/Álvaro/Bandas (2020)/01 Tema.flac")
+      add_file(root, "Archivo/álvaro/Salida (2008)/01 Tema.flac")
+      add_file(root, "Música/Álvaro/Antología/01 Tema.flac")
+      add_file(root, "Música/Zeta/Noche (2020)/01 Tema.flac")
+      add_file(root, "Música/01 Sola.flac")
+      add_file(root, "Música/01 Sola.nfo", "<song><artist>Álvaro</artist><year>2003</year></song>")
+      add_file(root, "Música/02 Anónima.flac")
+      add_file(root, "Música/03 Apunte.flac")
+      add_file(root, "Música/03 Apunte.nfo", "<song><artist>Álvaro</artist></song>")
+      LibraryScan.new.call
+      sign_in("Ana")
+
+      get browse_path(tipo: "music", vista: "artist"), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '#browse-music-artist[aria-current="true"][data-remote-focus]', text: "Por artista"
+      headings = css_select(".catalog-section > h2").map { |heading| heading.text.downcase }
+      assert_equal ["álvaro", "zeta", "artista desconocido"], headings
+      assert_equal ["Salida", "Amanecer", "Bandas", "Antología", "Apunte", "Sola"],
+        css_select(".catalog-section").first.css(".card-title").map(&:text)
+      assert_select ".media-track .card-title", text: "Tema", count: 0
+    end
+  end
+
   test "links to an artist's discography and queues available tracks in album order" do
     with_library do |root|
       add_file(root, "Música/Zona (2001)/CD1/01 Inicio.flac")

@@ -22,7 +22,9 @@ class MusicCatalog
     keys.map do |key|
       group = groups.fetch(key)
       label = group.first.artist&.squish&.presence || I18n.t("catalog.unknown_artist")
-      [label, group.sort_by { |entry| title_order(entry) }]
+      albums, tracks = group.partition { |entry| entry.kind == "album" }
+      ordered = albums.sort_by { |album| album_order(album) } + tracks.sort_by { |track| title_order(track) }
+      [label, ordered]
     end
   end
 
@@ -40,11 +42,15 @@ class MusicCatalog
     return unless first
 
     Artist.new(name: first.artist.squish,
-      albums: albums.sort_by { |album| [album.year || Float::INFINITY, *title_order(album)] },
+      albums: albums.sort_by { |album| album_order(album) },
       tracks: tracks.sort_by { |track| title_order(track) })
   end
 
   private
+
+  def album_order(album)
+    [album.year || Float::INFINITY, *title_order(album)]
+  end
 
   def title_order(entry)
     [MediaText.normalize(entry.title), entry.title, entry.kind, entry.id]
