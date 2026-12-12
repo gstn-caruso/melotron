@@ -50,7 +50,7 @@ const remoteBackKeys = ["BrowserBack", "GoBack", "Back", "Escape"];
 const singleLineInput = 'input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]';
 
 function visibleControl(element) {
-  if (!element || element.closest("[hidden]") || !element.getClientRects().length) return false;
+  if (!element || element.closest("[hidden], [inert]") || !element.getClientRects().length) return false;
 
   const disclosure = element.closest("details:not([open])");
   return (!disclosure || disclosure.firstElementChild === element.closest("summary")) && getComputedStyle(element).visibility === "visible";

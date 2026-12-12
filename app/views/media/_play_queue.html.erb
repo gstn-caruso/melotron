@@ -1,0 +1,46 @@
+<aside class="album-queue" id="album-play-queue" data-album-queue aria-labelledby="album-queue-title" hidden>
+  <header class="album-queue-header">
+    <h2 id="album-queue-title"><%= t("player.queue") %></h2>
+    <button type="button" class="album-control" data-queue-close aria-label="<%= t("player.close_queue") %>" title="<%= t("player.close_queue") %>"><%= icon(:close, size: 20) %></button>
+  </header>
+  <div class="album-queue-content">
+    <section class="album-queue-current" data-queue-current aria-labelledby="album-queue-current-title" hidden>
+      <h3 id="album-queue-current-title"><%= t("player.now_playing") %></h3>
+      <div class="album-queue-track">
+        <div class="album-cover">
+          <%= icon(:music, size: 18) %>
+          <img alt="" data-queue-cover hidden>
+        </div>
+        <div class="album-queue-name">
+          <a data-queue-title></a>
+          <small data-queue-artist></small>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="album-queue-upcoming-title">
+      <h3 id="album-queue-upcoming-title"><%= t("player.upcoming_tracks") %></h3>
+      <p id="album-queue-move-hint" data-queue-move-hint hidden><%= t("player.move_track_hint") %></p>
+      <ol data-queue-tracks></ol>
+      <p data-queue-empty><%= t("player.queue_empty") %></p>
+    </section>
+  </div>
+  <template data-queue-entry-template>
+    <li class="album-queue-entry">
+      <button type="button" class="album-control album-queue-grip" data-queue-action="move" draggable="true"
+          aria-pressed="false" aria-label="<%= t("player.move_track") %>" title="<%= t("player.move_track") %>"><%= icon(:grip, size: 18) %></button>
+      <button type="button" class="album-queue-track" data-queue-action="play">
+        <span class="album-cover">
+          <%= icon(:music, size: 18) %>
+          <img alt="" data-queue-cover loading="lazy" hidden>
+        </span>
+        <span class="album-queue-name">
+          <strong data-queue-title></strong>
+          <small data-queue-artist></small>
+        </span>
+      </button>
+      <button type="button" class="album-control" data-queue-action="remove" aria-label="<%= t("player.remove_from_queue") %>"
+          title="<%= t("player.remove_from_queue") %>"><%= icon(:close, size: 18) %></button>
+    </li>
+  </template>
+</aside>
+<p class="album-queue-status sr-only" role="status" data-queue-status data-added-label="<%= t("player.track_added_to_queue", title: "%{title}") %>"></p>

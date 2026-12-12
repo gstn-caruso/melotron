@@ -7,6 +7,7 @@ function initializeAlbumPlayer(session) {
   const collapse = fullscreen.querySelector("[data-album-collapse]");
   const fullscreenAlbum = fullscreen.querySelector("[data-fullscreen-album]");
   const title = dock.querySelector("[data-audio-title]");
+  const idle = dock.querySelector("[data-audio-idle]");
   const artist = dock.querySelector("[data-audio-artist]");
   const cover = dock.querySelector("[data-audio-cover]");
   const play = dock.querySelector("[data-audio-play]");
@@ -22,47 +23,56 @@ function initializeAlbumPlayer(session) {
   const mute = dock.querySelector("[data-audio-mute]");
   const feedback = dock.querySelector("[data-player-error]");
   const download = dock.querySelector("[data-download-link]");
-  const queue = dock.querySelector("[data-album-queue]");
+  const queue = session.querySelector("[data-album-queue]");
   const queueToggle = dock.querySelector("[data-queue-toggle]");
-  const queueClose = dock.querySelector("[data-queue-close]");
-  const queueTracks = dock.querySelector("[data-queue-tracks]");
-  const queueEmpty = dock.querySelector("[data-queue-empty]");
+  const queueClose = queue.querySelector("[data-queue-close]");
+  const queueTracks = queue.querySelector("[data-queue-tracks]");
+  const queueEmpty = queue.querySelector("[data-queue-empty]");
+  const queueMoveHint = queue.querySelector("[data-queue-move-hint]");
+  const queueCurrent = queue.querySelector("[data-queue-current]");
+  const queueEntryTemplate = queue.querySelector("[data-queue-entry-template]");
+  const queueStatus = session.querySelector("[data-queue-status]");
+  const narrowScreen = window.matchMedia("(max-width: 760px)");
   const progress = trackPlaybackProgress(player, { feedback });
   const repeatModes = ["off", "album", "track"];
+  const movingGripSelector = "[data-queue-action='move'][aria-pressed='true']";
 
-  let release;
-  let tracks = [];
-  let current = -1;
+  let releaseId;
+  let current;
   let shuffleEnabled = false;
   let repeatMode = "off";
   let order = [];
-  let page;
-  let pageTracks = [];
+  let unshuffledOrder = [];
+  let renderedTracks = [];
+  let renderedCurrent;
+  let noticeTimer;
+  let draggedTrack;
+  let dropTarget;
+  let pageRelease;
+  let pageTracks = new Map();
   let albumPlay;
   let listening;
   let listeningCover;
   let fullscreenOpener;
+  let queueOpener;
 
   function openFullscreen() {
     if (!canExpand || fullscreen.open) return;
 
     fullscreenOpener = document.activeElement;
-    setQueueOpen(false);
     expand.hidden = true;
-    fullscreen.append(dock);
+    fullscreen.append(dock, queue);
     fullscreen.showModal();
+    syncQueueLayout();
   }
 
-  function setPlayOrder(anchor) {
-    order = tracks.map((_, index) => index);
-    if (!shuffleEnabled) return;
-
-    order = order.filter((index) => index !== anchor);
-    for (let index = order.length - 1; index > 0; index -= 1) {
+  function shuffled(tracks) {
+    const result = [...tracks];
+    for (let index = result.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(Math.random() * (index + 1));
-      [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
+      [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
     }
-    if (anchor >= 0) order.unshift(anchor);
+    return result;
   }
 
   function trackAfterCurrent() {
@@ -70,57 +80,146 @@ function initializeAlbumPlayer(session) {
   }
 
   function upcomingTracks() {
-    if (current < 0) return [];
-    if (repeatMode === "track") return [current];
-
     const position = order.indexOf(current);
     const remaining = order.slice(position + 1);
-    if (repeatMode === "album") remaining.push(...order.slice(0, position + 1));
+    if (position > 0 && repeatMode === "album") remaining.push(...order.slice(0, position));
     return remaining;
+  }
+
+  function replaceUpcomingTracks(tracks) {
+    const position = order.indexOf(current);
+    if (!current) {
+      order = tracks;
+    } else if (repeatMode === "album") {
+      const boundary = Math.max(0, tracks.length - position);
+      order = [...tracks.slice(boundary), current, ...tracks.slice(0, boundary)];
+    } else {
+      order = [...order.slice(0, position + 1), ...tracks];
+    }
+  }
+
+  function addToQueue(track, opener) {
+    const added = { ...track, added: true };
+    replaceUpcomingTracks([...upcomingTracks(), added]);
+    unshuffledOrder = [...unshuffledOrder, added];
+    dock.hidden = false;
+    session.dataset.active = "true";
+    clearTimeout(noticeTimer);
+    queueStatus.textContent = queueStatus.dataset.addedLabel.replace("%{title}", () => track.title);
+    queueStatus.classList.remove("sr-only");
+    noticeTimer = setTimeout(clearQueueStatus, 2400);
+    updateOrderControls();
+    if (!current && queue.hidden) {
+      queueOpener = opener;
+      setQueueOpen(true);
+      if (narrowScreen.matches) queueClose.focus();
+    }
+  }
+
+  function clearQueueStatus() {
+    queueStatus.classList.add("sr-only");
+    queueStatus.textContent = "";
+  }
+
+  function moveQueueTrack(track, position) {
+    const upcoming = upcomingTracks();
+    const previousPosition = upcoming.indexOf(track);
+    if (previousPosition < 0 || position < 0 || position >= upcoming.length || previousPosition === position) return;
+
+    upcoming.splice(previousPosition, 1);
+    upcoming.splice(position, 0, track);
+    replaceUpcomingTracks(upcoming);
+    unshuffledOrder = [...order];
+    updateOrderControls();
+  }
+
+  function removeQueueTrack(track) {
+    order = order.filter((entry) => entry !== track);
+    unshuffledOrder = unshuffledOrder.filter((entry) => entry !== track);
+    updateOrderControls();
   }
 
   function isPlainClick(event) {
     return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
   }
 
-  function renderQueue() {
-    const entries = upcomingTracks().map((index) => {
-      const track = tracks[index];
-      const link = document.createElement("a");
-      link.href = track.href;
-      const name = document.createElement("strong");
-      name.textContent = track.title;
-      const creator = document.createElement("small");
-      creator.textContent = track.artist;
-      link.append(name, creator);
-      link.addEventListener("click", (event) => {
-        if (!isPlainClick(event)) return;
-        event.preventDefault();
-        setQueueOpen(false);
-        queueToggle.focus();
-        selectTrack(index);
-      });
+  function fillQueueTrack(view, track) {
+    view.querySelector("[data-queue-title]").textContent = track.title;
+    view.querySelector("[data-queue-artist]").textContent = track.artist;
+    const image = view.querySelector("[data-queue-cover]");
+    image.onerror = () => { image.hidden = true; };
+    displayCover(image, track.release.cover);
+  }
 
-      const entry = document.createElement("li");
-      entry.append(link);
+  function setMovingGrip(grip) {
+    queueTracks.querySelector(movingGripSelector)?.setAttribute("aria-pressed", "false");
+    grip?.setAttribute("aria-pressed", "true");
+    queueMoveHint.hidden = !grip;
+  }
+
+  function renderQueue() {
+    const upcoming = upcomingTracks();
+    if (current === renderedCurrent && upcoming.length === renderedTracks.length &&
+        upcoming.every((track, index) => track === renderedTracks[index])) return;
+
+    const active = document.activeElement;
+    const focusedIndex = queueEntryIndex(active);
+    const focusedTrack = renderedTracks[focusedIndex];
+    const focusedAction = active?.dataset.queueAction;
+    const moving = active?.matches(movingGripSelector);
+    queueCurrent.hidden = !current;
+    if (current) {
+      fillQueueTrack(queueCurrent, current);
+      queueCurrent.querySelector("[data-queue-title]").href = current.detailsUrl;
+    }
+    const entries = upcoming.map((track, index) => {
+      const entry = queueEntryTemplate.content.firstElementChild.cloneNode(true);
+      fillQueueTrack(entry, track);
+      const trackTitleId = `album-queue-track-title-${index}`;
+      entry.querySelector("[data-queue-title]").id = trackTitleId;
+      entry.querySelector("[data-queue-action='move']").setAttribute("aria-describedby", `${trackTitleId} album-queue-move-hint`);
+      entry.querySelector("[data-queue-action='remove']").setAttribute("aria-describedby", trackTitleId);
       return entry;
     });
-
-    if (queueTracks.contains(document.activeElement)) queueClose.focus();
+    resetQueueDrag();
     queueTracks.replaceChildren(...entries);
+    renderedTracks = upcoming;
+    renderedCurrent = current;
     queueEmpty.hidden = entries.length > 0;
+    if (focusedIndex < 0) return;
+
+    const updatedIndex = upcoming.indexOf(focusedTrack);
+    const entry = entries[updatedIndex >= 0 ? updatedIndex : Math.min(focusedIndex, entries.length - 1)];
+    const control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
+    if (moving) setMovingGrip(updatedIndex >= 0 ? control : undefined);
+    focusControl(control || queueClose);
+  }
+
+  function syncQueueLayout() {
+    const page = document.querySelector("[data-site-page]");
+    if (page) page.inert = !session.hidden && !queue.hidden && !fullscreen.open && narrowScreen.matches;
   }
 
   function setQueueOpen(open) {
     queue.hidden = !open;
     queueToggle.setAttribute("aria-expanded", String(open));
     if (open) renderQueue();
+    else setMovingGrip();
+    syncQueueLayout();
+  }
+
+  function closeQueue() {
+    setQueueOpen(false);
+    const target = queueOpener?.isConnected && !fullscreen.open ? queueOpener : queueToggle;
+    target.focus({ preventScroll: true });
+    queueOpener = undefined;
   }
 
   function updateOrderControls() {
-    previous.disabled = current < 0 || (order[0] === current && player.readyState === 0);
+    play.disabled = order.length === 0;
+    previous.disabled = !current || (order[0] === current && player.readyState === 0);
     next.disabled = trackAfterCurrent() === undefined;
-    shuffle.disabled = tracks.length < 2;
+    shuffle.disabled = order.length < 2;
     shuffle.setAttribute("aria-pressed", String(shuffleEnabled));
     repeat.setAttribute("aria-pressed", String(repeatMode !== "off"));
     const repeatLabel = repeat.dataset[repeatMode + "Label"];
@@ -142,9 +241,10 @@ function initializeAlbumPlayer(session) {
   }
 
   function currentRow() {
-    if (!page || page.dataset.releaseId !== release?.id) return;
-
-    return pageTracks.find((row) => row.dataset.streamUrl === tracks[current]?.streamUrl);
+    if (!current) return;
+    for (const [row, track] of pageTracks) {
+      if (track.streamUrl === current.streamUrl) return row;
+    }
   }
 
   function syncTrackDuration() {
@@ -160,15 +260,15 @@ function initializeAlbumPlayer(session) {
   }
 
   function updatePlaying() {
-    const playing = current >= 0 && !player.paused && !player.ended && !player.error;
+    const playing = Boolean(current && !player.paused && !player.ended && !player.error);
     const pauseLabel = dock.dataset.pauseLabel;
     const playLabel = playing ? pauseLabel : play.dataset.playLabel;
     dock.dataset.playing = String(playing);
     play.setAttribute("aria-label", playLabel);
     play.title = playLabel;
     if (albumPlay) {
-      const playingThisRelease = playing && page.dataset.releaseId === release.id;
-      page.dataset.playing = String(playingThisRelease);
+      const playingThisRelease = playing && pageRelease.id === current.release.id;
+      albumPlay.closest("[data-album-player]").dataset.playing = String(playingThisRelease);
       albumPlay.querySelector("[data-play-text]").textContent = playingThisRelease ? pauseLabel : albumPlay.dataset.playLabel;
     }
   }
@@ -181,15 +281,14 @@ function initializeAlbumPlayer(session) {
   }
 
   function updateMetadata() {
-    if (current < 0 || session.hidden) return;
+    if (!current || session.hidden) return;
 
-    const track = tracks[current];
-    showMediaMetadata({ title: track.title, artist: track.artist, album: release.title, cover });
+    showMediaMetadata({ title: current.title, artist: current.artist, album: current.release.title, cover });
   }
 
   function syncPageTrack() {
     const row = currentRow();
-    pageTracks.forEach((element) => {
+    pageTracks.forEach((_, element) => {
       if (!element.matches("a")) return;
 
       if (element === row) element.setAttribute("aria-current", "true");
@@ -199,16 +298,16 @@ function initializeAlbumPlayer(session) {
     updatePlaying();
 
     if (!listening) return;
-    listening.hidden = current < 0;
+    listening.hidden = !current;
     if (listening.hidden) return;
 
-    const track = tracks[current];
+    const release = current.release;
     const trackLink = listening.querySelector("[data-listening-track]");
     const releaseLink = listening.querySelector("[data-listening-release]");
-    trackLink.textContent = track.title;
-    trackLink.href = track.detailsUrl;
-    listening.querySelector("[data-listening-artist]").textContent = track.artist;
-    releaseLink.hidden = !release.url || page.dataset.releaseId === release.id;
+    trackLink.textContent = current.title;
+    trackLink.href = current.detailsUrl;
+    listening.querySelector("[data-listening-artist]").textContent = current.artist;
+    releaseLink.hidden = !release.url || pageRelease.id === release.id;
     if (!releaseLink.hidden) {
       releaseLink.href = release.url;
       releaseLink.textContent = release.title;
@@ -225,33 +324,34 @@ function initializeAlbumPlayer(session) {
   }
 
   function rememberPosition() {
-    if (current >= 0 && player.readyState > 0) {
-      tracks[current].resume = player.ended ? "" : player.currentTime;
+    if (current && player.readyState > 0) {
+      current.resume = player.ended ? "" : player.currentTime;
     }
   }
 
-  function selectTrack(index, resetOrder = false) {
-    const track = tracks[index];
+  function selectTrack(track) {
     if (!track) return;
 
-    if (index === current) {
+    if (track === current) {
       if (player.readyState > 0) player.currentTime = 0;
       playCurrent();
       return;
     }
 
+    const lastTrack = current;
     rememberPosition();
-    current = index;
-    if (resetOrder) setPlayOrder(current);
+    current = track;
     title.textContent = track.title;
     title.href = track.detailsUrl;
+    title.hidden = false;
+    idle.hidden = true;
     artist.textContent = track.artist;
     download.href = track.streamUrl;
     download.download = track.filename;
-    fullscreenAlbum.hidden = !release.title;
-    fullscreenAlbum.textContent = release.title || "";
-    displayCover(cover, release.cover);
-    if (player.getAttribute("src") !== track.streamUrl) {
+    fullscreenAlbum.hidden = !track.release.title;
+    fullscreenAlbum.textContent = track.release.title || "";
+    displayCover(cover, track.release.cover);
+    if (lastTrack || player.getAttribute("src") !== track.streamUrl) {
       feedback.hidden = true;
       progress.changeSource(track);
     }
@@ -264,23 +364,34 @@ function initializeAlbumPlayer(session) {
     playCurrent();
   }
 
-  function startRelease(index) {
-    const { releaseId, releaseTitle, releaseUrl, releaseCover } = page.dataset;
-    if (release?.id !== releaseId) {
-      release = { id: releaseId, title: releaseTitle, url: releaseUrl, cover: releaseCover };
-      tracks = pageTracks.map((row) => ({
-        ...row.dataset,
-        href: row.href || row.dataset.detailsUrl
-      }));
-      current = -1;
-      setPlayOrder(index ?? -1);
+  function startRelease(track) {
+    if (pageRelease.id === releaseId && track) {
+      const existing = order.find((entry) => !entry.added && entry.streamUrl === track.streamUrl);
+      if (existing) {
+        selectTrack(existing);
+      } else {
+        replaceUpcomingTracks([track, ...upcomingTracks()]);
+        unshuffledOrder = [...order];
+        selectTrack(track);
+      }
+      return;
     }
-    selectTrack(index ?? order[0], index !== undefined);
+
+    const added = order.slice(order.indexOf(current) + 1).filter((entry) => entry.added);
+    const releaseTracks = Array.from(pageTracks.values());
+    let releaseOrder = releaseTracks;
+    if (shuffleEnabled) {
+      releaseOrder = shuffled(releaseTracks.filter((entry) => entry !== track));
+      if (track) releaseOrder.unshift(track);
+    }
+    unshuffledOrder = [...releaseTracks, ...added];
+    order = [...releaseOrder, ...added];
+    releaseId = pageRelease.id;
+    selectTrack(track || order[0]);
   }
 
   function togglePlayback(restartAlbum = false) {
-    if (restartAlbum && player.ended && trackAfterCurrent() === undefined) {
-      setPlayOrder(-1);
+    if (!current || (restartAlbum && player.ended && trackAfterCurrent() === undefined)) {
       selectTrack(order[0]);
     } else if (player.paused || player.ended) {
       playCurrent();
@@ -290,9 +401,9 @@ function initializeAlbumPlayer(session) {
   }
 
   function stopPlayback() {
-    if (current < 0 || session.hidden) return;
+    if (dock.hidden || session.hidden) return;
 
-    const restoreFocus = fullscreen.open || dock.contains(document.activeElement);
+    const restoreFocus = fullscreen.open || dock.contains(document.activeElement) || queue.contains(document.activeElement);
     progress.save();
     player.pause();
     player.removeAttribute("src");
@@ -300,15 +411,22 @@ function initializeAlbumPlayer(session) {
     delete player.dataset.resume;
     player.load();
 
-    release = undefined;
-    tracks = [];
+    releaseId = undefined;
     order = [];
-    current = -1;
+    unshuffledOrder = [];
+    current = undefined;
+    title.hidden = true;
+    idle.hidden = false;
+    artist.textContent = "";
+    cover.hidden = true;
+    cover.removeAttribute("src");
     dock.hidden = true;
     feedback.hidden = true;
     delete session.dataset.active;
     setQueueOpen(false);
-    renderQueue();
+    queueOpener = undefined;
+    clearTimeout(noticeTimer);
+    clearQueueStatus();
     if (fullscreen.open) fullscreen.close();
     if (navigator.mediaSession) navigator.mediaSession.metadata = null;
 
@@ -319,12 +437,12 @@ function initializeAlbumPlayer(session) {
   }
 
   function previousTrack() {
-    if (current < 0) return;
-    const previousIndex = order[order.indexOf(current) - 1];
-    if (player.currentTime > 3 || previousIndex === undefined) {
+    if (!current) return;
+    const previous = order[order.indexOf(current) - 1];
+    if (player.currentTime > 3 || !previous) {
       if (player.readyState > 0) player.currentTime = 0;
     } else {
-      selectTrack(previousIndex);
+      selectTrack(previous);
     }
   }
 
@@ -343,15 +461,28 @@ function initializeAlbumPlayer(session) {
 
   function showPage(view, { video, autoplay }) {
     if (fullscreen.open) fullscreen.close();
-    setQueueOpen(false);
     session.hidden = video;
     if (video) {
+      setQueueOpen(false);
+      queueOpener = undefined;
       player.pause();
       if (navigator.mediaSession) navigator.mediaSession.metadata = null;
     }
+    syncQueueLayout();
 
-    page = view;
-    pageTracks = Array.from(view?.querySelectorAll("[data-audio-track]") || []);
+    pageTracks = new Map();
+    if (view) {
+      const { releaseId, releaseTitle, releaseUrl, releaseCover } = view.dataset;
+      pageRelease = { id: releaseId, title: releaseTitle, url: releaseUrl, cover: releaseCover };
+      view.querySelectorAll("[data-audio-track]").forEach((row) => {
+        pageTracks.set(row, { ...row.dataset, release: pageRelease });
+      });
+      view.querySelectorAll("[data-queue-add]").forEach((button) => {
+        const row = button.closest("[data-queue-source]").querySelector("[data-audio-track]");
+        button.hidden = false;
+        button.addEventListener("click", () => addToQueue(pageTracks.get(row), button));
+      });
+    }
     albumPlay = view?.querySelector("[data-album-play]");
     listening = view?.querySelector("[data-album-listening]");
     listeningCover = listening?.querySelector("[data-listening-cover]");
@@ -364,25 +495,25 @@ function initializeAlbumPlayer(session) {
     if (fallback) fallback.hidden = true;
     albumPlay.hidden = false;
     albumPlay.addEventListener("click", () => {
-      if (release?.id === view.dataset.releaseId) togglePlayback(true);
+      if (current?.release.id === pageRelease.id && releaseId === pageRelease.id) togglePlayback(true);
       else startRelease();
     });
-    pageTracks.forEach((row, index) => {
+    pageTracks.forEach((track, row) => {
       if (!row.matches("a")) return;
 
       row.addEventListener("click", (event) => {
         if (!isPlainClick(event)) return;
         event.preventDefault();
         if (row === currentRow()) togglePlayback();
-        else startRelease(index);
+        else startRelease(track);
       });
     });
 
-    const start = pageTracks.findIndex((row) => row.hasAttribute("data-start-track"));
-    if (!autoplay || start < 0) return;
+    const start = view.querySelector("[data-start-track]");
+    if (!autoplay || !start) return;
 
-    if (pageTracks[start] === currentRow()) playCurrent();
-    else startRelease(start);
+    if (start === currentRow()) playCurrent();
+    else startRelease(pageTracks.get(start));
   }
 
   play.addEventListener("click", () => togglePlayback());
@@ -391,16 +522,23 @@ function initializeAlbumPlayer(session) {
   collapse.addEventListener("click", () => fullscreen.close());
   fullscreen.addEventListener("close", () => {
     if (fullscreen.open) return;
-    fullscreen.before(dock);
+    fullscreen.before(dock, queue);
     expand.hidden = !canExpand;
-    setQueueOpen(false);
+    syncQueueLayout();
     if (fullscreenOpener?.isConnected && !dock.hidden && !session.hidden) fullscreenOpener.focus({ preventScroll: true });
   });
   previous.addEventListener("click", previousTrack);
   next.addEventListener("click", nextTrack);
   shuffle.addEventListener("click", () => {
     shuffleEnabled = !shuffleEnabled;
-    setPlayOrder(current);
+    const upcoming = upcomingTracks();
+    if (shuffleEnabled) {
+      unshuffledOrder = [...order];
+      replaceUpcomingTracks(shuffled(upcoming));
+    } else {
+      const pending = new Set(upcoming);
+      replaceUpcomingTracks(unshuffledOrder.filter((track) => pending.has(track)));
+    }
     updateOrderControls();
   });
   repeat.addEventListener("click", () => {
@@ -424,26 +562,109 @@ function initializeAlbumPlayer(session) {
   });
 
   queueToggle.addEventListener("click", () => {
-    setQueueOpen(queue.hidden);
-    if (!queue.hidden) queueClose.focus();
+    if (!queue.hidden) {
+      closeQueue();
+      return;
+    }
+    queueOpener = queueToggle;
+    setQueueOpen(true);
+    focusControl(queueClose);
   });
-  queueClose.addEventListener("click", () => {
-    setQueueOpen(false);
-    queueToggle.focus();
+  queueClose.addEventListener("click", closeQueue);
+  narrowScreen.addEventListener("change", syncQueueLayout);
+
+  function queueEntryIndex(element) {
+    return Array.from(queueTracks.children).indexOf(element?.closest(".album-queue-entry"));
+  }
+
+  queueTracks.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-queue-action]");
+    if (!button) return;
+
+    const track = renderedTracks[queueEntryIndex(button)];
+    switch (button.dataset.queueAction) {
+      case "play": selectTrack(track); break;
+      case "remove": removeQueueTrack(track); break;
+      case "move":
+        setMovingGrip(button.matches(movingGripSelector) ? undefined : button);
+        focusControl(button);
+        break;
+    }
   });
-  session.addEventListener("keydown", (event) => {
-    if (!remoteBackKeys.includes(event.key)) return;
+  queueTracks.addEventListener("focusout", (event) => {
+    if (event.target.matches(movingGripSelector)) setMovingGrip();
+  });
+  queueTracks.addEventListener("keydown", (event) => {
+    if (!event.target.matches(movingGripSelector) || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+
+    const index = queueEntryIndex(event.target);
+    const direction = event.key === "ArrowUp" ? -1 : 1;
+    event.preventDefault();
+    moveQueueTrack(renderedTracks[index], index + direction);
+  });
+
+  function clearDropTarget() {
+    if (dropTarget) delete dropTarget.dataset.drop;
+    dropTarget = undefined;
+  }
+
+  function resetQueueDrag() {
+    draggedTrack = undefined;
+    clearDropTarget();
+  }
+
+  queueTracks.addEventListener("dragstart", (event) => {
+    const grip = event.target.closest("[data-queue-action='move']");
+    if (!grip) return;
+    setMovingGrip();
+    draggedTrack = renderedTracks[queueEntryIndex(grip)];
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", draggedTrack.title);
+  });
+  queueTracks.addEventListener("dragover", (event) => {
+    if (!draggedTrack) return;
+    const target = event.target.closest(".album-queue-entry");
+    if (!target) return;
+
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    clearDropTarget();
+    dropTarget = target;
+    const bounds = target.getBoundingClientRect();
+    target.dataset.drop = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+  });
+  queueTracks.addEventListener("dragleave", (event) => {
+    if (!queueTracks.contains(event.relatedTarget)) clearDropTarget();
+  });
+  queueTracks.addEventListener("dragend", resetQueueDrag);
+  queueTracks.addEventListener("drop", (event) => {
+    if (!draggedTrack || !dropTarget) return;
+    event.preventDefault();
+
+    const track = draggedTrack;
+    const from = renderedTracks.indexOf(track);
+    const targetIndex = queueEntryIndex(dropTarget);
+    let position = targetIndex + (dropTarget.dataset.drop === "after" ? 1 : 0);
+    if (position > from) position -= 1;
+    resetQueueDrag();
+    moveQueueTrack(track, position);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.isComposing || !remoteBackKeys.includes(event.key)) return;
+    const active = document.activeElement;
+    if (!session.contains(active) && active?.closest("input, textarea, select, [contenteditable], dialog[open]")) return;
 
     if (!queue.hidden) {
       event.preventDefault();
       if (event.repeat) return;
-      setQueueOpen(false);
-      queueToggle.focus();
+      if (active?.matches(movingGripSelector)) setMovingGrip();
+      else closeQueue();
     } else if (fullscreen.open) {
       event.preventDefault();
       if (!event.repeat) fullscreen.close();
     }
-  });
+  }, true);
 
   player.addEventListener("ended", () => {
     const played = currentRow()?.querySelector("[data-track-played]");

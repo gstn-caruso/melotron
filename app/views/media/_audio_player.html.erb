@@ -1,6 +1,6 @@
 <% cover = artwork_url(@item) %>
 <% artist = @item.artist.presence || @item.category %>
-<div class="audio-view" data-album-player data-release-id="track-<%= @item.id %>" data-release-cover="<%= cover %>">
+<div class="audio-view" <%= tag.attributes(data: audio_release_data(@item)) %>>
   <header class="playback-header">
     <%= link_to browse_path(tipo: "music"), class: "back-link" do %>
       <%= icon(:left, size: 19) %> <%= t("ui.music") %>
@@ -16,11 +16,12 @@
       <p class="eyebrow"><span></span> <%= t("player.now_playing") %></p>
       <h1><%= @item.title %></h1>
       <p class="detail-meta"><%= artist %></p>
-      <div class="audio-controls">
+      <div class="audio-controls" data-queue-source>
         <%= tag.span hidden: true, data: audio_track_data(@item, artist: artist, entry: @entry).merge(start_track: true) %>
         <%= render "media/album_play", label: t("ui.play") %>
         <div class="audio-actions">
           <%= link_to t("ui.details"), media_item_path(@item), class: "back-link" %>
+          <%= render "media/queue_add", track: @item, compact: false %>
         </div>
       </div>
     </div>
