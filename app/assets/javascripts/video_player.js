@@ -80,16 +80,6 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
     seekTo(player.currentTime + seconds);
   }
 
-  function syncPictureBounds() {
-    // The video uses object-fit: contain, so the picture can be smaller than its element.
-    const { clientWidth, clientHeight, videoWidth, videoHeight } = player;
-    const ratio = videoHeight ? videoWidth / videoHeight : 0;
-    const pictureWidth = ratio ? Math.min(clientWidth, clientHeight * ratio) : clientWidth;
-    const pictureHeight = ratio ? Math.min(clientHeight, clientWidth / ratio) : clientHeight;
-    view.style.setProperty("--picture-inset-x", ((clientWidth - pictureWidth) / 2) + "px");
-    view.style.setProperty("--picture-inset-y", ((clientHeight - pictureHeight) / 2) + "px");
-  }
-
   function syncTimeline() {
     const seekable = canSeek();
     timeline.disabled = !seekable;
@@ -259,11 +249,6 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
     const selection = syncSubtitles();
     if (player.webkitDisplayingFullscreen && subtitleTracks.size) saveSubtitlePreference(selection);
   });
-  player.addEventListener("loadedmetadata", syncPictureBounds);
-  player.addEventListener("resize", syncPictureBounds);
-  const resizeObserver = "ResizeObserver" in window ? new ResizeObserver(syncPictureBounds) : null;
-  if (resizeObserver) resizeObserver.observe(view);
-  else window.addEventListener("resize", syncPictureBounds, { signal });
   view.addEventListener("click", (event) => {
     menus.filter((menu) => menu.open && !menu.contains(event.target)).forEach((menu) => closeMenu(menu));
   });
@@ -324,7 +309,6 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
 
   syncPlayback();
   syncTimeline();
-  syncPictureBounds();
   syncVolume();
   syncFullscreen();
   const savedSubtitle = view.dataset.savedSubtitle;
@@ -335,8 +319,5 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
   view.querySelectorAll("[data-video-enhanced]").forEach((control) => { control.hidden = false; });
   player.controls = false;
   view.classList.add("is-ready");
-  return () => {
-    window.clearTimeout(hideTimer);
-    resizeObserver?.disconnect();
-  };
+  return () => window.clearTimeout(hideTimer);
 }
