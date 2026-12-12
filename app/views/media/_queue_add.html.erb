@@ -1,0 +1,6 @@
+<% label = t("player.add_track_to_queue", title: track.title) %>
+<%= tag.button type: "button", class: (compact ? "album-control album-queue-add" : "button button-secondary"),
+    data: { queue_add: true }, title: label, aria: { label: label }, hidden: true do %>
+  <%= icon(:plus, size: 18) %>
+  <%= t("player.add_to_queue") unless compact %>
+<% end %>

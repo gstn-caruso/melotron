@@ -11,7 +11,8 @@
   <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link", data: { remote_return: true } do %>
     <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
   <% end %>
-  <div class="<%= class_names('detail-heading', 'film-detail-heading cinematic-detail': movie) %>">
+  <div class="<%= class_names('detail-heading', 'film-detail-heading cinematic-detail': movie) %>"
+    <%= tag.attributes(data: audio_release_data(@item)) if @item.audio? %>>
     <% if movie %>
       <%= image_tag artwork_url(@item, backdrop: true), class: "detail-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
     <% end %>
@@ -51,9 +52,13 @@
           </p>
         <% end %>
       <% end %>
-      <div class="detail-actions">
+      <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
         <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
           <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
+        <% end %>
+        <% if @item.audio? %>
+          <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
+          <%= render "media/queue_add", track: @item, compact: false %>
         <% end %>
         <%= button_to favorite_media_path(@item), class: "button button-secondary", aria: { pressed: @entry&.favorite? || false } do %>
           <%= icon(:heart, size: 19) %> <%= t(@entry&.favorite? ? "ui.remove_from_list" : "ui.add_to_list") %>

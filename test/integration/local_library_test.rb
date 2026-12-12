@@ -107,6 +107,10 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select "[data-music-session] audio[data-music-audio]:not([src])"
       assert_select "a[data-audio-track][href=?]", media_item_path(track, reproducir: 1)
       assert_select "a[data-audio-track][aria-current]", count: 0
+      assert_select ".album-layout > .album-presentation .album-jacket"
+      assert_select ".album-layout > .album-tracks li[data-queue-source] > a[data-audio-track] + button[data-queue-add]", count: 2
+      assert_select "button[data-queue-toggle][aria-controls=album-play-queue][aria-expanded=false]"
+      assert_select "#album-play-queue[hidden] template button[data-queue-action=remove]"
 
       get media_item_path(track, reproducir: 1)
       assert_select "h1", text: "Álbum"

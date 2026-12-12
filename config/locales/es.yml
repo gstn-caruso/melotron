@@ -260,6 +260,14 @@ es:
     duration: Duración
     queue_empty: No hay más pistas en la cola.
     close_queue: Cerrar cola
+    upcoming_tracks: Próximas canciones
+    add_to_queue: Agregar a la cola
+    add_track_to_queue: Agregar «%{title}» a la cola
+    track_added_to_queue: Se agregó «%{title}» a la cola.
+    queue_track_options: Opciones de la canción
+    remove_from_queue: Quitar de la cola
+    move_track_up: Mover hacia arriba
+    move_track_down: Mover hacia abajo
   films:
     synopsis_source: Extracto de Wikipedia
     show_more: Ver más

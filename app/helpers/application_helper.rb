@@ -15,6 +15,10 @@ module ApplicationHelper
     left: '<path d="m15 18-6-6 6-6"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
+    up: '<path d="m6 15 6-6 6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    grip: '<path d="M8 6h8M8 12h8M8 18h8"/>',
+    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     play: '<path d="M7 4.8 20 12 7 19.2z" fill="currentColor" stroke-linejoin="round"/>',
     pause: '<path d="M9 5v14m6-14v14" stroke-width="3.5"/>',
@@ -138,6 +142,13 @@ module ApplicationHelper
     { audio_track: true, title: track.title, artist: artist, progress_url: media_activity_path(track),
       resume: (entry.position if entry && !entry.completed?), details_url: media_item_path(track),
       stream_url: media_stream_path(track), filename: File.basename(track.relative_path) }
+  end
+
+  def audio_release_data(entry)
+    album = entry.is_a?(MediaCollection) ? entry : entry.media_collection
+    { album_player: true, release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
+      release_title: album&.title, release_url: (media_collection_path(album) if album),
+      release_cover: artwork_url(album || entry) }
   end
 
   def audio_track_duration(track, entry)

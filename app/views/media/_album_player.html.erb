@@ -3,83 +3,40 @@
 <% total_duration = durations.values.sum if tracks.any? && durations.values.all? %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
-<article class="album-view" data-album-player data-release-id="album-<%= album.id %>"
-    data-release-title="<%= album.title %>" data-release-url="<%= media_collection_path(album) %>"
-    data-release-cover="<%= cover %>" aria-labelledby="album-title">
-  <header class="album-header">
-    <%= image_tag cover, class: "album-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
-    <%= link_to browse_path(tipo: "music"), class: "album-back", data: { remote_return: true } do %>
-      <%= icon(:left, size: 17) %> <%= t("ui.music") %>
-    <% end %>
-    <div class="album-intro">
-      <div class="album-summary">
-        <p class="album-type"><%= icon(:logo, size: 17) %> <%= t("catalog.album") %></p>
-        <h1 id="album-title"><%= album.title %></h1>
-        <p class="album-meta">
-          <strong><%= album.artist.presence || album.category %></strong>
-          <% if album.year %><span><%= album.year %></span><% end %>
-          <span><%= t("catalog.track_count", count: tracks.size) %></span>
-          <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
-        </p>
-        <% if tracks.any? %>
-          <div class="album-actions">
-            <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play", data: { album_fallback: true } do %>
-              <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
-            <% end %>
-            <%= render "media/album_play", label: t("player.play_album") %>
+<article class="album-view" <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
+  <div class="album-layout">
+    <div class="album-presentation">
+      <header class="album-header">
+        <%= image_tag cover, class: "album-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
+        <%= link_to browse_path(tipo: "music"), class: "album-back", data: { remote_return: true } do %>
+          <%= icon(:left, size: 17) %> <%= t("ui.music") %>
+        <% end %>
+        <div class="album-intro">
+          <div class="album-cover album-jacket">
+            <%= icon(:music, size: 56) %>
+            <%= image_tag cover, alt: "", data: { hide_on_error: true } %>
           </div>
-        <% end %>
-      </div>
-      <div class="album-cover album-jacket">
-        <%= icon(:music, size: 56) %>
-        <%= image_tag cover, alt: "", data: { hide_on_error: true } %>
-      </div>
-    </div>
-  </header>
-
-  <div class="album-content">
-    <section class="album-tracks" aria-labelledby="album-tracks-title">
-      <h2 id="album-tracks-title"><%= t("catalog.tracks") %></h2>
-      <% if tracks.any? %>
-        <div class="album-track-columns" aria-hidden="true">
-          <span>#</span><span><%= t("player.track_title") %></span>
-          <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
-        </div>
-        <% discs.each do |number, entries| %>
-          <% if discs.size > 1 || number > 1 %>
-            <h3 class="album-disc" id="album-disc-<%= number %>"><%= t("catalog.disc", number: number) %></h3>
-          <% end %>
-          <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
-            <% entries.each_with_index do |track, index| %>
-              <% progress = activity[track.id] %>
-              <% artist = track.artist.presence || album.artist.presence || track.category %>
-              <li>
-                <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
-                  aria: { current: ("true" if track == selected_track) },
-                  data: audio_track_data(track, artist: artist, entry: progress).merge(start_track: (true if track == selected_track)) do %>
-                  <span class="album-track-index" aria-hidden="true">
-                    <span class="album-track-number"><%= track.track || index + 1 %></span>
-                    <span class="album-track-play"><%= icon(:play, size: 17) %></span>
-                    <span class="album-track-meter"><i></i><i></i><i></i></span>
-                  </span>
-                  <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
-                  <span class="album-track-time">
-                    <%= tag.span hidden: !progress&.completed?, title: t("catalog.played"), data: { track_played: true } do %>
-                      <%= icon(:check, size: 15) %><span class="sr-only"><%= t("catalog.played") %></span>
-                    <% end %>
-                    <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
-                  </span>
+          <div class="album-summary">
+            <p class="album-type"><%= icon(:logo, size: 17) %> <%= t("catalog.album") %></p>
+            <h1 id="album-title"><%= album.title %></h1>
+            <p class="album-meta">
+              <strong><%= album.artist.presence || album.category %></strong>
+              <% if album.year %><span><%= album.year %></span><% end %>
+              <span><%= t("catalog.track_count", count: tracks.size) %></span>
+              <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
+            </p>
+            <% if tracks.any? %>
+              <div class="album-actions">
+                <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play", data: { album_fallback: true } do %>
+                  <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
                 <% end %>
-              </li>
+                <%= render "media/album_play", label: t("player.play_album") %>
+              </div>
             <% end %>
-          </ol>
-        <% end %>
-      <% else %>
-        <p class="album-empty"><%= t("catalog.empty_section") %></p>
-      <% end %>
-    </section>
+          </div>
+        </div>
+      </header>
 
-    <aside class="album-sidebar">
       <section class="album-listening" data-album-listening aria-labelledby="album-listening-title" hidden>
         <h2 id="album-listening-title"><%= t("player.now_playing") %></h2>
         <div class="album-cover">
@@ -97,6 +54,48 @@
           <% if album.description.present? %><p class="album-description"><%= album.description %></p><% end %>
         </section>
       <% end %>
-    </aside>
+    </div>
+
+    <section class="album-tracks" aria-labelledby="album-tracks-title">
+      <h2 id="album-tracks-title"><%= t("catalog.tracks") %></h2>
+      <% if tracks.any? %>
+        <div class="album-track-columns" aria-hidden="true">
+          <span>#</span><span><%= t("player.track_title") %></span>
+          <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
+        </div>
+        <% discs.each do |number, entries| %>
+          <% if discs.size > 1 || number > 1 %>
+            <h3 class="album-disc" id="album-disc-<%= number %>"><%= t("catalog.disc", number: number) %></h3>
+          <% end %>
+          <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
+            <% entries.each_with_index do |track, index| %>
+              <% progress = activity[track.id] %>
+              <% artist = track.artist.presence || album.artist.presence || track.category %>
+              <li class="album-track-row" data-queue-source>
+                <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
+                  aria: { current: ("true" if track == selected_track) },
+                  data: audio_track_data(track, artist: artist, entry: progress).merge(start_track: (true if track == selected_track)) do %>
+                  <span class="album-track-index" aria-hidden="true">
+                    <span class="album-track-number"><%= track.track || index + 1 %></span>
+                    <span class="album-track-play"><%= icon(:play, size: 17) %></span>
+                    <span class="album-track-meter"><i></i><i></i><i></i></span>
+                  </span>
+                  <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
+                  <span class="album-track-time">
+                    <%= tag.span hidden: !progress&.completed?, title: t("catalog.played"), data: { track_played: true } do %>
+                      <%= icon(:check, size: 15) %><span class="sr-only"><%= t("catalog.played") %></span>
+                    <% end %>
+                    <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
+                  </span>
+                <% end %>
+                <%= render "media/queue_add", track: track, compact: true %>
+              </li>
+            <% end %>
+          </ol>
+        <% end %>
+      <% else %>
+        <p class="album-empty"><%= t("catalog.empty_section") %></p>
+      <% end %>
+    </section>
   </div>
 </article>

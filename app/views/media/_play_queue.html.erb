@@ -1,0 +1,51 @@
+<aside class="album-queue" id="album-play-queue" data-album-queue aria-labelledby="album-queue-title" hidden>
+  <header class="album-queue-header">
+    <h2 id="album-queue-title"><%= t("player.queue") %></h2>
+    <button type="button" class="album-control" data-queue-close aria-label="<%= t("player.close_queue") %>" title="<%= t("player.close_queue") %>"><%= icon(:close, size: 20) %></button>
+  </header>
+  <div class="album-queue-content">
+    <section class="album-queue-current" data-queue-current aria-labelledby="album-queue-current-title" hidden>
+      <h3 id="album-queue-current-title"><%= t("player.now_playing") %></h3>
+      <div class="album-queue-track">
+        <div class="album-cover">
+          <%= icon(:music, size: 18) %>
+          <img alt="" data-queue-cover hidden>
+        </div>
+        <div class="album-queue-name">
+          <a data-queue-title></a>
+          <small data-queue-artist></small>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="album-queue-upcoming-title">
+      <h3 id="album-queue-upcoming-title"><%= t("player.upcoming_tracks") %></h3>
+      <ol data-queue-tracks></ol>
+      <p data-queue-empty><%= t("player.queue_empty") %></p>
+    </section>
+  </div>
+  <template data-queue-entry-template>
+    <li class="album-queue-entry">
+      <span class="album-queue-grip" data-queue-grip draggable="true" aria-hidden="true"><%= icon(:grip, size: 16) %></span>
+      <button type="button" class="album-queue-track" data-queue-action="play">
+        <span class="album-cover">
+          <%= icon(:music, size: 18) %>
+          <img alt="" data-queue-cover loading="lazy" hidden>
+        </span>
+        <span class="album-queue-name">
+          <strong data-queue-title></strong>
+          <small data-queue-artist></small>
+        </span>
+      </button>
+      <details class="album-queue-actions" name="queue-track-actions">
+        <summary class="album-control" data-queue-action="options" aria-label="<%= t("player.queue_track_options") %>" title="<%= t("player.queue_track_options") %>"><%= icon(:more, size: 20) %></summary>
+        <div>
+          <button type="button" data-queue-action="add"><%= icon(:plus, size: 17) %> <%= t("player.add_to_queue") %></button>
+          <button type="button" data-queue-action="up"><%= icon(:up, size: 17) %> <%= t("player.move_track_up") %></button>
+          <button type="button" data-queue-action="down"><%= icon(:down, size: 17) %> <%= t("player.move_track_down") %></button>
+          <button type="button" data-queue-action="remove"><%= icon(:close, size: 17) %> <%= t("player.remove_from_queue") %></button>
+        </div>
+      </details>
+    </li>
+  </template>
+</aside>
+<p class="album-queue-status sr-only" role="status" data-queue-status data-added-label="<%= t("player.track_added_to_queue", title: "%{title}") %>"></p>

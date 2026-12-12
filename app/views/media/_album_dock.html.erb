@@ -6,14 +6,6 @@
   <% end %>
 
   <div class="album-dock" data-album-dock data-pause-label="<%= t("player.pause") %>" aria-label="<%= t("player.now_playing") %>" role="region" hidden>
-    <section class="album-queue" id="album-play-queue" data-album-queue aria-labelledby="album-queue-title" hidden>
-      <div class="album-queue-header">
-        <h2 id="album-queue-title"><%= t("player.queue") %></h2>
-        <button type="button" class="album-control" data-queue-close aria-label="<%= t("player.close_queue") %>"><%= icon(:close, size: 20) %></button>
-      </div>
-      <ol data-queue-tracks></ol>
-      <p data-queue-empty><%= t("player.queue_empty") %></p>
-    </section>
     <%= render "media/playback_error", item: item %>
     <div class="album-dock-body">
       <div class="album-dock-track">
@@ -22,7 +14,8 @@
           <%= tag.img alt: "", hidden: true, data: { audio_cover: true } %>
         </div>
         <div class="album-dock-name">
-          <a data-audio-title aria-live="polite"></a>
+          <a data-audio-title aria-live="polite" hidden></a>
+          <strong data-audio-idle><%= t("player.queue") %></strong>
           <span data-audio-artist></span>
         </div>
       </div>
@@ -70,6 +63,8 @@
       </div>
     </div>
   </div>
+
+  <%= render "media/play_queue" %>
 
   <dialog class="album-fullscreen" id="album-fullscreen" data-album-fullscreen aria-labelledby="album-fullscreen-title">
     <header class="album-fullscreen-header">
