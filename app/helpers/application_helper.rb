@@ -144,7 +144,7 @@ module ApplicationHelper
   def audio_track_data(track, artist:, entry:)
     { audio_track: true, title: track.title, artist: artist, progress_url: media_activity_path(track),
       resume: (entry.position if entry && !entry.completed?), details_url: media_item_path(track),
-      stream_url: media_stream_path(track), filename: File.basename(track.relative_path) }
+      stream_url: media_stream_path(track), playback_url: media_playback_path(track), filename: File.basename(track.relative_path) }
   end
 
   def audio_release_data(entry)

@@ -277,7 +277,8 @@ function playbackTime(seconds) {
   return minutes + ":" + remainder;
 }
 
-function trackPlaybackProgress(player, { feedback, signal, onListen } = {}) {
+function trackPlaybackProgress(player, { feedback, loading, signal, onListen } = {}) {
+  const playback = createMediaPlayback(player, { feedback, loading, signal });
   let lastWrite = 0;
   let lastPosition;
   let lastCompleted;
@@ -295,16 +296,9 @@ function trackPlaybackProgress(player, { feedback, signal, onListen } = {}) {
   }
 
   resetProgress();
-  const resumePlayback = () => {
-    const resume = Number(player.dataset.resume);
-    if (resume > 0 && resume < player.duration - 5) player.currentTime = resume;
-  };
-  player.addEventListener("loadedmetadata", resumePlayback, { signal });
-  if (player.readyState > 0) resumePlayback();
-
   function saveProgress(force = false, immediate = false) {
     const url = player.dataset.progressUrl;
-    if (!url || player.currentSrc !== player.src) return;
+    if (!url || player.currentSrc !== player.src || player.readyState === 0) return;
     if (!Number.isFinite(player.currentTime) || !Number.isFinite(player.duration)) return;
     if (!force && Date.now() - lastWrite < 10000) return;
     if (lastPosition === player.currentTime && lastCompleted === player.ended) return queued;
@@ -335,13 +329,8 @@ function trackPlaybackProgress(player, { feedback, signal, onListen } = {}) {
   player.addEventListener("pause", () => saveProgress(true), { signal });
   player.addEventListener("ended", () => saveProgress(true), { signal });
   window.addEventListener("pagehide", () => { if (player.currentTime > 0) saveProgress(true, true); }, { signal });
-  const showPlaybackError = () => {
-    if (feedback) feedback.hidden = false;
-  };
-  player.addEventListener("error", showPlaybackError, { signal });
-  if (player.error) showPlaybackError();
-
   return {
+    playback,
     save: () => saveProgress(true),
     restart() {
       saveProgress(true);
@@ -351,8 +340,7 @@ function trackPlaybackProgress(player, { feedback, signal, onListen } = {}) {
       saveProgress(true);
       resetProgress();
       player.dataset.progressUrl = track.progressUrl;
-      player.dataset.resume = track.resume || "";
-      player.src = track.streamUrl;
+      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl });
     }
   };
 }
@@ -395,9 +383,15 @@ function initializePage(autoplay = true) {
     const player = video.querySelector("video");
     const progress = trackPlaybackProgress(player, {
       feedback: video.querySelector("[data-player-error]"),
+      loading: video.querySelector("[data-player-loading]"),
       signal
     });
-    const disposeVideo = initializeVideoPlayer(video, player, progress.save, signal);
+    const disposeVideo = initializeVideoPlayer(video, player, progress, signal);
+    progress.playback.load(player.dataset.playbackUrl, {
+      position: Number(player.dataset.resume) || 0,
+      autoplay,
+      originalUrl: player.getAttribute("src")
+    });
     leaveVideo = () => {
       progress.save();
       player.pause();

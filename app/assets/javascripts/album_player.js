@@ -22,6 +22,7 @@ function initializeAlbumPlayer(session) {
   const volume = dock.querySelector("[data-audio-volume]");
   const mute = dock.querySelector("[data-audio-mute]");
   const feedback = dock.querySelector("[data-player-error]");
+  const loading = dock.querySelector("[data-player-loading]");
   const download = dock.querySelector("[data-download-link]");
   const queue = session.querySelector("[data-album-queue]");
   const queueToggle = dock.querySelector("[data-queue-toggle]");
@@ -33,7 +34,7 @@ function initializeAlbumPlayer(session) {
   const queueEntryTemplate = queue.querySelector("[data-queue-entry-template]");
   const queueStatus = session.querySelector("[data-queue-status]");
   const narrowScreen = window.matchMedia("(max-width: 760px)");
-  const progress = trackPlaybackProgress(player, { feedback, onListen: updateTrackListens });
+  const progress = trackPlaybackProgress(player, { feedback, loading, onListen: updateTrackListens });
   const repeatModes = ["off", "album", "track"];
   const movingGripSelector = "[data-queue-action='move'][aria-pressed='true']";
 
@@ -312,11 +313,7 @@ function initializeAlbumPlayer(session) {
 
   function playCurrent() {
     if (player.ended) progress.restart();
-    if (player.error) {
-      feedback.hidden = true;
-      player.load();
-    }
-    player.play().catch(updatePlaying);
+    progress.playback.play();
   }
 
   function rememberPosition() {
@@ -335,7 +332,6 @@ function initializeAlbumPlayer(session) {
       return;
     }
 
-    const lastTrack = current;
     rememberPosition();
     current = track;
     title.textContent = track.title;
@@ -348,10 +344,7 @@ function initializeAlbumPlayer(session) {
     fullscreenAlbum.hidden = !track.release.title;
     fullscreenAlbum.textContent = track.release.title || "";
     displayCover(cover, track.release.cover);
-    if (lastTrack || player.getAttribute("src") !== track.streamUrl) {
-      feedback.hidden = true;
-      progress.changeSource(track);
-    }
+    progress.changeSource(track);
     dock.hidden = false;
     session.dataset.active = "true";
     syncPageTrack();
@@ -393,7 +386,7 @@ function initializeAlbumPlayer(session) {
     } else if (player.paused || player.ended) {
       playCurrent();
     } else {
-      player.pause();
+      progress.playback.pause();
     }
   }
 
@@ -402,11 +395,8 @@ function initializeAlbumPlayer(session) {
 
     const restoreFocus = fullscreen.open || dock.contains(document.activeElement) || queue.contains(document.activeElement);
     progress.save();
-    player.pause();
-    player.removeAttribute("src");
+    progress.playback.stop();
     delete player.dataset.progressUrl;
-    delete player.dataset.resume;
-    player.load();
 
     releaseId = undefined;
     order = [];
@@ -462,7 +452,7 @@ function initializeAlbumPlayer(session) {
     if (video) {
       setQueueOpen(false);
       queueOpener = undefined;
-      player.pause();
+      progress.playback.pause();
       if (navigator.mediaSession) navigator.mediaSession.metadata = null;
     }
     syncQueueLayout();

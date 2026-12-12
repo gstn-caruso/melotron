@@ -1,4 +1,4 @@
-function initializeVideoPlayer(view, player, savePausedProgress, signal) {
+function initializeVideoPlayer(view, player, progress, signal) {
   const toggle = view.querySelector("[data-video-toggle]");
   const playIcon = toggle.querySelector("[data-video-play]");
   const pauseIcon = toggle.querySelector("[data-video-pause]");
@@ -15,6 +15,7 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
   const collapseIcon = fullscreen.querySelector("[data-video-collapse]");
   const menus = Array.from(view.querySelectorAll(".video-options"));
   const subtitleButtons = view.querySelectorAll("[data-video-subtitle]");
+  const audioButtons = view.querySelectorAll("[data-video-audio]");
   const speedButtons = view.querySelectorAll("[data-video-speed]");
   const subtitleTracks = new Map(Array.from(player.querySelectorAll("track[data-subtitle-key]"), (element) => [
     element.dataset.subtitleKey, element.track
@@ -47,18 +48,17 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
     const playing = !player.paused && !player.ended && !player.error;
     playIcon.hidden = playing;
     pauseIcon.hidden = !playing;
-    toggle.disabled = Boolean(player.error);
     setLabel(toggle, playing ? toggle.dataset.pauseLabel : toggle.dataset.playLabel);
     showControls();
   }
 
   function play() {
-    if (!player.error) player.play().catch(syncPlayback);
+    progress.playback.play();
   }
 
   function togglePlayback() {
     if (player.paused || player.ended) play();
-    else player.pause();
+    else progress.playback.pause();
   }
 
   function canSeek() {
@@ -198,7 +198,7 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
   });
   timeline.addEventListener("input", () => seekTo(timeline.valueAsNumber));
   player.addEventListener("seeked", () => {
-    if (saveAfterSeek && player.paused) savePausedProgress();
+    if (saveAfterSeek && player.paused) progress.save();
     saveAfterSeek = false;
   });
   mute.addEventListener("click", toggleMute);
@@ -232,6 +232,16 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
       closeMenu(button.closest("details"), true);
     });
   });
+  audioButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-pressed") !== "true") {
+        progress.save();
+        progress.playback.load(button.dataset.videoAudio, { position: player.currentTime, autoplay: !player.paused });
+        audioButtons.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+      }
+      closeMenu(button.closest("details"), true);
+    });
+  });
   speedButtons.forEach((button) => {
     button.addEventListener("click", () => {
       player.playbackRate = Number(button.dataset.videoSpeed);
@@ -239,7 +249,7 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
     });
   });
 
-  ["play", "playing", "pause", "ended", "error"].forEach((event) => player.addEventListener(event, syncPlayback));
+  ["play", "playing", "pause", "ended", "emptied", "error"].forEach((event) => player.addEventListener(event, syncPlayback));
   ["timeupdate", "progress", "loadedmetadata", "durationchange", "emptied", "error"].forEach((event) => {
     player.addEventListener(event, syncTimeline);
   });
@@ -273,7 +283,7 @@ function initializeVideoPlayer(view, player, savePausedProgress, signal) {
   const mediaActions = {
     MediaPlayPause: togglePlayback,
     MediaPlay: play,
-    MediaPause: () => player.pause(),
+    MediaPause: progress.playback.pause,
     MediaRewind: () => seekBy(-10),
     MediaFastForward: () => seekBy(10)
   };

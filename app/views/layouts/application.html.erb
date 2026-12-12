@@ -17,7 +17,7 @@
       <meta name="turbo-visit-control" content="reload">
     <% end %>
     <%= stylesheet_link_tag :application, "album_player", "video_player", data: { turbo_track: "reload" } %>
-    <%= javascript_include_tag "album_player", "video_player", "application", defer: true, data: { turbo_track: "reload" } %>
+    <%= javascript_include_tag "adapted_playback", "album_player", "video_player", "application", defer: true, data: { turbo_track: "reload" } %>
     <%= javascript_include_tag "turbo.min", type: "module", data: { turbo_track: "reload" } %>
   </head>
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",

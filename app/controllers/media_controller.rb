@@ -16,6 +16,7 @@ class MediaController < ApplicationController
         end
       else
         @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
+        @video_audio_tracks = MediaPlayback.new(@item, @files).audio_tracks
         @selected_subtitle = @entry&.subtitle_track
         @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
       end
@@ -49,6 +50,33 @@ class MediaController < ApplicationController
 
   def stream
     serve_file(@files.original, type: @files.stream_type)
+  end
+
+  def playback
+    playback = MediaPlayback.new(@item, @files)
+    variants = playback.variants(params[:pista]).map do |variant|
+      direct = variant.name == "original"
+      url = direct ? media_stream_path(@item) : media_adapted_stream_path(@item, variant.name, pista: params[:pista])
+      { type: variant.content_type, url: url, direct: direct }
+    end
+    render json: { duration: playback.duration, variants: variants }
+  end
+
+  def adapted_stream
+    playback = MediaPlayback.new(@item, @files)
+    variant = playback.variants(params[:pista]).find { |candidate| candidate.name == params[:variant] && candidate.name != "original" }
+    return head :not_found unless variant
+
+    start = Float(params[:inicio], exception: false)
+    start = 0 unless start&.finite? && start.positive?
+    duration = playback.duration
+    start = [start, [duration - 0.1, 0].max].min if duration
+    start = playback.start_position(variant, start)
+    response.headers["Content-Type"] = variant.mime
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Accel-Buffering"] = "no"
+    response.headers["X-Media-Start"] = start.to_s
+    self.response_body = playback.stream(variant, start)
   end
 
   def subtitle
