@@ -114,8 +114,7 @@
 .album-play:hover, .album-control-primary:hover { filter: brightness(1.11); }
 .album-play span { display: grid; place-items: center; }
 
-body:has(.music-session > .album-queue:not([hidden])) .album-listening { display: none; }
-.album-tracks, .album-listening, .album-notes {
+.album-tracks, .album-notes {
   min-width: 0;
   padding: clamp(15px, 2vw, 25px);
   border: 1px solid var(--album-line);
@@ -125,14 +124,8 @@ body:has(.music-session > .album-queue:not([hidden])) .album-listening { display
 .album-tracks { background: #1a171f; }
 .album-tracks h2 { margin-bottom: 14px; font-size: clamp(21px, 2.4vw, 27px); letter-spacing: -.04em; }
 .album-presentation section h2 { margin-bottom: 12px; font-size: 18px; }
-.album-listening .album-cover { width: min(100%, 160px); margin-bottom: 14px; }
-.album-listening a, .album-listening p { display: block; overflow-wrap: anywhere; }
-.album-listening [data-listening-track] { margin-bottom: 3px; font-size: 17px; font-weight: 800; }
-.album-listening p, .album-description { color: var(--muted); font-size: 14px; }
-.album-listening a:hover { text-decoration: underline; }
-.album-listening-release { margin-top: 10px; color: var(--accent-text); font-size: 13px; }
 .album-genres { margin-bottom: 8px; color: var(--accent-text); font-size: 13px; }
-.album-description { line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.album-description { color: var(--muted); font-size: 14px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
 .album-disc { padding: 16px 8px 3px; color: var(--accent-text); font-size: 13px; }
 
 .album-track-columns, .album-track {

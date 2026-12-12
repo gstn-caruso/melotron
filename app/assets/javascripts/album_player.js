@@ -51,8 +51,6 @@ function initializeAlbumPlayer(session) {
   let pageRelease;
   let pageTracks = new Map();
   let albumPlay;
-  let listening;
-  let listeningCover;
   let fullscreenOpener;
   let queueOpener;
 
@@ -296,23 +294,6 @@ function initializeAlbumPlayer(session) {
     });
     syncTrackDuration();
     updatePlaying();
-
-    if (!listening) return;
-    listening.hidden = !current;
-    if (listening.hidden) return;
-
-    const release = current.release;
-    const trackLink = listening.querySelector("[data-listening-track]");
-    const releaseLink = listening.querySelector("[data-listening-release]");
-    trackLink.textContent = current.title;
-    trackLink.href = current.detailsUrl;
-    listening.querySelector("[data-listening-artist]").textContent = current.artist;
-    releaseLink.hidden = !release.url || pageRelease.id === release.id;
-    if (!releaseLink.hidden) {
-      releaseLink.href = release.url;
-      releaseLink.textContent = release.title;
-    }
-    displayCover(listeningCover, release.cover);
   }
 
   function playCurrent() {
@@ -472,8 +453,8 @@ function initializeAlbumPlayer(session) {
 
     pageTracks = new Map();
     if (view) {
-      const { releaseId, releaseTitle, releaseUrl, releaseCover } = view.dataset;
-      pageRelease = { id: releaseId, title: releaseTitle, url: releaseUrl, cover: releaseCover };
+      const { releaseId, releaseTitle, releaseCover } = view.dataset;
+      pageRelease = { id: releaseId, title: releaseTitle, cover: releaseCover };
       view.querySelectorAll("[data-audio-track]").forEach((row) => {
         pageTracks.set(row, { ...row.dataset, release: pageRelease });
       });
@@ -484,9 +465,6 @@ function initializeAlbumPlayer(session) {
       });
     }
     albumPlay = view?.querySelector("[data-album-play]");
-    listening = view?.querySelector("[data-album-listening]");
-    listeningCover = listening?.querySelector("[data-listening-cover]");
-    listeningCover?.addEventListener("error", (event) => { event.currentTarget.hidden = true; });
     syncPageTrack();
     updateMetadata();
     if (!albumPlay) return;

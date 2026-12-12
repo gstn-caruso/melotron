@@ -115,6 +115,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_item_path(track, reproducir: 1)
       assert_select "h1", text: "Álbum"
+      assert_select ".album-presentation h2", text: "En reproducción", count: 0
       assert_select "[data-music-session] audio[data-music-audio][src=?]", media_stream_path(track)
       assert_select "[data-audio-track][data-stream-url]", count: 2
       assert_select "[data-audio-track][aria-current=true][data-stream-url=?]", media_stream_path(track)
