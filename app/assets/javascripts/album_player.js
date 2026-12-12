@@ -33,7 +33,7 @@ function initializeAlbumPlayer(session) {
   const queueEntryTemplate = queue.querySelector("[data-queue-entry-template]");
   const queueStatus = session.querySelector("[data-queue-status]");
   const narrowScreen = window.matchMedia("(max-width: 760px)");
-  const progress = trackPlaybackProgress(player, { feedback });
+  const progress = trackPlaybackProgress(player, { feedback, onListen: updateTrackListens });
   const repeatModes = ["off", "album", "track"];
   const movingGripSelector = "[data-queue-action='move'][aria-pressed='true']";
 
@@ -96,14 +96,14 @@ function initializeAlbumPlayer(session) {
     }
   }
 
-  function addToQueue(track, opener) {
-    const added = { ...track, added: true };
-    replaceUpcomingTracks([...upcomingTracks(), added]);
-    unshuffledOrder = [...unshuffledOrder, added];
+  function addToQueue(tracks, message, opener) {
+    const added = tracks.map((track) => ({ ...track, added: true }));
+    replaceUpcomingTracks([...upcomingTracks(), ...added]);
+    unshuffledOrder = [...unshuffledOrder, ...added];
     dock.hidden = false;
     session.dataset.active = "true";
     clearTimeout(noticeTimer);
-    queueStatus.textContent = queueStatus.dataset.addedLabel.replace("%{title}", () => track.title);
+    queueStatus.textContent = message;
     queueStatus.classList.remove("sr-only");
     noticeTimer = setTimeout(clearQueueStatus, 2400);
     updateOrderControls();
@@ -245,6 +245,20 @@ function initializeAlbumPlayer(session) {
     }
   }
 
+  function updateTrackListens(url, { listen_count: count, listen_label: label }) {
+    const row = Array.from(pageTracks.keys()).find((track) => track.dataset.progressUrl === url);
+    const played = row?.querySelector("[data-track-played]");
+    if (!played || count < Number(played.dataset.trackPlayed)) return;
+
+    played.dataset.trackPlayed = count;
+    played.title = label;
+    played.querySelector("[data-track-played-label]").textContent = label;
+    const counter = played.querySelector("[data-track-listen-count]");
+    counter.textContent = count;
+    counter.hidden = count < 2;
+    played.hidden = false;
+  }
+
   function syncTrackDuration() {
     if (!Number.isFinite(player.duration) || player.currentSrc !== player.src) return;
 
@@ -297,6 +311,7 @@ function initializeAlbumPlayer(session) {
   }
 
   function playCurrent() {
+    if (player.ended) progress.restart();
     if (player.error) {
       feedback.hidden = true;
       player.load();
@@ -314,6 +329,7 @@ function initializeAlbumPlayer(session) {
     if (!track) return;
 
     if (track === current) {
+      progress.restart();
       if (player.readyState > 0) player.currentTime = 0;
       playCurrent();
       return;
@@ -460,9 +476,20 @@ function initializeAlbumPlayer(session) {
       });
       view.querySelectorAll("[data-queue-add]").forEach((button) => {
         const row = button.closest("[data-queue-source]").querySelector("[data-audio-track]");
+        const track = pageTracks.get(row);
         button.hidden = false;
-        button.addEventListener("click", () => addToQueue(pageTracks.get(row), button));
+        button.addEventListener("click", () => {
+          const message = queueStatus.dataset.addedLabel.replace("%{title}", () => track.title);
+          addToQueue([track], message, button);
+        });
       });
+      const enqueueAlbum = view.querySelector("[data-queue-add-album]");
+      if (enqueueAlbum) {
+        enqueueAlbum.hidden = false;
+        enqueueAlbum.addEventListener("click", () => {
+          addToQueue(Array.from(pageTracks.values()), enqueueAlbum.dataset.addedLabel, enqueueAlbum);
+        });
+      }
     }
     albumPlay = view?.querySelector("[data-album-play]");
     syncPageTrack();
@@ -473,7 +500,8 @@ function initializeAlbumPlayer(session) {
     if (fallback) fallback.hidden = true;
     albumPlay.hidden = false;
     albumPlay.addEventListener("click", () => {
-      if (current?.release.id === pageRelease.id && releaseId === pageRelease.id) togglePlayback(true);
+      const currentIsFromAlbum = current?.release.id === pageRelease.id;
+      if (currentIsFromAlbum && (!player.ended || releaseId === pageRelease.id)) togglePlayback(true);
       else startRelease();
     });
     pageTracks.forEach((track, row) => {
@@ -645,8 +673,6 @@ function initializeAlbumPlayer(session) {
   }, true);
 
   player.addEventListener("ended", () => {
-    const played = currentRow()?.querySelector("[data-track-played]");
-    if (played) played.hidden = false;
     updatePlaying();
     if (repeatMode === "track") selectTrack(current);
     else nextTrack();

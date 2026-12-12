@@ -34,6 +34,12 @@ end %>
                   <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
                 <% end %>
                 <%= render "media/album_play", label: t("player.play_album") %>
+                <% enqueue_label = t("player.enqueue_album") %>
+                <button type="button" class="album-play album-enqueue" data-queue-add-album
+                    aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
+                    data-added-label="<%= t("player.album_added_to_queue", title: album.title) %>" hidden>
+                  <%= icon(:queue, size: 21) %>
+                </button>
               </div>
             <% end %>
           </div>
@@ -63,6 +69,8 @@ end %>
           <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
             <% entries.each_with_index do |track, index| %>
               <% progress = activity[track.id] %>
+              <% listen_count = progress&.listen_count.to_i %>
+              <% listen_label = t("player.listen_count", count: listen_count) if listen_count.positive? %>
               <% artist = track.artist.presence || album.artist.presence || track.category %>
               <li class="album-track-row" data-queue-source>
                 <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
@@ -75,8 +83,11 @@ end %>
                   </span>
                   <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
                   <span class="album-track-time">
-                    <%= tag.span hidden: !progress&.completed?, title: t("catalog.played"), data: { track_played: true } do %>
-                      <%= icon(:check, size: 15) %><span class="sr-only"><%= t("catalog.played") %></span>
+                    <%= tag.span class: "album-track-played", hidden: listen_count.zero?, title: listen_label,
+                        data: { track_played: listen_count } do %>
+                      <%= icon(:check, size: 15) %>
+                      <%= tag.span listen_count, hidden: listen_count < 2, aria: { hidden: true }, data: { track_listen_count: true } %>
+                      <span class="sr-only" data-track-played-label><%= listen_label %></span>
                     <% end %>
                     <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
                   </span>

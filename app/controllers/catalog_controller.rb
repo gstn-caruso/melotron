@@ -52,7 +52,9 @@ class CatalogController < ApplicationController
   def collection
     @collection = collections.find(params[:id])
     @entries = items.where(media_collection: @collection).in_playback_order
-    @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
+    progress = current_profile.media_activities.where(media_item_id: @entries.select(:id))
+    progress = progress.with_listen_totals if @collection.kind == "album"
+    @progress = progress.index_by(&:media_item_id)
     if @collection.kind == "album"
       @tab = "music"
       @entries = @entries.includes(:file_metadata).to_a
@@ -70,9 +72,16 @@ class CatalogController < ApplicationController
   end
 
   def history
+    @source_key = source.key
+    @listened_tracks = params[:tipo] == "music"
+    if @listened_tracks
+      @entries = current_profile.media_activities.listened.includes(media_item: :media_collection)
+        .order(Arel.sql("last_listened_at DESC"), id: :desc).to_a
+      return
+    end
+
     history_scope = current_profile.media_activities.played
     @page = params[:pagina].to_s.to_i.clamp(1, [history_scope.count.ceildiv(PAGE_SIZE), 1].max)
-    @source_key = source.key
     entries = history_scope.includes(media_item: :media_collection).order(played_at: :desc, id: :desc)
       .offset((@page - 1) * PAGE_SIZE).limit(PAGE_SIZE + 1).to_a
     @entries = entries.first(PAGE_SIZE)
