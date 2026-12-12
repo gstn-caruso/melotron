@@ -287,8 +287,8 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
-      assert_select '#browse-type-movies[data-remote-focus]'
       assert_select '.media-grid[data-remote-grid] a[id][href=?]', media_item_path(aurora)
+      assert_select '.media-grid .media-card[data-remote-focus][href=?]', media_item_path(aurora)
       assert_select ".media-card[href=?]", media_item_path(aurora) do
         assert_select ".card-meta + .card-description[lang='es']", text: spanish_preview
       end
