@@ -150,6 +150,7 @@ en:
     no_scores_for_order: No scores are available for this sort in the results yet.
     sort:
       title: Title
+      year: Year
       imdb: IMDb
       rotten_tomatoes: Rotten Tomatoes
       average: Popularity
