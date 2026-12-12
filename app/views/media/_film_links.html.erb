@@ -3,7 +3,7 @@
   <% if @imdb&.fetch("rating", nil) %>
     <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
   <% end %>
-  <% community_rating = @official_imdb&.rating || @item.imdb_rating || @imdb&.fetch("community_rating", nil) %>
+  <% community_rating = item.imdb_score || @imdb&.fetch("community_rating", nil) %>
   <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
   <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
   <% if community_rating || rotten_tomatoes&.rating %>
@@ -35,23 +35,23 @@
     </p>
   <% end %>
   <div class="film-links">
-    <% if @item.kind == "movie" %>
+    <% if item.kind == "movie" %>
       <% if LetterboxdApi.connected?(current_profile) %>
-        <%= link_to t("reviews.read_letterboxd"), film_letterboxd_path(@item), class: "button button-secondary" %>
+        <%= link_to t("reviews.read_letterboxd"), film_letterboxd_path(item), class: "button button-secondary" %>
       <% elsif !letterboxd&.rating %>
-        <%= link_to t("reviews.view_letterboxd"), letterboxd&.url || letterboxd_film_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
+        <%= link_to t("reviews.view_letterboxd"), letterboxd&.url || letterboxd_film_url(item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
       <% end %>
     <% end %>
     <% if @imdb_id %>
-      <%= link_to t("reviews.rate_imdb"), imdb_title_url(@item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
-      <%= link_to t("reviews.read_imdb"), imdb_title_url(@item, @imdb_id, reviews: true), class: "button button-secondary", rel: "noreferrer" %>
+      <%= link_to t("reviews.rate_imdb"), imdb_title_url(item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
+      <%= link_to t("reviews.read_imdb"), imdb_title_url(item, @imdb_id, reviews: true), class: "button button-secondary", rel: "noreferrer" %>
     <% else %>
-      <%= link_to t("reviews.find_imdb"), imdb_title_url(@item, nil), class: "button button-secondary", rel: "noreferrer" %>
+      <%= link_to t("reviews.find_imdb"), imdb_title_url(item, nil), class: "button button-secondary", rel: "noreferrer" %>
     <% end %>
     <% if rotten_tomatoes && !rotten_tomatoes.rating %>
       <%= link_to t("reviews.view_rotten_tomatoes"), rotten_tomatoes.url, class: "button button-secondary", rel: "noreferrer" %>
-    <% elsif !rotten_tomatoes && @item.kind == "movie" %>
-      <%= link_to t("reviews.find_rotten_tomatoes"), rotten_tomatoes_search_url(@item), class: "button button-secondary", rel: "noreferrer" %>
+    <% elsif !rotten_tomatoes && item.kind.in?(%w[movie series]) %>
+      <%= link_to t("reviews.find_rotten_tomatoes"), rotten_tomatoes_search_url(item), class: "button button-secondary", rel: "noreferrer" %>
     <% end %>
   </div>
   <% if @official_imdb %>

@@ -12,6 +12,8 @@ class Profile < ApplicationRecord
 
   has_secure_password validations: false
   has_many :media_activities, dependent: :destroy
+  has_many :media_comments, dependent: :delete_all
+  has_many :media_ratings, dependent: :delete_all
   has_many :integration_items, dependent: :delete_all
   has_many :weekly_editions, dependent: :delete_all
 

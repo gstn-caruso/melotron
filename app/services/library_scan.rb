@@ -70,7 +70,9 @@ class LibraryScan
     stem = File.basename(path, File.extname(path))
     category = parts.size > 1 ? parts.first : "Sin categoría"
     kind = kind_for(extension, category, stem, parts[-2])
-    info = metadata(File.dirname(path), "#{stem}.nfo", "movie.nfo")
+    metadata_names = ["#{stem}.nfo"]
+    metadata_names << "movie.nfo" unless kind == "episode"
+    info = metadata(File.dirname(path), *metadata_names)
     collection = collection_for(parts, category, kind)
     season, episode = episode_numbers(parts, stem) if kind == "episode"
     title, year = title_and_year(parts, stem, kind, info, episode)
@@ -89,7 +91,7 @@ class LibraryScan
       season: season, episode: episode, disc: disc, track: track,
       description: kind == "movie" ? info[:unlabeled_description] : info[:description],
       localized_descriptions: kind == "movie" ? info[:localized_descriptions] || {} : {}, genres: info[:genres] || [],
-      imdb_id: info[:imdb_id] || ImdbItems.id_from(relative_path), tmdb_id: info[:tmdb_id],
+      imdb_id: info[:imdb_id] || ImdbItems.id_from(kind == "episode" ? stem : relative_path), tmdb_id: info[:tmdb_id],
       imdb_rating: info[:imdb_rating],
       artwork_path: artwork(File.dirname(path), artwork_stems),
       subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime)
@@ -161,7 +163,8 @@ class LibraryScan
       artwork_stems.unshift("#{label}-poster") if kind == "series"
       standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
-        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], year: year, description: info[:description],
+        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
+        year: year, description: info[:description],
         artwork_path: artwork(directory, artwork_stems))
     end
   end

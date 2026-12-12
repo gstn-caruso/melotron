@@ -17,9 +17,12 @@
       <h1><%= @collection.title %></h1>
       <p class="detail-meta"><%= entry_meta(@collection) %> · <%= t("catalog.episode_count", count: @entries.size) %></p>
       <% if @collection.description.present? %><p class="detail-description"><%= @collection.description %></p><% end %>
-      <% if @first %>
-        <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-      <% end %>
+      <div class="detail-actions">
+        <% if @first %>
+          <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
+        <% end %>
+        <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" %>
+      </div>
     </div>
   </div>
   <% @entries.group_by(&:season).each do |season, entries| %>
@@ -39,4 +42,6 @@
       </ol>
     </section>
   <% end %>
+  <%= render "media/film_links", item: @collection %>
+  <%= render "media/discussion", entry: @collection, discussion: @discussion %>
 <% end %>

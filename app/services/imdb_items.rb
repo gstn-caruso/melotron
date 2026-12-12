@@ -51,9 +51,9 @@ module ImdbItems
   end
 
   def self.match(item, entries, index = nil, imdb_id: nil)
-    imdb_id ||= item.imdb_id || id_from(item.relative_path)
+    imdb_id ||= item.local_imdb_id
     return entries[imdb_id]&.merge("id" => imdb_id) if imdb_id
-    return unless item.year
+    return if item.kind == "episode" || !item.year
 
     index ||= index(entries)
     matches = [item.title, item.original_title].compact.flat_map do |name|

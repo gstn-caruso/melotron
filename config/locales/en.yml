@@ -140,6 +140,19 @@ en:
     all: All
     source_folder: Source folder
     all_folders: All folders
+    sort_by: Sort by
+    no_scores_for_order: No scores are available for this sort in the results yet.
+    sort:
+      title: Title
+      imdb: IMDb
+      rotten_tomatoes: Rotten Tomatoes
+      average: Popularity
+      profiles: Profile average
+    score:
+      imdb: IMDb %{value}/10
+      rotten_tomatoes: Rotten Tomatoes %{value}%
+      average: Popularity %{value}/10
+      profiles: Profiles %{value}/5
     no_results: No results
     try_search: Try another title or artist.
     empty_section: This section is empty.
@@ -252,7 +265,7 @@ en:
     show_more: Show more
     show_less: Show less
   reviews:
-    your_opinion: Your rating and review
+    private_review: Your private rating and review
     rating: Rating
     no_rating: No rating
     review: Review
@@ -281,6 +294,25 @@ en:
     no_reviews: No reviews available yet.
     show_spoilers: Show review with spoilers
     read_comments: Read comments
+  community:
+    title: Profile comments and ratings
+    your_rating: Your rating
+    save_rating: Save rating
+    rating_saved: Your rating was updated.
+    no_ratings: No profile ratings yet.
+    rating_count:
+      one: "%{count} rating"
+      other: "%{count} ratings"
+    write_comment: Write a comment
+    post_comment: Post comment
+    comment_saved: Your comment was posted.
+    comment_invalid: Write a comment of up to %{limit} characters.
+    show_spoilers: Show comment with spoilers
+    delete_comment: Delete comment
+    confirm_delete: Delete this comment?
+    comment_deleted: The comment was deleted.
+    latest_comments: Latest comments
+    older_comments: Older comments
   library:
     summary: Source and index for your media files.
     media_source: Media source

@@ -1,3 +1,3 @@
-<% flash.each do |key, message| %>
+<% local_assigns.fetch(:messages) { flash.to_hash.except("community") }.each do |key, message| %>
   <p class="notice <%= "is-error" if key == "alert" %>" role="<%= key == "alert" ? "alert" : "status" %>"><%= message %></p>
 <% end %>

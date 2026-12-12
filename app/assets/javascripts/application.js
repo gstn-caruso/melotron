@@ -45,7 +45,7 @@ function initializeShelf(shelf, observer) {
 }
 
 const directions = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] };
-const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]';
+const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]';
 const remoteBackKeys = ["BrowserBack", "GoBack", "Back", "Escape"];
 const singleLineInput = 'input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]';
 
@@ -189,7 +189,8 @@ function restorePageFocus() {
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
   const initial = document.querySelector("[data-remote-focus]");
-  const target = [previous, anchor, initial].find((element) => element?.matches(focusable) && visibleControl(element));
+  const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
+    (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
   if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
 }
 

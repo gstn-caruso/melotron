@@ -1,4 +1,6 @@
 class MediaCollection < ApplicationRecord
+  include ScreenTitle
+
   has_many :media_items
 
   scope :in_source, ->(source) { where(source_key: source.key, available: true) }

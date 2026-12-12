@@ -36,6 +36,7 @@
           </nav>
           <div class="topbar-tools">
             <%= form_with url: browse_path, method: :get, class: "top-search", role: "search", local: true do |form| %>
+              <%= form.hidden_field :orden, value: @sort if @sort %>
               <label for="catalog-search" class="sr-only"><%= t("ui.search_library") %></label>
               <%= icon(:search, size: 20) %>
               <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>

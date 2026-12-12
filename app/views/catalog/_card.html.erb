@@ -17,6 +17,9 @@
   </div>
   <strong class="card-title" title="<%= entry.title %>"><%= entry.title %></strong>
   <%= tag.span metadata, class: "card-meta" if metadata.present? %>
+  <% if (score = local_assigns[:scores]&.[](entry)) %>
+    <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
+  <% end %>
   <% if !compact_movie && entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
     <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
   <% end %>

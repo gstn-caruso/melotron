@@ -203,6 +203,9 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 .history-description { -webkit-line-clamp: 2; }
 .card-image progress { position: absolute; inset: auto 0 0; width: 100%; height: 4px; accent-color: var(--accent-text); }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
+.browse-sort { align-items: center; }
+.browse-sort > span { margin-inline-end: 4px; color: var(--muted); font-size: 13px; font-weight: 750; }
+.card-score { color: var(--accent-text); font-weight: 750; }
 .chip {
   display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 5px 13px; border: 1px solid var(--border);
   color: var(--muted); border-radius: 999px; font-weight: 750; font-size: 13px;
@@ -581,6 +584,28 @@ kbd { font-family: inherit; border: 1px solid #ffffff27; border-radius: 4px; pad
 .imdb-mark { background: #f5c518; color: #171306; font-weight: 800; }
 .imdb-credit { margin-top: 12px; font-size: 12px; }
 .imdb-credit a { text-decoration: underline; }
+
+.discussion { scroll-margin-top: 90px; }
+.discussion-average { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.discussion-average strong { font-size: 24px; }
+.discussion :is(.discussion-average span, time) { color: var(--muted); font-size: 13px; }
+.discussion-rating { margin-top: 12px; }
+.discussion :is(.discussion-rating-controls, .discussion-comment-controls, .discussion-pages) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.discussion-comments { border-top: 1px solid var(--border); margin-top: 23px; padding-top: 20px; }
+.discussion-comments h3 { margin-bottom: 12px; font-size: 20px; }
+.discussion-comment-controls input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent); }
+.discussion-comments > .muted, .discussion-pages { margin-top: 16px; }
+.discussion-list { list-style: none; padding: 0; margin: 18px 0 0; }
+.discussion-comment { border-top: 1px solid var(--border); padding: 14px 0; }
+.discussion-author { display: flex; align-items: center; gap: 10px; }
+.discussion-author .avatar { width: 35px; height: 35px; flex: 0 0 auto; font-size: 20px; }
+.discussion-author time { display: block; }
+.discussion-author form { margin-inline-start: auto; }
+.discussion-comment :is(.discussion-body, details) { margin-top: 8px; }
+.discussion-comment details summary { color: var(--accent-text); cursor: pointer; }
+.discussion-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   .audio-stage { grid-template-columns: 1fr; }

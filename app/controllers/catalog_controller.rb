@@ -32,13 +32,20 @@ class CatalogController < ApplicationController
     @categories = category_choices
     @page = [params[:pagina].to_i, 1].max
     @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
+    @score_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
+    @sort = params[:orden] if @score_orders&.include?(params[:orden])
+    offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
+
     @sections = browse_sections.map do |label, scope, type|
       scope = scope.where(category: @category) if @category
       scope = scope.matching(@query) if @query.present?
       scope = scope.order(:title, :id)
-      offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
-      results = scope.offset(offset).limit(PAGE_SIZE + 1).to_a
-      [t(label), results.first(PAGE_SIZE), results.size > PAGE_SIZE, type]
+      entries = @sort ? scope.to_a : scope.offset(offset).limit(PAGE_SIZE + 1).to_a
+      [t(label), entries, type]
+    end
+    sort_by_score(offset) if @sort
+    @sections.map! do |label, entries, type|
+      [label, entries.first(PAGE_SIZE), entries.size > PAGE_SIZE, type]
     end
   end
 
@@ -52,6 +59,8 @@ class CatalogController < ApplicationController
       @audio_durations = MediaProbe.new(source).audio_durations(@entries)
     else
       @first = @entries.first
+      load_discussion(@collection)
+      load_external_scores(@collection)
     end
   end
 
@@ -71,6 +80,17 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  def sort_by_score(offset)
+    @scores = CatalogScores.for(@sections.flat_map(&:second), @sort)
+    @sections.map! do |label, entries, type|
+      ordered = entries.sort_by.with_index do |entry, index|
+        score = @scores[entry]
+        [score ? -score : Float::INFINITY, index]
+      end
+      [label, ordered.slice(offset, PAGE_SIZE + 1) || [], type]
+    end
+  end
 
   def render_home_category(catalog)
     @home_category = catalog.category(params[:categoria])
