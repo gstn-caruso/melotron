@@ -243,6 +243,7 @@ es:
     next_track: Pista siguiente
     play_album: Reproducir álbum
     pause: Pausar
+    stop: Detener reproducción
     shuffle: Reproducción aleatoria
     repeat_off: Repetición desactivada
     repeat_album: Repetir álbum

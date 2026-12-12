@@ -18,6 +18,7 @@ module ApplicationHelper
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     play: '<path d="M7 4.8 20 12 7 19.2z" fill="currentColor" stroke-linejoin="round"/>',
     pause: '<path d="M9 5v14m6-14v14" stroke-width="3.5"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor"/>',
     rewind: '<path d="M7 4v5H2m1.7-.1a9 9 0 1 1-.4 7"/>',
     forward: '<path d="M17 4v5h5m-1.7-.1a9 9 0 1 0 .4 7"/>',
     previous: '<path d="M5 5v14m14-14L8 12l11 7z" fill="currentColor"/>',
