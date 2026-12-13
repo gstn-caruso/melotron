@@ -164,7 +164,7 @@ function directionalTarget(active, direction) {
 function hasPreviousAppPage() {
   if (window.navigation) return window.navigation.canGoBack;
 
-  return history.length > 1 && document.referrer.startsWith(`${location.origin}/`);
+  return history.length > 1 && (history.state?.remoteReturnToCard || document.referrer.startsWith(`${location.origin}/`));
 }
 
 function remoteBack(event, active) {
@@ -210,8 +210,16 @@ window.addEventListener("pageshow", restorePageFocus);
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
 
-  const link = event.target.closest("a[id][href]");
+  const link = event.target.closest("a[href]");
   if (!link || link.origin !== location.origin || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+
+  if (link.matches("[data-remote-return]") && history.state?.remoteReturnToCard && hasPreviousAppPage()) {
+    event.preventDefault();
+    history.back();
+    return;
+  }
+
+  if (!link.id) return;
 
   if (link.id === "nav-search") {
     const search = document.getElementById("catalog-search");
@@ -420,6 +428,7 @@ let page;
 let music;
 let pageCleanup;
 let restoringVisit = false;
+let cardVisitUrl;
 
 function initializePage(autoplay = true) {
   const nextPage = document.querySelector("[data-site-page]");
@@ -496,17 +505,24 @@ document.addEventListener("turbo:before-render", (event) => {
   };
 });
 
-document.addEventListener("turbo:visit", (event) => {
-  restoringVisit = event.detail.action === "restore";
+document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
+  restoringVisit = action === "restore";
+  cardVisitUrl = undefined;
+  if (action !== "advance" || url === location.href) return;
+
+  const sourceLink = document.getElementById(history.state?.remoteFocus || "");
+  if (sourceLink?.matches(".media-card") && sourceLink.href === url) cardVisitUrl = url;
 });
 
 document.addEventListener("turbo:render", () => {
   initializePage(!restoringVisit);
 });
 
-document.addEventListener("turbo:load", () => {
+document.addEventListener("turbo:load", ({ detail: { url } }) => {
   initializePage(!restoringVisit);
   restoringVisit = false;
+  if (cardVisitUrl === url) history.replaceState({ ...history.state, remoteReturnToCard: true }, "");
+  cardVisitUrl = undefined;
   restorePageFocus();
 });
 
