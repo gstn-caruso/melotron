@@ -14,10 +14,20 @@ class CatalogYearOrderTest < ActionDispatch::IntegrationTest
       add_file(root, "Cine Argentino/Espejo (2025).mp4")
       add_file(root, "Animes/Espejo (2025)/S01E01.mp4")
       LibraryScan.new.call
+      items = MediaItem.in_source(MediaSource.new)
+      items.where(category: "Películas", kind: "movie").update_all(genres: ["Drama"])
+      items.where(category: "Series", kind: "episode").update_all(genres: ["Drama"])
+      film = items.find_by!(kind: "movie", title: "Espejo")
+      film.update!(catalog_metadata: {
+        "identity" => film.catalog_identity,
+        "sources" => { "cinemeta" => { "genres" => ["black comedy film"] } }
+      })
+      MediaCollection.in_source(MediaSource.new).find_by!(kind: "series", title: "Espejo")
+        .update!(nfo_metadata: { "genres" => ["Comedia", "Comedy"] })
       post sign_in_path, params: { profile_id: Profile.create!(name: "Ana").id }
 
       headers = { "Accept-Language" => "es" }
-      { "movies" => "Películas", "series" => "Series" }.each do |type, folder|
+      %w[movies series].each do |type|
         get browse_path(tipo: type), headers: headers
         assert_equal %w[Alfa Bruma Cielo Delta Espejo], css_select(".media-grid .card-title").map(&:text)
         sorted_path = browse_path(tipo: type, orden: "year")
@@ -29,9 +39,10 @@ class CatalogYearOrderTest < ActionDispatch::IntegrationTest
         assert_equal %w[Espejo Cielo Delta Bruma Alfa], css_select(".media-grid .card-title").map(&:text)
         assert_select ".muted", text: I18n.t("catalog.no_scores_for_order", locale: :es), count: 0
 
-        folder_path = browse_path(tipo: type, categoria: folder, orden: "year")
-        assert_select "a.chip[href=?]", folder_path, text: folder
-        get folder_path, headers: headers
+        genre_path = browse_path(tipo: type, categoria: "Drama", orden: "year")
+        assert_select "a.chip[href=?]", genre_path, text: "Drama"
+        assert_select 'nav[aria-label="Género"] a', text: "Comedia", count: 1
+        get genre_path, headers: headers
         assert_equal %w[Cielo Delta Bruma Alfa], css_select(".media-grid .card-title").map(&:text)
       end
     end

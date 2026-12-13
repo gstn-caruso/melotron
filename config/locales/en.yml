@@ -146,6 +146,29 @@ en:
     all: All
     source_folder: Source folder
     all_folders: All folders
+    genre: Genre
+    all_genres: All genres
+    genre_groups:
+      rock: Rock and metal
+      pop: Pop
+      jazz_blues: Jazz and blues
+      soul_funk: Soul, funk and R&B
+      hip_hop: Hip hop
+      electronic: Electronic
+      folk_latin: Folk and Latin
+      classical: Classical
+      soundtrack: Soundtracks
+      action_adventure: Action and adventure
+      comedy: Comedy
+      suspense: Thriller and crime
+      sci_fi_fantasy: Sci-fi and fantasy
+      drama: Drama
+      documentary: Documentary
+      horror: Horror
+      animation: Animation
+      romance: Romance
+      family: Family
+      other: Other
     sort_by: Sort by
     no_scores_for_order: No scores are available for this sort in the results yet.
     sort:

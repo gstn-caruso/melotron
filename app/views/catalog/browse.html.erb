@@ -15,12 +15,18 @@
         aria: { current: ("true" if @music_view) }, data: { remote_focus: (true if @music_view && !@category) } %>
     </nav>
   <% end %>
-  <% if @categories.size > 1 %>
-    <nav class="chips secondary-chips" aria-label="<%= t("catalog.source_folder") %>">
-      <%= link_to t("catalog.all_folders"), browse_path(tipo: @tab, vista: @music_view, orden: @sort), id: "browse-folder-all", class: "chip #{"selected" unless @category}" %>
+  <% if @categories.size > (@genres ? 0 : 1) %>
+    <% filter_type = @genres ? "genre" : "folder" %>
+    <% filter_options = { tipo: @tab, vista: @music_view, orden: @sort } %>
+    <nav class="chips secondary-chips" aria-label="<%= t(@genres ? "catalog.genre" : "catalog.source_folder") %>">
+      <%= link_to t(@genres ? "catalog.all_genres" : "catalog.all_folders"), browse_path(**filter_options),
+        id: "browse-#{filter_type}-all", class: class_names("chip", selected: !@category),
+        aria: { current: ("true" unless @category) } %>
       <% @categories.each_with_index do |category, index| %>
-        <%= link_to category, browse_path(tipo: @tab, vista: @music_view, categoria: category, orden: @sort), id: "browse-folder-#{index}", class: "chip #{"selected" if @category == category}",
-          data: { remote_focus: (true if @category == category) } %>
+        <% selected = @category == category %>
+        <%= link_to category, browse_path(**filter_options, categoria: category),
+          id: "browse-#{filter_type}-#{index}", class: class_names("chip", selected: selected),
+          aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected) } %>
       <% end %>
     </nav>
   <% end %>

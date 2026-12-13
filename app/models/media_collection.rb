@@ -1,5 +1,6 @@
 class MediaCollection < ApplicationRecord
   include ScreenTitle
+  include CatalogMetadata
 
   has_many :media_items
 

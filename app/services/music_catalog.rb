@@ -5,12 +5,12 @@ class MusicCatalog
     name.to_s.squish.presence&.downcase(:fold)&.unicode_normalize
   end
 
-  def initialize(items:, collections:, category: nil)
+  def initialize(items:, collections:, genres: nil, genre: nil)
     @scopes = {
       album: collections.where(kind: "album"),
       track: items.where(kind: "track", media_collection_id: nil)
     }
-    @scopes.transform_values! { |scope| scope.where(category: category) } if category
+    @scopes.transform_values! { |scope| genres.filter(scope, genre) } if genre
   end
 
   def artist_sections

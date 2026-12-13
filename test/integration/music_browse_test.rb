@@ -58,7 +58,10 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       sign_in("Ana")
       post media_activity_path(first), params: { position: 23, duration: 60 }, as: :json
 
-      get browse_path(tipo: "music", vista: "artist", categoria: "Música")
+      first_album.update!(nfo_metadata: { "genres" => ["Rock argentino", "Heavy Metal"] })
+      get browse_path(tipo: "music", vista: "artist", categoria: "Rock y metal"), headers: { "Accept-Language" => "es" }
+      assert_select 'nav[aria-label="Género"] a', text: "Rock y metal", count: 1
+      assert_select 'nav[aria-label="Género"] a', text: /Rock argentino|Heavy Metal/, count: 0
       assert_select ".catalog-section h2 a[href=?]", path, text: "Órbita / A.V."
 
       get path, headers: { "Accept-Language" => "es" }

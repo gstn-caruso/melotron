@@ -28,7 +28,11 @@ class CatalogController < ApplicationController
     @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
     @query = params[:q].to_s.strip.first(120)
     @category = params[:categoria].presence
-    @categories = category_choices
+    @genres = browse_genres if @query.blank?
+    @categories = @genres ? @genres.choices : folder_choices
+    if @genres && @category
+      @category = @categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(@category) }
+    end
     @page = [params[:pagina].to_i, 1].max
     @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
     return browse_artists if @tab == "music" && @query.blank? && params[:vista] == "artist"
@@ -40,7 +44,9 @@ class CatalogController < ApplicationController
     offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
 
     @sections = browse_sections.map do |label, scope, type|
-      scope = scope.where(category: @category) if @category
+      if @category
+        scope = @genres ? @genres.filter(scope, @category) : scope.where(category: @category)
+      end
       scope = scope.matching(@query) if @query.present?
       scope = scope.order(year: :desc) if @sort == "year"
       scope = scope.order(:title, :id)
@@ -107,12 +113,12 @@ class CatalogController < ApplicationController
 
   def browse_artists
     @music_view = "artist"
-    @sections = music_catalog(category: @category).artist_sections
+    @sections = music_catalog.artist_sections
     @audio_formats = AudioFormats.for_entries(@sections.flat_map(&:second), items: items)
   end
 
-  def music_catalog(category: nil)
-    MusicCatalog.new(items: items, collections: collections, category: category)
+  def music_catalog
+    MusicCatalog.new(items: items, collections: collections, genres: @genres, genre: @category)
   end
 
   def sort_by_score(offset)
@@ -137,14 +143,21 @@ class CatalogController < ApplicationController
     render :home_category
   end
 
-  def category_choices
+  def browse_genres
     case @tab
-    when "movies" then items.where(kind: "movie").distinct.order(:category).pluck(:category)
-    when "series" then items.where(kind: "episode").distinct.order(:category).pluck(:category)
-    when "music" then items.where(kind: "track").distinct.order(:category).pluck(:category)
-    when "videos" then items.where(kind: "video").distinct.order(:category).pluck(:category)
-    else []
+    when "movies"
+      CatalogGenres.new(items: items.where(kind: "movie"))
+    when "series"
+      CatalogGenres.new(items: items.where(kind: "episode"), collections: collections.where(kind: "series"))
+    when "music"
+      CatalogGenres.new(items: items.where(kind: "track"), collections: collections.where(kind: "album"), music: true)
     end
+  end
+
+  def folder_choices
+    return [] unless @tab == "videos"
+
+    items.where(kind: "video").distinct.order(:category).pluck(:category)
   end
 
   def browse_sections

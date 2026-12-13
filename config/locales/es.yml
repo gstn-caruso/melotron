@@ -165,6 +165,29 @@ es:
     all: Todo
     source_folder: Carpeta de origen
     all_folders: Todas las carpetas
+    genre: Género
+    all_genres: Todos los géneros
+    genre_groups:
+      rock: Rock y metal
+      pop: Pop
+      jazz_blues: Jazz y blues
+      soul_funk: Soul, funk y R&B
+      hip_hop: Hip hop
+      electronic: Electrónica
+      folk_latin: Folclore y música latina
+      classical: Clásica
+      soundtrack: Bandas sonoras
+      action_adventure: Acción y aventura
+      comedy: Comedia
+      suspense: Suspenso y policial
+      sci_fi_fantasy: Ciencia ficción y fantasía
+      drama: Drama
+      documentary: Documental
+      horror: Terror
+      animation: Animación
+      romance: Romance
+      family: Familiar
+      other: Otros
     sort_by: Ordenar por
     no_scores_for_order: Todavía no hay puntajes para este orden en los resultados.
     sort:
