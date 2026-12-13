@@ -180,6 +180,10 @@ module ApplicationHelper
     link_to name.squish, music_artist_path(nombre: key), class: "music-artist-link", **options
   end
 
+  def release_decade(year)
+    year ? "#{year}–#{year + 9}" : t("catalog.unknown_year")
+  end
+
   def entry_description(entry)
     return entry.film_synopsis if entry.kind == "movie"
 

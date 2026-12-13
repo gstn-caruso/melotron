@@ -1,0 +1,24 @@
+<% if description %>
+  <% text = description.fetch("text") %>
+  <% preview = description_preview(text, length: 320) %>
+  <% if preview != text.squish %>
+    <div class="film-synopsis">
+      <%= tag.p preview, class: "detail-description synopsis-preview", lang: description["language"] %>
+      <details>
+        <summary>
+          <span class="synopsis-more"><%= t("films.show_more") %></span>
+          <span class="synopsis-less"><%= t("films.show_less") %></span>
+        </summary>
+        <%= tag.p text, class: "detail-description", lang: description["language"] %>
+      </details>
+    </div>
+  <% else %>
+    <%= tag.p text, class: "detail-description", lang: description["language"] %>
+  <% end %>
+  <% if description["article"] %>
+    <p class="synopsis-source">
+      <%= link_to t("films.synopsis_source"), wikipedia_article_url(description) %> ·
+      <%= link_to "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/" %>
+    </p>
+  <% end %>
+<% end %>

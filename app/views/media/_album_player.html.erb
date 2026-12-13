@@ -7,103 +7,80 @@ end %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
-  <div class="album-layout">
-    <div class="album-presentation">
-      <header class="album-header">
-        <%= image_tag cover, class: "album-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
-        <%= link_to browse_path(tipo: "music"), class: "album-back", data: { remote_return: true } do %>
-          <%= icon(:left, size: 17) %> <%= t("ui.music") %>
-        <% end %>
-        <div class="album-intro">
-          <div class="album-cover album-jacket">
-            <%= icon(:music, size: 56) %>
-            <%= image_tag cover, alt: "", data: { hide_on_error: true } %>
-          </div>
-          <div class="album-summary">
-            <p class="album-type"><%= icon(:logo, size: 17) %> <%= t("catalog.album") %></p>
-            <h1 id="album-title"><%= album.title %></h1>
-            <p class="album-meta">
-              <strong><%= music_artist_link(album.artist, fallback: album.category, id: "album-artist") %></strong>
-              <% if album.year %><span><%= album.year %></span><% end %>
-              <span><%= t("catalog.track_count", count: tracks.size) %></span>
-              <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
-            </p>
-            <div class="album-actions">
-              <% if tracks.any? %>
-                <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play", data: { album_fallback: true } do %>
-                  <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
-                <% end %>
-                <%= render "media/album_play", label: t("player.play_album") %>
-                <% enqueue_label = t("player.enqueue_album") %>
-                <button type="button" class="album-play album-enqueue" data-queue-add-album
-                    aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
-                    data-added-label="<%= t("player.album_added_to_queue", title: album.title) %>" hidden>
-                  <%= icon(:queue, size: 21) %>
-                </button>
-              <% end %>
-              <%= render "shared/favorite_button", entry: album, compact: true, button_class: "album-play album-enqueue" %>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <% if album.description.present? || genres.present? %>
-        <section class="album-notes" aria-labelledby="album-notes-title">
-          <h2 id="album-notes-title"><%= t("ui.details") %></h2>
-          <% if genres.present? %><p class="album-genres"><%= genres.join(" · ") %></p><% end %>
-          <% if album.description.present? %><p class="album-description"><%= album.description %></p><% end %>
-        </section>
-      <% end %>
-    </div>
-
-    <section class="album-tracks" aria-labelledby="album-tracks-title">
-      <h2 id="album-tracks-title"><%= t("catalog.tracks") %></h2>
+  <%= render layout: "shared/detail_overview", locals: {
+    backdrop: cover, back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
+    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.title, title_id: "album-title"
+  } do %>
+    <p class="detail-meta album-meta">
+      <strong><%= music_artist_link(album.artist, fallback: album.category, id: "album-artist") %></strong>
+      <% if album.year %><span><%= album.year %></span><% end %>
+      <span><%= t("catalog.track_count", count: tracks.size) %></span>
+      <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
+      <% if genres.present? %><span><%= genres.join(" · ") %></span><% end %>
+    </p>
+    <%= render "shared/detail_synopsis", description: entry_description(album) %>
+    <div class="detail-actions album-actions">
       <% if tracks.any? %>
-        <div class="album-track-columns" aria-hidden="true">
-          <span>#</span><span><%= t("player.track_title") %></span>
-          <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
-        </div>
-        <% discs.each do |number, entries| %>
-          <% if discs.size > 1 || number > 1 %>
-            <h3 class="album-disc" id="album-disc-<%= number %>"><%= t("catalog.disc", number: number) %></h3>
-          <% end %>
-          <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
-            <% entries.each_with_index do |track, index| %>
-              <% progress = activity[track.id] %>
-              <% listen_count = progress&.listen_count.to_i %>
-              <% listen_label = t("player.listen_count", count: listen_count) if listen_count.positive? %>
-              <% artist = track.artist.presence || album.artist.presence || track.category %>
-              <li class="album-track-row" data-queue-source>
-                <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
-                  aria: { current: ("true" if track == selected_track) },
-                  data: audio_track_data(track, artist: artist, entry: progress).merge(start_track: (true if track == selected_track)) do %>
-                  <span class="album-track-index" aria-hidden="true">
-                    <span class="album-track-number"><%= track.track || index + 1 %></span>
-                    <span class="album-track-play"><%= icon(:play, size: 17) %></span>
-                    <%= render "media/track_meter" %>
-                  </span>
-                  <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
-                  <span class="album-track-time">
-                    <%= tag.span class: "album-track-played", hidden: listen_count.zero?, title: listen_label,
-                        data: { track_played: listen_count } do %>
-                      <%= icon(:check, size: 15) %>
-                      <%= tag.span listen_count, hidden: listen_count < 2, aria: { hidden: true }, data: { track_listen_count: true } %>
-                      <span class="sr-only" data-track-played-label><%= listen_label %></span>
-                    <% end %>
-                    <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
-                  </span>
-                <% end %>
-                <%= render "media/queue_add", track: track, compact: true %>
-                <%= render "shared/favorite_button", entry: track, compact: true, button_class: "album-control" %>
-              </li>
-            <% end %>
-          </ol>
+        <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
+          <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
         <% end %>
-      <% else %>
-        <p class="album-empty"><%= t("catalog.empty_section") %></p>
+        <%= render "media/album_play", label: t("player.play_album"), additional_classes: "button button-primary" %>
+        <% enqueue_label = t("player.enqueue_at_end") %>
+        <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
+            aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
+            data-added-label="<%= t("player.playlist_added_to_queue", title: album.title) %>" hidden>
+          <%= icon(:queue, size: 21) %>
+        </button>
       <% end %>
-    </section>
-  </div>
+      <%= render "shared/favorite_button", entry: album, compact: true, button_class: "album-play album-enqueue button button-secondary" %>
+    </div>
+  <% end %>
+  <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
+    <% if tracks.any? %>
+      <div class="album-track-columns" aria-hidden="true">
+        <span>#</span><span><%= t("player.track_title") %></span>
+        <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
+      </div>
+      <% discs.each do |number, entries| %>
+        <% if discs.size > 1 || number > 1 %>
+          <h2 class="album-disc" id="album-disc-<%= number %>"><%= t("catalog.disc", number: number) %></h2>
+        <% end %>
+        <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
+          <% entries.each_with_index do |track, index| %>
+            <% progress = activity[track.id] %>
+            <% listen_count = progress&.listen_count.to_i %>
+            <% listen_label = t("player.listen_count", count: listen_count) if listen_count.positive? %>
+            <% artist = track.artist.presence || album.artist.presence || track.category %>
+            <li class="album-track-row" data-queue-source>
+              <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
+                aria: { current: ("true" if track == selected_track) },
+                data: audio_track_data(track, artist: artist, entry: progress).merge(start_track: (true if track == selected_track)) do %>
+                <span class="album-track-index" aria-hidden="true">
+                  <span class="album-track-number"><%= track.track || index + 1 %></span>
+                  <span class="album-track-play"><%= icon(:play, size: 17) %></span>
+                  <%= render "media/track_meter" %>
+                </span>
+                <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
+                <span class="album-track-time">
+                  <%= tag.span class: "album-track-played", hidden: listen_count.zero?, title: listen_label,
+                      data: { track_played: listen_count } do %>
+                    <%= icon(:check, size: 15) %>
+                    <%= tag.span listen_count, hidden: listen_count < 2, aria: { hidden: true }, data: { track_listen_count: true } %>
+                    <span class="sr-only" data-track-played-label><%= listen_label %></span>
+                  <% end %>
+                  <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
+                </span>
+              <% end %>
+              <%= render "media/queue_add", track: track, compact: true %>
+              <%= render "shared/favorite_button", entry: track, compact: true, button_class: "album-control" %>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    <% else %>
+      <p class="album-empty"><%= t("catalog.empty_section") %></p>
+    <% end %>
+  </section>
 </article>
 <%= render "media/catalog_details", details: @catalog_details %>
 <%= render "media/related", entries: @related_entries, movie: false %>

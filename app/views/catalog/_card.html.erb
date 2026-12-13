@@ -45,8 +45,11 @@ end %>
     <% if (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
       <%= tag.span activity_date(played_at, include_time: true), class: "card-meta" %>
     <% end %>
-    <% if !poster && !compact_movie && entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
-      <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
+    <% description = if !poster && (local_assigns[:show_description] || (!compact_movie && entry.kind == "movie"))
+      entry_description(entry)
+    end %>
+    <% if description %>
+      <%= tag.span description_preview(description.fetch("text")), class: "card-description", lang: description["language"] %>
     <% end %>
   <% end %>
   <% if local_assigns[:manage_favorites] %>

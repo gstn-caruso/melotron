@@ -111,11 +111,11 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select "[data-music-session] audio[data-music-audio]:not([src])"
       assert_select "a[data-audio-track][href=?]", media_item_path(track, reproducir: 1)
       assert_select "a[data-audio-track][aria-current]", count: 0
-      assert_select ".album-layout > .album-presentation .album-jacket"
-      assert_select ".album-actions button[data-queue-add-album][aria-label=?]", "Encolar al final", text: "", count: 1 do
+      assert_select ".album-view header img[src=?]", collection_art_path(track.media_collection)
+      assert_select ".album-actions button[data-queue-add-all][aria-label=?]", "Encolar al final", text: "", count: 1 do
         assert_select "svg", count: 1
       end
-      assert_select ".album-layout > .album-tracks li[data-queue-source] > a[data-audio-track] + button[data-queue-add]", count: 2
+      assert_select ".album-view .album-tracks li[data-queue-source] > a[data-audio-track] + button[data-queue-add]", count: 2
       assert_select "button[data-queue-toggle][aria-controls=album-play-queue][aria-expanded=false]"
       assert_select "#album-play-queue[hidden] template button[data-queue-action=remove]"
       assert_select "#album-play-queue[hidden] template button[data-queue-action=move][aria-pressed=false]"
@@ -123,7 +123,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       get media_item_path(track, reproducir: 1)
       assert_select "h1", text: "Álbum"
       assert_select '.main-nav #nav-music[aria-current="page"]', text: "Música"
-      assert_select ".album-presentation h2", text: "En reproducción", count: 0
+      assert_select ".album-view h2", text: "En reproducción", count: 0
       assert_select "[data-music-session] audio[data-music-audio][hidden]:not([controls])[src=?]", media_stream_path(track)
       assert_select "[data-music-session] noscript a[download][href=?]", media_stream_path(track)
       assert_select "[data-album-dock] [data-audio-volume], [data-album-dock] [data-audio-mute]", count: 0

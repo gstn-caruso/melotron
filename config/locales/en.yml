@@ -125,6 +125,24 @@ en:
     keep_playing: Continue watching
     picks: For you
     artist: Artist
+    artist_page:
+      library: In your library
+      discography: Discography
+      all_albums: All albums
+      filter_decade: Filter albums by decade
+      release_years:
+        one: Release year
+        other: Release years
+      total_duration: Total duration
+      listening_progress: You’ve finished %{listened} of %{total} tracks
+      top: Top tracks
+      top_hint: Based on your completed listens in Melotron.
+      suggestions: Start listening
+      suggestions_hint: Explore tracks from your library. Your top tracks will appear once you finish listening to a track.
+      standalone_track: Standalone track
+      listens:
+        one: 1 listen
+        other: "%{count} listens"
     albums: Albums
     album: Album
     show: Series
@@ -305,8 +323,8 @@ en:
     add_to_queue: Add to queue
     add_track_to_queue: Add “%{title}” to queue
     track_added_to_queue: Added “%{title}” to the queue.
-    enqueue_album: Add to end of queue
-    album_added_to_queue: Added all tracks from “%{title}” to the queue.
+    enqueue_at_end: Add to end of queue
+    playlist_added_to_queue: Added all tracks from “%{title}” to the queue.
     remove_from_queue: Remove from queue
     move_track: Move track
     move_track_hint: Use ↑ and ↓ to move. Press OK to finish.

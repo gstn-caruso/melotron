@@ -330,6 +330,7 @@ function initializeAlbumPlayer(session) {
     if (track === current) {
       progress.restart();
       if (player.readyState > 0) player.currentTime = 0;
+      updateOrderControls();
       playCurrent();
       return;
     }
@@ -356,7 +357,7 @@ function initializeAlbumPlayer(session) {
     playCurrent();
   }
 
-  function startPlaylist(track) {
+  function startPlaylist(track, { includeExtras = false } = {}) {
     if (pagePlaylistId === playlistId && track) {
       const existing = order.find((entry) => !entry.added && entry.streamUrl === track.streamUrl);
       if (existing) {
@@ -369,8 +370,8 @@ function initializeAlbumPlayer(session) {
       return;
     }
 
-    const added = order.slice(order.indexOf(current) + 1).filter((entry) => entry.added);
-    const playlistTracks = Array.from(pageTracks.values());
+    const added = upcomingTracks().filter((entry) => entry.added);
+    const playlistTracks = Array.from(pageTracks.values()).filter((entry) => includeExtras || !entry.playlistExtra);
     let playlistOrder = playlistTracks;
     if (shuffleEnabled) {
       playlistOrder = shuffled(playlistTracks.filter((entry) => entry !== track));
@@ -476,11 +477,19 @@ function initializeAlbumPlayer(session) {
           addToQueue([track], message, button);
         });
       });
-      const enqueueAlbum = view.querySelector("[data-queue-add-album]");
-      if (enqueueAlbum) {
-        enqueueAlbum.hidden = false;
-        enqueueAlbum.addEventListener("click", () => {
-          addToQueue(Array.from(pageTracks.values()), enqueueAlbum.dataset.addedLabel, enqueueAlbum);
+      const enqueueAll = view.querySelector("[data-queue-add-all]");
+      if (enqueueAll) {
+        enqueueAll.hidden = false;
+        enqueueAll.addEventListener("click", () => {
+          addToQueue(Array.from(pageTracks.values()), enqueueAll.dataset.addedLabel, enqueueAll);
+        });
+      }
+      const shuffleAll = view.querySelector("[data-playlist-shuffle]");
+      if (shuffleAll) {
+        shuffleAll.hidden = false;
+        shuffleAll.addEventListener("click", () => {
+          shuffleEnabled = true;
+          startPlaylist(undefined, { includeExtras: true });
         });
       }
     }

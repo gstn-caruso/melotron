@@ -2,6 +2,93 @@ require "test_helper"
 require "tmpdir"
 
 class CatalogHomeTest < ActionDispatch::IntegrationTest
+  test "given catalog entries when opening their details then the navigation marks their category" do
+    with_library do |root|
+      add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
+      add_file(root, "Películas/Faro (1972).mp4")
+      add_file(root, "Música/Artista/Disco/01 Inicio.flac")
+      add_file(root, "Música/Suelta.flac")
+      add_file(root, "Documentales/Entrevista.mp4")
+      add_file(root, "Recitales/Artista - En vivo (2009) - DVD1.mp4")
+      add_file(root, "Recitales/Artista - En vivo (2009) - DVD2.mp4")
+      add_file(root, "Recitales/Grabación.mp4")
+      LibraryScan.new.call
+
+      items = MediaItem.in_source(MediaSource.new)
+      episode = items.find_by!(title: "Caída")
+      movie = items.find_by!(title: "Faro")
+      track = items.find_by!(title: "Inicio")
+      loose_track = items.find_by!(title: "Suelta")
+      video = items.find_by!(title: "Entrevista")
+      concert = items.find_by!(relative_path: "Recitales/Artista - En vivo (2009) - DVD1.mp4")
+      concert_video = items.find_by!(title: "Grabación")
+      profile = Profile.create!(name: "Navegación de fichas")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      pages = [
+        [media_collection_path(episode.media_collection), "nav-series"],
+        [media_item_path(episode), "nav-series"],
+        [media_item_path(movie), "nav-movies"],
+        [media_collection_path(track.media_collection), "nav-music"],
+        [media_item_path(loose_track), "nav-music"],
+        [media_item_path(video), "nav-browse"],
+        [browse_path(tipo: "concerts", recital: concert.id), "nav-concerts"],
+        [media_item_path(concert_video), "nav-concerts"]
+      ]
+
+      pages.each do |path, active_tab|
+        get path
+        assert_response :success
+        assert_select '.main-nav a[aria-current="page"]', count: 1
+        assert_select ".main-nav ##{active_tab}[aria-current=page]", count: 1
+      end
+    end
+  end
+
+  test "given catalog entries when opening their details then the page backdrop and header present the main information and play action" do
+    with_library do |root|
+      add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
+      add_file(root, "Series/Órbita/S01E02 - Regreso.mp4")
+      add_file(root, "Recitales/Artista - En vivo (2009) - DVD1.mp4")
+      add_file(root, "Recitales/Artista - En vivo (2009) - DVD2.mp4")
+      add_file(root, "Documentales/Entrevista.mp4")
+      add_file(root, "Música/Artista/Disco/01 Inicio.flac")
+      add_file(root, "Música/Artista/Disco/02 Final.flac")
+      add_file(root, "Música/Suelta.flac")
+      LibraryScan.new.call
+
+      items = MediaItem.in_source(MediaSource.new)
+      episode = items.find_by!(title: "Caída")
+      concert = items.find_by!(relative_path: "Recitales/Artista - En vivo (2009) - DVD1.mp4")
+      video = items.find_by!(title: "Entrevista")
+      track = items.find_by!(title: "Inicio")
+      loose_track = items.find_by!(title: "Suelta")
+      profile = Profile.create!(name: "Fichas")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      pages = [
+        [media_collection_path(episode.media_collection), "Órbita", /2 episodios/, media_item_path(episode, reproducir: 1)],
+        [media_item_path(episode), "Caída", /T1 · E1/, media_item_path(episode, reproducir: 1)],
+        [browse_path(tipo: "concerts", recital: concert.id), "Artista - En vivo", /2 grabaciones/,
+          media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist")],
+        [media_item_path(video), "Entrevista", /MP4/, media_item_path(video, reproducir: 1)],
+        [media_collection_path(track.media_collection), "Disco", /2 pistas/, media_item_path(track, reproducir: 1)],
+        [media_item_path(loose_track), "Suelta", /FLAC/, media_item_path(loose_track, reproducir: 1)]
+      ]
+
+      pages.each do |path, title, metadata, play_path|
+        get path, headers: { "Accept-Language" => "es" }
+        assert_response :success
+        assert_select ".page-backdrop img", count: 1
+        assert_select "main header" do
+          assert_select "h1", text: title
+          assert_select "p", text: metadata
+          assert_select "a[href=?]", play_path, text: /Reproducir/
+        end
+      end
+    end
+  end
+
   test "shows the six catalog destinations and puts secondary links in browse" do
     with_library do |root|
       add_file(root, "Series/Faro/S01E01.mp4")

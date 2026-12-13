@@ -1,6 +1,32 @@
 class MusicCatalog
   Listing = Data.define(:sections, :played_at)
-  Artist = Data.define(:name, :albums, :tracks)
+  Artist = Data.define(:name, :albums, :tracks, :album_tracks, :available_tracks, :progress) do
+    def decades
+      albums.group_by { |album| album.year ? album.year / 10 * 10 : nil }
+    end
+
+    def release_years
+      (albums + tracks).filter_map(&:year).minmax.compact.uniq
+    end
+
+    def genres
+      (albums + available_tracks).flat_map(&:catalog_genres)
+        .uniq { |genre| MediaText.normalize(genre) }.first(4)
+    end
+
+    def top_tracks
+      available_tracks.filter_map do |track|
+        activity = progress[track.id]
+        [track, activity] if activity&.listen_count.to_i.positive?
+      end.sort_by { |track, activity| [-activity.listen_count, -activity.last_listened_at.to_r, track.id] }
+        .first(5).map(&:first)
+    end
+
+    def suggested_tracks
+      openers = albums.filter_map { |album| album_tracks[album.id]&.first }
+      (openers | tracks | available_tracks).first(5)
+    end
+  end
 
   def self.artist_key(name)
     name.to_s.squish.presence&.downcase(:fold)&.unicode_normalize
@@ -23,18 +49,26 @@ class MusicCatalog
     key = self.class.artist_key(name)
     return unless key
 
-    albums, tracks = @scopes.values.map do |scope|
+    albums, tracks = @scopes.map do |kind, scope|
       ids = scope.where.not(artist: nil).pluck(:id, :artist).filter_map do |id, credit|
         id if self.class.artist_key(credit) == key
       end
-      scope.where(id: ids).order(:id).to_a
+      selected = scope.where(id: ids).order(:id)
+      selected = selected.includes(:file_metadata) if kind == :track
+      selected.to_a
     end
     first = albums.first || tracks.first
     return unless first
 
-    Artist.new(name: first.artist.squish,
-      albums: albums.sort_by { |album| album_order(album) },
-      tracks: tracks.sort_by { |track| title_order(track) })
+    albums.sort_by! { |album| album_order(album) }
+    tracks.sort_by! { |track| title_order(track) }
+    album_tracks = @tracks.where(media_collection_id: albums.map(&:id)).in_playback_order
+      .includes(:file_metadata).group_by(&:media_collection_id)
+    available_tracks = album_tracks.values.flatten + tracks
+    progress = @activities.where(media_item_id: available_tracks.map(&:id)).with_listen_totals.index_by(&:media_item_id)
+
+    Artist.new(name: first.artist.squish, albums: albums, tracks: tracks, album_tracks: album_tracks,
+      available_tracks: available_tracks, progress: progress)
   end
 
   private

@@ -1,0 +1,18 @@
+<% content_for :page_backdrop do %>
+  <%= render "shared/page_backdrop", source: backdrop %>
+<% end %>
+<header class="detail-overview">
+  <%= link_to back_path, class: "back-link", data: { remote_return: true } do %>
+    <%= icon(:left, size: 19) %> <%= back_label %>
+  <% end %>
+  <div class="detail-heading" <%= tag.attributes(data: heading_data) if local_assigns[:heading_data] %>>
+    <div class="<%= class_names('detail-cover', 'detail-poster': local_assigns[:poster], 'detail-landscape': local_assigns[:landscape]) %>">
+      <%= icon(cover_icon, size: 40) %>
+      <%= image_tag cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true } %>
+    </div>
+    <div class="detail-copy">
+      <%= tag.h1 title, id: local_assigns[:title_id] %>
+      <%= yield %>
+    </div>
+  </div>
+</header>

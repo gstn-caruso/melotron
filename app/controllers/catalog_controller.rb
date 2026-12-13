@@ -53,10 +53,18 @@ class CatalogController < ApplicationController
     return head :not_found unless @artist
 
     @tab = "music"
-    @audio_formats = AudioFormats.for_entries(@artist.albums + @artist.tracks, items: items)
-    tracks = items.where(kind: "track", media_collection_id: @artist.albums.map(&:id))
-    @album_tracks = tracks.in_playback_order.group_by(&:media_collection_id)
-    @progress = current_profile.media_activities.where(media_item_id: tracks.select(:id)).index_by(&:media_item_id)
+    @artist_decades = @artist.decades
+    @artist_decade = params[:decada].presence_in(@artist_decades.keys.map { |year| year&.to_s || "sin-fecha" })
+    @artist_albums = if @artist_decade
+      @artist_decades.slice(Integer(@artist_decade, exception: false))
+    else
+      @artist_decades
+    end
+    @audio_formats = AudioFormats.for_entries(@artist_albums.values.flatten + @artist.tracks, items: items)
+    @artist_durations = MediaProbe.new(source).audio_durations(@artist.available_tracks, cached_only: true)
+    @artist_total_duration = @artist_durations.values.sum if @artist_durations.present? && @artist_durations.values.all?
+    @artist_top_tracks = @artist.top_tracks
+    @artist_suggested_tracks = @artist.suggested_tracks if @artist_top_tracks.empty?
   end
 
   def collection
@@ -71,6 +79,7 @@ class CatalogController < ApplicationController
       @audio_durations = MediaProbe.new(source).audio_durations(@entries)
       load_catalog_details(@collection)
     else
+      @tab = "series"
       @first = @entries.first
       load_discussion(@collection)
       load_external_scores(@collection)
