@@ -10,7 +10,7 @@
     <% end %>
   </div>
   <% if entries.any? %>
-    <%= render "catalog/favorite_cards", entries: entries, refresh: false %>
+    <%= render "catalog/curated_cards", entries: entries, focus_prefix: "favorite" %>
   <% else %>
     <p class="muted"><%= t("catalog.favorite_help") %></p>
   <% end %>

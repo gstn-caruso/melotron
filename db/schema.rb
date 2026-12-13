@@ -10,7 +10,15 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
+  create_table "catalog_recommendations", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "source_key", null: false
+    t.json "selections", default: {}, null: false
+    t.datetime "generated_at", null: false
+    t.index ["profile_id", "source_key"], name: "index_catalog_recommendations_on_profile_id_and_source_key", unique: true
+  end
+
   create_table "collection_favorites", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.integer "media_collection_id", null: false
@@ -233,6 +241,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
     t.index ["profile_id"], name: "index_weekly_editions_on_profile_id"
   end
 
+  add_foreign_key "catalog_recommendations", "profiles"
   add_foreign_key "collection_favorites", "media_collections"
   add_foreign_key "collection_favorites", "profiles"
   add_foreign_key "concert_favorites", "media_items"

@@ -1,0 +1,10 @@
+<div class="media-grid" data-remote-grid>
+  <% entries.each do |entry| %>
+    <% if entry.is_a?(ConcertCatalog::Concert) %>
+      <%= render "catalog/concert_card", concert: entry, focus_prefix: "#{focus_prefix}_concert", refresh_favorite: local_assigns[:refresh_favorite] %>
+    <% else %>
+      <%= render "catalog/card", entry: entry, show_posters: true, compact_movie: true, focus_prefix: focus_prefix,
+        activity: (local_assigns[:progress]&.[](entry.id) if entry.is_a?(MediaItem)), refresh_favorite: local_assigns[:refresh_favorite] %>
+    <% end %>
+  <% end %>
+</div>

@@ -215,6 +215,8 @@ es:
     empty_section: Esta sección está vacía.
     empty_favorites: Todavía no marcaste favoritos
     favorite_help: Tocá la estrella de un título para guardarlo acá.
+    recommended: Recomendados
+    recommendation_help: Acá van a aparecer títulos relacionados con lo último que viste o escuchaste.
     unavailable: No disponible
     finished: Terminado
     in_progress: En curso

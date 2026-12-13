@@ -10,15 +10,15 @@ namespace :melotron do
     abort error.message
   end
 
-  desc "Importa etiquetas y créditos para películas y música (films o music)"
+  desc "Importa etiquetas y créditos para películas, series y música (films, series o music)"
   task :metadata, [:kind, :force] => :environment do |_task, arguments|
-    kinds = arguments[:kind] ? [arguments[:kind]] : %w[films music]
-    abort "Usá films o music." unless (kinds - %w[films music]).empty?
+    kinds = arguments[:kind] ? [arguments[:kind]] : CatalogMetadataImport::KINDS
+    abort "Usá films, series o music." unless (kinds - CatalogMetadataImport::KINDS).empty?
 
+    labels = { "films" => "películas", "series" => "series", "music" => "fichas de música" }
     errors = kinds.flat_map do |kind|
       result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force")
-      label = kind == "films" ? "películas" : "fichas de música"
-      puts "#{result.fetch(:updated)} #{label} con etiquetas o créditos actualizados."
+      puts "#{result.fetch(:updated)} #{labels.fetch(kind)} con etiquetas o créditos actualizados."
       result.fetch(:errors)
     end
     abort errors.join("\n") if errors.any?

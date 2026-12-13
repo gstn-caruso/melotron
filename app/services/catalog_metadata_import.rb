@@ -1,4 +1,6 @@
 class CatalogMetadataImport
+  KINDS = %w[films series music].freeze
+
   def initialize(source = MediaSource.new, movies: MovieCatalogMetadata.new, music: MusicBrainzCatalogMetadata.new)
     @source = source
     @movies = movies
@@ -6,7 +8,7 @@ class CatalogMetadataImport
   end
 
   def refresh(kind, force: false)
-    raise ArgumentError, "Usá films o music." unless %w[films music].include?(kind)
+    raise ArgumentError, "Usá films, series o music." unless KINDS.include?(kind)
     return { updated: 0, errors: [] } unless @source.configured?
 
     path = Rails.root.join("storage", "catalog-metadata-#{@source.key}-#{kind}.lock")
@@ -14,7 +16,11 @@ class CatalogMetadataImport
       lock.flock(File::LOCK_EX)
       @errors = []
       @force = force
-      updated = kind == "films" ? refresh_films : refresh_music
+      updated = case kind
+      when "films" then refresh_films
+      when "series" then refresh_series
+      when "music" then refresh_music
+      end
       { updated: updated, errors: @errors.uniq }
     end
   end
@@ -76,6 +82,20 @@ class CatalogMetadataImport
         end
       end
       updated.size
+    end
+  end
+
+  def refresh_series
+    series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match)
+    series.find_each.count do |show|
+      id = ImdbItems.id_from(show.local_imdb_id) || ImdbItems.id_from(show.official_imdb_match&.imdb_id)
+      next false unless id
+      next false if fresh?(show, "cinemeta") && show.imported_metadata.dig("cinemeta", "input_id") == id
+
+      details = fetch { @movies.cinemeta_series(id) }
+      next false unless details
+
+      save(show, "cinemeta" => details.merge("input_id" => id)) && details.present?
     end
   end
 
