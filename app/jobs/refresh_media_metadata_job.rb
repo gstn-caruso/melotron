@@ -1,6 +1,9 @@
 class RefreshMediaMetadataJob < ApplicationJob
   def perform(source_key)
     source = MediaSource.new
-    MediaProbe.new(source).refresh if source.key == source_key
+    return unless source.key == source_key
+
+    MediaProbe.new(source).refresh
+    ImportCatalogMetadataJob.perform_later(source_key, "music")
   end
 end

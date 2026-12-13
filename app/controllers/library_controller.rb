@@ -15,6 +15,7 @@ class LibraryController < ApplicationController
     count = LibraryScan.new(source).call
     RefreshMediaMetadataJob.perform_later(source.key)
     ImportCommercialPostersJob.perform_later(source.key)
+    ImportCatalogMetadataJob.perform_later(source.key, "films")
     redirect_to library_path, notice: t("messages.library_scanned", count: count, formatted_count: view_context.number_with_delimiter(count))
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     redirect_to library_path, alert: error.message

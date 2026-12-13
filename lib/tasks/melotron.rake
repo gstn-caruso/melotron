@@ -5,8 +5,23 @@ namespace :melotron do
     puts "#{LibraryScan.new(source).call} archivos indexados."
     puts "#{MediaProbe.new(source).refresh} archivos con metadatos técnicos actualizados."
     puts "#{CommercialPosters.new(source).import} pósters comerciales incorporados."
+    Rake::Task["melotron:metadata"].invoke
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     abort error.message
+  end
+
+  desc "Importa etiquetas y créditos para películas y música (films o music)"
+  task :metadata, [:kind, :force] => :environment do |_task, arguments|
+    kinds = arguments[:kind] ? [arguments[:kind]] : %w[films music]
+    abort "Usá films o music." unless (kinds - %w[films music]).empty?
+
+    errors = kinds.flat_map do |kind|
+      result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force")
+      label = kind == "films" ? "películas" : "fichas de música"
+      puts "#{result.fetch(:updated)} #{label} con etiquetas o créditos actualizados."
+      result.fetch(:errors)
+    end
+    abort errors.join("\n") if errors.any?
   end
 
   desc "Importa los pósters comerciales de los títulos ya indexados"

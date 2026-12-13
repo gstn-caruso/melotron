@@ -1,0 +1,164 @@
+class MusicBrainzCatalogMetadata
+  ENDPOINT = "https://musicbrainz.org/ws/2".freeze
+  RELEASE_INCLUDES = "recordings+release-groups+artist-credits+artist-rels+recording-level-rels+genres+tags".freeze
+  RELATIONSHIP_GROUPS = {
+    "instrument" => "performer", "vocal" => "performer", "performer" => "performer", "performing orchestra" => "performer",
+    "conductor" => "conductor", "chorus master" => "conductor", "composer" => "composer",
+    "arranger" => "arranger", "instrument arranger" => "arranger", "vocal arranger" => "arranger",
+    "producer" => "producer", "executive producer" => "producer", "music director" => "director"
+  }.freeze
+  PERSONAL_TAGS = /\A(?:owned|i own this|collection|favorites?|favourites?|cd|vinyl|\d{4})\z/i
+
+  def initialize(client = CatalogMetadataClient.new)
+    @client = client
+  end
+
+  def album_groups(albums, embedded)
+    clauses = albums.filter_map do |album|
+      group_id = embedded.fetch(album)["release_group_id"]
+      if musicbrainz_id?(group_id)
+        "rgid:#{group_id}"
+      elsif album.artist.present?
+        "(releasegroup:#{phrase(album.title)} AND artist:#{phrase(album.artist)})"
+      end
+    end
+    return {} if clauses.empty?
+
+    results = Array(request("release-group/", query: clauses.uniq.join(" OR "), limit: 100)&.fetch("release-groups", []))
+    indexed = results.index_by { |group| group.fetch("id") }
+    albums.to_h do |album|
+      id = embedded.fetch(album)["release_group_id"]
+      [album, indexed[id] || match(album, results)]
+    end
+  end
+
+  def details(entry, embedded, group: nil)
+    id = embedded["musicbrainz_id"]
+    entry.kind == "album" ? album_details(id, group) : track_details(entry, id)
+  end
+
+  private
+
+  def album_details(id, group)
+    release = request("release/#{id}", inc: RELEASE_INCLUDES) if id
+    if release
+      group_id = release.dig("release-group", "id")
+      if musicbrainz_id?(group_id) && group_id != group&.fetch("id", nil)
+        group = request("release-group/#{group_id}", inc: "genres+tags+artist-credits")
+      end
+    else
+      return {} unless group
+
+      edition = Array(group["releases"]).find { |release| release["status"] == "Official" && musicbrainz_id?(release["id"]) }
+      release = request("release/#{edition.fetch('id')}", inc: RELEASE_INCLUDES) if edition
+    end
+    group ||= {}
+    release ||= {}
+    recordings = Array(release["media"]).flat_map { |medium| medium.fetch("tracks", []) }
+      .filter_map { |track| track["recording"] }
+    credits = artist_credits(release.presence || group)
+    relationships = [release, *recordings].flat_map { |record| record.fetch("relations", record.fetch("relationships", [])) }
+    credits.merge!(relationship_credits(relationships))
+    source_type, source_id = release.present? ? ["release", release["id"]] : ["release-group", group["id"]]
+    metadata(source_type, source_id, [group, release], credits, id)
+  end
+
+  def track_details(entry, id)
+    input_id = id
+    if !id && entry.artist.present?
+      query = "recording:#{phrase(entry.title)} AND artist:#{phrase(entry.artist)}"
+      recordings = Array(request("recording/", query: query, limit: 25)&.fetch("recordings", []))
+      id = match(entry, recordings)&.fetch("id", nil)
+    end
+    return {} unless musicbrainz_id?(id)
+
+    recording = request("recording/#{id}", inc: "genres+tags+artist-credits+artist-rels")
+    return {} unless recording
+
+    credits = artist_credits(recording).merge(relationship_credits(recording.fetch("relations", recording.fetch("relationships", []))))
+    metadata("recording", id, [recording], credits, input_id)
+  end
+
+  def match(entry, results)
+    return if entry.artist.blank?
+
+    matches = results.select do |record|
+      names = Array(record["artist-credit"]).flat_map { |credit| [credit["name"], credit.dig("artist", "name")] }
+      MediaText.normalize(record["title"]) == MediaText.normalize(entry.title) &&
+        names.any? { |name| MediaText.normalize(name) == MediaText.normalize(entry.artist) } &&
+        musicbrainz_id?(record["id"]) && record["video"] != true
+    end
+    same_year = matches.select { |record| MediaText.year(record["first-release-date"]) == entry.year } if entry.year
+    return same_year.first if same_year&.one?
+
+    matches.first if matches.one? && (!entry.year || MediaText.year(matches.first["first-release-date"]).nil?)
+  end
+
+  def phrase(value)
+    escaped = value.gsub(/["\\]/) { |character| "\\#{character}" }
+    "\"#{escaped}\""
+  end
+
+  def artist_credits(data)
+    people = Array(data["artist-credit"]).filter_map do |credit|
+      name = credit["name"].presence || credit.dig("artist", "name")
+      { "name" => name } if name.present?
+    end
+    { "artist" => people }
+  end
+
+  def relationship_credits(relationships)
+    relationships.each_with_object({}) do |relation, credits|
+      group = RELATIONSHIP_GROUPS[relation["type"]]
+      name = relation["target-credit"].presence || relation.dig("artist", "name")
+      next unless group && name.present? && relation["artist"]
+
+      role = Array(relation["attributes"]).join(", ").presence if group == "performer"
+      (credits[group] ||= []) << { "name" => name, "role" => role }.compact
+    end.transform_values(&:uniq)
+  end
+
+  def metadata(source_type, source_id, records, credits, embedded_id)
+    genres = records.flat_map { |record| tag_names(record["genres"]) }.uniq
+    tags = records.flat_map { |record| tag_names(record["tags"]) }.uniq - genres
+    { "url" => "https://musicbrainz.org/#{source_type}/#{source_id}", "musicbrainz_id" => embedded_id,
+      "genres" => genres, "tags" => tags, "credits" => credits }.compact
+  end
+
+  def tag_names(tags)
+    Array(tags).select { |tag| tag["count"].to_i.positive? && tag["name"].present? }
+      .sort_by { |tag| -tag["count"].to_i }.pluck("name").reject { |name| name.match?(PERSONAL_TAGS) }.first(24)
+  end
+
+  def musicbrainz_id?(value)
+    EmbeddedAudioMetadata::MUSICBRAINZ_ID.match?(value.to_s)
+  end
+
+  def request(path, **parameters)
+    attempts = 0
+    url = "#{ENDPOINT}/#{path}"
+    begin
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      wait = @next_request.to_f - now
+      sleep(wait) if wait.positive?
+      @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
+      data = @client.get(url, fmt: "json", **parameters)
+      raise CatalogMetadataClient::Unavailable, "MusicBrainz: #{data['error']}" if data&.key?("error")
+
+      data
+    rescue CatalogMetadataClient::Moved => error
+      destination = URI.join(url, error.location.to_s)
+      raise unless attempts < 2 && destination.to_s.start_with?("#{ENDPOINT}/") && destination.to_s != url
+
+      attempts += 1
+      url = destination.to_s
+      retry
+    rescue CatalogMetadataClient::Unavailable => error
+      attempts += 1
+      raise unless attempts < 3 && error.message.match?(/HTTP (?:429|503)\z|currently busy/i)
+
+      sleep(2 * attempts)
+      retry
+    end
+  end
+end
