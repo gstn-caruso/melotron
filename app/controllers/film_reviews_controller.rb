@@ -1,8 +1,16 @@
+require "digest"
+
 class FilmReviewsController < ApplicationController
   before_action :load_film
+  helper_method :letterboxd_frame_id
 
   rescue_from LetterboxdApi::Error do |error|
-    redirect_to media_item_path(@item, anchor: "resena"), status: :see_other, alert: error.message
+    if @cursor
+      @entries_error = error.message
+      render :entries, layout: false, status: :bad_gateway
+    else
+      redirect_to media_item_path(@item, anchor: "resena"), status: :see_other, alert: error.message
+    end
   end
 
   def save
@@ -23,6 +31,13 @@ class FilmReviewsController < ApplicationController
   end
 
   def show
+    cursor = params[:cursor].to_s.first(512).presence
+    if cursor && turbo_frame_request_id == letterboxd_frame_id(cursor)
+      @cursor = cursor
+      load_entries
+      return render :entries, layout: false
+    end
+
     @film = api.film_for(@item)
     @film_url = LetterboxdItems.official_url(@film["link"])
     @average = FilmSource.letterboxd_rating(@film["rating"]) || letterboxd_average
@@ -32,7 +47,7 @@ class FilmReviewsController < ApplicationController
         url: @film_url, rating: @average, rating_date: Date.current
       }, unique_by: [:media_item_id, :provider, :origin])
     end
-    load_reviews
+    load_entries
   end
 
   def publish
@@ -51,15 +66,21 @@ class FilmReviewsController < ApplicationController
     @entry = current_profile.media_activities.find_by(media_item: @item)
   end
 
-  def load_reviews
-    current_review = params[:resena].to_s
-    cursor = params[:cursor].to_s.first(512).presence
-    if current_review.present?
-      @review_id = current_review
-      @page = api.comments(current_review, cursor: cursor)
+  def load_entries
+    @review_id = params[:resena].to_s.presence
+    result = if @review_id
+      api.comments(@review_id, cursor: @cursor)
     else
-      @page = api.reviews(@film["id"], cursor: cursor)
+      film = @film || api.film_for(@item)
+      api.reviews(film["id"], cursor: @cursor)
     end
+    @entries = Array(result["items"])
+    @next_cursor = result["next"].to_s.first(512).presence
+    @next_cursor = nil if @next_cursor == @cursor
+  end
+
+  def letterboxd_frame_id(cursor)
+    "letterboxd-entries-#{Digest::SHA256.hexdigest(cursor)}"
   end
 
   def letterboxd_average

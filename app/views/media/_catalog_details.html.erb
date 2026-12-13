@@ -1,0 +1,37 @@
+<% credits = details.fetch(:credits).select { |_, people| people.present? } %>
+<% tags = (details.fetch(:tags) + details.fetch(:genres)).uniq { |name| MediaText.normalize(name) }.first(12) %>
+<% if credits.present? || tags.present? %>
+  <section class="catalog-details" aria-labelledby="catalog-details-title">
+    <h2 id="catalog-details-title"><%= local_assigns[:heading] || t("metadata.credits") %></h2>
+    <dl class="catalog-credits">
+      <% credits.each do |group, people| %>
+        <% names = people.map { |person| person["role"].present? ? t("metadata.credit_role", name: person.fetch("name"), role: person.fetch("role")) : person.fetch("name") } %>
+        <div>
+          <dt><%= t("metadata.roles.#{group}") %></dt>
+          <dd>
+            <%= names.first(8).join(" · ") %>
+            <% if names.size > 8 %>
+              <details>
+                <summary><%= t("metadata.more_credits") %></summary>
+                <%= names.drop(8).join(" · ") %>
+              </details>
+            <% end %>
+          </dd>
+        </div>
+      <% end %>
+      <% if tags.present? %>
+        <div>
+          <dt><%= t("metadata.tags") %></dt>
+          <dd><%= tags.join(" · ") %></dd>
+        </div>
+      <% end %>
+    </dl>
+    <% if details.fetch(:sources).present? %>
+      <ul class="catalog-credit-sources" aria-label="<%= t('metadata.sources') %>">
+        <% details.fetch(:sources).each do |provider, url| %>
+          <li><%= link_to t("metadata.providers.#{provider}"), url %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>

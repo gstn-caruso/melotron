@@ -1,18 +1,36 @@
 <% content_for :title, @title %>
-<div class="page-heading">
-  <div>
-    <h1><%= @title %></h1>
-    <% if @query.present? %><p><%= t("catalog.search_results", query: @query) %></p><% end %>
+<h1 class="sr-only"><%= @title %></h1>
+<% if @tab.nil? || @query.present? %>
+  <div class="browse-search">
+    <%= form_with url: browse_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
+      <%= form.hidden_field :orden, value: @sort if @sort %>
+      <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
+      <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
+      <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
+        <%= icon(:search, size: 22) %>
+      <% end %>
+    <% end %>
+    <% if @query.present? %><p class="muted"><%= t("catalog.search_results", query: @query) %></p><% end %>
   </div>
-</div>
+<% end %>
+<% if @tab.nil? && @query.blank? %>
+  <nav class="chips browse-shortcuts" aria-label="<%= t("ui.library") %>">
+    <%= link_to t("ui.home"), catalog_home_path, class: "chip", data: { remote_focus: true } %>
+    <%= link_to t("ui.favorites"), favorites_path, class: "chip" %>
+    <%= link_to t("ui.history"), history_path, class: "chip" %>
+    <%= link_to t("ui.profile"), profiles_path, class: "chip" %>
+    <%= link_to t("ui.source"), library_path, class: "chip" %>
+  </nav>
+<% end %>
 <% if @query.blank? %>
-  <% if @tab == "music" %>
+  <% if @music_view %>
     <nav class="chips" aria-label="<%= t("catalog.music_view") %>">
-      <%= link_to t("catalog.all"), browse_path(tipo: "music", categoria: @category),
-        class: class_names("chip", selected: !@music_view), aria: { current: ("true" unless @music_view) } %>
-      <%= link_to t("catalog.music_views.artist"), browse_path(tipo: "music", vista: "artist", categoria: @category),
-        id: "browse-music-artist", class: class_names("chip", selected: @music_view),
-        aria: { current: ("true" if @music_view) }, data: { remote_focus: (true if @music_view && !@category) } %>
+      <% @music_views.each do |view| %>
+        <% selected = @music_view == view %>
+        <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: @tab, vista: view, categoria: @category),
+          id: "browse-music-#{view}", class: class_names("chip", selected: selected),
+          aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected && !@category) } %>
+      <% end %>
     </nav>
   <% end %>
   <% if @categories.size > (@genres ? 0 : 1) %>
@@ -38,43 +56,40 @@
     <% [nil, *@sort_orders].each do |order| %>
       <% selected = @sort == order %>
       <%= link_to t("catalog.sort.#{order || 'title'}"), browse_path(**sort_options, orden: order),
-        class: class_names("chip", selected: selected), aria: { current: ("true" if selected) },
-        data: { remote_focus: (true if selected && @tab.nil? && @query.blank?) } %>
+        class: class_names("chip", selected: selected), aria: { current: ("true" if selected) } %>
     <% end %>
   </nav>
 <% end %>
-<% visible_sections = @sections.reject { |_, rows, _| rows.empty? } %>
+<% visible_sections = @sections.reject { |_, entries| entries.empty? } %>
 <% if @scores&.empty? && visible_sections.any? %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
 <% end %>
 <% if visible_sections.empty? %>
-  <section class="empty-state"><%= icon(:search, size: 30) %><h2><%= t("catalog.no_results") %></h2><p><%= @query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p></section>
+  <section class="empty-state">
+    <% if @music_view == "recent" %>
+      <%= icon(:history, size: 30) %>
+      <h2><%= t("catalog.no_music_plays") %></h2>
+    <% else %>
+      <%= icon(:search, size: 30) %>
+      <h2><%= t("catalog.no_results") %></h2>
+      <p><%= @query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p>
+    <% end %>
+  </section>
 <% else %>
   <% focus_results = @query.present? || (@tab.present? && !@music_view && !@category) %>
-  <% visible_sections.each_with_index do |(label, entries, _, type), index| %>
+  <% visible_sections.each_with_index do |(label, entries), index| %>
     <section class="catalog-section">
-      <% if type %>
-        <div class="section-head">
-          <h2><%= label %></h2>
-          <%= link_to t("ui.see_all"), browse_path(tipo: type, orden: @sort), id: "browse-all-#{type}-#{index}",
-            class: "subtle-link", aria: { label: t("home.see_all_category", title: label) } %>
-        </div>
-      <% elsif @music_view == "artist" %>
+      <% if @music_view == "artist" %>
         <h2><%= music_artist_link(entries.first.artist, fallback: label, id: "browse-artist-#{index}") %></h2>
-      <% elsif @sections.size > 1 || @query.present? %>
+      <% elsif label.present? && (@music_view || label != @title) %>
         <h2><%= label %></h2>
       <% end %>
       <div class="media-grid" data-remote-grid>
         <%= render partial: "catalog/card", collection: entries, as: :entry,
           locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero?,
-            audio_formats_by_entry: @audio_formats, scores: @scores, score_order: @sort } %>
+            played_at_by_entry: @music_plays, audio_formats_by_entry: @audio_formats,
+            scores: @scores, score_order: @sort } %>
       </div>
     </section>
   <% end %>
-<% end %>
-<% if @query.blank? && @tab.present? && !@music_view %>
-  <nav class="pagination" aria-label="<%= t("ui.pages") %>">
-    <% if @page > 1 %><%= link_to t("ui.previous"), browse_path(tipo: @tab, categoria: @category, orden: @sort, pagina: @page - 1), id: "browse-prev", class: "button button-secondary" %><% end %>
-    <% if @sections.any? { |_, _, more| more } %><%= link_to t("ui.next"), browse_path(tipo: @tab, categoria: @category, orden: @sort, pagina: @page + 1), id: "browse-next", class: "button button-secondary" %><% end %>
-  </nav>
 <% end %>

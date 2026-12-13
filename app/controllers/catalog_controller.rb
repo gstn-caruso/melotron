@@ -1,8 +1,8 @@
 class CatalogController < ApplicationController
-  PAGE_SIZE = 36
   TABS = {
     "movies" => "ui.movies", "series" => "ui.series", "music" => "ui.music", "videos" => "ui.videos"
   }.freeze
+  MUSIC_VIEWS = %w[artist year recent].freeze
 
   def index
     @source_configured = source.configured?
@@ -33,30 +33,14 @@ class CatalogController < ApplicationController
     if @genres && @category
       @category = @categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(@category) }
     end
-    @page = [params[:pagina].to_i, 1].max
     @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
-    return browse_artists if @tab == "music" && @query.blank? && params[:vista] == "artist"
-
-    @sort_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
-    @sort_orders = ["year", *@sort_orders] if @tab.in?(%w[movies series])
-    @sort = params[:orden] if @sort_orders&.include?(params[:orden])
-    sort_by_scores = CatalogScores::ORDERS.include?(@sort)
-    offset = @query.present? ? 0 : (@page - 1) * PAGE_SIZE
-
-    @sections = browse_sections.map do |label, scope, type|
-      if @category
-        scope = @genres ? @genres.filter(scope, @category) : scope.where(category: @category)
-      end
-      scope = scope.matching(@query) if @query.present?
-      scope = scope.order(year: :desc) if @sort == "year"
-      scope = scope.order(:title, :id)
-      entries = sort_by_scores ? scope.to_a : scope.offset(offset).limit(PAGE_SIZE + 1).to_a
-      [t(label), entries, type]
+    if @tab == "music" && @query.blank?
+      browse_music
+    else
+      browse_titles
+      sort_by_score if CatalogScores::ORDERS.include?(@sort)
     end
-    sort_by_score(offset) if sort_by_scores
-    @sections.map! do |label, entries, type|
-      [label, entries.first(PAGE_SIZE), entries.size > PAGE_SIZE, type]
-    end
+    @audio_formats = AudioFormats.for_entries(@sections.flat_map(&:second), items: items)
   end
 
   def artist
@@ -80,6 +64,7 @@ class CatalogController < ApplicationController
       @tab = "music"
       @entries = @entries.includes(:file_metadata).to_a
       @audio_durations = MediaProbe.new(source).audio_durations(@entries)
+      load_catalog_details(@collection)
     else
       @first = @entries.first
       load_discussion(@collection)
@@ -95,40 +80,52 @@ class CatalogController < ApplicationController
   def history
     @source_key = source.key
     @listened_tracks = params[:tipo] == "music"
-    if @listened_tracks
-      @entries = current_profile.media_activities.listened.includes(media_item: :media_collection)
-        .order(Arel.sql("last_listened_at DESC"), id: :desc).to_a
-      return
+    activities = current_profile.media_activities.includes(media_item: :media_collection)
+    @entries = if @listened_tracks
+      activities.listened.order(Arel.sql("last_listened_at DESC"), id: :desc).to_a
+    else
+      activities.played.order(played_at: :desc, id: :desc).to_a
     end
-
-    history_scope = current_profile.media_activities.played
-    @page = params[:pagina].to_s.to_i.clamp(1, [history_scope.count.ceildiv(PAGE_SIZE), 1].max)
-    entries = history_scope.includes(media_item: :media_collection).order(played_at: :desc, id: :desc)
-      .offset((@page - 1) * PAGE_SIZE).limit(PAGE_SIZE + 1).to_a
-    @entries = entries.first(PAGE_SIZE)
-    @more_entries = entries.size > PAGE_SIZE
   end
 
   private
 
-  def browse_artists
-    @music_view = "artist"
-    @sections = music_catalog.artist_sections
-    @audio_formats = AudioFormats.for_entries(@sections.flat_map(&:second), items: items)
+  def browse_titles
+    @sort_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
+    @sort_orders = ["year", *@sort_orders] if @tab.in?(%w[movies series])
+    @sort = params[:orden] if @sort_orders&.include?(params[:orden])
+
+    @sections = browse_sections.map do |label, scope|
+      if @category
+        scope = @genres ? @genres.filter(scope, @category) : scope.where(category: @category)
+      end
+      scope = scope.matching(@query) if @query.present?
+      scope = scope.order(year: :desc) if @sort == "year"
+      [t(label), scope.order(:title, :id).to_a]
+    end
+  end
+
+  def browse_music
+    @music_view = MUSIC_VIEWS.include?(params[:vista]) ? params[:vista] : MUSIC_VIEWS.first
+    @music_views = MUSIC_VIEWS
+    music = music_catalog.listing(@music_view)
+    @sections = music.sections
+    @music_plays = music.played_at
   end
 
   def music_catalog
-    MusicCatalog.new(items: items, collections: collections, genres: @genres, genre: @category)
+    MusicCatalog.new(items: items, collections: collections, activities: current_profile.media_activities,
+      genres: @genres, genre: @category)
   end
 
-  def sort_by_score(offset)
+  def sort_by_score
     @scores = CatalogScores.for(@sections.flat_map(&:second), @sort)
-    @sections.map! do |label, entries, type|
+    @sections = @sections.map do |label, entries|
       ordered = entries.sort_by.with_index do |entry, index|
         score = @scores[entry]
         [score ? -score : Float::INFINITY, index]
       end
-      [label, ordered.slice(offset, PAGE_SIZE + 1) || [], type]
+      [label, ordered]
     end
   end
 
@@ -136,10 +133,8 @@ class CatalogController < ApplicationController
     @home_category = catalog.category(params[:categoria])
     return head :not_found unless @home_category
 
-    @page_count = [@home_category.entries.size.ceildiv(PAGE_SIZE), 1].max
-    @page = params[:pagina].to_s.to_i.clamp(1, @page_count)
-    @entries = @home_category.entries.slice((@page - 1) * PAGE_SIZE, PAGE_SIZE)
-    @more_entries = @page < @page_count
+    @entries = @home_category.entries
+    @audio_formats = AudioFormats.for_entries(@entries, items: items)
     render :home_category
   end
 
@@ -163,22 +158,20 @@ class CatalogController < ApplicationController
   def browse_sections
     if @query.present?
       return [["catalog.titles", items.where(kind: %w[movie video])], ["catalog.collections", collections],
-        ["catalog.tracks_and_episodes", items.where(kind: %w[track episode])]]
+        ["catalog.tracks_and_episodes", items.where(kind: %w[track episode]).includes(:media_collection)]]
     end
 
     case @tab
     when "movies" then [["ui.movies", items.where(kind: "movie")]]
     when "series"
       [["ui.series", collections.where(kind: "series")], ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)]]
-    when "music"
-      [["catalog.albums", collections.where(kind: "album")], ["catalog.loose_tracks", items.where(kind: "track", media_collection_id: nil)]]
     when "videos" then [["ui.videos", items.where(kind: "video")]]
     else
-      [["ui.movies", items.where(kind: "movie"), "movies"], ["ui.series", collections.where(kind: "series"), "series"],
-        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil), "series"],
-        ["catalog.albums", collections.where(kind: "album"), "music"],
-        ["catalog.loose_tracks", items.where(kind: "track", media_collection_id: nil), "music"],
-        ["ui.videos", items.where(kind: "video"), "videos"]]
+      [["ui.movies", items.where(kind: "movie")], ["ui.series", collections.where(kind: "series")],
+        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)],
+        ["catalog.albums", collections.where(kind: "album")],
+        ["catalog.loose_tracks", items.where(kind: "track", media_collection_id: nil)],
+        ["ui.videos", items.where(kind: "video")]]
     end
   end
 end

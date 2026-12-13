@@ -1,0 +1,9 @@
+<% title = t(movie ? "metadata.related_films" : "metadata.related_music") %>
+<% if entries.present? %>
+  <%= render "catalog/shelf", id: "related-media", entries: entries, show_posters: movie, title: title %>
+<% else %>
+  <section class="shelf" aria-labelledby="related-media-title">
+    <h2 id="related-media-title"><%= title %></h2>
+    <p class="muted"><%= t("metadata.no_related") %></p>
+  </section>
+<% end %>

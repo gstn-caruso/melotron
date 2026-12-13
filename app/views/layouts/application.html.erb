@@ -26,34 +26,15 @@
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
       <% if signed_in && !content_for?(:player_layout) %>
         <% home_page = controller_name == "catalog" && action_name == "index" %>
+        <% active_section = active_catalog_section %>
         <header class="topbar">
-          <%= brand %>
           <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
-            <%= navigation_link(t("ui.home"), catalog_home_path, :home, home_page) %>
-            <%= navigation_link(t("ui.browse"), browse_path, :grid, controller_name == "catalog" && action_name == "browse") %>
-            <%= navigation_link(t("ui.favorites"), favorites_path, :heart, current_page?(favorites_path)) %>
-            <%= navigation_link(t("ui.history"), history_path, :history, current_page?(history_path)) %>
+            <%= navigation_link("movies", t("ui.movies"), browse_path(tipo: "movies"), active_section) %>
+            <%= navigation_link("series", t("ui.series"), browse_path(tipo: "series"), active_section) %>
+            <%= navigation_link("music", t("ui.music"), browse_path(tipo: "music"), active_section) %>
+            <%= navigation_link("browse", t("ui.browse"), browse_path, active_section, symbol: :grid) %>
+            <%= navigation_link("search", t("ui.search_hint"), browse_path(anchor: "catalog-search"), active_section, symbol: :search) %>
           </nav>
-          <div class="topbar-tools">
-            <%= form_with url: browse_path, method: :get, class: "top-search", role: "search", local: true do |form| %>
-              <%= form.hidden_field :orden, value: @sort if @sort %>
-              <label for="catalog-search" class="sr-only"><%= t("ui.search_library") %></label>
-              <%= icon(:search, size: 20) %>
-              <%= form.search_field :q, id: "catalog-search", value: @query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
-              <kbd aria-hidden="true">/</kbd>
-            <% end %>
-            <button class="utility-link" type="button" title="<%= t("ui.install") %>" aria-label="<%= t("ui.install") %>" data-install hidden>
-              <%= icon(:install, size: 19) %>
-            </button>
-            <%= link_to library_path, class: "utility-link source-link", title: t("ui.source"),
-                aria: { label: t("ui.source"), current: ("page" if current_page?(library_path)) } do %>
-              <%= icon(:server, size: 20) %>
-              <span><%= t("ui.source") %></span>
-            <% end %>
-            <%= link_to profiles_path, class: "profile-link", aria: { label: t("ui.profile_label", name: current_profile.name) } do %>
-              <%= avatar_for(current_profile) %>
-            <% end %>
-          </div>
         </header>
         <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
           <%= render "shared/flash" %>

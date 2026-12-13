@@ -76,6 +76,24 @@ class ProfileIntegrationItemsTest < ActionDispatch::IntegrationTest
     assert_equal "otra_cuenta", owner.letterboxd_name
   end
 
+  test "shows the full imported Letterboxd list in date order on one page" do
+    profile = Profile.create!(name: "Irene")
+    date = Time.utc(2026, 1, 10, 12)
+    items = (1..26).map do |number|
+      { provider: "letterboxd", origin: "comments_csv", kind: "comment",
+        title: "Comentario #{number}", body: "Comentario importado", occurred_at: date + number }
+    end
+    profile.integration_items.insert_all!(items)
+    post sign_in_path, params: { profile_id: profile.id }
+
+    get integration_profiles_path(provider: "letterboxd", pagina: 2)
+    assert_response :success
+    assert_select ".integration-item", count: 26
+    assert_select ".integration-item:first-child h3", text: "Comentario 26"
+    assert_select ".integration-item:last-child h3", text: "Comentario 1"
+    assert_select ".pagination", count: 0
+  end
+
   test "IMDb CSV ratings belong to the importing profile" do
     owner = Profile.create!(name: "Amalia")
     other = Profile.create!(name: "Darío")

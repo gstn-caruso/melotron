@@ -1,0 +1,29 @@
+<% @entries.each do |entry| %>
+  <% if @review_id %>
+    <% body = LetterboxdItems.review_text(entry["commentLbml"] || entry["comment"]) %>
+    <% next if body.blank? %>
+    <article class="settings-panel integration-item">
+      <h3><%= entry.dig("member", "username") %></h3>
+      <p class="integration-item-body"><%= body %></p>
+    </article>
+  <% else %>
+    <% next unless entry["review"].is_a?(Hash) %>
+    <article class="settings-panel integration-item">
+      <h3><%= entry.dig("owner", "username") %></h3>
+      <% if entry["rating"] %><p><%= entry["rating"] %>/5</p><% end %>
+      <% body = LetterboxdItems.review_text(entry.dig("review", "lbml") || entry.dig("review", "text")) %>
+      <% if entry.dig("review", "containsSpoilers") %>
+        <details><summary><%= t("reviews.show_spoilers") %></summary><p class="integration-item-body"><%= body %></p></details>
+      <% else %>
+        <p class="integration-item-body"><%= body %></p>
+      <% end %>
+      <%= link_to t("reviews.read_comments"), film_letterboxd_path(@item, resena: entry["id"]), class: "back-link" %>
+    </article>
+  <% end %>
+<% end %>
+<% if @next_cursor %>
+  <%= turbo_frame_tag letterboxd_frame_id(@next_cursor), class: "integration-items", loading: "lazy", target: "_top",
+    src: film_letterboxd_path(@item, resena: @review_id, cursor: @next_cursor) do %>
+    <p class="muted" role="status"><%= t(@review_id ? "reviews.loading_comments" : "reviews.loading_reviews") %></p>
+  <% end %>
+<% end %>

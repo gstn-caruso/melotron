@@ -65,10 +65,17 @@ module ApplicationHelper
     %w[sessions registrations].include?(controller_name)
   end
 
-  def navigation_link(label, url, symbol, active)
-    link_to(url, class: ["nav-link", ("is-active" if active)].compact.join(" "), aria: { label: label, current: ("page" if active) }) do
-      safe_join([icon(symbol, size: 19), content_tag(:span, label)])
-    end
+  def active_catalog_section
+    return unless controller_name == "catalog" && action_name == "browse"
+    return "search" if @query.present?
+
+    @tab.in?(%w[movies series music]) ? @tab : "browse"
+  end
+
+  def navigation_link(section, label, url, active_section, symbol: nil)
+    content = symbol ? icon(symbol, size: 24) : label
+    link_to content, url, id: "nav-#{section}", class: "nav-link", title: (label if symbol),
+      aria: { label: (label if symbol), current: ("page" if section == active_section) }
   end
 
   def avatar_for(profile)
