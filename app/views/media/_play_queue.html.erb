@@ -10,6 +10,7 @@
         <div class="album-cover">
           <%= icon(:music, size: 18) %>
           <img alt="" data-queue-cover hidden>
+          <span class="audio-track-overlay" aria-hidden="true"><%= render "media/track_meter" %></span>
         </div>
         <div class="album-queue-name">
           <a data-queue-title></a>
@@ -32,6 +33,7 @@
         <span class="album-cover">
           <%= icon(:music, size: 18) %>
           <img alt="" data-queue-cover loading="lazy" hidden>
+          <span class="audio-track-overlay" aria-hidden="true"><%= icon(:play, size: 17) %></span>
         </span>
         <span class="album-queue-name">
           <strong data-queue-title></strong>

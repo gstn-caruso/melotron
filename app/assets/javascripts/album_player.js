@@ -49,6 +49,7 @@ function initializeAlbumPlayer(session) {
   let noticeTimer;
   let draggedTrack;
   let dropTarget;
+  let pageView;
   let pagePlaylistId;
   let pageTracks = new Map();
   let albumPlay;
@@ -281,6 +282,8 @@ function initializeAlbumPlayer(session) {
     const pauseLabel = dock.dataset.pauseLabel;
     const playLabel = playing ? pauseLabel : play.dataset.playLabel;
     dock.dataset.playing = String(playing);
+    pageView?.toggleAttribute("data-track-playing", playing);
+    queueCurrent.toggleAttribute("data-track-playing", playing);
     play.setAttribute("aria-label", playLabel);
     play.title = playLabel;
     if (albumPlay) {
@@ -304,12 +307,9 @@ function initializeAlbumPlayer(session) {
   }
 
   function syncPageTrack() {
-    const row = currentRow();
-    pageTracks.forEach((_, element) => {
-      if (!element.matches("a")) return;
-
-      if (element === row) element.setAttribute("aria-current", "true");
-      else element.removeAttribute("aria-current");
+    pageView?.querySelectorAll("a[data-stream-url]").forEach((link) => {
+      if (link.dataset.streamUrl === current?.streamUrl) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
     });
     syncTrackDuration();
     updatePlaying();
@@ -454,6 +454,7 @@ function initializeAlbumPlayer(session) {
   }
 
   function showPage(view, { video, autoplay }) {
+    pageView = view;
     if (fullscreen.open) fullscreen.close();
     session.hidden = video;
     if (video) {
