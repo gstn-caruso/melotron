@@ -56,6 +56,9 @@
           </div>
         </main>
       <% end %>
+      <% if signed_in %>
+        <p class="notice is-error favorite-error" data-favorite-error role="alert" hidden><%= t("ui.favorite_error") %></p>
+      <% end %>
     </div>
     <% if signed_in %>
       <%= render "media/album_dock", item: (@item if @playing && @item.audio?), entry: @entry, video: content_for?(:player_layout) %>

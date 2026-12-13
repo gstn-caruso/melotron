@@ -137,7 +137,8 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music", vista: "recent"), headers: { "Accept-Language" => "en" }
       assert_response :success
       assert_select '#browse-music-recent[aria-current="true"][data-remote-focus]', text: "Recently played"
-      assert_equal ["Otra", "Disco", "Suelta"], css_select(".media-card .card-title").map(&:text)
+      assert_select '[data-browse-favorites="music"] .card-title', text: "Favorita"
+      assert_equal ["Otra", "Disco", "Suelta"], css_select(".catalog-section .media-card .card-title").map(&:text)
       assert_select ".media-album[href=?] time[datetime=?]", media_collection_path(items.fetch("Final").media_collection),
         Time.utc(2026, 1, 10, 12, 2).iso8601
 
@@ -146,7 +147,7 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       assert_select 'nav[aria-label="Genre"] a', text: "Other", count: 1
       assert_select 'nav[aria-label="Genre"] a', text: /Alternative Rock|Hard Rock|Argenflac/, count: 0
       get browse_path(tipo: "music", vista: "recent", categoria: "Rock and metal"), headers: { "Accept-Language" => "en" }
-      assert_equal ["Disco", "Suelta"], css_select(".media-card .card-title").map(&:text)
+      assert_equal ["Disco", "Suelta"], css_select(".catalog-section .media-card .card-title").map(&:text)
 
       sign_in("Luna")
       get browse_path(tipo: "music", vista: "recent"), headers: { "Accept-Language" => "es" }

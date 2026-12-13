@@ -1,0 +1,9 @@
+<% group = concert.recordings.many? || entry_favorite?(concert) %>
+<% destination = group ? browse_path(tipo: "concerts", vista: local_assigns[:view], categoria: local_assigns[:category],
+  recital: concert.first_video.id) : media_item_path(concert.first_video) %>
+<% details = [local_assigns[:view] == "artist" ? concert.year : concert.artist] %>
+<% details << t("catalog.concert_recordings", count: concert.recordings.size) if group %>
+<%= render "catalog/card", entry: concert.artwork, focus_prefix: local_assigns.fetch(:focus_prefix, "concert"),
+  card_title: concert.title, destination: destination, metadata: details.compact.join(" · "),
+  action_icon: (group ? :right : :play), favorite_entry: (group ? concert : concert.first_video),
+  refresh_favorite: local_assigns[:refresh_favorite] %>

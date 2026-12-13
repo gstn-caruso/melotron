@@ -1,12 +1,18 @@
 <% content_for :title, t("ui.favorites") %>
-<div class="page-heading"><h1><%= t("ui.favorites") %></h1></div>
+<div class="page-heading favorites-heading">
+  <h1><%= t("ui.favorites") %></h1>
+  <% if @first_favorite %>
+    <%= link_to favorites_playback_path(@first_favorite), id: "play-favorites",
+      class: "button button-primary", data: { remote_focus: true } do %>
+      <%= icon(:play, size: 18) %> <%= t("player.play_all_favorites") %>
+    <% end %>
+  <% end %>
+</div>
 <% if @entries.present? %>
-  <div class="media-grid">
-    <% @entries.each do |entry| %><%= render "catalog/card", entry: entry.media_item, activity: entry %><% end %>
-  </div>
+  <%= render "catalog/favorite_cards", entries: @entries, progress: @progress, refresh: true %>
 <% else %>
   <section class="empty-state">
-    <%= icon(:heart, size: 30) %>
+    <%= icon(:star, size: 30) %>
     <h2><%= t("catalog.empty_favorites") %></h2>
     <p><%= t("catalog.favorite_help") %></p>
     <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>

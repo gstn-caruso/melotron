@@ -1,0 +1,138 @@
+require "test_helper"
+require "tmpdir"
+
+class FavoritesTest < ActionDispatch::IntegrationTest
+  test "shows profile favorites first in each catalog type and lets each category play its own items" do
+    with_library do |items|
+      profile = sign_in("Ana")
+      first_episode = items.fetch("Episodio 1")
+      last_episode = items.fetch("Episodio 2")
+      series = first_episode.media_collection
+      track = items.fetch("Tango")
+      film = items.fetch("Amanecer")
+      concert = items.fetch("En vivo")
+
+      post favorite_media_path(film)
+      post favorite_media_path(track), params: { favorite: true, tab: "music" }, as: :json
+      assert_response :success
+      assert_equal true, response.parsed_body.fetch("favorite")
+      assert_includes response.parsed_body.fetch("section"), "Tango"
+      post favorite_media_path(concert), params: { favorite: true }
+      post favorite_collection_path(series), params: { favorite: true }
+      assert_redirected_to media_collection_path(series)
+
+      { "movies" => [film.title, film], "music" => [track.title, track],
+        "series" => [series.title, first_episode], "concerts" => [concert.title, concert] }.each do |tab, (title, first)|
+        get browse_path(tipo: tab)
+        assert_response :success
+        assert_select "main > h1 + section[data-browse-favorites=?]", tab do
+          assert_select "h2", text: "Favoritos"
+          assert_select ".card-title", text: title, count: 1
+          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
+        end
+      end
+
+      get media_item_path(first_episode, reproducir: 1, lista: "series")
+      assert_select "a[data-favorites-next][href=?]", media_item_path(last_episode, reproducir: 1, lista: "series")
+      get media_item_path(last_episode, reproducir: 1, lista: "series")
+      assert_select "a[data-favorites-next]", count: 0
+      get media_item_path(track, reproducir: 1, lista: "music")
+      assert_select "[data-album-player][data-favorites-playback]"
+      assert_select "a[data-favorites-next]", count: 0
+
+      profile.media_activities.find_by!(media_item: track).update!(position: 12, duration: 80, played_at: Time.current)
+      2.times { post favorite_media_path(track), params: { favorite: false }, as: :json }
+      assert_equal({ "favorite" => false }, response.parsed_body)
+      assert_equal 12, profile.media_activities.find_by!(media_item: track).position
+
+      other = open_session
+      other.post sign_in_path, params: { profile_id: Profile.create!(name: "Luna").id }
+      other.get browse_path(tipo: "series")
+      other.assert_select "[data-browse-favorites] .card-title", count: 0
+      other.assert_select "form[action=?] button[aria-pressed=false]", favorite_collection_path(series)
+    end
+  end
+
+  test "plays mixed favorites and expands a starred album in track order without duplicates" do
+    with_library do |items|
+      sign_in("Ana")
+      film = items.fetch("Amanecer")
+      first_track = items.fetch("Tango")
+      last_track = items.fetch("Eco")
+
+      post favorite_collection_path(first_track.media_collection), params: { favorite: true }
+      post favorite_media_path(last_track), params: { favorite: true }
+      post favorite_media_path(film), params: { favorite: true }
+
+      get favorites_path
+      chain = [film, first_track, last_track].map { |entry| media_item_path(entry, reproducir: 1, lista: 1) }
+      assert_select "#play-favorites[href=?]", chain.first
+      chain.each_with_index do |url, index|
+        get url
+        assert_response :success
+        if (next_url = chain[index + 1])
+          assert_select "a[data-favorites-next][href=?]", next_url
+        else
+          assert_select "a[data-favorites-next]", count: 0
+        end
+      end
+    end
+  end
+
+  test "stars a full concert and plays its recordings in concert order" do
+    with_library do
+      sign_in("Ana")
+      recordings = MediaItem.in_source(MediaSource.new).where("relative_path LIKE ?", "Recitales/En el teatro/%")
+        .order(:relative_path).to_a
+      first, last = recordings
+
+      get browse_path(tipo: "concerts")
+      assert_select ".concert-grid form[action=?] button[aria-pressed=false]", favorite_concert_path(first)
+      post favorite_concert_path(first), params: { favorite: true, tab: "concerts" }, as: :json
+      assert_response :success
+      assert_includes response.parsed_body.fetch("section"), "En el teatro"
+      post favorite_media_path(last), params: { favorite: true }
+
+      get browse_path(tipo: "concerts")
+      assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: "concerts")
+      get media_item_path(first, reproducir: 1, lista: "concerts")
+      assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
+      get media_item_path(last, reproducir: 1, lista: "concerts")
+      assert_select "[data-favorites-next]", count: 0
+
+      post favorite_concert_path(first), params: { favorite: false }, as: :json
+      get browse_path(tipo: "concerts")
+      assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
+      assert_select "[data-browse-favorites] .card-title", count: 1
+    end
+  end
+
+  private
+
+  def sign_in(name)
+    Profile.create!(name: name).tap do |profile|
+      post sign_in_path, params: { profile_id: profile.id }
+      assert_redirected_to catalog_home_path
+    end
+  end
+
+  def with_library
+    Dir.mktmpdir do |root|
+      previous = ENV["MELOTRON_MEDIA_SOURCE"]
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      files = ["Películas/Amanecer.mp4", "Series/Órbita/S01E01.mp4", "Series/Órbita/S01E02.mp4",
+        "Recitales/En vivo.mp4", "Recitales/En el teatro/01 Inicio.mp4", "Recitales/En el teatro/02 Cierre.mp4",
+        "Música/Artista/Luz/01 Tango.flac", "Música/Artista/Luz/02 Eco.flac"]
+      files.each do |relative_path|
+        path = Pathname(root).join(relative_path)
+        path.dirname.mkpath
+        path.write("indexed media")
+      end
+      source = MediaSource.new
+      LibraryScan.new(source).call
+      yield MediaItem.in_source(source).index_by(&:title)
+    ensure
+      ENV["MELOTRON_MEDIA_SOURCE"] = previous
+    end
+  end
+end

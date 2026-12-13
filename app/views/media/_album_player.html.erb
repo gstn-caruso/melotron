@@ -28,8 +28,8 @@ end %>
               <span><%= t("catalog.track_count", count: tracks.size) %></span>
               <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
             </p>
-            <% if tracks.any? %>
-              <div class="album-actions">
+            <div class="album-actions">
+              <% if tracks.any? %>
                 <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play", data: { album_fallback: true } do %>
                   <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
                 <% end %>
@@ -40,8 +40,9 @@ end %>
                     data-added-label="<%= t("player.album_added_to_queue", title: album.title) %>" hidden>
                   <%= icon(:queue, size: 21) %>
                 </button>
-              </div>
-            <% end %>
+              <% end %>
+              <%= render "shared/favorite_button", entry: album, compact: true, button_class: "album-play album-enqueue" %>
+            </div>
           </div>
         </div>
       </header>
@@ -93,6 +94,7 @@ end %>
                   </span>
                 <% end %>
                 <%= render "media/queue_add", track: track, compact: true %>
+                <%= render "shared/favorite_button", entry: track, compact: true, button_class: "album-control" %>
               </li>
             <% end %>
           </ol>

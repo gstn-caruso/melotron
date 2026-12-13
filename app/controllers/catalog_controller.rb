@@ -29,6 +29,7 @@ class CatalogController < ApplicationController
     @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
     @query = params[:q].to_s.strip.first(120)
     @category = params[:categoria].presence
+    @browse_favorites = favorite_catalog if @tab && @query.blank?
     return browse_concerts if @tab == "concerts" && @query.blank?
 
     @genres = browse_genres if @query.blank?
@@ -76,8 +77,10 @@ class CatalogController < ApplicationController
   end
 
   def favorites
-    @entries = current_profile.media_activities.where(media_item_id: items.select(:id), favorite: true)
-      .includes(:media_item).order(updated_at: :desc)
+    @tab = "browse"
+    @entries = favorite_catalog.entries
+    @progress = favorite_catalog.activities
+    @first_favorite = favorite_catalog.playback_ids.first
   end
 
   def history

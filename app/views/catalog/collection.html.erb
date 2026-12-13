@@ -21,6 +21,7 @@
         <% if @first %>
           <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
         <% end %>
+        <%= render "shared/favorite_button", entry: @collection %>
         <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" %>
       </div>
     </div>
@@ -30,13 +31,14 @@
       <h2><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></h2>
       <ol class="track-list">
         <% entries.each do |entry| %>
-          <li>
+          <li class="favorite-row">
             <%= link_to media_item_path(entry), id: "episode-#{entry.id}", class: "track-link" do %>
               <span><%= (entry.track || entry.episode).presence || icon(entry_icon(entry), size: 18) %></span>
               <strong><%= entry.title %></strong>
               <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
               <%= icon(:right, size: 17) %>
             <% end %>
+            <%= render "shared/favorite_button", entry: entry, compact: true %>
           </li>
         <% end %>
       </ol>

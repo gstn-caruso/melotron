@@ -8,7 +8,8 @@ en:
     music: Music
     concerts: Concerts
     videos: Other videos
-    favorites: My list
+    favorites: Favorites
+    favorite: Favorite
     history: History
     source: Local library
     manage_source: Manage source
@@ -21,8 +22,10 @@ en:
     details: View details
     play: Play
     resume: Resume
-    remove_from_list: Remove from my list
-    add_to_list: Add to my list
+    favorite_label: Favorite · %{title}
+    favorite_add: Add “%{title}” to Favorites
+    favorite_remove: Remove “%{title}” from Favorites
+    favorite_error: Couldn’t update Favorites. Try again.
     profile: My profile
     open_library: Open library
     explore_library: Browse library
@@ -191,8 +194,8 @@ en:
     no_results: No results
     try_search: Try another title or artist.
     empty_section: This section is empty.
-    empty_favorites: Your list is empty
-    favorite_help: Add titles to your list from their details page.
+    empty_favorites: You haven’t liked anything yet
+    favorite_help: Star a title to save it here.
     unavailable: Unavailable
     finished: Finished
     in_progress: In progress
@@ -265,6 +268,8 @@ en:
     download_original: Download original
     rate_film: Rate this film
     next_episode: Next episode
+    next_favorite: Next favorite
+    play_all_favorites: Play all
     episode_position: "S%{season} · E%{episode}"
     now_playing: Now playing
     open_fullscreen: Open full-screen player

@@ -4,9 +4,10 @@ class MediaController < ApplicationController
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
+    load_favorites_playback if @playing
     if @playing
       if @item.audio?
-        @album = @item.media_collection
+        @album = @item.media_collection unless @favorites_playback
         if @album
           @tab = "music"
           @audio_tracks = ordered_collection.includes(:file_metadata).to_a.presence || [@item]
@@ -15,7 +16,7 @@ class MediaController < ApplicationController
             .where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
           load_catalog_details(@album)
         else
-          load_catalog_details(@item)
+          load_catalog_details(@item) unless @favorites_playback
         end
       else
         if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
@@ -28,7 +29,7 @@ class MediaController < ApplicationController
         @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
       end
     end
-    @next_item = next_in_collection unless @item.audio?
+    @next_item = next_in_collection unless @item.audio? || @favorites_playback
     if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
       load_external_scores(@item)
@@ -157,13 +158,19 @@ class MediaController < ApplicationController
     end
   end
 
-  def favorite
-    entry = current_profile.media_activities.create_or_find_by!(media_item: @item)
-    entry.with_lock { entry.update!(favorite: !entry.favorite) }
-    redirect_back fallback_location: media_item_path(@item)
-  end
-
   private
+
+  def load_favorites_playback
+    @favorites_tab = params[:lista].presence_in(FavoriteCatalog::KINDS.keys)
+    return unless params[:lista] == "1" || @favorites_tab
+
+    @tab = @favorites_tab || "browse"
+    @favorites_playback = true
+    @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, anchor: "browse-favorites-title") : favorites_path
+    playlist = favorite_catalog.playback_ids(@favorites_tab)
+    index = playlist.index(@item.id)
+    @next_favorite = playlist[index + 1] if index
+  end
 
   def serve_poster(entry)
     file = CommercialPosters.path(entry) if %w[movie series].include?(entry.kind)

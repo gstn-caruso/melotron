@@ -117,6 +117,32 @@ module ApplicationHelper
     entry.is_a?(MediaCollection) ? media_collection_path(entry, **options) : media_item_path(entry, **options)
   end
 
+  def entry_favorite?(entry)
+    case entry
+    when ConcertCatalog::Concert
+      @favorite_concert_ids ||= current_profile.concert_favorites.pluck(:media_item_id).to_set
+      entry.video_ids.any? { |id| @favorite_concert_ids.include?(id) }
+    when MediaCollection
+      @favorite_collection_ids ||= current_profile.collection_favorites.pluck(:media_collection_id).to_set
+      @favorite_collection_ids.include?(entry.id)
+    else
+      @favorite_item_ids ||= current_profile.media_activities.where(favorite: true).pluck(:media_item_id).to_set
+      @favorite_item_ids.include?(entry.id)
+    end
+  end
+
+  def entry_favorite_path(entry)
+    case entry
+    when ConcertCatalog::Concert then favorite_concert_path(entry.first_video)
+    when MediaCollection then favorite_collection_path(entry)
+    else favorite_media_path(entry)
+    end
+  end
+
+  def favorites_playback_path(item, tab: nil)
+    media_item_path(item, reproducir: 1, lista: tab || 1)
+  end
+
   def catalog_score(score, order)
     value = number_with_precision(score, precision: 1, strip_insignificant_zeros: true)
     t("catalog.score.#{order}", value: value)

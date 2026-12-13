@@ -1,0 +1,12 @@
+<% favorite = entry_favorite?(entry) %>
+<% compact = local_assigns[:compact] %>
+<% add_label = t("ui.favorite_add", title: entry.title) %>
+<% remove_label = t("ui.favorite_remove", title: entry.title) %>
+<%= button_to entry_favorite_path(entry), params: { favorite: (!favorite).to_s },
+  form: { class: class_names("favorite-form", local_assigns[:form_class]),
+    data: { favorite_form: (true unless local_assigns[:refresh]), add_label: add_label, remove_label: remove_label } },
+  class: class_names("favorite-button", local_assigns.fetch(:button_class, compact ? "icon-button" : "button button-secondary")),
+  aria: { label: t("ui.favorite_label", title: entry.title), pressed: favorite }, title: (favorite ? remove_label : add_label) do %>
+  <%= icon(:star, size: 19) %>
+  <%= t("ui.favorite") unless compact %>
+<% end %>

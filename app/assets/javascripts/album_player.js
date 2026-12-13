@@ -216,7 +216,7 @@ function initializeAlbumPlayer(session) {
   function updateOrderControls() {
     play.disabled = order.length === 0;
     previous.disabled = !current || (order[0] === current && player.readyState === 0);
-    next.disabled = trackAfterCurrent() === undefined;
+    next.disabled = !nextFavoriteLink() && trackAfterCurrent() === undefined;
     shuffle.disabled = order.length < 2;
     shuffle.setAttribute("aria-pressed", String(shuffleEnabled));
     repeat.setAttribute("aria-pressed", String(repeatMode !== "off"));
@@ -439,7 +439,13 @@ function initializeAlbumPlayer(session) {
   }
 
   function nextTrack() {
-    selectTrack(trackAfterCurrent());
+    const nextFavorite = nextFavoriteLink();
+    if (nextFavorite) nextFavorite.click();
+    else selectTrack(trackAfterCurrent());
+  }
+
+  function nextFavoriteLink() {
+    if (current && playlistId === pagePlaylistId) return pageView?.querySelector("[data-favorites-next]");
   }
 
   function showPage(view, { video, autoplay }) {
@@ -481,6 +487,7 @@ function initializeAlbumPlayer(session) {
     albumPlay = view?.querySelector("[data-album-play]");
     syncPageTrack();
     updateMetadata();
+    updateOrderControls();
     if (!albumPlay) return;
 
     const fallback = view.querySelector("[data-album-fallback]");
@@ -504,7 +511,7 @@ function initializeAlbumPlayer(session) {
     const start = view.querySelector("[data-start-track]");
     if (!autoplay || !start) return;
 
-    if (start === currentRow()) playCurrent();
+    if (start === currentRow() && (!view.hasAttribute("data-favorites-playback") || playlistId === pagePlaylistId)) playCurrent();
     else startPlaylist(pageTracks.get(start));
   }
 
