@@ -213,7 +213,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   bottom: calc(10px + env(safe-area-inset-bottom));
 }
 
-.album-dock-body, .album-queue, .album-dock .player-error {
+.album-queue, .album-dock .player-error {
   border: 1px solid #3a343d;
   border-radius: 14px;
   background: linear-gradient(125deg, #241e28, #191a22 56%);
@@ -227,6 +227,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   align-items: center;
   min-height: 84px;
   padding: 8px clamp(9px, 1.5vw, 18px);
+  border-radius: 14px;
 }
 
 .album-dock-track { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -464,6 +465,8 @@ html:has(.album-fullscreen[open]) { overflow: hidden; }
   border: 0;
   background: transparent;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .album-fullscreen .album-dock-track { display: contents; }
 .album-fullscreen .album-cover {

@@ -28,7 +28,7 @@
         <% home_page = controller_name == "catalog" && action_name == "index" %>
         <% active_section = active_catalog_section %>
         <header class="topbar">
-          <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
+          <nav class="main-nav glass-surface" aria-label="<%= t("ui.main_menu") %>">
             <%= navigation_link("movies", t("ui.movies"), browse_path(tipo: "movies"), active_section) %>
             <%= navigation_link("series", t("ui.series"), browse_path(tipo: "series"), active_section) %>
             <%= navigation_link("music", t("ui.music"), browse_path(tipo: "music"), active_section) %>
