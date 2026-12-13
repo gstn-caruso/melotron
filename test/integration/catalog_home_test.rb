@@ -123,6 +123,13 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       add_file(root, "Cine Argentino/Faro (1972)/Faro.nfo", "<movie><genre>Acción / Thriller</genre></movie>")
       add_file(root, "Películas/Bruma (2024).mp4")
       add_file(root, "Películas/Desconocida.mp4")
+      add_file(root, "Series/Órbita/tvshow.nfo", <<~XML)
+        <tvshow>
+          <year>2021</year>
+          <genre>Ciencia ficción</genre><genre>Drama</genre><genre>Misterio</genre>
+          <plot>Una tripulación explora el espacio.</plot>
+        </tvshow>
+      XML
       add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
       add_file(root, "Series/Órbita/S01E01 - Caída.nfo", "<episodedetails><genre>Science Fiction</genre></episodedetails>")
       add_file(root, "Series/Órbita/S01E02.mp4")
@@ -198,6 +205,13 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-episode .card-title", text: "Caída"
       assert_select ".media-series .card-title", text: "Antigua", count: 0
       assert_select ".media-card .card-title", text: "Retirada", count: 0
+
+      get browse_path(tipo: "series", categoria: "Ciencia ficción y fantasía"), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '.media-series.media-poster[href=?]', media_collection_path(series) do
+        assert_select ".card-meta", text: "2021 · Ciencia ficción · Drama"
+        assert_select ".card-description", count: 0
+      end
 
       get browse_path(tipo: "music")
       assert_select '.media-album .card-title', text: "Álbum"

@@ -257,7 +257,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "shows the saved film synopsis after the year in the interface language or English" do
+  test "shows film synopses in the interface language or English and keeps posters compact" do
     with_library do |source, root|
       File.binwrite(File.join(root, "Aurora (2020).mp4"), "video")
       spanish_synopsis = "Una astrónoma busca una señal. " * 24 + "Su expedición llega al observatorio."
@@ -265,6 +265,8 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
         <movie>
           <plot xml:lang="es-AR">#{spanish_synopsis}</plot>
           <plot lang="en">An astronomer searches for a signal.</plot>
+          <genre>Ciencia ficción / Drama</genre>
+          <genre>Aventura</genre>
         </movie>
       XML
       second_film = File.join(root, "Cielo (2021).mp4")
@@ -289,17 +291,20 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select ".hero-meta", text: "2020"
       assert_select ".hero-meta + .hero-description[lang='es']", text: spanish_preview
       assert_select ".media-movie .card-description", count: 0
-      assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), text: "2020"
+      assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
       assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
       assert_select '.media-grid[data-remote-grid] a[id][href=?]', media_item_path(aurora)
       assert_select '.media-grid .media-card[data-remote-focus][href=?]', media_item_path(aurora)
-      assert_select ".media-card[href=?]", media_item_path(aurora) do
-        assert_select ".card-meta + .card-description[lang='es']", text: spanish_preview
-      end
-      assert_select ".media-card[href=?]", media_item_path(cielo) do
-        assert_select ".card-meta + .card-description[lang='en']", text: "A pilot returns home."
+      assert_select ".media-poster .card-description", count: 0
+      assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), text: "2021"
+
+      [browse_path, browse_path(tipo: "movies", categoria: "Drama"), catalog_home_path(categoria: "2020")].each do |path|
+        get path, headers: { "Accept-Language" => "es-AR" }
+        assert_response :success
+        assert_select ".media-poster[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
+        assert_select ".media-poster .card-description", count: 0
       end
 
       get media_item_path(aurora), headers: { "Accept-Language" => "en-US" }
