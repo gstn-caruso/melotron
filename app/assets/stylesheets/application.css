@@ -221,17 +221,44 @@ img { display: block; width: 100%; }
 .icon-button:disabled { opacity: .36; cursor: default; }
 .shelf-row {
   --card-gap: clamp(13px, 1.6vw, 26px);
+  --shelf-inset: 16px;
   display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 4 * var(--card-gap)) / 4.35); gap: var(--card-gap);
   overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-  padding: 9px; margin: -9px; scroll-padding-inline: 9px;
+  padding: var(--shelf-inset); margin: calc(-1 * var(--shelf-inset)); scroll-padding-inline: var(--shelf-inset);
 }
 .shelf-row:has(.media-poster) { grid-auto-columns: calc((100% - 5 * var(--card-gap)) / 5.45); }
 .shelf-row::-webkit-scrollbar { display: none; }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(clamp(150px, 14vw, 230px), 100%), 1fr)); gap: 26px 20px; }
 .media-card-shell { position: relative; min-width: 0; align-self: start; scroll-snap-align: start; }
-.media-card { display: block; min-width: 0; border-radius: 13px; }
-.media-card:focus-visible { outline-offset: 3px; }
-.card-favorite { position: absolute; z-index: 2; inset: 7px 7px auto auto; }
+.media-card-shell:focus-within { z-index: 1; }
+.media-card {
+  display: block; min-width: 0; padding: 5px 5px 9px;
+  border: 1px solid #c8c8e638; border-radius: 16px;
+  border-block-start-color: #edf2ff65; border-inline-start-color: #cedfff45;
+  background: radial-gradient(ellipse at 100% 100%, #9386d024, transparent 58%),
+    linear-gradient(150deg, #eaf2ff26, #a4d7eb0c 45%, #100d1873), #211e27;
+  box-shadow: inset 0 1px 0 #ffffff13, 0 4px 12px #08060c8c;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.media-card:hover { border-color: #ffffff58; }
+.media-card:focus {
+  outline: 2px solid #eff1ff; outline-offset: 0;
+  border-color: #dbe6ff80; background-color: #2b263a;
+  box-shadow: inset 0 1px 0 #ffffff29, 0 0 0 4px #d7deff25,
+    0 0 9px 2px #a6bcff72, 0 0 18px 2px #b397f75e, 0 8px 20px #08060ca6;
+}
+@media (prefers-reduced-transparency: no-preference) {
+  .media-card { background-color: #211e27e8; }
+  .media-card:focus {
+    background-color: #2b263ae0;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+}
+@media (forced-colors: active) {
+  .media-card:focus { outline-color: Highlight; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.card-favorite { position: absolute; z-index: 2; inset: 13px 13px auto auto; }
 .card-favorite .favorite-button { background: #17121dec; color: #fff; border-color: #ffffff55; }
 .card-favorite .favorite-button:hover { background: #332a39; }
 .favorite-button[aria-pressed="true"] svg { color: var(--accent-text); fill: currentColor; }
@@ -243,8 +270,8 @@ img { display: block; width: 100%; }
 .track-list .favorite-row { border-bottom: 1px solid var(--border); padding-inline-end: 8px; }
 .track-list .favorite-row .track-link { border-bottom: 0; }
 .card-image {
-  position: relative; overflow: hidden; border: 1px solid #ffffff1f; border-radius: 13px; aspect-ratio: 16 / 9;
-  background: linear-gradient(145deg, #493139, #251e2b 75%); box-shadow: 0 8px 20px #0003;
+  position: relative; overflow: hidden; border: 1px solid #ffffff1f; border-radius: 10px; aspect-ratio: 16 / 9;
+  background: linear-gradient(145deg, #493139, #251e2b 75%); box-shadow: 0 2px 6px #0005;
 }
 .media-album .card-image, .media-track .card-image { aspect-ratio: 1; background: linear-gradient(145deg, #3b3051, #1f2438 80%); }
 .media-series .card-image, .media-episode .card-image { background: linear-gradient(145deg, #203a40, #292d40 80%); }
@@ -258,9 +285,12 @@ img { display: block; width: 100%; }
   position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 34px; height: 34px;
   background: var(--accent); color: var(--on-accent); border-radius: 50%; opacity: 0; transform: translateY(3px); transition: .16s ease;
 }
-.media-card:is(:hover, :focus-visible) .card-action { opacity: 1; transform: translateY(0); }
-.media-card:is(:hover, :focus-visible) .card-image { border-color: #ffffff91; }
-.card-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; margin-top: 9px; }
+.media-card:is(:hover, :focus) .card-action { opacity: 1; transform: translateY(0); }
+.media-card > :is(.card-heading, .card-meta, .card-description) { margin-inline: 3px; }
+.card-heading { display: flex; align-items: baseline; gap: 5px; margin-top: 8px; }
+.card-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; }
+.card-favorite-indicator { flex: none; color: var(--accent-text); }
+.card-favorite-indicator svg { vertical-align: -.12em; fill: currentColor; }
 .concert-grid .card-title { white-space: normal; overflow-wrap: anywhere; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .media-poster .card-meta, .card-audio-meta { white-space: normal; overflow-wrap: anywhere; }
@@ -537,23 +567,16 @@ img { display: block; width: 100%; }
   display: inline-flex; align-items: center; min-height: 40px; padding: 6px 11px; border-radius: 999px;
   border: 1px solid #ffffff22; color: var(--text); background: #ffffff12;
 }
-:is(.home-screen, .home-category-screen) :is(a, button):focus {
+:is(.home-screen, .home-category-screen) :is(a, button):focus:not(.media-card) {
   outline: 4px solid #f5f4f0; outline-offset: 2px;
 }
 :is(.home-screen, .home-category-screen) :is(.button, .chip, .shelf-all, .back-link):focus {
   background: #f5f4f0; color: #14151b; border-color: #f5f4f0; outline-offset: 3px;
 }
 .home-screen .hero .button-glass:focus { background: #211b27; color: var(--text); }
-:is(.home-screen, .home-category-screen) .media-card:focus { position: relative; z-index: 1; outline-offset: 2px; }
-:where(.home-screen, .home-category-screen) .media-card:focus .card-action { opacity: 1; transform: none; }
 
 @media (min-width: 900px) and (min-aspect-ratio: 4/3) {
   .home-screen .shelf-arrow { width: 44px; height: 44px; }
-}
-
-@media (min-width: 900px) and (min-aspect-ratio: 4/3) and (prefers-reduced-motion: no-preference) {
-  .media-card .card-image { transition: border-color .18s ease, box-shadow .18s ease; }
-  .media-card:focus-visible .card-image { box-shadow: 0 8px 27px #0008; }
 }
 
 .weekly-catalog {

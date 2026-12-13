@@ -14,6 +14,7 @@
   end
 end %>
 <% title = local_assigns.fetch(:card_title, entry.title) %>
+<% favorite_entry = local_assigns.fetch(:favorite_entry, entry) %>
 <div class="media-card-shell">
   <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
     class: class_names("media-card media-#{entry.kind}", "media-poster": poster) do %>
@@ -25,7 +26,15 @@ end %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
     </div>
-    <strong class="card-title" title="<%= title %>"><%= title %></strong>
+    <div class="card-heading">
+      <strong class="card-title" title="<%= title %>"><%= title %></strong>
+      <% if !local_assigns[:manage_favorites] && entry_favorite?(favorite_entry) %>
+        <span class="card-favorite-indicator">
+          <%= icon(:star, size: 14) %>
+          <span class="sr-only"><%= t("ui.favorite") %></span>
+        </span>
+      <% end %>
+    </div>
     <%= tag.span metadata, class: "card-meta" if metadata.present? %>
     <% if !poster && (score = local_assigns[:scores]&.[](entry)) %>
       <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
@@ -40,6 +49,8 @@ end %>
       <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
     <% end %>
   <% end %>
-  <%= render "shared/favorite_button", entry: local_assigns.fetch(:favorite_entry, entry), compact: true,
-    form_class: "card-favorite", refresh: local_assigns[:refresh_favorite] %>
+  <% if local_assigns[:manage_favorites] %>
+    <%= render "shared/favorite_button", entry: favorite_entry, compact: true,
+      form_class: "card-favorite", refresh: true %>
+  <% end %>
 </div>

@@ -9,7 +9,7 @@
   <% end %>
 </div>
 <% if @entries.present? %>
-  <%= render "catalog/curated_cards", entries: @entries, progress: @progress, focus_prefix: "favorite", refresh_favorite: true %>
+  <%= render "catalog/curated_cards", entries: @entries, progress: @progress, focus_prefix: "favorite", manage_favorites: true %>
 <% else %>
   <section class="empty-state">
     <%= icon(:star, size: 30) %>
