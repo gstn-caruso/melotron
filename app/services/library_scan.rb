@@ -8,7 +8,9 @@ class LibraryScan
   AUDIO = %w[.mp3 .flac .m4a .aac .ogg .opus .wav .aiff .ape .wma .alac .mka].freeze
   ART = %w[.jpg .jpeg .png .webp].freeze
   SUBTITLES = %w[.vtt .srt].freeze
-  SERIES = %w[series animes anime television tv].freeze
+  ANIME = %w[anime animes].freeze
+  SERIES = (%w[series television tv] + ANIME).freeze
+  VIDEO_CATEGORIES = %w[documental documentales recitales charlas].freeze
   MOVIE_YEARS = /[ ._(-]((?:18|19|20)\d{2})(?=[ ._)\[-]|\z)/
   EPISODE = /s(\d{1,3})[ ._-]*e(\d{1,4})|\b(\d{1,3})x(\d{1,4})\b/i
   SEASON = /\A(?:season|temporada|s)\s*(\d+)\b/i
@@ -28,6 +30,7 @@ class LibraryScan
       @root = root
       @scan_token = SecureRandom.hex
       @directories = {}
+      @folders = []
       @metadata = {}
       @collections = {}
       @rows = []
@@ -50,6 +53,7 @@ class LibraryScan
       path = File.join(directory, name)
       stat = File.lstat(path)
       if stat.directory?
+        @folders << name if directory == @root
         walk(path)
       elsif stat.file?
         scan_file(path, stat)
@@ -69,7 +73,7 @@ class LibraryScan
     parts = relative_path.split("/")
     stem = File.basename(path, File.extname(path))
     category = parts.size > 1 ? parts.first : "Sin categoría"
-    kind = kind_for(extension, category, stem, parts[-2])
+    kind = kind_for(extension, category, stem, parts[0...-1])
     metadata_names = ["#{stem}.nfo"]
     metadata_names << "movie.nfo" unless kind == "episode"
     info = metadata(File.dirname(path), *metadata_names)
@@ -118,6 +122,7 @@ class LibraryScan
 
       MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
       MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
+      LibraryIndex.upsert({ source_key: @source_key, folders: @folders }, unique_by: :source_key)
     end
   end
 
@@ -125,11 +130,16 @@ class LibraryScan
     path.delete_prefix("#{@root.chomp("/")}/")
   end
 
-  def kind_for(extension, category, stem, parent)
+  def kind_for(extension, category, stem, subfolders)
     return "track" if AUDIO.include?(extension)
-    return "video" if parent.to_s.casecmp?("extras")
-    return "episode" if SERIES.include?(MediaText.normalize(category)) || stem.match?(EPISODE)
-    return "video" if %w[documentales recitales charlas].include?(MediaText.normalize(category))
+    return "video" if subfolders.last.to_s.casecmp?("extras")
+
+    category = MediaText.normalize(category)
+    if ANIME.include?(category) && subfolders.any? { |folder| MediaText.normalize(folder) == "peliculas" }
+      return "movie"
+    end
+    return "episode" if SERIES.include?(category) || stem.match?(EPISODE)
+    return "video" if VIDEO_CATEGORIES.include?(category)
 
     "movie"
   end
@@ -181,6 +191,7 @@ class LibraryScan
       label ||= episode ? "Episodio #{episode}" : stem
     else
       folder = parts[-2] if parts.size >= 3
+      folder = nil if kind == "movie" && MediaText.normalize(folder) == "peliculas"
       label = folder.presence || stem.tr(".", " ")
       label = label.split(MOVIE_YEARS).first.to_s.strip if folder.nil? && label.match?(MOVIE_YEARS)
     end

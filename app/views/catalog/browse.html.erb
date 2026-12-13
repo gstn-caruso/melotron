@@ -4,7 +4,7 @@
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @tab %>
   <%= render "browse_recommendations", entries: @recommended_entries, tab: @tab %>
 <% end %>
-<% if @tab.nil? || @query.present? %>
+<% if (@tab.nil? && !@folder) || @query.present? %>
   <div class="browse-search">
     <%= form_with url: browse_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
       <%= form.hidden_field :orden, value: @sort if @sort %>
@@ -17,7 +17,7 @@
     <% if @query.present? %><p class="muted"><%= t("catalog.search_results", query: @query) %></p><% end %>
   </div>
 <% end %>
-<% if @tab.nil? && @query.blank? %>
+<% if @tab.nil? && !@folder && @query.blank? %>
   <nav class="chips browse-shortcuts" aria-label="<%= t("ui.library") %>">
     <%= link_to t("ui.home"), catalog_home_path, class: "chip", data: { remote_focus: true } %>
     <%= link_to t("ui.favorites"), favorites_path, class: "chip" %>
@@ -31,7 +31,7 @@
     <nav class="chips" aria-label="<%= t("catalog.music_view") %>">
       <% @music_views.each do |view| %>
         <% selected = @music_view == view %>
-        <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: @tab, vista: view, categoria: @category),
+        <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: @tab, carpeta: @folder, vista: view, categoria: @category),
           id: "browse-music-#{view}", class: class_names("chip", selected: selected),
           aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected && !@category) } %>
       <% end %>
@@ -39,7 +39,7 @@
   <% end %>
   <% if @categories.size > (@genres ? 0 : 1) %>
     <% filter_type = @genres ? "genre" : "folder" %>
-    <% filter_options = { tipo: @tab, vista: @music_view, orden: @sort } %>
+    <% filter_options = { tipo: @tab, carpeta: @folder, vista: @music_view, orden: @sort } %>
     <nav class="chips secondary-chips" aria-label="<%= t(@genres ? "catalog.genre" : "catalog.source_folder") %>">
       <%= link_to t(@genres ? "catalog.all_genres" : "catalog.all_folders"), browse_path(**filter_options),
         id: "browse-#{filter_type}-all", class: class_names("chip", selected: !@category),
@@ -54,7 +54,7 @@
   <% end %>
 <% end %>
 <% if @sort_orders %>
-  <% sort_options = { tipo: @tab, categoria: @category, q: @query.presence } %>
+  <% sort_options = { tipo: @tab, carpeta: @folder, categoria: @category, q: @query.presence } %>
   <nav class="chips secondary-chips browse-sort" aria-label="<%= t("catalog.sort_by") %>">
     <span><%= t("catalog.sort_by") %></span>
     <% [nil, *@sort_orders].each do |order| %>
@@ -80,7 +80,7 @@
     <% end %>
   </section>
 <% else %>
-  <% focus_results = @query.present? || (@tab.present? && !@music_view && !@category) %>
+  <% focus_results = @query.present? || ((@tab.present? || @folder) && !@music_view && !@category) %>
   <% visible_sections.each_with_index do |(label, entries), index| %>
     <section class="catalog-section">
       <% if @music_view == "artist" %>

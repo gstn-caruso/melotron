@@ -45,6 +45,7 @@ module ApplicationHelper
     user: '<circle cx="12" cy="8" r="3.2"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
     logout: '<path d="M11 4H5v16h6m3-12 4 4-4 4m-5-4h11"/>'
   }.freeze
+  FOLDER_TABS = { "peliculas" => "movies", "series" => "series", "musica" => "music", "recitales" => "concerts" }.freeze
 
   def icon(name, size: 22)
     content_tag(:svg, ICONS.fetch(name).html_safe, width: size, height: size, viewBox: "0 0 24 24",
@@ -64,10 +65,19 @@ module ApplicationHelper
   end
 
   def active_catalog_section
-    return @tab unless controller_name == "catalog" && action_name == "browse"
     return "search" if @query.present?
 
-    @tab.in?(%w[movies series music concerts]) ? @tab : "browse"
+    folder = @folder || @item&.category || @collection&.category || @concert&.first_video&.category
+    folder ||= @category if @tab == "concerts"
+    folder ||= @home_category&.title if @home_category&.key.to_s.start_with?("carpeta-")
+    folder ||= library_folders.find { |name| folder_tab(name) == @tab } if @tab.in?(FOLDER_TABS.values)
+    return HomeCatalog.folder_key(folder) if library_folders.include?(folder)
+
+    "browse" if folder || @tab == "browse" || (controller_name == "catalog" && action_name == "browse")
+  end
+
+  def folder_tab(name)
+    FOLDER_TABS[MediaText.normalize(name)]
   end
 
   def navigation_link(section, label, url, active_section, symbol: nil)
@@ -139,8 +149,8 @@ module ApplicationHelper
     end
   end
 
-  def favorites_playback_path(item, tab: nil)
-    media_item_path(item, reproducir: 1, lista: tab || 1)
+  def favorites_playback_path(item, tab: nil, folder: nil)
+    media_item_path(item, reproducir: 1, lista: tab || 1, carpeta: folder)
   end
 
   def catalog_score(score, order)

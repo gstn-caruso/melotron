@@ -31,10 +31,9 @@
         <% active_section = active_catalog_section %>
         <header class="topbar">
           <nav class="main-nav glass-surface" aria-label="<%= t("ui.main_menu") %>">
-            <%= navigation_link("movies", t("ui.movies"), browse_path(tipo: "movies"), active_section) %>
-            <%= navigation_link("series", t("ui.series"), browse_path(tipo: "series"), active_section) %>
-            <%= navigation_link("music", t("ui.music"), browse_path(tipo: "music"), active_section) %>
-            <%= navigation_link("concerts", t("ui.concerts"), browse_path(tipo: "concerts"), active_section) %>
+            <% library_folders.each do |folder| %>
+              <%= navigation_link(HomeCatalog.folder_key(folder), folder, browse_path(tipo: folder_tab(folder), carpeta: folder), active_section) %>
+            <% end %>
             <%= navigation_link("browse", t("ui.browse"), browse_path, active_section, symbol: :grid) %>
             <%= navigation_link("search", t("ui.search_hint"), browse_path(anchor: "catalog-search"), active_section, symbol: :search) %>
           </nav>

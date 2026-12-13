@@ -177,8 +177,15 @@ class MediaController < ApplicationController
 
     @tab = @favorites_tab || "browse"
     @favorites_playback = true
-    @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, anchor: "browse-favorites-title") : favorites_path
-    playlist = favorite_catalog.playback_ids(@favorites_tab)
+    @favorites_folder = params[:carpeta].presence_in(library_folders) if @favorites_tab
+    @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, carpeta: @favorites_folder, anchor: "browse-favorites-title") : favorites_path
+    catalog = if @favorites_folder
+      FavoriteCatalog.new(profile: current_profile, items: items.where(category: @favorites_folder),
+        collections: collections.where(category: @favorites_folder))
+    else
+      favorite_catalog
+    end
+    playlist = catalog.playback_ids(@favorites_tab)
     index = playlist.index(@item.id)
     @next_favorite = playlist[index + 1] if index
   end

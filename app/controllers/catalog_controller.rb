@@ -28,6 +28,9 @@ class CatalogController < ApplicationController
   def browse
     @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
     @query = params[:q].to_s.strip.first(120)
+    @folder = params[:carpeta].presence_in(library_folders)
+    return head :not_found if params[:carpeta].present? && !@folder
+
     @category = params[:categoria].presence
     @browse_favorites = favorite_catalog if @tab && @query.blank?
     return browse_concerts if @tab == "concerts" && @query.blank?
@@ -38,7 +41,11 @@ class CatalogController < ApplicationController
     if @genres && @category
       @category = @categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(@category) }
     end
-    @title = t(@query.present? ? "catalog.search" : TABS.fetch(@tab, "ui.browse"))
+    @title = if @query.present?
+      t("catalog.search")
+    else
+      @folder || t(TABS.fetch(@tab, "ui.browse"))
+    end
     if @tab == "music" && @query.blank?
       browse_music
     else
@@ -106,6 +113,16 @@ class CatalogController < ApplicationController
 
   private
 
+  def items
+    return super unless @folder
+
+    super.where(category: @folder).where("instr(relative_path, '/') > 0")
+  end
+
+  def collections
+    @folder ? super.where(category: @folder) : super
+  end
+
   def browse_titles
     @sort_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
     @sort_orders = ["year", *@sort_orders] if @tab.in?(%w[movies series])
@@ -131,6 +148,7 @@ class CatalogController < ApplicationController
 
   def browse_concerts
     @concert_view = ConcertCatalog::VIEWS.include?(params[:vista]) ? params[:vista] : ConcertCatalog::VIEWS.first
+    @category ||= @folder
     scope = @category ? items.where(category: @category) : items
     catalog = ConcertCatalog.new(items: scope)
     if params.key?(:recital)
@@ -203,9 +221,15 @@ class CatalogController < ApplicationController
     end
 
     case @tab
-    when "movies" then [["ui.movies", items.where(kind: "movie")]]
+    when "movies"
+      sections = [["ui.movies", items.where(kind: "movie")]]
+      sections << ["ui.videos", items.where(kind: "video")] if @folder
+      sections
     when "series"
-      [["ui.series", collections.where(kind: "series")], ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)]]
+      sections = [["ui.series", collections.where(kind: "series")],
+        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)]]
+      sections << ["ui.videos", items.where(kind: "video")] if @folder
+      sections
     when "videos" then [["ui.videos", items.where(kind: "video")]]
     else
       [["ui.movies", items.where(kind: "movie")], ["ui.series", collections.where(kind: "series")],

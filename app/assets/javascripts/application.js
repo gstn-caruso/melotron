@@ -58,7 +58,16 @@ function visibleControl(element) {
 
 function focusControl(element) {
   element.focus({ preventScroll: true });
-  if (!element.closest(".main-nav")) element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const nav = element.closest(".main-nav");
+  if (nav) {
+    const area = nav.getBoundingClientRect();
+    const link = element.getBoundingClientRect();
+    if (link.left < area.left || link.right > area.right) {
+      element.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  } else {
+    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 }
 
 function shelfTarget(active, row, direction) {

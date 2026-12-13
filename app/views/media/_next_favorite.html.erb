@@ -1,5 +1,5 @@
 <% label = t("player.next_favorite") %>
-<%= link_to favorites_playback_path(@next_favorite, tab: @favorites_tab), class: button_class,
+<%= link_to favorites_playback_path(@next_favorite, tab: @favorites_tab, folder: @favorites_folder), class: button_class,
   data: { favorites_next: true, turbo_action: "replace" }, title: label, aria: { label: label } do %>
   <%= icon(:next, size: 20) %><span><%= label %></span>
 <% end %>

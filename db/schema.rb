@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000300) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -78,6 +78,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000200) do
     t.datetime "updated_at", null: false
     t.index ["profile_id", "provider", "occurred_at"], name: "idx_on_profile_id_provider_occurred_at_7e0bdffd6b"
     t.index ["profile_id", "provider", "origin"], name: "index_integration_items_on_profile_id_and_provider_and_origin"
+  end
+
+  create_table "library_indexes", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.json "folders", default: [], null: false
+    t.index ["source_key"], name: "index_library_indexes_on_source_key", unique: true
   end
 
   create_table "media_activities", force: :cascade do |t|
