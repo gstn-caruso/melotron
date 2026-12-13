@@ -6,10 +6,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
   const timeline = view.querySelector("[data-video-timeline]");
   const elapsed = view.querySelector("[data-video-elapsed]");
   const durationText = view.querySelector("[data-video-duration]");
-  const mute = view.querySelector("[data-video-mute]");
-  const soundIcon = mute.querySelector("[data-video-sound]");
-  const silentIcon = mute.querySelector("[data-video-silent]");
-  const volume = view.querySelector("[data-video-volume]");
   const fullscreen = view.querySelector("[data-video-fullscreen]");
   const expandIcon = fullscreen.querySelector("[data-video-expand]");
   const collapseIcon = fullscreen.querySelector("[data-video-collapse]");
@@ -25,7 +21,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
   const touchPlayer = window.matchMedia("(pointer: coarse)");
   const hoveredControls = '[data-video-overlay] :is(a, button, input, summary, .video-menu):hover';
   let hideTimer;
-  let draggingSlider = false;
+  let draggingTimeline = false;
   let saveAfterSeek = false;
   let revealOnTap = false;
   let subtitleWrite = Promise.resolve();
@@ -38,7 +34,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
   function showControls() {
     window.clearTimeout(hideTimer);
     view.classList.remove("is-idle");
-    if (player.paused || player.ended || player.error || draggingSlider || menus.some((menu) => menu.open)) return;
+    if (player.paused || player.ended || player.error || draggingTimeline || menus.some((menu) => menu.open)) return;
     if (!touchPlayer.matches && view.querySelector(hoveredControls)) return;
 
     hideTimer = window.setTimeout(() => view.classList.add("is-idle"), 3000);
@@ -102,24 +98,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
     elapsed.textContent = playbackTime(position);
     durationText.textContent = seekable ? playbackTime(duration) : "–:––";
     timeline.setAttribute("aria-valuetext", elapsed.textContent);
-  }
-
-  function syncVolume() {
-    const level = player.muted ? 0 : player.volume;
-    volume.value = level;
-    volume.style.setProperty("--range-fill", (100 * level) + "%");
-    soundIcon.hidden = level === 0;
-    silentIcon.hidden = level > 0;
-    setLabel(mute, level === 0 ? mute.dataset.unmuteLabel : mute.dataset.muteLabel);
-  }
-
-  function toggleMute() {
-    if (player.volume === 0) {
-      player.volume = 1;
-      player.muted = false;
-    } else {
-      player.muted = !player.muted;
-    }
   }
 
   function syncFullscreen() {
@@ -201,11 +179,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
     if (saveAfterSeek && player.paused) progress.save();
     saveAfterSeek = false;
   });
-  mute.addEventListener("click", toggleMute);
-  volume.addEventListener("input", () => {
-    player.volume = volume.valueAsNumber;
-    player.muted = false;
-  });
   fullscreen.addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", syncFullscreen, { signal });
   player.addEventListener("webkitbeginfullscreen", syncFullscreen);
@@ -253,7 +226,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
   ["timeupdate", "progress", "loadedmetadata", "durationchange", "emptied", "error"].forEach((event) => {
     player.addEventListener(event, syncTimeline);
   });
-  player.addEventListener("volumechange", syncVolume);
   player.addEventListener("ratechange", syncSpeed);
   player.textTracks.addEventListener("change", () => {
     const selection = syncSubtitles();
@@ -267,16 +239,14 @@ function initializeVideoPlayer(view, player, progress, signal) {
     if (event.pointerType !== "touch") showControls();
   });
   view.addEventListener("pointerleave", showControls);
-  [timeline, volume].forEach((slider) => {
-    slider.addEventListener("pointerdown", () => {
-      draggingSlider = true;
-      showControls();
-    });
+  timeline.addEventListener("pointerdown", () => {
+    draggingTimeline = true;
+    showControls();
   });
   ["pointerup", "pointercancel"].forEach((event) => document.addEventListener(event, () => {
-    if (!draggingSlider) return;
+    if (!draggingTimeline) return;
 
-    draggingSlider = false;
+    draggingTimeline = false;
     showControls();
   }, { signal }));
 
@@ -291,7 +261,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
     k: togglePlayback,
     j: mediaActions.MediaRewind,
     l: mediaActions.MediaFastForward,
-    m: toggleMute,
     f: toggleFullscreen
   };
   document.addEventListener("keydown", (event) => {
@@ -319,7 +288,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
 
   syncPlayback();
   syncTimeline();
-  syncVolume();
   syncFullscreen();
   const savedSubtitle = view.dataset.savedSubtitle;
   if (savedSubtitle === "off" || subtitleTracks.has(savedSubtitle)) selectSubtitle(savedSubtitle);
@@ -327,7 +295,6 @@ function initializeVideoPlayer(view, player, progress, signal) {
   syncSpeed();
   fullscreen.hidden = !supportsFullscreen && !supportsNativeFullscreen;
   view.querySelectorAll("[data-video-enhanced]").forEach((control) => { control.hidden = false; });
-  player.controls = false;
   view.classList.add("is-ready");
   return () => window.clearTimeout(hideTimer);
 }

@@ -89,10 +89,12 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       end
 
       get media_item_path(film, reproducir: 1, adaptar: 1), headers: { "Accept-Language" => "es" }
-      assert_select "video[controls][src=?] track[kind=subtitles]", media_stream_path(film)
+      assert_select "video:not([controls])[src=?] track[kind=subtitles]", media_stream_path(film)
+      assert_select "noscript a[download][href=?]", media_stream_path(film)
       assert_select "[data-music-session][hidden]"
       assert_select ".playback-header a[data-remote-return][href=?]", media_item_path(film)
       assert_select "[data-video-controls]" do
+        assert_select "[data-video-volume], [data-video-mute]", count: 0
         assert_select "button[data-remote-focus][data-video-toggle]"
         assert_select 'button[data-video-seek="-10"]'
         assert_select 'button[data-video-seek="10"]'
@@ -122,7 +124,9 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select "h1", text: "Álbum"
       assert_select '.main-nav #nav-music[aria-current="page"]', text: "Música"
       assert_select ".album-presentation h2", text: "En reproducción", count: 0
-      assert_select "[data-music-session] audio[data-music-audio][src=?]", media_stream_path(track)
+      assert_select "[data-music-session] audio[data-music-audio][hidden]:not([controls])[src=?]", media_stream_path(track)
+      assert_select "[data-music-session] noscript a[download][href=?]", media_stream_path(track)
+      assert_select "[data-album-dock] [data-audio-volume], [data-album-dock] [data-audio-mute]", count: 0
       assert_select "[data-audio-track][data-stream-url]", count: 2
       assert_select "[data-audio-track][aria-current=true][data-stream-url=?]", media_stream_path(track)
       assert_select "a[download=?][href=?]", audio_file.basename.to_s, media_stream_path(track)

@@ -118,6 +118,13 @@ function createMediaPlayback(player, { feedback, loading, signal } = {}) {
     if (wantsPlayback) play();
   }
 
+  function restoreVolume() {
+    if (player.volume !== 1) player.volume = 1;
+    if (player.muted) player.muted = false;
+  }
+
+  restoreVolume();
+  player.addEventListener("volumechange", restoreVolume, { signal });
   player.addEventListener("seeking", () => {
     if (!active || active.variant.direct || active.variant.native || active.awaitingStart) return;
 

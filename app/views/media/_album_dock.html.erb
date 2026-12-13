@@ -1,8 +1,14 @@
 <%= tag.div class: "music-session", data: { music_session: true }, hidden: video do %>
-  <%= tag.audio src: (media_stream_path(item) if item), controls: true, hidden: item.nil?,
-    preload: (item ? "metadata" : "none"), playsinline: true, class: "album-native-player",
+  <%= tag.audio src: (media_stream_path(item) if item), hidden: true,
+    preload: (item ? "metadata" : "none"), playsinline: true,
     data: { music_audio: true, progress_url: (media_activity_path(item) if item), resume: (entry.position if item && entry && !entry.completed?) } do %>
     <%= t("player.html5") %>
+  <% end %>
+  <% if item %>
+    <noscript>
+      <%= link_to t("player.download_original"), media_stream_path(item), class: "back-link album-download",
+        download: File.basename(item.relative_path) %>
+    </noscript>
   <% end %>
 
   <div class="album-dock" data-album-dock data-pause-label="<%= t("player.pause") %>" aria-label="<%= t("player.now_playing") %>" role="region" hidden>
@@ -51,12 +57,6 @@
         <button type="button" class="album-control" data-queue-toggle aria-label="<%= t("player.queue") %>" title="<%= t("player.queue") %>" aria-controls="album-play-queue" aria-expanded="false">
           <%= icon(:queue, size: 21) %>
         </button>
-        <div class="album-volume">
-          <button type="button" class="album-control" data-audio-mute aria-label="<%= t("player.mute") %>" title="<%= t("player.mute") %>" aria-pressed="false">
-            <span data-volume-on><%= icon(:volume, size: 20) %></span><span data-volume-off hidden><%= icon(:muted, size: 20) %></span>
-          </button>
-          <input type="range" class="album-slider" data-audio-volume min="0" max="1" value="1" step="0.01" aria-label="<%= t("player.volume") %>">
-        </div>
         <button type="button" class="album-control" data-album-expand aria-label="<%= t("player.open_fullscreen") %>" title="<%= t("player.open_fullscreen") %>" aria-haspopup="dialog" aria-controls="album-fullscreen" hidden>
           <%= icon(:expand, size: 20) %>
         </button>

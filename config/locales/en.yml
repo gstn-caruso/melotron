@@ -283,9 +283,6 @@ en:
     repeat_all: Repeat all
     repeat_track: Repeat track
     seek: Playback position
-    volume: Volume
-    mute: Mute
-    unmute: Unmute
     subtitles: Subtitles
     subtitles_off: Off
     speed: Playback speed
