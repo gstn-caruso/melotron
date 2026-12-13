@@ -66,7 +66,7 @@ module ApplicationHelper
   end
 
   def active_catalog_section
-    return unless controller_name == "catalog" && action_name == "browse"
+    return @tab unless controller_name == "catalog" && action_name == "browse"
     return "search" if @query.present?
 
     @tab.in?(%w[movies series music concerts]) ? @tab : "browse"
