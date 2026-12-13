@@ -4,7 +4,15 @@
 <% focus_prefix = local_assigns[:focus_prefix] %>
 <% initial_focus = local_assigns[:focus_first] && local_assigns.fetch(:entry_counter, 0) == 0 %>
 <% compact_movie = local_assigns[:compact_movie] && entry.kind == "movie" %>
-<% metadata = local_assigns.fetch(:metadata) { compact_movie ? entry.year : entry_meta(entry) } %>
+<% metadata = local_assigns.fetch(:metadata) do
+  if poster
+    poster_meta(entry)
+  elsif compact_movie
+    entry.year
+  else
+    entry_meta(entry)
+  end
+end %>
 <% title = local_assigns.fetch(:card_title, entry.title) %>
 <div class="media-card-shell">
   <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
@@ -19,7 +27,7 @@
     </div>
     <strong class="card-title" title="<%= title %>"><%= title %></strong>
     <%= tag.span metadata, class: "card-meta" if metadata.present? %>
-    <% if (score = local_assigns[:scores]&.[](entry)) %>
+    <% if !poster && (score = local_assigns[:scores]&.[](entry)) %>
       <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
     <% end %>
     <% if (format = local_assigns[:audio_formats_by_entry]&.[](entry)) %>
@@ -28,7 +36,7 @@
     <% if (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
       <%= tag.span activity_date(played_at, include_time: true), class: "card-meta" %>
     <% end %>
-    <% if !compact_movie && entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
+    <% if !poster && !compact_movie && entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
       <%= tag.span description_preview(synopsis.fetch("text")), class: "card-description", lang: synopsis["language"] %>
     <% end %>
   <% end %>

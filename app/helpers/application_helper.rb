@@ -166,6 +166,13 @@ module ApplicationHelper
     details.compact.join(" · ")
   end
 
+  def poster_meta(entry)
+    genres = entry.catalog_genres.flat_map { |genre| genre.split(/[\/|;,]/) }
+      .filter_map { |genre| genre.squish.presence }
+      .uniq { |genre| MediaText.normalize(genre) }
+    [entry.year, *genres.first(2)].compact.join(" · ")
+  end
+
   def music_artist_link(name, fallback: nil, **options)
     key = MusicCatalog.artist_key(name)
     return fallback unless key

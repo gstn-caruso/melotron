@@ -24,21 +24,18 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
 
     get browse_path, params: { tipo: "movies", orden: "imdb" }
     assert_equal %w[Alfa Beta Charlie Delta Eco], movie_titles
-    assert_select ".card-score", text: "IMDb 9,1/10"
+    assert_select ".media-poster .card-score", count: 0
 
     get browse_path, params: { tipo: "movies", orden: "rotten_tomatoes" }
     assert_equal %w[Beta Alfa Eco Charlie Delta], movie_titles
-    assert_select ".card-score", text: "Rotten Tomatoes 0%"
 
     get browse_path, params: { tipo: "movies", orden: "average", categoria: "Películas", q: "catálogo" }
     assert_equal %w[Beta Alfa Charlie Eco Delta], movie_titles
-    assert_select ".card-score", text: "Popularidad 9/10"
     assert_select ".browse-sort a[aria-current=true]", text: "Popularidad"
     assert_select ".browse-sort a[href=?]", browse_path(tipo: "movies", categoria: "Películas", q: "catálogo", orden: "profiles")
 
     get browse_path, params: { orden: "profiles" }
     assert_equal %w[Charlie Alfa Beta Delta Eco], movie_titles
-    assert_select ".card-score", text: "Perfiles 4,3/5"
   end
 
   test "imports separate IMDb scores for a series and its episodes and a series Tomatometer" do
@@ -88,7 +85,7 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
       profile = Profile.create!(name: "Ana")
       post sign_in_path, params: { profile_id: profile.id }
       get browse_path, params: { tipo: "series", orden: "average" }
-      assert_select ".media-series .card-score", text: "Popularidad 8,9/10"
+      assert_select ".media-series .card-score", count: 0
       get browse_path, params: { q: "Despegue", orden: "imdb" }
       assert_select ".media-episode .card-score", text: "IMDb 9,3/10"
       get media_collection_path(series)

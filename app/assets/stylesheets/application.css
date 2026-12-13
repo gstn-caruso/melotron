@@ -263,7 +263,7 @@ img { display: block; width: 100%; }
 .card-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; margin-top: 9px; }
 .concert-grid .card-title { white-space: normal; overflow-wrap: anywhere; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; margin-top: 3px; }
-.card-audio-meta { white-space: normal; overflow-wrap: anywhere; }
+.media-poster .card-meta, .card-audio-meta { white-space: normal; overflow-wrap: anywhere; }
 .card-description, .history-description {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   overflow-wrap: anywhere;
