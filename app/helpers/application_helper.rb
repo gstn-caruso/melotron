@@ -69,7 +69,7 @@ module ApplicationHelper
     return unless controller_name == "catalog" && action_name == "browse"
     return "search" if @query.present?
 
-    @tab.in?(%w[movies series music]) ? @tab : "browse"
+    @tab.in?(%w[movies series music concerts]) ? @tab : "browse"
   end
 
   def navigation_link(section, label, url, active_section, symbol: nil)

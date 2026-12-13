@@ -1,6 +1,7 @@
 class CatalogController < ApplicationController
   TABS = {
-    "movies" => "ui.movies", "series" => "ui.series", "music" => "ui.music", "videos" => "ui.videos"
+    "movies" => "ui.movies", "series" => "ui.series", "music" => "ui.music",
+    "concerts" => "ui.concerts", "videos" => "ui.videos"
   }.freeze
   MUSIC_VIEWS = %w[artist year recent].freeze
 
@@ -28,6 +29,8 @@ class CatalogController < ApplicationController
     @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
     @query = params[:q].to_s.strip.first(120)
     @category = params[:categoria].presence
+    return browse_concerts if @tab == "concerts" && @query.blank?
+
     @genres = browse_genres if @query.blank?
     @categories = @genres ? @genres.choices : folder_choices
     if @genres && @category
@@ -111,6 +114,21 @@ class CatalogController < ApplicationController
     music = music_catalog.listing(@music_view)
     @sections = music.sections
     @music_plays = music.played_at
+  end
+
+  def browse_concerts
+    @concert_view = ConcertCatalog::VIEWS.include?(params[:vista]) ? params[:vista] : ConcertCatalog::VIEWS.first
+    scope = @category ? items.where(category: @category) : items
+    catalog = ConcertCatalog.new(items: scope)
+    if params.key?(:recital)
+      @concert = catalog.find(params[:recital])
+      return head :not_found unless @concert
+
+      render :concert
+    else
+      @concert_sections = catalog.sections(@concert_view)
+      render :concerts
+    end
   end
 
   def music_catalog

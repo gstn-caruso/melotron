@@ -22,6 +22,7 @@ es:
     movies: Películas
     series: Series
     music: Música
+    concerts: Recitales
     videos: Otros videos
     favorites: Mi lista
     history: Historial
@@ -155,6 +156,11 @@ es:
     loose_episodes: Episodios sueltos
     loose_tracks: Pistas sueltas
     music_view: Vista de música
+    concert_view: Vista de recitales
+    recordings: Grabaciones
+    concert_recordings:
+      one: 1 grabación
+      other: "%{count} grabaciones"
     music_views:
       artist: Por artista
       year: Por año

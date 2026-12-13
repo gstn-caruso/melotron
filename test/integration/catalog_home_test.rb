@@ -2,10 +2,12 @@ require "test_helper"
 require "tmpdir"
 
 class CatalogHomeTest < ActionDispatch::IntegrationTest
-  test "shows the five catalog destinations and puts secondary links in browse" do
+  test "shows the six catalog destinations and puts secondary links in browse" do
     with_library do |root|
       add_file(root, "Series/Faro/S01E01.mp4")
       add_file(root, "Series/S01E02.mp4")
+      add_file(root, "RECITALES/Grabación.mp4")
+      add_file(root, "Documentales/Entrevista.mp4")
       LibraryScan.new.call
 
       profile = Profile.create!(name: "Navegación")
@@ -15,11 +17,11 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music"), headers: spanish
       assert_response :success
       assert_select "header.topbar" do
-        assert_select "a, button, input", count: 5
+        assert_select "a, button, input", count: 6
         assert_select "nav > a" do |links|
           assert_equal [browse_path(tipo: "movies"), browse_path(tipo: "series"), browse_path(tipo: "music"),
-            browse_path, browse_path(anchor: "catalog-search")], links.map { |link| link["href"] }
-          assert_equal ["Películas", "Series", "Música", "", ""], links.map(&:text)
+            browse_path(tipo: "concerts"), browse_path, browse_path(anchor: "catalog-search")], links.map { |link| link["href"] }
+          assert_equal ["Películas", "Series", "Música", "Recitales", "", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
         assert_select 'a[aria-label="Explorar"] > svg[aria-hidden="true"]'
@@ -27,6 +29,13 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       end
       assert_select "main h1.sr-only", text: "Música"
       assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
+
+      get browse_path(tipo: "concerts"), headers: spanish
+      assert_response :success
+      assert_select '#nav-concerts[aria-current="page"]', text: "Recitales"
+      assert_select "main h1.sr-only", text: "Recitales"
+      assert_select "main .media-video .card-title", count: 1, text: "Grabación"
+      assert_select "main .media-card .card-title", count: 0, text: "Entrevista"
 
       get browse_path(tipo: "series"), headers: spanish
       assert_select '#nav-series[aria-current="page"]'
@@ -50,6 +59,61 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '#nav-search[aria-current="page"]'
       assert_select 'input#catalog-search[value="Faro"]'
       assert_select ".browse-search p", text: "Resultados para «Faro»"
+    end
+  end
+
+  test "groups concert discs and clips in one concert across the artist and year views" do
+    with_library do |root|
+      show = "Spinetta y las Bandas Eternas"
+      venue = "#{show} - Estadio Vélez"
+      add_file(root, "Recitales/#{venue} (2009) - DVD2.mp4")
+      add_file(root, "Recitales/#{venue} (2009) - DVD10.mp4")
+      add_file(root, "Recitales/#{show}/01 - Luis Alberto Spinetta - Mi Elemento.mkv")
+      add_file(root, "Recitales/#{show}/02 - Luis Alberto Spinetta - Tu Vuelo al Fin.mkv")
+      add_file(root, "Recitales/#{show}/03 - Invisible - Durazno Sangrando.mkv")
+      add_file(root, "Recitales/#{show}/DVD 3 - Extras/Ensayos.mkv")
+      add_file(root, "Recitales/Luis Alberto Spinetta - Jardines de ATC (1988).mp4")
+      add_file(root, "Recitales/Gustavo Cerati - San Rafael (15.02.2001).mp4")
+      add_file(root, "Recitales/Gustavo Cerati - San Rafael 2001 (Audio Consola).mp4")
+      LibraryScan.new.call
+
+      profile = Profile.create!(name: "Recitales")
+      post sign_in_path, params: { profile_id: profile.id }
+      spanish = { "Accept-Language" => "es" }
+      get browse_path(tipo: "concerts"), headers: spanish
+      assert_response :success
+      assert_select '#browse-concerts-artist[aria-current="true"]', text: "Por artista"
+      artist_section = css_select(".catalog-section").find { |section| section.at_css("h2").text == "Luis Alberto Spinetta" }
+      assert artist_section
+      assert_equal [venue, "Luis Alberto Spinetta - Jardines de ATC"], artist_section.css(".card-title").map(&:text)
+      assert_select ".media-card", count: 3
+
+      get css_select("#browse-concerts-year").sole["href"], headers: spanish
+      assert_select '#browse-concerts-year[aria-current="true"]', text: "Por año"
+      assert_select ".catalog-section > h2" do |headings|
+        assert_equal %w[2009 2001 1988], headings.map(&:text)
+      end
+      card = css_select(".catalog-section .media-card").first
+      assert_equal venue, card.at_css(".card-title").text
+      assert_equal "Luis Alberto Spinetta · 6 grabaciones", card.at_css(".card-meta").text
+
+      get card["href"], headers: spanish
+      assert_response :success
+      assert_select 'a#nav-concerts[aria-current="page"]'
+      assert_select "h1", text: venue
+      assert_select "a.back-link[href=?]", browse_path(tipo: "concerts", vista: "year", anchor: card["id"])
+      recordings = css_select(".concert-recordings .track-link")
+      assert_equal ["#{venue} (2009) - DVD2", "#{venue} (2009) - DVD10",
+        "01 - Luis Alberto Spinetta - Mi Elemento", "02 - Luis Alberto Spinetta - Tu Vuelo al Fin",
+        "03 - Invisible - Durazno Sangrando", "Ensayos"], recordings.map { |link| link.at_css("strong").text }
+
+      get recordings[2]["href"], headers: spanish
+      assert_response :success
+      video = MediaItem.in_source(MediaSource.new).find_by!(relative_path: "Recitales/#{show}/01 - Luis Alberto Spinetta - Mi Elemento.mkv")
+      return_path = browse_path(tipo: "concerts", vista: "year", recital: video.id, anchor: recordings[2]["id"])
+      assert_select 'a.video-back[href=?]', return_path, text: "Grabaciones"
+      get return_path, headers: spanish
+      assert_select "h1", text: venue
     end
   end
 
