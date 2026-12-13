@@ -1,6 +1,6 @@
 <% content_for :title, @artist.name %>
 <% cover = @artist.albums.find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
-<%= link_to browse_path(tipo: "music", vista: "artist"), class: "back-link", data: { remote_return: true } do %>
+<%= link_to browse_path(tipo: "music"), class: "back-link", data: { remote_return: true } do %>
   <%= icon(:left, size: 19) %> <%= t("ui.music") %>
 <% end %>
 

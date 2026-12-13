@@ -13,6 +13,9 @@ class MediaController < ApplicationController
           @audio_durations = MediaProbe.new(source).audio_durations(@audio_tracks)
           @audio_progress = current_profile.media_activities.with_listen_totals
             .where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
+          load_catalog_details(@album)
+        else
+          load_catalog_details(@item)
         end
       else
         @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
@@ -25,6 +28,14 @@ class MediaController < ApplicationController
     if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
       load_external_scores(@item)
+    end
+    if !@playing && @item.audio?
+      album = @item.media_collection
+      album = nil unless album&.available? && album.source_key == @item.source_key
+      load_catalog_details(album || @item)
+      @catalog_credit_heading = t("metadata.album_credits") if album
+    elsif !@playing && @item.kind == "movie"
+      load_catalog_details(@item)
     end
   end
 

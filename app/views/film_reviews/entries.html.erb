@@ -1,0 +1,7 @@
+<%= turbo_frame_tag letterboxd_frame_id(@cursor) do %>
+  <% if @entries_error %>
+    <p class="muted" role="status"><%= @entries_error %></p>
+  <% else %>
+    <%= render "review_entries" %>
+  <% end %>
+<% end %>

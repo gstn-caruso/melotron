@@ -4,6 +4,8 @@
     file_durations: @audio_durations, selected_track: @item %>
 <% elsif @playing && @item.audio? %>
   <%= render "audio_player" %>
+  <%= render "catalog_details", details: @catalog_details %>
+  <%= render "related", entries: @related_entries, movie: false %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
   <%= render "video_player" %>
@@ -73,9 +75,11 @@
       </div>
     </div>
   </div>
+  <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>
   <% if @discussion %>
     <%= render "film_links", item: @item %>
     <%= render "discussion", entry: @item, discussion: @discussion %>
   <% end %>
   <%= render "film_activity" if movie %>
+  <%= render "related", entries: @related_entries, movie: movie if @related_entries %>
 <% end %>

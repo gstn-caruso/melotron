@@ -20,20 +20,10 @@ end %>
   <% if @entries.present? %>
     <div class="media-grid" data-remote-grid>
       <%= render partial: "catalog/card", collection: @entries, as: :entry,
-        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: true } %>
+        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: true,
+          audio_formats_by_entry: @audio_formats } %>
     </div>
   <% else %>
     <section class="empty-state"><p><%= t("catalog.empty_section") %></p></section>
-  <% end %>
-  <% if @page > 1 || @more_entries %>
-    <nav class="pagination" aria-label="<%= t("ui.pages") %>">
-      <% if @page > 1 %>
-        <%= link_to t("ui.previous"), catalog_home_path(categoria: @home_category.key, pagina: @page - 1), id: "category-prev", class: "button button-secondary", rel: "prev" %>
-      <% end %>
-      <span class="catalog-page-number"><%= t("home.page_number", page: @page, total: @page_count) %></span>
-      <% if @more_entries %>
-        <%= link_to t("ui.next"), catalog_home_path(categoria: @home_category.key, pagina: @page + 1), id: "category-next", class: "button button-secondary", rel: "next" %>
-      <% end %>
-    </nav>
   <% end %>
 </div>

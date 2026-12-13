@@ -185,7 +185,8 @@ class LibraryScan
       label = label.split(MOVIE_YEARS).first.to_s.strip if folder.nil? && label.match?(MOVIE_YEARS)
     end
 
-    year = MediaText.year(info[:year]) || MediaText.year(parts[-2]) || stem[MOVIE_YEARS, 1]&.to_i unless kind == "track"
+    year = MediaText.year(info[:year])
+    year ||= MediaText.year(parts[-2]) || stem[MOVIE_YEARS, 1]&.to_i unless kind == "track"
     [info[:title].presence || MediaText.without_year(label).presence || stem, year]
   end
 

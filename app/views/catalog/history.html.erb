@@ -44,12 +44,6 @@
       </li>
     <% end %>
   </ul>
-  <% if !@listened_tracks && (@page > 1 || @more_entries) %>
-    <nav class="pagination" aria-label="<%= t("ui.pages") %>">
-      <% if @page > 1 %><%= link_to t("ui.previous"), history_path(pagina: @page - 1), class: "button button-secondary" %><% end %>
-      <% if @more_entries %><%= link_to t("ui.next"), history_path(pagina: @page + 1), class: "button button-secondary" %><% end %>
-    </nav>
-  <% end %>
 <% else %>
   <section class="empty-state">
     <%= icon(:history, size: 30) %>

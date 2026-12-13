@@ -23,12 +23,8 @@ en:
     remove_from_list: Remove from my list
     add_to_list: Add to my list
     profile: My profile
-    previous: Previous
-    next: Next
     open_library: Open library
     explore_library: Browse library
-    more: See more
-    pages: Pages
     progress: Progress
     see_all: See all
     profile_label: My profile, %{name}
@@ -142,8 +138,11 @@ en:
     music_view: Music view
     music_views:
       artist: By artist
+      year: By year
+      recent: Recently played
     unknown_artist: Unknown artist
-    all: All
+    unknown_year: Unknown year
+    no_music_plays: No recent plays
     source_folder: Source folder
     all_folders: All folders
     genre: Genre
@@ -213,7 +212,6 @@ en:
     entry_count:
       one: 1 entry
       other: "%{formatted_count} entries"
-    page_number: Page %{page} of %{total}
     see_all_category: See all in %{title}
     open_series: View series
     open_album: Open album
@@ -306,6 +304,29 @@ en:
     synopsis_source: Wikipedia excerpt
     show_more: Show more
     show_less: Show less
+  metadata:
+    credits: Credits and tags
+    album_credits: Album credits and tags
+    tags: Tags
+    more_credits: Show more names
+    sources: Sources for credits and tags
+    related_films: Related movies
+    related_music: Related music
+    no_related: There are no matches by tags, genres, or credits in the library.
+    credit_role: "%{name} (%{role})"
+    roles:
+      director: Direction
+      cast: Cast
+      artist: Artists
+      performer: Performers
+      conductor: Conductor
+      composer: Composition
+      arranger: Arrangements
+      producer: Production
+    providers:
+      wikidata: Wikidata
+      cinemeta: IMDb via Cinemeta
+      musicbrainz: MusicBrainz
   reviews:
     private_review: Your private rating and review
     rating: Rating
@@ -334,6 +355,8 @@ en:
     back_to_reviews: Back to reviews
     no_comments: No comments yet.
     no_reviews: No reviews available yet.
+    loading_comments: Loading more comments…
+    loading_reviews: Loading more reviews…
     show_spoilers: Show review with spoilers
     read_comments: Read comments
   community:

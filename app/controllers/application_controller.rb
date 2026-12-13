@@ -60,6 +60,11 @@ class ApplicationController < ActionController::Base
     @film_sources = title.external_film_sources
   end
 
+  def load_catalog_details(entry)
+    @catalog_details = entry.catalog_details
+    @related_entries = RelatedMedia.new(source).for(entry)
+  end
+
   def prevent_shared_cache
     response.headers["Cache-Control"] = "no-store"
   end

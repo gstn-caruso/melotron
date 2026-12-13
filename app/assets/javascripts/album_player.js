@@ -424,7 +424,10 @@ function initializeAlbumPlayer(session) {
     syncPageTrack();
     syncTimeline();
     updateOrderControls();
-    if (restoreFocus) (albumPlay || document.querySelector(".brand"))?.focus({ preventScroll: true });
+    if (restoreFocus) {
+      const target = albumPlay || document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-browse");
+      target?.focus({ preventScroll: true });
+    }
   }
 
   function previousTrack() {

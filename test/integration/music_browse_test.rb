@@ -2,11 +2,12 @@ require "test_helper"
 require "tmpdir"
 
 class MusicBrowseTest < ActionDispatch::IntegrationTest
-  test "groups albums and standalone tracks by artist and orders the discography by year" do
+  test "groups albums and standalone tracks by artist and release year" do
     with_library do |root|
       add_file(root, "Música/Álvaro/Amanecer (2020)/01 Tema.flac")
       add_file(root, "Música/Álvaro/Bandas (2020)/01 Tema.flac")
       add_file(root, "Archivo/álvaro/Salida (2008)/01 Tema.flac")
+      add_file(root, "Archivo/álvaro/Salida (2008)/album.nfo", "<album><genre>Jazz fusion</genre></album>")
       add_file(root, "Música/Álvaro/Antología/01 Tema.flac")
       add_file(root, "Música/Zeta/Noche (2020)/01 Tema.flac")
       add_file(root, "Música/01 Sola.flac")
@@ -17,7 +18,7 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       LibraryScan.new.call
       sign_in("Ana")
 
-      get browse_path(tipo: "music", vista: "artist"), headers: { "Accept-Language" => "es" }
+      get browse_path(tipo: "music"), headers: { "Accept-Language" => "es" }
       assert_response :success
       assert_select '#browse-music-artist[aria-current="true"][data-remote-focus]', text: "Por artista"
       headings = css_select(".catalog-section > h2").map { |heading| heading.text.downcase }
@@ -25,6 +26,22 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       assert_equal ["Salida", "Amanecer", "Bandas", "Antología", "Apunte", "Sola"],
         css_select(".catalog-section").first.css(".card-title").map(&:text)
       assert_select ".media-track .card-title", text: "Tema", count: 0
+
+      get browse_path(tipo: "music", vista: "year"), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '#browse-music-year[aria-current="true"]', text: "Por año"
+      assert_equal ["2020", "2008", "2003", "Año desconocido"], css_select(".catalog-section > h2").map(&:text)
+      assert_equal ["Amanecer", "Bandas", "Noche"], css_select(".catalog-section").first.css(".card-title").map(&:text)
+      assert_equal "Sola", css_select(".catalog-section")[2].at_css(".card-title").text
+
+      assert_select 'nav[aria-label="Género"] a', text: "Todos los géneros"
+      assert_select 'nav[aria-label="Género"] a', text: "Jazz y blues"
+      assert_select 'nav[aria-label="Género"] a', text: "Archivo", count: 0
+
+      get browse_path(tipo: "music", vista: "year", categoria: "Jazz y blues")
+      assert_select ".catalog-section > h2", text: "2008"
+      assert_select ".media-card", count: 1
+      assert_select "#browse-music-recent[href=?]", browse_path(tipo: "music", vista: "recent", categoria: "Jazz y blues")
     end
   end
 
@@ -58,10 +75,7 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       sign_in("Ana")
       post media_activity_path(first), params: { position: 23, duration: 60 }, as: :json
 
-      first_album.update!(nfo_metadata: { "genres" => ["Rock argentino", "Heavy Metal"] })
-      get browse_path(tipo: "music", vista: "artist", categoria: "Rock y metal"), headers: { "Accept-Language" => "es" }
-      assert_select 'nav[aria-label="Género"] a', text: "Rock y metal", count: 1
-      assert_select 'nav[aria-label="Género"] a', text: /Rock argentino|Heavy Metal/, count: 0
+      get browse_path(tipo: "music")
       assert_select ".catalog-section h2 a[href=?]", path, text: "Órbita / A.V."
 
       get path, headers: { "Accept-Language" => "es" }
@@ -93,6 +107,126 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
 
       get music_artist_path(nombre: "Órbita")
       assert_response :not_found
+    end
+  end
+
+  test "shows each recently heard album once and uses only the current profile and available music" do
+    with_library do |root|
+      add_file(root, "Música/Artista/Disco/01 Inicio.flac")
+      add_file(root, "Música/Artista/Disco/02 Final.flac")
+      add_file(root, "Música/03 Suelta.flac")
+      add_file(root, "Música/04 Ausente.flac")
+      add_file(root, "Música/05 Favorita.flac")
+      add_file(root, "Archivo/06 Otra.flac")
+      add_file(root, "Películas/Faro.mp4")
+      LibraryScan.new.call
+      items = MediaItem.in_source(MediaSource.new).index_by(&:title)
+      sign_in("Ana")
+      ["Inicio", "Suelta", "Final", "Ausente", "Faro", "Otra"].each_with_index do |title, index|
+        travel_to(Time.utc(2026, 1, 10, 12, index)) do
+          post media_activity_path(items.fetch(title)), params: { position: 15, duration: 90 }, as: :json
+          assert_response :no_content
+        end
+      end
+      items.fetch("Inicio").update!(genres: ["Rock argentino", "Alternative Rock"])
+      items.fetch("Suelta").update!(genres: ["Hard Rock"])
+      items.fetch("Otra").update!(genres: ["Argenflac"])
+      items.fetch("Ausente").update!(available: false, genres: ["Metal"])
+      post favorite_media_path(items.fetch("Favorita"))
+
+      get browse_path(tipo: "music", vista: "recent"), headers: { "Accept-Language" => "en" }
+      assert_response :success
+      assert_select '#browse-music-recent[aria-current="true"][data-remote-focus]', text: "Recently played"
+      assert_equal ["Otra", "Disco", "Suelta"], css_select(".media-card .card-title").map(&:text)
+      assert_select ".media-album[href=?] time[datetime=?]", media_collection_path(items.fetch("Final").media_collection),
+        Time.utc(2026, 1, 10, 12, 2).iso8601
+
+      assert_select 'nav[aria-label="Genre"] a', text: "Rock and metal", count: 1
+      assert_select 'nav[aria-label="Genre"] a', text: "Metal", count: 0
+      assert_select 'nav[aria-label="Genre"] a', text: "Other", count: 1
+      assert_select 'nav[aria-label="Genre"] a', text: /Alternative Rock|Hard Rock|Argenflac/, count: 0
+      get browse_path(tipo: "music", vista: "recent", categoria: "Rock and metal"), headers: { "Accept-Language" => "en" }
+      assert_equal ["Disco", "Suelta"], css_select(".media-card .card-title").map(&:text)
+
+      sign_in("Luna")
+      get browse_path(tipo: "music", vista: "recent"), headers: { "Accept-Language" => "es" }
+      assert_select ".empty-state h2", text: "No hay escuchas recientes"
+      assert_select ".media-card", count: 0
+    end
+  end
+
+  test "shows all music results on one page in each view" do
+    with_library do |root|
+      album_count = 40
+      (1..album_count).each do |number|
+        add_file(root, "Música/Artista/Disco #{number} (2020)/01 Tema.flac")
+      end
+      add_file(root, "Archivo/Otro disco (2020)/01 Tema.flac")
+      LibraryScan.new.call
+      profile = sign_in("Ana")
+      track_ids = MediaItem.in_source(MediaSource.new).where(kind: "track", category: "Música").pluck(:id)
+      MediaItem.where(id: track_ids).update_all(genres: ["Rock"])
+      listened_at = Time.utc(2026, 1, 10, 12)
+      profile.media_activities.insert_all!(track_ids.map { |id| { media_item_id: id, played_at: listened_at } })
+
+      get browse_path(tipo: "music")
+      assert_select ".media-album", count: album_count + 1
+      assert_select ".media-album img[loading=lazy]", count: album_count + 1
+      assert_select ".pagination", count: 0
+
+      %w[artist year recent].each do |view|
+        get browse_path(tipo: "music", vista: view, categoria: "Rock y metal", pagina: 2), headers: { "Accept-Language" => "es" }
+        assert_response :success
+        assert_select ".media-card", count: album_count
+        assert_select ".pagination", count: 0
+      end
+    end
+  end
+
+  test "shows only the file format on music cards in every browse view" do
+    with_library do |root|
+      add_file(root, "Música/Artista/Disco (2020)/01 Inicio.flac")
+      add_file(root, "Música/Artista/Disco (2020)/02 Cierre.flac")
+      add_file(root, "Música/Suelta.mp3")
+      LibraryScan.new.call
+      tracks = MediaItem.in_source(MediaSource.new).index_by(&:title)
+      first = tracks.fetch("Inicio")
+      standalone = tracks.fetch("Suelta")
+      first.create_file_metadata!(byte_size: first.byte_size, file_modified_at: first.file_modified_at, data: {
+        streams: [{ codec_type: "audio", codec_name: "flac", sample_rate: "44100", bits_per_raw_sample: "16" }],
+        format: { bit_rate: "840000" }
+      })
+
+      sign_in("Ana")
+      [first, standalone].each do |track|
+        post media_activity_path(track), params: { position: 5, duration: 60 }, as: :json
+      end
+
+      %w[artist year recent].each do |view|
+        get browse_path(tipo: "music", vista: view), headers: { "Accept-Language" => "es" }
+        assert_response :success
+        assert_select ".media-album[href=?] .card-audio-meta", media_collection_path(first.media_collection), text: "FLAC"
+        assert_select ".media-track[href=?] .card-audio-meta", media_item_path(standalone), text: "MP3"
+        assert_select ".card-audio-meta", count: 2
+      end
+
+      get browse_path(q: "Suelta"), headers: { "Accept-Language" => "es" }
+      assert_select ".media-track[href=?] .card-audio-meta", media_item_path(standalone), text: "MP3"
+    end
+  end
+
+  test "shows the distinct formats of available tracks in a mixed album" do
+    with_library do |root|
+      add_file(root, "Música/Artista/Selección/01 Digital.flac")
+      add_file(root, "Música/Artista/Selección/02 Copia.MP3")
+      add_file(root, "Música/Artista/Selección/03 Retirada.wav")
+      LibraryScan.new.call
+      MediaItem.in_source(MediaSource.new).find_by!(title: "Retirada").update!(available: false)
+
+      sign_in("Ana")
+      get browse_path(tipo: "music"), headers: { "Accept-Language" => "en" }
+      assert_response :success
+      assert_select ".media-album .card-audio-meta", text: "FLAC / MP3"
     end
   end
 

@@ -2,6 +2,57 @@ require "test_helper"
 require "tmpdir"
 
 class CatalogHomeTest < ActionDispatch::IntegrationTest
+  test "shows the five catalog destinations and puts secondary links in browse" do
+    with_library do |root|
+      add_file(root, "Series/Faro/S01E01.mp4")
+      add_file(root, "Series/S01E02.mp4")
+      LibraryScan.new.call
+
+      profile = Profile.create!(name: "Navegación")
+      post sign_in_path, params: { profile_id: profile.id }
+      spanish = { "Accept-Language" => "es" }
+
+      get browse_path(tipo: "music"), headers: spanish
+      assert_response :success
+      assert_select "header.topbar" do
+        assert_select "a, button, input", count: 5
+        assert_select "nav > a" do |links|
+          assert_equal [browse_path(tipo: "movies"), browse_path(tipo: "series"), browse_path(tipo: "music"),
+            browse_path, browse_path(anchor: "catalog-search")], links.map { |link| link["href"] }
+          assert_equal ["Películas", "Series", "Música", "", ""], links.map(&:text)
+        end
+        assert_select 'a[aria-current="page"]', count: 1, text: "Música"
+        assert_select 'a[aria-label="Explorar"] > svg[aria-hidden="true"]'
+        assert_select 'a[aria-label="Buscar"] > svg[aria-hidden="true"]'
+      end
+      assert_select "main h1.sr-only", text: "Música"
+      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
+
+      get browse_path(tipo: "series"), headers: spanish
+      assert_select '#nav-series[aria-current="page"]'
+      assert_select "main h1.sr-only", text: "Series"
+      assert_select "main .catalog-section > h2", text: "Series", count: 0
+      assert_select "main .catalog-section > h2", text: "Episodios sueltos"
+      assert_select "main .media-series .card-title", text: "Faro"
+
+      get browse_path, headers: spanish
+      assert_select '#nav-browse[aria-current="page"]'
+      assert_select "main h1.sr-only", text: "Explorar"
+      assert_select "main .catalog-section > h2", text: "Series"
+      assert_select "main form[role=search][action=?] input#catalog-search[name=q]", browse_path
+      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
+      assert_select "main .browse-shortcuts a[data-remote-focus]", text: "Inicio"
+      assert_select "main .browse-shortcuts a" do |links|
+        assert_equal [catalog_home_path, favorites_path, history_path, profiles_path, library_path], links.map { |link| link["href"] }
+      end
+
+      get browse_path(q: "Faro"), headers: spanish
+      assert_select '#nav-search[aria-current="page"]'
+      assert_select 'input#catalog-search[value="Faro"]'
+      assert_select ".browse-search p", text: "Resultados para «Faro»"
+    end
+  end
+
   test "groups the whole library while keeping the film and series recommendations" do
     with_library(model: "local-test") do |root|
       add_file(root, "Cine Argentino/Faro (1972)/Faro.mp4")
@@ -66,7 +117,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-live_music-title"] .media-video .card-title', text: "Grabación"
       assert_select '#category-talks-title', text: "Ideas en voz alta"
       assert_select '[aria-labelledby="category-vintage_albums-title"] .media-album .card-title', text: "Álbum"
-      assert_select ".home-catalog-links", count: 0
+      assert_select '.home-catalog-links', count: 0
 
       folder_shelf = css_select('section[aria-labelledby="home-folders-title"] .shelf').find do |shelf|
         shelf.at_css("h3").text == "Música"
@@ -84,14 +135,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-series .card-title", text: "Antigua", count: 0
       assert_select ".media-card .card-title", text: "Retirada", count: 0
 
-      get browse_path
-      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
-      %w[movies series music videos].each do |type|
-        assert_select ".catalog-section .section-head a[href=?]", browse_path(tipo: type), text: "Ver todo"
-      end
-
       get browse_path(tipo: "music")
-      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
       assert_select '.media-album .card-title', text: "Álbum"
       get browse_path(tipo: "videos")
       assert_select '.media-video .card-title', text: "Grabación"
@@ -127,7 +171,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "opens the full category from its preview and paginates without including unrelated titles" do
+  test "opens full categories, browse lists and search results in one page" do
     with_library do |root|
       38.times do |index|
         title = format("Título %02d", index + 1)
@@ -155,33 +199,49 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get category_path
       assert_response :success
       assert_select 'h1', text: "Cine de 1990 a 1999"
-      assert_select '.media-grid .media-poster', count: 36
+      assert_select '.media-grid .media-poster', count: 38
       assert_select '.media-grid[data-remote-grid] .media-card[data-remote-focus]', count: 1
-      assert_select '.media-grid .card-title', text: "Título 13"
+      assert_select '.media-grid .card-title', text: "Título 38"
       assert_select '.media-grid .card-title', text: /Faro|Luna|Grabación/, count: 0
       assert_select 'a.back-link[data-remote-return][href=?]', catalog_home_path(anchor: "category-1990-all"), text: "Inicio"
-      second_page = catalog_home_path(categoria: "1990", pagina: 2)
-      assert_select '.pagination a[rel=next][href=?]', second_page
-
-      get second_page
-      assert_response :success
-      assert_select '.media-grid .media-card', count: 2
-      assert_select '.media-grid .card-title', text: "Título 38"
-      assert_select '.pagination a[rel=next]', count: 0
+      assert_select ".pagination", count: 0
 
       get catalog_home_path(categoria: "musica")
       assert_response :not_found
 
-      get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+      get catalog_home_path(categoria: HomeCatalog::ALL_KEY, pagina: 2)
       assert_select ".page-heading p", text: "42 entradas"
-      assert_select ".media-grid .media-card", count: 36
+      assert_select ".media-grid .media-card", count: 42
+      assert_select ".media-grid .media-card img[loading=lazy]", count: 42
       assert_select 'a.back-link[href=?]', catalog_home_path
-      page_two = catalog_home_path(categoria: HomeCatalog::ALL_KEY, pagina: 2)
-      assert_select 'a[rel=next][href=?]', page_two
-      get page_two
-      assert_select ".media-grid .media-card", count: 6
-      assert_select ".media-grid .card-title", text: "Título 38"
-      assert_select "a[rel=next]", count: 0
+      assert_select ".pagination", count: 0
+
+      get browse_path
+      assert_select ".media-grid .media-card", count: 41
+      assert_select ".media-grid .media-series", count: 1
+      assert_select ".media-grid .media-video", count: 1
+      assert_select ".more-link, .pagination", count: 0
+
+      MediaItem.in_source(MediaSource.new).where(kind: "movie", category: "Películas").update_all(genres: ["Drama"])
+      get browse_path(tipo: "movies", categoria: "Drama", pagina: 2)
+      assert_select ".media-grid .media-movie", count: 38
+      assert_select ".media-grid .card-title", text: "Faro", count: 0
+      assert_select ".pagination", count: 0
+
+      get browse_path(q: "Título")
+      assert_select ".media-grid .media-card", count: 38
+      assert_select ".media-grid .media-card[data-remote-focus]", count: 1
+      assert_select ".pagination", count: 0
+
+      movies = MediaItem.in_source(MediaSource.new).where(category: "Películas").order(:title)
+      listened_at = Time.utc(2026, 1, 10, 12)
+      activity = movies.ids.each_with_index.map { |id, index| { media_item_id: id, played_at: listened_at + index } }
+      profile.media_activities.insert_all!(activity)
+      get history_path(pagina: 2)
+      assert_select ".history-list li", count: 38
+      assert_select ".history-list li:first-child .history-title strong", text: "Título 38"
+      assert_select ".history-list li:last-child .history-title strong", text: "Título 01"
+      assert_select ".pagination", count: 0
     end
   end
 

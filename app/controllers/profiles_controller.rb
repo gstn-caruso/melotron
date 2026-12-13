@@ -2,7 +2,6 @@ require "digest"
 
 class ProfilesController < ApplicationController
   INTEGRATIONS = { "lastfm" => "Last.fm", "letterboxd" => "Letterboxd" }.freeze
-  ITEMS_PER_PAGE = 24
 
   rescue_from ProfileSources::Error do |error|
     redirect_to profiles_path, alert: error.message
@@ -22,11 +21,7 @@ class ProfilesController < ApplicationController
       return
     end
 
-    scope = current_profile.integration_items.where(provider: @provider)
-    @page = params[:pagina].to_s.to_i.clamp(1, [scope.count.ceildiv(ITEMS_PER_PAGE), 1].max)
-    entries = scope.order(occurred_at: :desc, id: :desc).offset((@page - 1) * ITEMS_PER_PAGE).limit(ITEMS_PER_PAGE + 1).to_a
-    @integration_items = entries.first(ITEMS_PER_PAGE)
-    @more_items = entries.size > ITEMS_PER_PAGE
+    @integration_items = current_profile.integration_items.where(provider: @provider).order(occurred_at: :desc, id: :desc).to_a
   end
 
   def avatar

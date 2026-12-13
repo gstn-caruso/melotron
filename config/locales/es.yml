@@ -39,12 +39,8 @@ es:
     remove_from_list: Quitar de mi lista
     add_to_list: Agregar a mi lista
     profile: Mi perfil
-    previous: Anterior
-    next: Siguiente
     open_library: Abrir biblioteca
     explore_library: Explorar biblioteca
-    more: Ver más
-    pages: Páginas
     progress: Progreso
     see_all: Ver todo
     profile_label: Mi perfil, %{name}
@@ -161,8 +157,11 @@ es:
     music_view: Vista de música
     music_views:
       artist: Por artista
+      year: Por año
+      recent: Escuchas recientes
     unknown_artist: Artista desconocido
-    all: Todo
+    unknown_year: Año desconocido
+    no_music_plays: No hay escuchas recientes
     source_folder: Carpeta de origen
     all_folders: Todas las carpetas
     genre: Género
@@ -233,7 +232,6 @@ es:
     entry_count:
       one: 1 entrada
       other: "%{formatted_count} entradas"
-    page_number: Página %{page} de %{total}
     see_all_category: Ver todo en %{title}
     open_series: Ver serie
     open_album: Abrir álbum
@@ -326,6 +324,29 @@ es:
     synopsis_source: Extracto de Wikipedia
     show_more: Ver más
     show_less: Ver menos
+  metadata:
+    credits: Créditos y etiquetas
+    album_credits: Créditos y etiquetas del álbum
+    tags: Etiquetas
+    more_credits: Ver más nombres
+    sources: Fuentes de los créditos y las etiquetas
+    related_films: Películas relacionadas
+    related_music: Música relacionada
+    no_related: No hay coincidencias por etiquetas, géneros o créditos en la biblioteca.
+    credit_role: "%{name} (%{role})"
+    roles:
+      director: Dirección
+      cast: Reparto
+      artist: Artistas
+      performer: Intérpretes
+      conductor: Dirección musical
+      composer: Composición
+      arranger: Arreglos
+      producer: Producción
+    providers:
+      wikidata: Wikidata
+      cinemeta: IMDb vía Cinemeta
+      musicbrainz: MusicBrainz
   reviews:
     private_review: Tu puntaje y reseña privados
     rating: Valoración
@@ -354,6 +375,8 @@ es:
     back_to_reviews: Volver a las reseñas
     no_comments: Todavía no hay comentarios.
     no_reviews: Todavía no hay reseñas disponibles.
+    loading_comments: Cargando más comentarios…
+    loading_reviews: Cargando más reseñas…
     show_spoilers: Mostrar reseña con spoilers
     read_comments: Ver comentarios
   community:

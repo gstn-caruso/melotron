@@ -58,7 +58,7 @@ function visibleControl(element) {
 
 function focusControl(element) {
   element.focus({ preventScroll: true });
-  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (!element.closest(".main-nav")) element.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function shelfTarget(active, row, direction) {
@@ -103,6 +103,14 @@ function shelfTarget(active, row, direction) {
 }
 
 function directionalTarget(active, direction) {
+  const navigation = active.closest(".topbar");
+  if (navigation) {
+    if (direction[0] < 0) return active.previousElementSibling || active;
+    if (direction[0] > 0) return active.nextElementSibling || active;
+    if (direction[1] < 0) return active;
+  }
+  const navigationBottom = navigation?.getBoundingClientRect().bottom;
+
   const row = active.closest("[data-shelf-row]");
   const inShelf = row && shelfTarget(active, row, direction);
   if (inShelf) return inShelf;
@@ -127,6 +135,7 @@ function directionalTarget(active, direction) {
     if (element === active || element.getAttribute("tabindex") === "-1" || element.classList.contains("skip-link") || !visibleControl(element)) return;
     if (direction[0] && grid?.contains(element)) return;
     const rectangle = element.getBoundingClientRect();
+    if (navigationBottom && rectangle.bottom <= navigationBottom) return;
     const shelf = element.closest("[data-shelf-row]");
     if (shelf) {
       const bounds = shelf.getBoundingClientRect();
@@ -202,6 +211,15 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest("a[id][href]");
   if (!link || link.origin !== location.origin || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
 
+  if (link.id === "nav-search") {
+    const search = document.getElementById("catalog-search");
+    if (search) {
+      event.preventDefault();
+      focusControl(search);
+      return;
+    }
+  }
+
   history.replaceState({ ...history.state, remoteFocus: link.id }, "");
 });
 
@@ -234,17 +252,19 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (event.key === "/") {
-    const search = document.getElementById("catalog-search");
+    const search = document.getElementById("nav-search");
     if (search) {
       event.preventDefault();
-      search.focus();
+      search.click();
     }
     return;
   }
 
   if (!direction) return;
   const target = active === document.body
-    ? document.querySelector("[data-remote-focus]") || document.querySelector(".profile-choice, .hero-actions a, .media-card, .nav-link.is-active, .auth-form input:not([type=hidden]), .playback-header a")
+    ? document.querySelector("[data-remote-focus]") ||
+      document.querySelector(".profile-choice, .hero-actions a, .media-card, .auth-form input:not([type=hidden]), .playback-header a") ||
+      document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-browse")
     : directionalTarget(active, direction);
   if (!visibleControl(target)) return;
 

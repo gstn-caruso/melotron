@@ -42,12 +42,6 @@
         </article>
       <% end %>
     </div>
-    <% if @page > 1 || @more_items %>
-      <nav class="pagination" aria-label="<%= t("ui.pages") %>">
-        <% if @page > 1 %><%= link_to t("ui.previous"), integration_profiles_path(provider: @provider, pagina: @page - 1), class: "button button-secondary" %><% end %>
-        <% if @more_items %><%= link_to t("ui.next"), integration_profiles_path(provider: @provider, pagina: @page + 1), class: "button button-secondary" %><% end %>
-      </nav>
-    <% end %>
   </section>
 <% else %>
   <section class="empty-state">
