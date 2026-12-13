@@ -227,8 +227,8 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const active = document.activeElement;
   const direction = directions[event.key];
-  const onVideoSlider = active?.matches("[data-video-timeline], [data-video-volume]");
-  const leaveVideoSlider = onVideoSlider && (direction?.[1] || remoteBackKeys.includes(event.key));
+  const onVideoTimeline = active?.matches("[data-video-timeline]");
+  const leaveVideoTimeline = onVideoTimeline && (direction?.[1] || remoteBackKeys.includes(event.key));
   if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
@@ -236,7 +236,7 @@ document.addEventListener("keydown", (event) => {
       return;
     }
     if (!direction?.[1]) return;
-  } else if (!leaveVideoSlider && active?.closest("input, select, textarea, video, audio, [contenteditable]")) {
+  } else if (!leaveVideoTimeline && active?.closest("input, select, textarea, video, audio, [contenteditable]")) {
     return;
   }
 

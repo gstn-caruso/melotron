@@ -303,9 +303,6 @@ es:
     repeat_all: Repetir todo
     repeat_track: Repetir pista
     seek: Posición de reproducción
-    volume: Volumen
-    mute: Silenciar
-    unmute: Activar sonido
     subtitles: Subtítulos
     subtitles_off: Desactivados
     speed: Velocidad de reproducción

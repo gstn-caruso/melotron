@@ -28,8 +28,6 @@ module ApplicationHelper
     shuffle: '<path d="M4 6h2c5 0 7 12 12 12h2m-3-3 3 3-3 3M4 18h2c2 0 3.3-2 4.4-4.4M14 8.8C15.2 7.2 16.4 6 18 6h2m-3-3 3 3-3 3"/>',
     repeat: '<path d="M4 12V7h15m-3-3 3 3-3 3m4 2v5H5m3-3-3 3 3 3"/>',
     repeat_one: '<path d="M4 12V7h15m-3-3 3 3-3 3m4 2v5H5m3-3-3 3 3 3m3-10 1.5-1v6"/>',
-    volume: '<path d="M4 9v6h4l5 4V5L8 9zm12 0a4 4 0 0 1 0 6m2.5-8a7 7 0 0 1 0 10"/>',
-    muted: '<path d="M4 9v6h4l5 4V5L8 9zm12 1 4 4m0-4-4 4"/>',
     subtitles: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4m3 0h3M7 15h2m3 0h5"/>',
     episodes: '<rect x="3" y="8" width="15" height="12" rx="2"/><path d="M7 4h12a3 3 0 0 1 3 3v9"/>',
     speed: '<path d="M4.2 18a9 9 0 1 1 15.6 0zM12 15l4-5M6.5 12h.1M12 8h.1"/>',

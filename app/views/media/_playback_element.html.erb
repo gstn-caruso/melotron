@@ -1,4 +1,4 @@
-<%= content_tag player, src: media_stream_path(@item), controls: true, preload: "metadata", playsinline: true,
+<%= content_tag player, src: media_stream_path(@item), preload: "metadata", playsinline: true,
     poster: (artwork_url(@item, backdrop: true) if player == :video),
     data: { player: true, playback_url: media_playback_path(@item), progress_url: media_activity_path(@item), resume: (@entry.position if @entry && !@entry.completed?) } do %>
   <% @tracks&.each do |track, label, key| %>

@@ -19,8 +19,6 @@ function initializeAlbumPlayer(session) {
   const seek = dock.querySelector("[data-audio-seek]");
   const positionText = dock.querySelector("[data-audio-position]");
   const durationText = dock.querySelector("[data-audio-duration]");
-  const volume = dock.querySelector("[data-audio-volume]");
-  const mute = dock.querySelector("[data-audio-mute]");
   const feedback = dock.querySelector("[data-player-error]");
   const loading = dock.querySelector("[data-player-loading]");
   const download = dock.querySelector("[data-download-link]");
@@ -444,15 +442,6 @@ function initializeAlbumPlayer(session) {
     selectTrack(trackAfterCurrent());
   }
 
-  function updateVolume() {
-    const level = player.muted ? 0 : player.volume;
-    volume.value = level;
-    volume.style.setProperty("--slider-fill", (level * 100) + "%");
-    mute.setAttribute("aria-pressed", String(level === 0));
-    mute.querySelector("[data-volume-on]").hidden = level === 0;
-    mute.querySelector("[data-volume-off]").hidden = level !== 0;
-  }
-
   function showPage(view, { video, autoplay }) {
     pageView = view;
     if (fullscreen.open) fullscreen.close();
@@ -550,19 +539,6 @@ function initializeAlbumPlayer(session) {
   });
 
   seek.addEventListener("input", () => { player.currentTime = seek.valueAsNumber; });
-  volume.addEventListener("input", () => {
-    player.volume = volume.valueAsNumber;
-    player.muted = false;
-    updateVolume();
-  });
-  mute.addEventListener("click", () => {
-    if (player.volume === 0) {
-      player.volume = 1;
-      player.muted = false;
-    } else {
-      player.muted = !player.muted;
-    }
-  });
 
   queueToggle.addEventListener("click", () => {
     if (!queue.hidden) {
@@ -680,7 +656,6 @@ function initializeAlbumPlayer(session) {
     syncTrackDuration();
     updateOrderControls();
   });
-  player.addEventListener("volumechange", updateVolume);
   cover.addEventListener("load", updateMetadata);
   cover.addEventListener("error", () => {
     cover.hidden = true;
@@ -701,8 +676,6 @@ function initializeAlbumPlayer(session) {
     }
   }
 
-  player.hidden = true;
   expand.hidden = !canExpand;
-  updateVolume();
   return { showPage };
 }

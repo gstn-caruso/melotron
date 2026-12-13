@@ -175,7 +175,7 @@
 .album-track-name { display: grid; gap: 2px; min-width: 0; }
 .album-track-name strong { font-size: 14px; overflow-wrap: anywhere; }
 .album-track-name small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.album-native-player { display: block; width: min(420px, 100% - 2 * var(--gutter)); margin: 0 auto 24px; }
+.album-download { display: block; width: fit-content; margin: 0 auto 24px; }
 .album-empty { margin: 22px 0; color: var(--muted); }
 
 :is(.album-track-row, .album-queue-entry, .album-queue-current .album-queue-track):is(:hover, :focus-within) {
@@ -252,7 +252,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
 .album-dock-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .album-transport { display: grid; gap: 4px; }
-.album-buttons, .album-dock-tools, .album-volume { display: flex; align-items: center; gap: clamp(2px, .75vw, 10px); }
+.album-buttons, .album-dock-tools { display: flex; align-items: center; gap: clamp(2px, .75vw, 10px); }
 .album-buttons { justify-content: center; }
 .album-dock-tools { justify-content: end; }
 .album-control {
@@ -301,7 +301,6 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   cursor: pointer;
 }
 .album-slider:disabled { opacity: .6; cursor: default; }
-.album-volume .album-slider { width: clamp(46px, 6vw, 94px); }
 .album-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--slider-track); }
 .album-slider::-moz-range-track { height: 4px; border-radius: 4px; background: var(--slider-track); }
 .album-slider::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; margin-top: -3.5px; border-radius: 50%; background: var(--text); }
@@ -436,7 +435,6 @@ body {
 @media (max-width: 540px) {
   .album-header { border-radius: 16px; }
   .album-track-columns, .album-track { grid-template-columns: 25px minmax(0, 1fr) auto; gap: 7px; }
-  .album-volume .album-slider { width: 40px; }
 }
 
 html:has(.album-fullscreen[open]) { overflow: hidden; }
