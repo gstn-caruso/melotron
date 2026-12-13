@@ -1,0 +1,34 @@
+<% content_for :title, t("ui.concerts") %>
+<h1 class="sr-only"><%= t("ui.concerts") %></h1>
+<nav class="chips" aria-label="<%= t("catalog.concert_view") %>">
+  <% ConcertCatalog::VIEWS.each do |view| %>
+    <% selected = @concert_view == view %>
+    <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: "concerts", vista: view, categoria: @category),
+      id: "browse-concerts-#{view}", class: class_names("chip", selected: selected),
+      aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected) } %>
+  <% end %>
+</nav>
+<% if @concert_sections.empty? %>
+  <section class="empty-state">
+    <%= icon(:videos, size: 30) %>
+    <h2><%= t("catalog.no_results") %></h2>
+    <p><%= t("catalog.empty_section") %></p>
+  </section>
+<% else %>
+  <% @concert_sections.each do |label, concerts| %>
+    <section class="catalog-section">
+      <h2><%= label %></h2>
+      <div class="media-grid concert-grid" data-remote-grid>
+        <% concerts.each do |concert| %>
+          <% video = concert.first_video %>
+          <% multiple = concert.recordings.many? %>
+          <% destination = multiple ? browse_path(tipo: "concerts", vista: @concert_view, categoria: @category, recital: video.id) : media_item_path(video) %>
+          <% details = [@concert_view == "artist" ? concert.year : concert.artist] %>
+          <% details << t("catalog.concert_recordings", count: concert.recordings.size) if multiple %>
+          <%= render "catalog/card", entry: concert.artwork, focus_prefix: "concert", card_title: concert.title,
+            destination: destination, metadata: details.compact.join(" · "), action_icon: (multiple ? :right : :play) %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+<% end %>

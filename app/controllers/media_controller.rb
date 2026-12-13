@@ -18,6 +18,10 @@ class MediaController < ApplicationController
           load_catalog_details(@item)
         end
       else
+        if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
+          @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
+            anchor: helpers.dom_id(@item, "recording"))
+        end
         @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
         @video_audio_tracks = MediaPlayback.new(@item, @files).audio_tracks
         @selected_subtitle = @entry&.subtitle_track

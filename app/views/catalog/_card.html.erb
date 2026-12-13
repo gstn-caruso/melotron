@@ -1,21 +1,22 @@
 <% poster = local_assigns[:show_posters] && %w[movie series].include?(entry.kind) %>
-<% destination = local_assigns[:resume] ? media_item_path(entry, reproducir: 1) : entry_url(entry) %>
+<% destination = local_assigns.fetch(:destination) { local_assigns[:resume] ? media_item_path(entry, reproducir: 1) : entry_url(entry) } %>
 <% image_url = poster ? poster_url(entry) : artwork_url(entry, backdrop: local_assigns[:resume]) %>
 <% focus_prefix = local_assigns[:focus_prefix] %>
-<% initial_focus = local_assigns[:focus_first] && local_assigns[:entry_counter] == 0 %>
+<% initial_focus = local_assigns[:focus_first] && local_assigns.fetch(:entry_counter, 0) == 0 %>
 <% compact_movie = local_assigns[:compact_movie] && entry.kind == "movie" %>
-<% metadata = compact_movie ? entry.year : entry_meta(entry) %>
+<% metadata = local_assigns.fetch(:metadata) { compact_movie ? entry.year : entry_meta(entry) } %>
+<% title = local_assigns.fetch(:card_title, entry.title) %>
 <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
   class: class_names("media-card media-#{entry.kind}", "media-poster": poster) do %>
   <div class="card-image">
     <span class="card-fallback"><%= icon(entry_icon(entry), size: 28) %></span>
     <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
-    <span class="card-action" aria-hidden="true"><%= icon(:play, size: 17) %></span>
+    <span class="card-action" aria-hidden="true"><%= icon(local_assigns.fetch(:action_icon, :play), size: 17) %></span>
     <% if local_assigns[:activity] && activity.percent.positive? %>
       <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
     <% end %>
   </div>
-  <strong class="card-title" title="<%= entry.title %>"><%= entry.title %></strong>
+  <strong class="card-title" title="<%= title %>"><%= title %></strong>
   <%= tag.span metadata, class: "card-meta" if metadata.present? %>
   <% if (score = local_assigns[:scores]&.[](entry)) %>
     <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>

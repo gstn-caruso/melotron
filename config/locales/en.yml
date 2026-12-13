@@ -6,6 +6,7 @@ en:
     movies: Films
     series: Series
     music: Music
+    concerts: Concerts
     videos: Other videos
     favorites: My list
     history: History
@@ -136,6 +137,11 @@ en:
     loose_episodes: Standalone episodes
     loose_tracks: Standalone tracks
     music_view: Music view
+    concert_view: Concert view
+    recordings: Recordings
+    concert_recordings:
+      one: 1 recording
+      other: "%{count} recordings"
     music_views:
       artist: By artist
       year: By year

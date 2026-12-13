@@ -88,7 +88,7 @@ img { display: block; width: 100%; }
 .brand-word { font-size: 27px; font-weight: 800; letter-spacing: -.072em; line-height: 1; }
 .main-nav {
   display: grid;
-  grid-template-columns: minmax(min-content, 1.18fr) repeat(2, minmax(min-content, 1fr)) repeat(2, var(--header-tab-height));
+  grid-template-columns: minmax(min-content, 1.18fr) repeat(3, minmax(min-content, 1fr)) repeat(2, var(--header-icon-width, var(--header-tab-height)));
   gap: clamp(3px, .6vw, 11px);
   width: min(100%, 550px);
   padding: var(--header-nav-padding);
@@ -248,6 +248,7 @@ img { display: block; width: 100%; }
 .media-card:is(:hover, :focus-visible) .card-action { opacity: 1; transform: translateY(0); }
 .media-card:is(:hover, :focus-visible) .card-image { border-color: #ffffff91; }
 .card-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; margin-top: 9px; }
+.concert-grid .card-title { white-space: normal; overflow-wrap: anywhere; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .card-audio-meta { white-space: normal; overflow-wrap: anywhere; }
 .card-description, .history-description {
@@ -336,6 +337,8 @@ img { display: block; width: 100%; }
 .track-link { display: flex; align-items: center; min-height: 53px; gap: 14px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .track-link:hover { background: var(--surface); }
 .track-link strong { flex: 1; }
+.concert-recordings .track-link strong { overflow-wrap: anywhere; }
+.concert-recordings .track-link > svg { flex-shrink: 0; }
 .track-link span, .track-link svg, .track-link small { color: var(--muted); }
 .track-link span:first-child { min-width: 24px; }
 .history-list .track-link { min-height: 65px; }
@@ -426,8 +429,9 @@ img { display: block; width: 100%; }
 }
 
 @media (max-width: 540px) {
-  :root { --header-tab-height: 44px; --header-nav-padding: 4px; --gutter: 17px; }
-  .nav-link { padding-inline: 3px; font-size: clamp(12px, 3.4vw, 15px); }
+  :root { --header-tab-height: 44px; --header-nav-padding: 4px; --header-inset-inline: 8px; --gutter: 17px; }
+  .main-nav { --header-icon-width: clamp(30px, 9vw, var(--header-tab-height)); }
+  .nav-link { padding-inline: 2px; font-size: clamp(12px, 3.4vw, 15px); }
   .page { padding-bottom: 52px; }
   .hero { min-height: 373px; }
   .hero::after { background: linear-gradient(0deg, #110f14 1%, #110f14ed 29%, #110f145c 74%, #110f1416); }

@@ -3,9 +3,10 @@
   <%= render "playback_element", player: :video %>
 
   <header class="playback-header video-header" data-video-overlay>
-    <%= link_to media_item_path(@item), class: "video-icon video-back", data: { remote_return: true },
-      aria: { label: t("ui.details") }, title: t("ui.details") do %>
-      <%= icon(:left, size: 24) %><span><%= t("ui.details") %></span>
+    <% back_label = @concert_return ? t("catalog.recordings") : t("ui.details") %>
+    <%= link_to (@concert_return || media_item_path(@item)), class: "video-icon video-back", data: { remote_return: true },
+      aria: { label: back_label }, title: back_label do %>
+      <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
     <div class="video-heading">
       <h1><%= @item.title %></h1>
