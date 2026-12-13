@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile
+  helper_method :current_profile, :library_folders
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -38,6 +38,10 @@ class ApplicationController < ActionController::Base
 
   def source
     @source ||= MediaSource.new
+  end
+
+  def library_folders
+    @library_folders ||= LibraryIndex.folders_for(source)
   end
 
   def items

@@ -77,6 +77,7 @@ img { display: block; width: 100%; }
 
 .topbar {
   position: sticky; top: 0; z-index: 4; display: grid; justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
   padding-block: var(--header-inset-top) var(--header-inset-bottom);
   padding-inline: max(var(--header-inset-inline), env(safe-area-inset-left)) max(var(--header-inset-inline), env(safe-area-inset-right));
   pointer-events: none;
@@ -88,21 +89,21 @@ img { display: block; width: 100%; }
 }
 .brand-word { font-size: 27px; font-weight: 800; letter-spacing: -.072em; line-height: 1; }
 .main-nav {
-  display: grid;
-  grid-template-columns: minmax(min-content, 1.18fr) repeat(3, minmax(min-content, 1fr)) repeat(2, var(--header-icon-width, var(--header-tab-height)));
+  display: flex;
   gap: clamp(3px, .6vw, 11px);
-  width: min(100%, 550px);
+  width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
   padding: var(--header-nav-padding);
   border-radius: 999px;
   pointer-events: auto;
 }
 .nav-link {
-  position: relative; display: grid; place-items: center;
-  min-height: var(--header-tab-height); padding-inline: 5px;
+  position: relative; display: grid; place-items: center; flex: none;
+  min-height: var(--header-tab-height); padding-inline: 11px;
   border: 1px solid transparent; border-radius: 999px; color: #e5dce8;
   white-space: nowrap; font-size: clamp(15px, 1vw, 18px); font-weight: 700; line-height: 1.15;
 }
 .nav-link svg { width: clamp(20px, 1.25vw, 24px); height: auto; }
+.nav-link:has(svg) { width: var(--header-icon-width, var(--header-tab-height)); padding-inline: 0; }
 .brand svg, .button svg, .chip svg { flex: 0 0 auto; }
 .nav-link:hover { background: #ffffff16; color: #fff; }
 .nav-link[aria-current="page"] { background: #ffffff20; border-color: #ffffff28; color: #fff; }
@@ -595,7 +596,7 @@ img { display: block; width: 100%; }
 @media (max-width: 540px) {
   :root { --header-tab-height: 44px; --header-nav-padding: 4px; --header-inset-inline: 8px; --gutter: 17px; }
   .main-nav { --header-icon-width: clamp(30px, 9vw, var(--header-tab-height)); }
-  .nav-link { padding-inline: 2px; font-size: clamp(12px, 3.4vw, 15px); }
+  .nav-link { padding-inline: 7px; font-size: clamp(12px, 3.4vw, 15px); }
   .page { padding-bottom: 52px; }
   .hero { min-height: 373px; }
   .hero::after { background: linear-gradient(0deg, #110f14 1%, #110f14ed 29%, #110f145c 74%, #110f1416); }

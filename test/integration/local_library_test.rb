@@ -106,7 +106,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_collection_path(track.media_collection)
       assert_select "h1", text: "Álbum"
-      assert_select '.main-nav #nav-music[aria-current="page"]', text: "Música"
+      assert_select '.main-nav a[aria-current="page"]', text: "Música"
       assert_select "[data-site-page] audio", count: 0
       assert_select "[data-music-session] audio[data-music-audio]:not([src])"
       assert_select "a[data-audio-track][href=?]", media_item_path(track, reproducir: 1)
@@ -122,7 +122,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_item_path(track, reproducir: 1)
       assert_select "h1", text: "Álbum"
-      assert_select '.main-nav #nav-music[aria-current="page"]', text: "Música"
+      assert_select '.main-nav a[aria-current="page"]', text: "Música"
       assert_select ".album-view h2", text: "En reproducción", count: 0
       assert_select "[data-music-session] audio[data-music-audio][hidden]:not([controls])[src=?]", media_stream_path(track)
       assert_select "[data-music-session] noscript a[download][href=?]", media_stream_path(track)

@@ -1,5 +1,5 @@
-<% content_for :title, t("ui.concerts") %>
-<h1 class="sr-only"><%= t("ui.concerts") %></h1>
+<% content_for :title, @folder || t("ui.concerts") %>
+<h1 class="sr-only"><%= @folder || t("ui.concerts") %></h1>
 <%= render "browse_favorites", favorites: @browse_favorites, tab: "concerts" %>
 <%= render "browse_recommendations", entries: @recommended_entries, tab: "concerts" %>
 <nav class="chips" aria-label="<%= t("catalog.concert_view") %>">

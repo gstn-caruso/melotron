@@ -26,21 +26,20 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
 
       pages = [
-        [media_collection_path(episode.media_collection), "nav-series"],
-        [media_item_path(episode), "nav-series"],
-        [media_item_path(movie), "nav-movies"],
-        [media_collection_path(track.media_collection), "nav-music"],
-        [media_item_path(loose_track), "nav-music"],
-        [media_item_path(video), "nav-browse"],
-        [browse_path(tipo: "concerts", recital: concert.id), "nav-concerts"],
-        [media_item_path(concert_video), "nav-concerts"]
+        [media_collection_path(episode.media_collection), "Series"],
+        [media_item_path(episode), "Series"],
+        [media_item_path(movie), "Películas"],
+        [media_collection_path(track.media_collection), "Música"],
+        [media_item_path(loose_track), "Música"],
+        [media_item_path(video), "Documentales"],
+        [browse_path(tipo: "concerts", recital: concert.id), "Recitales"],
+        [media_item_path(concert_video), "Recitales"]
       ]
 
-      pages.each do |path, active_tab|
+      pages.each do |path, folder|
         get path
         assert_response :success
-        assert_select '.main-nav a[aria-current="page"]', count: 1
-        assert_select ".main-nav ##{active_tab}[aria-current=page]", count: 1
+        assert_select '.main-nav a[aria-current="page"]', count: 1, text: folder
       end
     end
   end
@@ -89,12 +88,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "shows the six catalog destinations and puts secondary links in browse" do
+  test "shows the indexed folders and puts secondary links in browse" do
     with_library do |root|
       add_file(root, "Series/Faro/S01E01.mp4")
       add_file(root, "Series/S01E02.mp4")
       add_file(root, "RECITALES/Grabación.mp4")
       add_file(root, "Documentales/Entrevista.mp4")
+      root.join("Música").mkdir
+      root.join("Películas").mkdir
       LibraryScan.new.call
 
       profile = Profile.create!(name: "Navegación")
@@ -104,11 +105,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music"), headers: spanish
       assert_response :success
       assert_select "header.topbar" do
-        assert_select "a, button, input", count: 6
+        assert_select "a, button, input", count: 7
         assert_select "nav > a" do |links|
-          assert_equal [browse_path(tipo: "movies"), browse_path(tipo: "series"), browse_path(tipo: "music"),
-            browse_path(tipo: "concerts"), browse_path, browse_path(anchor: "catalog-search")], links.map { |link| link["href"] }
-          assert_equal ["Películas", "Series", "Música", "Recitales", "", ""], links.map(&:text)
+          assert_equal [
+            browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"),
+            browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
+            browse_path(tipo: "series", carpeta: "Series"), browse_path, browse_path(anchor: "catalog-search")
+          ], links.map { |link| link["href"] }
+          assert_equal ["Documentales", "Música", "Películas", "RECITALES", "Series", "", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
         assert_select 'a[aria-label="Explorar"] > svg[aria-hidden="true"]'
@@ -119,13 +123,13 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "concerts"), headers: spanish
       assert_response :success
-      assert_select '#nav-concerts[aria-current="page"]', text: "Recitales"
+      assert_select '.main-nav a[aria-current="page"]', text: "RECITALES"
       assert_select "main h1.sr-only", text: "Recitales"
       assert_select "main .media-video .card-title", count: 1, text: "Grabación"
       assert_select "main .media-card .card-title", count: 0, text: "Entrevista"
 
       get browse_path(tipo: "series"), headers: spanish
-      assert_select '#nav-series[aria-current="page"]'
+      assert_select '.main-nav a[aria-current="page"]', text: "Series"
       assert_select "main h1.sr-only", text: "Series"
       assert_select "main .catalog-section > h2", text: "Series", count: 0
       assert_select "main .catalog-section > h2", text: "Episodios sueltos"
@@ -146,6 +150,53 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '#nav-search[aria-current="page"]'
       assert_select 'input#catalog-search[value="Faro"]'
       assert_select ".browse-search p", text: "Resultados para «Faro»"
+    end
+  end
+
+  test "refreshes top-level navigation on reindex and browses the selected folder only" do
+    with_library do |root|
+      add_file(root, "Anime/Luna/S01E01 - Salida.mp4")
+      add_file(root, "Anime/Luna/Películas/Luna nueva (2025).mp4")
+      add_file(root, "Documental/Charlas/Conversación/Conversación.mp4")
+      add_file(root, "Películas/Cine Argentino/Faro (1972)/Faro.mp4")
+      add_file(root, "Series/Órbita/S01E01.mp4")
+      add_file(root, ".Oculta/Vídeo.mp4")
+      add_file(root, "Suelto.mp4")
+      root.join("Recitales").mkdir
+      root.join("Música").mkdir
+      LibraryScan.new.call
+
+      profile = Profile.create!(name: "Carpetas")
+      post sign_in_path, params: { profile_id: profile.id }
+      get browse_path
+      assert_select ".main-nav a:not([aria-label])" do |links|
+        assert_equal %w[Anime Documental Música Películas Recitales Series], links.map(&:text)
+      end
+
+      get css_select(".main-nav a").find { |link| link.text == "Anime" }["href"]
+      assert_select '.main-nav a[aria-current="page"]', count: 1, text: "Anime"
+      assert_select ".media-grid .media-series .card-title", text: "Luna"
+      assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
+      assert_select ".media-grid .card-title", text: /Órbita|Faro|Conversación/, count: 0
+
+      get browse_path(tipo: "series", carpeta: "Series")
+      assert_select ".media-grid .media-series .card-title", text: "Órbita"
+      assert_select ".media-grid .card-title", text: "Luna", count: 0
+      assert_select ".browse-sort a[href=?]", browse_path(tipo: "series", carpeta: "Series", orden: "year")
+
+      get browse_path(carpeta: "Documental")
+      assert_select ".media-grid .media-video .card-title", text: "Conversación"
+      get browse_path(tipo: "movies", carpeta: "Películas")
+      assert_select ".media-grid .media-movie .card-title", text: "Faro"
+      assert_select ".media-grid .card-title", text: /Luna nueva|Suelto/, count: 0
+
+      root.join("Documental").rename(root.join("No ficción"))
+      LibraryScan.new.call
+      get browse_path
+      assert_select ".main-nav a", text: "Documental", count: 0
+      assert_select ".main-nav a[href=?]", browse_path(carpeta: "No ficción"), text: "No ficción"
+      get browse_path(carpeta: "Documental")
+      assert_response :not_found
     end
   end
 
@@ -186,7 +237,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get card["href"], headers: spanish
       assert_response :success
-      assert_select 'a#nav-concerts[aria-current="page"]'
+      assert_select '.main-nav a[aria-current="page"]', text: "Recitales"
       assert_select "h1", text: venue
       assert_select "a.back-link[href=?]", browse_path(tipo: "concerts", vista: "year", anchor: card["id"])
       recordings = css_select(".concert-recordings .track-link")

@@ -26,6 +26,11 @@ class HomeCatalog
   }.freeze
   GENRE_KEYS = GENRES.flat_map { |key, names| names.map { |name| [name, key] } }.to_h.freeze
 
+  def self.folder_key(name)
+    slug = name.parameterize.presence || "origen"
+    "carpeta-#{slug}-#{Digest::SHA256.hexdigest(name).first(12)}"
+  end
+
   def initialize(items:, collections:)
     @items = items
     @collections = collections
@@ -54,9 +59,7 @@ class HomeCatalog
   def folder_categories
     entries = @collections.to_a + standalone_items.includes(:media_collection).to_a
     entries.group_by(&:category).sort_by { |name, _| [MediaText.normalize(name), name] }.map do |name, contents|
-      slug = name.parameterize.presence || "origen"
-      key = "carpeta-#{slug}-#{Digest::SHA256.hexdigest(name).first(12)}"
-      Category.new(key: key, title: name, entries: alphabetically(contents))
+      Category.new(key: self.class.folder_key(name), title: name, entries: alphabetically(contents))
     end
   end
 
