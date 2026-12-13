@@ -25,9 +25,11 @@ class FavoritesTest < ActionDispatch::IntegrationTest
         "series" => [series.title, first_episode], "concerts" => [concert.title, concert] }.each do |tab, (title, first)|
         get browse_path(tipo: tab)
         assert_response :success
+        assert_select ".media-grid .favorite-button", count: 0
         assert_select "main > h1 + section[data-browse-favorites=?]", tab do
           assert_select "h2", text: "Favoritos"
           assert_select ".card-title", text: title, count: 1
+          assert_select ".card-heading > span.card-favorite-indicator > .sr-only", text: "Favorito", count: 1
           assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
         end
       end
@@ -44,11 +46,16 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       2.times { post favorite_media_path(track), params: { favorite: false }, as: :json }
       assert_equal({ "favorite" => false }, response.parsed_body)
       assert_equal 12, profile.media_activities.find_by!(media_item: track).position
+      get browse_path(q: track.title)
+      assert_select ".media-track[href=?] .card-title", media_item_path(track), text: track.title
+      assert_select ".media-track .card-favorite-indicator", count: 0
 
       other = open_session
       other.post sign_in_path, params: { profile_id: Profile.create!(name: "Luna").id }
       other.get browse_path(tipo: "series")
       other.assert_select "[data-browse-favorites] .card-title", count: 0
+      other.assert_select "main .card-favorite-indicator", count: 0
+      other.get media_collection_path(series)
       other.assert_select "form[action=?] button[aria-pressed=false]", favorite_collection_path(series)
     end
   end
@@ -64,9 +71,13 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       post favorite_media_path(last_track), params: { favorite: true }
       post favorite_media_path(film), params: { favorite: true }
 
+      get browse_path(tipo: "music")
+      assert_select ".catalog-section .media-album[href=?] .card-favorite-indicator", media_collection_path(first_track.media_collection)
+
       get favorites_path
       chain = [film, first_track, last_track].map { |entry| media_item_path(entry, reproducir: 1, lista: 1) }
       assert_select "#play-favorites[href=?]", chain.first
+      assert_select ".media-grid form[action=?] button[aria-pressed=true]", favorite_media_path(film)
       chain.each_with_index do |url, index|
         get url
         assert_response :success
@@ -87,13 +98,16 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       first, last = recordings
 
       get browse_path(tipo: "concerts")
-      assert_select ".concert-grid form[action=?] button[aria-pressed=false]", favorite_concert_path(first)
+      assert_select ".concert-grid .favorite-button", count: 0
+      get browse_path(tipo: "concerts", recital: first.id)
+      assert_select ".detail-actions form[action=?] button[aria-pressed=false]", favorite_concert_path(first)
       post favorite_concert_path(first), params: { favorite: true, tab: "concerts" }, as: :json
       assert_response :success
       assert_includes response.parsed_body.fetch("section"), "En el teatro"
       post favorite_media_path(last), params: { favorite: true }
 
       get browse_path(tipo: "concerts")
+      assert_select ".concert-grid a[href=?] .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: first.id)
       assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: "concerts")
       get media_item_path(first, reproducir: 1, lista: "concerts")
       assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")

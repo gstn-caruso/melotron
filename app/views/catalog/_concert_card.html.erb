@@ -6,4 +6,4 @@
 <%= render "catalog/card", entry: concert.artwork, focus_prefix: local_assigns.fetch(:focus_prefix, "concert"),
   card_title: concert.title, destination: destination, metadata: details.compact.join(" · "),
   action_icon: (group ? :right : :play), favorite_entry: (group ? concert : concert.first_video),
-  refresh_favorite: local_assigns[:refresh_favorite] %>
+  manage_favorites: local_assigns[:manage_favorites] %>
