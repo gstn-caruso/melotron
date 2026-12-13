@@ -11,68 +11,37 @@
   <%= render "video_player" %>
 <% else %>
   <% movie = @item.kind == "movie" %>
-  <%= link_to (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path), class: "back-link", data: { remote_return: true } do %>
-    <%= icon(:left, size: 19) %> <%= @item.media_collection&.title || t("ui.browse") %>
-  <% end %>
-  <div class="<%= class_names('detail-heading', 'film-detail-heading cinematic-detail': movie) %>"
-    <%= tag.attributes(data: audio_release_data(@item)) if @item.audio? %>>
-    <% if movie %>
-      <%= image_tag artwork_url(@item, backdrop: true), class: "detail-backdrop", alt: "", decoding: "async", data: { hide_on_error: true } %>
-    <% end %>
-    <div class="<%= class_names('detail-cover', 'detail-poster': movie) %>">
-      <%= icon(entry_icon(@item), size: 40) %>
-      <%= image_tag(movie ? poster_url(@item) : artwork_url(@item), alt: "", data: { hide_on_error: true }) %>
-    </div>
-    <div>
-      <p class="eyebrow"><span></span> <%= @item.category %></p>
-      <h1><%= @item.title %></h1>
-      <p class="detail-meta">
-        <% if @item.audio? && @item.media_collection_id.nil? %>
-          <%= music_artist_link(@item.artist, fallback: @item.category, id: "track-artist") %>
-          <% if @item.year %> · <%= @item.year %><% end %>
-        <% else %>
-          <%= entry_meta(@item) %>
-        <% end %>
-        <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
-        <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
-      </p>
-      <% if (description = entry_description(@item)) %>
-        <% text = description.fetch("text") %>
-        <% preview = description_preview(text, length: 320) if movie %>
-        <% if preview && preview != text.squish %>
-          <div class="film-synopsis">
-            <%= tag.p preview, class: "detail-description synopsis-preview", lang: description["language"] %>
-            <details>
-              <summary>
-                <span class="synopsis-more"><%= t("films.show_more") %></span>
-                <span class="synopsis-less"><%= t("films.show_less") %></span>
-              </summary>
-              <%= tag.p text, class: "detail-description", lang: description["language"] %>
-            </details>
-          </div>
-        <% else %>
-          <%= tag.p text, class: "detail-description", lang: description["language"] %>
-        <% end %>
-        <% if description["article"] %>
-          <p class="synopsis-source">
-            <%= link_to t("films.synopsis_source"), wikipedia_article_url(description) %> ·
-            <%= link_to "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/" %>
-          </p>
-        <% end %>
+  <%= render layout: "shared/detail_overview", locals: {
+    backdrop: artwork_url(@item, backdrop: movie),
+    back_path: (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path),
+    back_label: (@item.media_collection&.title || t("ui.browse")),
+    heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
+    cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
+    title: @item.title
+  } do %>
+    <p class="detail-meta">
+      <% if @item.audio? && @item.media_collection_id.nil? %>
+        <%= music_artist_link(@item.artist, fallback: @item.category, id: "track-artist") %>
+        <% if @item.year %> · <%= @item.year %><% end %>
+      <% else %>
+        <%= entry_meta(@item) %>
       <% end %>
-      <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
-        <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
-          <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
-        <% end %>
-        <% if @item.audio? %>
-          <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
-          <%= render "media/queue_add", track: @item, compact: false %>
-        <% end %>
-        <%= render "shared/favorite_button", entry: @item %>
-        <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
-      </div>
+      <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
+      <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
+    </p>
+    <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+    <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
+      <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
+        <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
+      <% end %>
+      <% if @item.audio? %>
+        <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
+        <%= render "media/queue_add", track: @item, compact: false %>
+      <% end %>
+      <%= render "shared/favorite_button", entry: @item %>
+      <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
     </div>
-  </div>
+  <% end %>
   <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>
   <% if @discussion %>
     <%= render "film_links", item: @item %>

@@ -42,6 +42,10 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       assert_select ".catalog-section > h2", text: "2008"
       assert_select ".media-card", count: 1
       assert_select "#browse-music-recent[href=?]", browse_path(tipo: "music", vista: "recent", categoria: "Jazz y blues")
+
+      get music_artist_path(nombre: "álvaro", decada: "sin-fecha"), headers: { "Accept-Language" => "es" }
+      assert_select '.artist-discography [aria-current="true"]', text: "Año desconocido"
+      assert_select ".artist-discography .card-title", text: "Antología", count: 1
     end
   end
 
@@ -81,18 +85,30 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       get path, headers: { "Accept-Language" => "es" }
       assert_response :success
       assert_equal "órbita / a.v.", css_select("h1").first.text.downcase
-      assert_select ".artist-heading .detail-meta", text: "2 álbumes"
+      assert_select ".artist-discography .section-head p", text: "2 álbumes"
+      assert_select ".artist-facts dd", text: "5"
+      assert_select ".artist-top h2", text: "Para empezar"
       assert_select 'button[data-album-play][data-play-label="Reproducir todos los álbumes"]'
+      assert_select '.detail-actions a[href="#artist-discography"]', count: 0
+      assert_select 'button[data-playlist-shuffle][aria-label="Reproducción aleatoria"]', text: "", count: 1
+      assert_select 'button[data-queue-add-all][aria-label="Encolar al final"]', text: "", count: 1
       assert_equal ["Zona", "Amanecer"], css_select(".media-album .card-title").map(&:text)
       assert_select ".media-track .card-title", text: "Suelta", count: 1
 
-      queued = css_select("[data-audio-track]")
+      queued = css_select("[data-audio-track]:not([data-playlist-extra])")
       assert_equal ["Inicio", "Invitada", "Cierre", "Regreso"], queued.map { |track| track["data-title"] }
       assert_equal ["Zona", "Zona", "Zona", "Amanecer"], queued.map { |track| track.parent["data-release-title"] }
       assert_equal "Otra voz", queued[1]["data-artist"]
       assert_equal "23.0", queued.first["data-resume"]
       assert_equal collection_art_path(first_album), queued.first.parent["data-release-cover"]
       assert_equal collection_art_path(last_album), queued.last.parent["data-release-cover"]
+      assert_select '[data-release-cover=?] [data-playlist-extra][data-title="Suelta"]', media_art_path(tracks.fetch("Suelta"))
+
+      get music_artist_path(nombre: "órbita / a.v.", decada: "2010"), headers: { "Accept-Language" => "es" }
+      assert_select '.artist-discography [aria-current="true"]', text: "2010–2019"
+      assert_select ".artist-discography .card-title", text: "Amanecer", count: 1
+      assert_select ".artist-discography .card-title", text: "Zona", count: 0
+      assert_select "[data-audio-track]", count: 5
 
       get media_collection_path(first_album)
       assert_select ".album-meta a[href=?]", path
@@ -104,9 +120,50 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       assert_select "h1", text: "Solista"
       assert_select ".media-track .card-title", text: "Sin disco"
       assert_select "button[data-album-play]", count: 0
+      assert_select "button[data-playlist-shuffle]"
+      assert_select "button[data-queue-add-all]"
+      assert_select '[data-playlist-extra][data-title="Sin disco"]'
 
       get music_artist_path(nombre: "Órbita")
       assert_response :not_found
+    end
+  end
+
+  test "ranks available artist tracks by completed listens in the current profile" do
+    with_library do |root|
+      add_file(root, "Música/Artista/Disco (1994)/01 Inicio.flac")
+      add_file(root, "Música/Artista/Disco (1994)/02 Final.flac")
+      add_file(root, "Música/Artista/Disco (1994)/03 Parcial.flac")
+      add_file(root, "Música/Artista/Disco (1994)/04 Retirada.flac")
+      add_file(root, "Música/Artista/Disco (1994)/album.nfo", "<album><genre>Folklore</genre><review>Notas del disco</review></album>")
+      add_file(root, "Música/Suelta.flac")
+      add_file(root, "Música/Suelta.nfo", "<song><artist>Artista</artist></song>")
+      LibraryScan.new.call
+      tracks = MediaItem.in_source(MediaSource.new).index_by(&:title)
+      path = music_artist_path(nombre: "artista")
+      finish = { position: 60, duration: 60 }
+
+      sign_in("Otro perfil")
+      post media_activity_path(tracks.fetch("Inicio")), params: finish, as: :json
+      sign_in("Ana")
+      post media_activity_path(tracks.fetch("Parcial")), params: { position: 30, duration: 60 }, as: :json
+      post media_activity_path(tracks.fetch("Final")), params: finish, as: :json
+      post media_activity_path(tracks.fetch("Retirada")), params: finish, as: :json
+      %w[a b].each do |token|
+        post media_activity_path(tracks.fetch("Suelta")), params: finish.merge(playback_id: token * 32), as: :json
+      end
+      tracks.fetch("Retirada").update!(available: false)
+
+      get path, headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select ".page-backdrop img[src=?]", collection_art_path(tracks.fetch("Inicio").media_collection)
+      assert_select ".detail-overview .detail-meta", text: "Artista · Folklore"
+      assert_select ".artist-top h2", text: "Top de canciones"
+      assert_equal %w[Suelta Final], css_select(".artist-track-name strong").map(&:text)
+      assert_select ".artist-top-track[href=?]", media_item_path(tracks.fetch("Suelta"), reproducir: 1), text: /2 escuchas/
+      assert_select ".artist-discography .card-description", text: "Notas del disco"
+      assert_select ".artist-discography .card-meta", text: "1994 · 3 pistas"
+      assert_select 'progress#artist-listening-progress[value="2"][max="4"]'
     end
   end
 

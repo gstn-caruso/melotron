@@ -18,17 +18,18 @@ class MediaProbe
     0
   end
 
-  def audio_durations(tracks)
-    tracks.to_h { |track| [track.id, audio_duration(read(track))] }
+  def audio_durations(tracks, cached_only: false)
+    tracks.to_h do |track|
+      data = cached_only ? cached_metadata(track) : read(track)
+      [track.id, audio_duration(data)]
+    end
   end
 
   def read(item)
     return unless item.source_key == @source.key
 
-    saved = item.file_metadata
-    if saved && saved.byte_size == item.byte_size && saved.file_modified_at == item.file_modified_at
-      return saved.data
-    end
+    saved = cached_metadata(item)
+    return saved if saved
 
     path = @source.file(item.relative_path)
     stat = File.stat(path)
@@ -50,6 +51,11 @@ class MediaProbe
   end
 
   private
+
+  def cached_metadata(item)
+    saved = item.file_metadata
+    saved.data if saved && saved.byte_size == item.byte_size && saved.file_modified_at == item.file_modified_at
+  end
 
   def audio_duration(data)
     return unless data

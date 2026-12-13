@@ -144,6 +144,24 @@ es:
     keep_playing: Seguí viendo
     picks: Para vos
     artist: Artista
+    artist_page:
+      library: En tu biblioteca
+      discography: Discografía
+      all_albums: Todos los álbumes
+      filter_decade: Filtrar álbumes por década
+      release_years:
+        one: Año de edición
+        other: Años de edición
+      total_duration: Duración total
+      listening_progress: Escuchaste %{listened} de %{total} pistas completas
+      top: Top de canciones
+      top_hint: Según tus escuchas completas en Melotron.
+      suggestions: Para empezar
+      suggestions_hint: Una selección para descubrir al artista. El top se arma con tus escuchas completas.
+      standalone_track: Pista suelta
+      listens:
+        one: 1 escucha
+        other: "%{count} escuchas"
     albums: Álbumes
     album: Álbum
     show: Serie
@@ -324,8 +342,8 @@ es:
     add_to_queue: Agregar a la cola
     add_track_to_queue: Agregar «%{title}» a la cola
     track_added_to_queue: Se agregó «%{title}» a la cola.
-    enqueue_album: Encolar al final
-    album_added_to_queue: Se agregaron todos los temas de «%{title}» a la cola.
+    enqueue_at_end: Encolar al final
+    playlist_added_to_queue: Se agregaron todos los temas de «%{title}» a la cola.
     remove_from_queue: Quitar de la cola
     move_track: Mover canción
     move_track_hint: Usá ↑ y ↓ para mover. Presioná OK para terminar.

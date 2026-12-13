@@ -1,0 +1,40 @@
+<section class="artist-top" aria-labelledby="artist-top-title">
+  <header>
+    <h2 id="artist-top-title"><%= t(ranked ? "catalog.artist_page.top" : "catalog.artist_page.suggestions") %></h2>
+    <p><%= t(ranked ? "catalog.artist_page.top_hint" : "catalog.artist_page.suggestions_hint") %></p>
+  </header>
+  <ol class="<%= class_names('artist-top-list', 'artist-top-ranked': ranked) %>" role="list">
+    <% tracks.each_with_index do |track, index| %>
+      <% album = albums[track.media_collection_id] %>
+      <% duration = @artist_durations[track.id] %>
+      <li class="favorite-row">
+        <%= link_to media_item_path(track, reproducir: 1), class: "artist-top-track", id: dom_id(track, "artist_top"),
+          data: { stream_url: media_stream_path(track) } do %>
+          <% if ranked %><span class="artist-track-index" aria-hidden="true"><%= index + 1 %></span><% end %>
+          <span class="artist-track-cover">
+            <%= icon(:music, size: 20) %>
+            <%= image_tag artwork_url(album || track), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
+            <span class="audio-track-overlay" aria-hidden="true">
+              <%= icon(:play, size: 17) %>
+              <%= render "media/track_meter" %>
+            </span>
+          </span>
+          <span class="artist-track-name">
+            <strong><%= track.title %></strong>
+            <small><%= album&.title || t("catalog.artist_page.standalone_track") %></small>
+          </span>
+          <span class="artist-track-info">
+            <% if ranked %>
+              <% count = @artist.progress.fetch(track.id).listen_count %>
+              <span title="<%= t("player.listen_count", count: count) %>"><%= t("catalog.artist_page.listens", count: count) %></span>
+            <% end %>
+            <% if duration %>
+              <span><%= playback_time(duration) %></span>
+            <% end %>
+          </span>
+        <% end %>
+        <%= render "shared/favorite_button", entry: track, compact: true %>
+      </li>
+    <% end %>
+  </ol>
+</section>

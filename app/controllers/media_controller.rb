@@ -5,6 +5,7 @@ class MediaController < ApplicationController
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
     load_favorites_playback if @playing
+    @tab ||= catalog_section
     if @playing
       if @item.audio?
         @album = @item.media_collection unless @favorites_playback
@@ -159,6 +160,16 @@ class MediaController < ApplicationController
   end
 
   private
+
+  def catalog_section
+    case @item.kind
+    when "movie" then "movies"
+    when "episode" then "series"
+    when "track" then "music"
+    when "video" then ConcertCatalog.category?(@item.category) ? "concerts" : "browse"
+    else "browse"
+    end
+  end
 
   def load_favorites_playback
     @favorites_tab = params[:lista].presence_in(FavoriteCatalog::KINDS.keys)

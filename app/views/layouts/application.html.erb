@@ -22,7 +22,9 @@
   </head>
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",
     data: { profile_id: (current_profile.id if signed_in), turbo: ("false" unless signed_in), turbo_prefetch: "false" }) %>>
-    <div data-site-page data-accent-style="<%= accent_style %>">
+    <div data-site-page data-accent-style="<%= accent_style %>"
+      <%= tag.attributes(class: ("site-page-with-backdrop" if content_for?(:page_backdrop))) %>>
+      <%= yield :page_backdrop %>
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
       <% if signed_in && !content_for?(:player_layout) %>
         <% home_page = controller_name == "catalog" && action_name == "index" %>

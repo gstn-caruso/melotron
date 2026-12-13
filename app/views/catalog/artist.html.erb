@@ -1,49 +1,145 @@
 <% content_for :title, @artist.name %>
-<% cover = @artist.albums.find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
-<%= link_to browse_path(tipo: "music"), class: "back-link", data: { remote_return: true } do %>
-  <%= icon(:left, size: 19) %> <%= t("ui.music") %>
-<% end %>
-
-<article data-album-player data-playlist-id="artist-<%= MusicCatalog.artist_key(@artist.name) %>" aria-labelledby="artist-name">
-  <header class="detail-heading artist-heading">
-    <div class="detail-cover">
-      <%= icon(:music, size: 44) %>
-      <%= image_tag artwork_url(cover), alt: "", decoding: "async", data: { hide_on_error: true } %>
-    </div>
-    <div>
-      <p class="eyebrow"><%= t("catalog.artist") %></p>
-      <h1 id="artist-name"><%= @artist.name %></h1>
-      <% if @artist.albums.any? %>
-        <p class="detail-meta"><%= t("catalog.album_count", count: @artist.albums.size) %></p>
+<% artist_key = MusicCatalog.artist_key(@artist.name) %>
+<% cover = (@artist.albums + @artist.tracks).find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
+<% first_album_track = @artist.albums.filter_map { |album| @artist.album_tracks[album.id]&.first }.first %>
+<% cover_url = artwork_url(cover) %>
+<article class="artist-view" data-album-player data-playlist-id="artist-<%= artist_key %>" aria-labelledby="artist-name">
+  <%= render layout: "shared/detail_overview", locals: {
+    backdrop: cover_url, back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
+    cover_icon: :music, cover_url: cover_url, cover_decoding: "async", title: @artist.name, title_id: "artist-name"
+  } do %>
+    <p class="detail-meta"><%= [t("catalog.artist"), *@artist.genres].join(" · ") %></p>
+    <div class="detail-actions">
+      <% if first_album_track %>
+        <%= link_to media_item_path(first_album_track, reproducir: 1), class: "button button-primary",
+          data: { album_fallback: true } do %>
+          <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
+        <% end %>
+        <%= render "media/album_play", label: t("player.play_all_albums"), remote_focus: true,
+          additional_classes: "button button-primary" %>
+      <% elsif (track = @artist_top_tracks.first || @artist_suggested_tracks&.first) %>
+        <%= link_to media_item_path(track, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
+          <%= icon(:play, size: 19) %> <%= t("ui.play") %>
+        <% end %>
       <% end %>
-      <% if @album_tracks.any? %>
-        <%= render "media/album_play", label: t("player.play_all_albums"), remote_focus: true %>
-      <% end %>
-    </div>
-  </header>
-
-  <% [["albums", @artist.albums], ["loose_tracks", @artist.tracks]].each do |section, entries| %>
-    <% if entries.any? %>
-      <section class="catalog-section" aria-labelledby="artist-<%= section %>">
-        <h2 id="artist-<%= section %>"><%= t("catalog.#{section}") %></h2>
-        <div class="media-grid" data-remote-grid>
-          <%= render partial: "catalog/card", collection: entries, as: :entry,
-            locals: { focus_prefix: "artist", audio_formats_by_entry: @audio_formats } %>
+      <% if @artist.available_tracks.any? %>
+        <div class="artist-playlist-actions">
+          <% shuffle_label = t("player.shuffle") %>
+          <button type="button" class="button button-secondary" data-playlist-shuffle
+              aria-label="<%= shuffle_label %>" title="<%= shuffle_label %>" hidden>
+            <%= icon(:shuffle, size: 21) %>
+          </button>
+          <% enqueue_label = t("player.enqueue_at_end") %>
+          <button type="button" class="button button-secondary" data-queue-add-all
+              aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
+              data-added-label="<%= t("player.playlist_added_to_queue", title: @artist.name) %>" hidden>
+            <%= icon(:queue, size: 21) %>
+          </button>
         </div>
-      </section>
-    <% end %>
+      <% end %>
+    </div>
   <% end %>
 
-  <% if @album_tracks.any? %>
+  <div class="artist-overview">
+    <% if @artist.available_tracks.any? %>
+      <%= render "artist_top", ranked: @artist_top_tracks.any?,
+        tracks: @artist_top_tracks.presence || @artist_suggested_tracks, albums: @artist.albums.index_by(&:id) %>
+    <% end %>
+
+    <section class="artist-library" aria-labelledby="artist-library-title">
+      <h2 id="artist-library-title"><%= t("catalog.artist_page.library") %></h2>
+      <dl class="artist-facts">
+        <div>
+          <dt><%= t("catalog.albums") %></dt>
+          <dd><%= section_count(@artist.albums.size) %></dd>
+        </div>
+        <div>
+          <dt><%= t("catalog.tracks") %></dt>
+          <dd><%= section_count(@artist.available_tracks.size) %></dd>
+        </div>
+        <% if (years = @artist.release_years).any? %>
+          <div>
+            <dt><%= t("catalog.artist_page.release_years", count: years.size) %></dt>
+            <dd class="artist-fact-range"><%= years.join("–") %></dd>
+          </div>
+        <% end %>
+        <% if @artist_total_duration %>
+          <div>
+            <dt><%= t("catalog.artist_page.total_duration") %></dt>
+            <dd class="artist-fact-range"><%= playback_time(@artist_total_duration) %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <% listened = @artist.progress.values.count { |activity| activity.listen_count.positive? } %>
+      <% if listened.positive? %>
+        <div class="artist-listening">
+          <label for="artist-listening-progress"><%= t("catalog.artist_page.listening_progress",
+            listened: section_count(listened), total: section_count(@artist.available_tracks.size)) %></label>
+          <progress id="artist-listening-progress" value="<%= listened %>" max="<%= @artist.available_tracks.size %>"></progress>
+        </div>
+      <% end %>
+    </section>
+  </div>
+
+  <% if @artist.albums.any? %>
+    <section class="catalog-section artist-discography" id="artist-discography" aria-labelledby="artist-discography-title">
+      <div class="section-head">
+        <h2 id="artist-discography-title"><%= t("catalog.artist_page.discography") %></h2>
+        <p class="muted"><%= t("catalog.album_count", count: @artist_albums.values.sum(&:size)) %></p>
+      </div>
+      <% if @artist_decades.size > 1 %>
+        <nav class="chips" aria-label="<%= t("catalog.artist_page.filter_decade") %>">
+          <%= link_to t("catalog.artist_page.all_albums"), music_artist_path(nombre: artist_key, anchor: "artist-discography"),
+            class: class_names("chip", selected: @artist_decade.nil?), aria: { current: ("true" if @artist_decade.nil?) } %>
+          <% @artist_decades.each_key do |year| %>
+            <% decade = year&.to_s || "sin-fecha" %>
+            <% selected = @artist_decade == decade %>
+            <%= link_to release_decade(year), music_artist_path(nombre: artist_key, decada: decade, anchor: "artist-discography"),
+              class: class_names("chip", selected: selected), aria: { current: ("true" if selected) } %>
+          <% end %>
+        </nav>
+      <% end %>
+      <% @artist_albums.each do |year, albums| %>
+        <section class="artist-decade" aria-labelledby="artist-decade-<%= year || 'unknown' %>">
+          <h3 id="artist-decade-<%= year || 'unknown' %>"><%= release_decade(year) %></h3>
+          <div class="media-grid artist-album-grid" data-remote-grid>
+            <% albums.each do |album| %>
+              <% track_count = @artist.album_tracks.fetch(album.id, []).size %>
+              <% metadata = [album.year, t("catalog.track_count", count: track_count)].compact.join(" · ") %>
+              <%= render "catalog/card", entry: album, metadata: metadata, show_description: true,
+                focus_prefix: "artist", audio_formats_by_entry: @audio_formats, action_icon: :arrow %>
+            <% end %>
+          </div>
+        </section>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if @artist.tracks.any? %>
+    <section class="catalog-section" aria-labelledby="artist-loose-tracks">
+      <h2 id="artist-loose-tracks"><%= t("catalog.loose_tracks") %></h2>
+      <div class="media-grid artist-album-grid" data-remote-grid>
+        <%= render partial: "catalog/card", collection: @artist.tracks, as: :entry,
+          locals: { focus_prefix: "artist", audio_formats_by_entry: @audio_formats } %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if @artist.available_tracks.any? %>
     <div hidden>
       <% @artist.albums.each do |album| %>
-        <% tracks = @album_tracks[album.id] %>
+        <% tracks = @artist.album_tracks[album.id] %>
         <% if tracks %>
           <%= tag.div data: audio_release_data(album) do %>
             <% tracks.each do |track| %>
-              <%= tag.span data: audio_track_data(track, artist: track.artist.presence || album.artist, entry: @progress[track.id]) %>
+              <%= tag.span data: audio_track_data(track, artist: track.artist.presence || album.artist, entry: @artist.progress[track.id]) %>
             <% end %>
           <% end %>
+        <% end %>
+      <% end %>
+      <% @artist.tracks.each do |track| %>
+        <%= tag.div data: audio_release_data(track) do %>
+          <%= tag.span data: audio_track_data(track, artist: @artist.name, entry: @artist.progress[track.id]).merge(playlist_extra: true) %>
         <% end %>
       <% end %>
     </div>

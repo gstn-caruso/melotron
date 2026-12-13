@@ -1,28 +1,25 @@
 <% content_for :title, @concert.title %>
-<%= link_to browse_path(tipo: "concerts", vista: @concert_view, categoria: @category, anchor: dom_id(@concert.artwork, "concert")),
-  class: "back-link", data: { remote_return: true } do %>
-  <%= icon(:left, size: 19) %> <%= t("ui.concerts") %>
+<% cover = artwork_url(@concert.artwork) %>
+<%= render layout: "shared/detail_overview", locals: {
+  backdrop: cover, back_path: browse_path(tipo: "concerts", vista: @concert_view, categoria: @category, anchor: dom_id(@concert.artwork, "concert")),
+  back_label: t("ui.concerts"), cover_icon: :videos, cover_url: cover, cover_decoding: "async", landscape: true, title: @concert.title
+} do %>
+  <p class="detail-meta"><%= [@concert.artist, @concert.year, t("catalog.concert_recordings", count: @concert.recordings.size)].compact.join(" · ") %></p>
+  <div class="detail-actions">
+    <%= link_to media_item_path(@concert.first_video, reproducir: 1, de_recital: 1, vista: @concert_view, categoria: @category),
+      class: "button button-primary", data: { remote_focus: true } do %>
+      <%= icon(:play, size: 18) %> <%= t("ui.play") %>
+    <% end %>
+    <%= render "shared/favorite_button", entry: @concert %>
+  </div>
 <% end %>
-<div class="detail-heading">
-  <div class="detail-cover">
-    <%= icon(:videos, size: 40) %>
-    <%= image_tag artwork_url(@concert.artwork), alt: "", decoding: "async", data: { hide_on_error: true } %>
-  </div>
-  <div>
-    <h1><%= @concert.title %></h1>
-    <p class="detail-meta"><%= [@concert.artist, @concert.year].compact.join(" · ") %></p>
-    <div class="detail-actions">
-      <%= render "shared/favorite_button", entry: @concert %>
-    </div>
-  </div>
-</div>
 <section class="track-section concert-recordings">
   <h2><%= t("catalog.recordings") %></h2>
   <ol class="track-list">
-    <% @concert.recordings.each_with_index do |recording, index| %>
+    <% @concert.recordings.each do |recording| %>
       <li class="favorite-row">
         <%= link_to media_item_path(recording.video, reproducir: 1, de_recital: 1, vista: @concert_view, categoria: @category),
-          id: dom_id(recording.video, "recording"), class: "track-link", data: { remote_focus: (true if index.zero?) } do %>
+          id: dom_id(recording.video, "recording"), class: "track-link" do %>
           <%= icon(:play, size: 18) %><strong><%= recording.stem %></strong>
         <% end %>
         <%= render "shared/favorite_button", entry: recording.video, compact: true %>
