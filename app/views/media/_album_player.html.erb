@@ -79,7 +79,7 @@ end %>
                   <span class="album-track-index" aria-hidden="true">
                     <span class="album-track-number"><%= track.track || index + 1 %></span>
                     <span class="album-track-play"><%= icon(:play, size: 17) %></span>
-                    <span class="album-track-meter"><i></i><i></i><i></i></span>
+                    <%= render "media/track_meter" %>
                   </span>
                   <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
                   <span class="album-track-time">
