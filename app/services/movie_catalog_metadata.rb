@@ -56,10 +56,14 @@ class MovieCatalogMetadata
     alternative_details.presence || details
   end
 
+  def cinemeta_series(id)
+    cinemeta_by_id(id, kind: "series")
+  end
+
   private
 
-  def cinemeta_by_id(id)
-    resource = "/meta/movie/#{id}.json"
+  def cinemeta_by_id(id, kind: "movie")
+    resource = "/meta/#{kind}/#{id}.json"
     begin
       meta = @client.get("#{CINEMETA}#{resource}")&.fetch("meta", {})
     rescue CatalogMetadataClient::Unavailable => error

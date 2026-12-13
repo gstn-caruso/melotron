@@ -31,6 +31,7 @@ class CatalogController < ApplicationController
     @category = params[:categoria].presence
     @browse_favorites = favorite_catalog if @tab && @query.blank?
     return browse_concerts if @tab == "concerts" && @query.blank?
+    @recommended_entries = browse_recommendations if @browse_favorites
 
     @genres = browse_genres if @query.blank?
     @categories = @genres ? @genres.choices : folder_choices
@@ -130,8 +131,18 @@ class CatalogController < ApplicationController
       render :concert
     else
       @concert_sections = catalog.sections(@concert_view)
+      @recommended_entries = browse_recommendations(concerts: catalog.concerts)
       render :concerts
     end
+  end
+
+  def browse_recommendations(concerts: [])
+    recommendations = current_profile.catalog_recommendations.find_by(source_key: source.key)
+    if !recommendations&.fresh? && source.configured? && current_profile.media_activities.played.where(media_item_id: items.select(:id)).exists?
+      RefreshCatalogRecommendationsJob.perform_later
+    end
+
+    recommendations&.entries_for(@tab, items: items, collections: collections, concerts: concerts) || []
   end
 
   def music_catalog

@@ -196,6 +196,8 @@ en:
     empty_section: This section is empty.
     empty_favorites: You haven’t liked anything yet
     favorite_help: Star a title to save it here.
+    recommended: Recommended
+    recommendation_help: Titles related to what you recently watched or listened to will appear here.
     unavailable: Unavailable
     finished: Finished
     in_progress: In progress

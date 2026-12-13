@@ -14,6 +14,7 @@ class Profile < ApplicationRecord
   has_many :media_activities, dependent: :destroy
   has_many :collection_favorites, dependent: :delete_all
   has_many :concert_favorites, dependent: :delete_all
+  has_many :catalog_recommendations, dependent: :delete_all
   has_many :media_comments, dependent: :delete_all
   has_many :media_ratings, dependent: :delete_all
   has_many :integration_items, dependent: :delete_all

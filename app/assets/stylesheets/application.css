@@ -236,7 +236,7 @@ img { display: block; width: 100%; }
 .card-favorite .favorite-button:hover { background: #332a39; }
 .favorite-button[aria-pressed="true"] svg { color: var(--accent-text); fill: currentColor; }
 .favorite-button[aria-busy="true"] { opacity: .65; }
-.favorites-section { margin-bottom: clamp(23px, 3vw, 40px); }
+:is(.favorites-section, .recommendations-section) { margin-bottom: clamp(23px, 3vw, 40px); }
 .favorites-section .section-head { flex-wrap: wrap; }
 .favorites-heading { flex-wrap: wrap; }
 .favorite-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }

@@ -17,6 +17,10 @@ module CatalogMetadata
     genres_from(metadata_entries(imported_metadata))
   end
 
+  def catalog_topics
+    topics_from(metadata_entries(imported_metadata))
+  end
+
   def catalog_details
     sources = imported_metadata
     data = metadata_entries(sources)
@@ -31,8 +35,7 @@ module CatalogMetadata
     credits["artist"] = [{ "name" => artist }] if credits["artist"].empty? && artist.present?
 
     {
-      tags: data.flat_map { |entry| entry.fetch("tags", []) }.uniq { |name| MediaText.normalize(name) },
-      genres: genres_from(data),
+      **topics_from(data),
       credits: credits,
       sources: sources.filter_map { |provider, entry| [provider, entry["url"]] if entry["url"].present? }.to_h
     }
@@ -42,6 +45,13 @@ module CatalogMetadata
 
   def metadata_entries(sources)
     [nfo_metadata, sources["cinemeta"], *sources.except("cinemeta").values].compact
+  end
+
+  def topics_from(data)
+    {
+      tags: data.flat_map { |entry| entry.fetch("tags", []) }.uniq { |name| MediaText.normalize(name) },
+      genres: genres_from(data)
+    }
   end
 
   def genres_from(data)

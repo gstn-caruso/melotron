@@ -36,3 +36,5 @@ gem "csv"
 gem "bcrypt", "~> 3.1"
 
 gem "turbo-rails", "~> 2.0"
+
+gem "solid_queue", "~> 1.0"

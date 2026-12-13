@@ -1,0 +1,10 @@
+<section class="recommendations-section" data-browse-recommendations="<%= tab %>" aria-labelledby="browse-recommendations-title">
+  <div class="section-head">
+    <h2 id="browse-recommendations-title"><%= t("catalog.recommended") %></h2>
+  </div>
+  <% if entries.any? %>
+    <%= render "catalog/curated_cards", entries: entries, focus_prefix: "recommended" %>
+  <% else %>
+    <p class="muted"><%= t("catalog.recommendation_help") %></p>
+  <% end %>
+</section>
