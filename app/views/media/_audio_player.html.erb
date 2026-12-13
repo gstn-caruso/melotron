@@ -1,9 +1,10 @@
 <% cover = artwork_url(@item) %>
 <% artist = @item.artist.presence || @item.category %>
-<div class="audio-view" data-album-player <%= tag.attributes(data: audio_release_data(@item)) %>>
+<div class="audio-view" data-album-player <%= tag.attributes(data: audio_release_data(@item).merge(
+  favorites_playback: (true if @favorites_playback), playlist_id: ("favorite-track-#{@item.id}" if @favorites_playback))) %>>
   <header class="playback-header">
-    <%= link_to browse_path(tipo: "music"), class: "back-link" do %>
-      <%= icon(:left, size: 19) %> <%= t("ui.music") %>
+    <%= link_to (@favorites_return || browse_path(tipo: "music")), class: "back-link", data: { remote_return: true } do %>
+      <%= icon(:left, size: 19) %> <%= t(@favorites_playback ? "ui.favorites" : "ui.music") %>
     <% end %>
     <%= link_to catalog_home_path, class: "back-link playback-home" do %><%= icon(:home, size: 20) %> <%= t("ui.home") %><% end %>
   </header>
@@ -21,6 +22,8 @@
         <div class="audio-actions">
           <%= link_to t("ui.details"), media_item_path(@item), class: "back-link" %>
           <%= render "media/queue_add", track: @item, compact: false %>
+          <%= render "shared/favorite_button", entry: @item, compact: true %>
+          <%= render "media/next_favorite", button_class: "button button-secondary" if @next_favorite %>
         </div>
       </div>
     </div>

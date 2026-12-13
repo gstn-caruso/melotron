@@ -24,7 +24,8 @@ es:
     music: Música
     concerts: Recitales
     videos: Otros videos
-    favorites: Mi lista
+    favorites: Favoritos
+    favorite: Favorito
     history: Historial
     source: Biblioteca local
     manage_source: Administrar origen
@@ -37,8 +38,10 @@ es:
     details: Ver ficha
     play: Reproducir
     resume: Continuar
-    remove_from_list: Quitar de mi lista
-    add_to_list: Agregar a mi lista
+    favorite_label: Favorito · %{title}
+    favorite_add: Agregar «%{title}» a Favoritos
+    favorite_remove: Quitar «%{title}» de Favoritos
+    favorite_error: No se pudo actualizar Favoritos. Volvé a intentar.
     profile: Mi perfil
     open_library: Abrir biblioteca
     explore_library: Explorar biblioteca
@@ -210,9 +213,8 @@ es:
     no_results: Sin resultados
     try_search: Probá con otro título o artista.
     empty_section: Esta sección está vacía.
-    empty_favorites: Tu lista está vacía
-    favorite_help: Desde la ficha de un título, agregalo a tu lista para tenerlo a
-      mano.
+    empty_favorites: Todavía no marcaste favoritos
+    favorite_help: Tocá la estrella de un título para guardarlo acá.
     unavailable: No disponible
     finished: Terminado
     in_progress: En curso
@@ -285,6 +287,8 @@ es:
     download_original: Descargar original
     rate_film: Valorar película
     next_episode: Siguiente episodio
+    next_favorite: Siguiente favorito
+    play_all_favorites: Reproducir todo
     episode_position: "T%{season} · E%{episode}"
     now_playing: En reproducción
     open_fullscreen: Abrir reproductor en pantalla completa

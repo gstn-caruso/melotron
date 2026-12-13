@@ -110,16 +110,18 @@ function directionalTarget(active, direction) {
     if (direction[1] < 0) return active;
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
+  const card = active.closest(".media-card-shell")?.querySelector(".media-card");
+  if (card && active.matches(".favorite-button") && direction[0] < 0) return card;
 
   const row = active.closest("[data-shelf-row]");
-  const inShelf = row && shelfTarget(active, row, direction);
+  const inShelf = row && shelfTarget(card || active, row, direction);
   if (inShelf) return inShelf;
 
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
     const cards = Array.from(grid.querySelectorAll(".media-card"));
-    const adjacent = cards[cards.indexOf(active) + direction[0]];
-    if (adjacent && adjacent.offsetTop === active.offsetTop) return adjacent;
+    const adjacent = cards[cards.indexOf(card || active) + direction[0]];
+    if (adjacent && adjacent.getBoundingClientRect().top === (card || active).getBoundingClientRect().top) return adjacent;
     if (direction[0] > 0) return active;
   }
 
@@ -280,6 +282,55 @@ document.addEventListener("submit", ({ target: form }) => {
   button.setAttribute("aria-busy", "true");
 });
 
+const pendingFavorites = new Set();
+let favoriteUpdates = Promise.resolve();
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches("[data-favorite-form]")) return;
+
+  event.preventDefault();
+  const url = form.action;
+  if (pendingFavorites.has(url)) return;
+
+  const button = form.querySelector("button");
+  const body = new FormData(form);
+  pendingFavorites.add(url);
+  button.setAttribute("aria-busy", "true");
+  favoriteUpdates = favoriteUpdates.then(async () => {
+    const section = document.querySelector("[data-browse-favorites]");
+    const error = document.querySelector("[data-favorite-error]");
+    if (section) body.set("tab", section.dataset.browseFavorites);
+    if (error) error.hidden = true;
+
+    try {
+      const response = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, body });
+      if (!response.ok) throw new Error();
+
+      const result = await response.json();
+      if (section?.isConnected && result.section) {
+        const focusWasInSection = section.contains(document.activeElement);
+        section.outerHTML = result.section;
+        if (focusWasInSection) document.getElementById("browse-favorites-title").focus({ preventScroll: true });
+      }
+
+      document.querySelectorAll("[data-favorite-form]").forEach((control) => {
+        if (control.action !== url) return;
+
+        const toggle = control.querySelector("button");
+        toggle.setAttribute("aria-pressed", String(result.favorite));
+        toggle.title = result.favorite ? control.dataset.removeLabel : control.dataset.addLabel;
+        control.elements.namedItem("favorite").value = String(!result.favorite);
+      });
+    } catch {
+      if (error) error.hidden = false;
+    } finally {
+      pendingFavorites.delete(url);
+      button.removeAttribute("aria-busy");
+    }
+  });
+}, true);
+
 function showMediaMetadata({ title, artist, album, cover }) {
   if (!navigator.mediaSession || !("MediaMetadata" in window)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
@@ -407,6 +458,8 @@ function initializePage(autoplay = true) {
       signal
     });
     const disposeVideo = initializeVideoPlayer(video, player, progress, signal);
+    const nextFavorite = video.querySelector("[data-favorites-next]");
+    if (nextFavorite) player.addEventListener("ended", () => nextFavorite.click(), { signal });
     progress.playback.load(player.dataset.playbackUrl, {
       position: Number(player.dataset.resume) || 0,
       autoplay,

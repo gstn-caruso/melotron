@@ -4,8 +4,8 @@
     file_durations: @audio_durations, selected_track: @item %>
 <% elsif @playing && @item.audio? %>
   <%= render "audio_player" %>
-  <%= render "catalog_details", details: @catalog_details %>
-  <%= render "related", entries: @related_entries, movie: false %>
+  <%= render "catalog_details", details: @catalog_details if @catalog_details %>
+  <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
   <%= render "video_player" %>
@@ -68,9 +68,7 @@
           <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
           <%= render "media/queue_add", track: @item, compact: false %>
         <% end %>
-        <%= button_to favorite_media_path(@item), class: "button button-secondary", aria: { pressed: @entry&.favorite? || false } do %>
-          <%= icon(:heart, size: 19) %> <%= t(@entry&.favorite? ? "ui.remove_from_list" : "ui.add_to_list") %>
-        <% end %>
+        <%= render "shared/favorite_button", entry: @item %>
         <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
       </div>
     </div>

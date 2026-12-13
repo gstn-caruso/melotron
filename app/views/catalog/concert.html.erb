@@ -11,17 +11,21 @@
   <div>
     <h1><%= @concert.title %></h1>
     <p class="detail-meta"><%= [@concert.artist, @concert.year].compact.join(" · ") %></p>
+    <div class="detail-actions">
+      <%= render "shared/favorite_button", entry: @concert %>
+    </div>
   </div>
 </div>
 <section class="track-section concert-recordings">
   <h2><%= t("catalog.recordings") %></h2>
   <ol class="track-list">
     <% @concert.recordings.each_with_index do |recording, index| %>
-      <li>
+      <li class="favorite-row">
         <%= link_to media_item_path(recording.video, reproducir: 1, de_recital: 1, vista: @concert_view, categoria: @category),
           id: dom_id(recording.video, "recording"), class: "track-link", data: { remote_focus: (true if index.zero?) } do %>
           <%= icon(:play, size: 18) %><strong><%= recording.stem %></strong>
         <% end %>
+        <%= render "shared/favorite_button", entry: recording.video, compact: true %>
       </li>
     <% end %>
   </ol>

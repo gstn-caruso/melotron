@@ -1,0 +1,17 @@
+<% entries = favorites.entries(tab) %>
+<% first = favorites.playback_ids(tab).first %>
+<section class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title">
+  <div class="section-head">
+    <h2 id="browse-favorites-title" tabindex="-1"><%= t("ui.favorites") %></h2>
+    <% if first %>
+      <%= link_to favorites_playback_path(first, tab: tab), id: "play-favorites", class: "button button-primary" do %>
+        <%= icon(:play, size: 18) %> <%= t("player.play_all_favorites") %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if entries.any? %>
+    <%= render "catalog/favorite_cards", entries: entries, refresh: false %>
+  <% else %>
+    <p class="muted"><%= t("catalog.favorite_help") %></p>
+  <% end %>
+</section>

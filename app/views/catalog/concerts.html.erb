@@ -1,5 +1,6 @@
 <% content_for :title, t("ui.concerts") %>
 <h1 class="sr-only"><%= t("ui.concerts") %></h1>
+<%= render "browse_favorites", favorites: @browse_favorites, tab: "concerts" %>
 <nav class="chips" aria-label="<%= t("catalog.concert_view") %>">
   <% ConcertCatalog::VIEWS.each do |view| %>
     <% selected = @concert_view == view %>
@@ -20,13 +21,7 @@
       <h2><%= label %></h2>
       <div class="media-grid concert-grid" data-remote-grid>
         <% concerts.each do |concert| %>
-          <% video = concert.first_video %>
-          <% multiple = concert.recordings.many? %>
-          <% destination = multiple ? browse_path(tipo: "concerts", vista: @concert_view, categoria: @category, recital: video.id) : media_item_path(video) %>
-          <% details = [@concert_view == "artist" ? concert.year : concert.artist] %>
-          <% details << t("catalog.concert_recordings", count: concert.recordings.size) if multiple %>
-          <%= render "catalog/card", entry: concert.artwork, focus_prefix: "concert", card_title: concert.title,
-            destination: destination, metadata: details.compact.join(" · "), action_icon: (multiple ? :right : :play) %>
+          <%= render "concert_card", concert: concert, view: @concert_view, category: @category %>
         <% end %>
       </div>
     </section>

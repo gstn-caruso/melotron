@@ -54,7 +54,13 @@ class ConcertCatalog
     def artwork
       recordings.find { |recording| recording.video.artwork_path.present? }&.video || first_video
     end
+
+    def video_ids
+      recordings.map { |recording| recording.video.id }
+    end
   end
+
+  attr_reader :concerts
 
   def self.category?(name)
     MediaText.normalize(name) == "recitales"

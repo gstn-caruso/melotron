@@ -152,12 +152,12 @@
   color: var(--muted);
   font-size: 12px;
 }
-.album-track-columns { margin-inline-end: var(--album-queue-add-size); }
+.album-track-columns { margin-inline-end: calc(2 * var(--album-queue-add-size)); }
 .album-track-columns > :first-child, .album-track-index { text-align: center; }
 .album-track-columns > :last-child, .album-track-time { justify-self: end; }
 .album-track-columns svg { display: block; }
 .album-track-list { list-style: none; margin: 5px 0 0; padding: 0; }
-.album-track-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 8px; }
+.album-track-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-radius: 8px; }
 .album-queue-add { justify-self: end; }
 .album-track {
   min-height: 52px;

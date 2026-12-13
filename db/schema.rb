@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
+  create_table "collection_favorites", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.integer "media_collection_id", null: false
+    t.index ["media_collection_id"], name: "index_collection_favorites_on_media_collection_id"
+    t.index ["profile_id", "media_collection_id"], name: "idx_on_profile_id_media_collection_id_1ba243e2e6", unique: true
+  end
+
+  create_table "concert_favorites", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.integer "media_item_id", null: false
+    t.index ["media_item_id"], name: "index_concert_favorites_on_media_item_id"
+    t.index ["profile_id", "media_item_id"], name: "index_concert_favorites_on_profile_id_and_media_item_id", unique: true
+  end
+
   create_table "film_sources", force: :cascade do |t|
     t.integer "media_item_id"
     t.string "media_identity", null: false
@@ -219,6 +233,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_000200) do
     t.index ["profile_id"], name: "index_weekly_editions_on_profile_id"
   end
 
+  add_foreign_key "collection_favorites", "media_collections"
+  add_foreign_key "collection_favorites", "profiles"
+  add_foreign_key "concert_favorites", "media_items"
+  add_foreign_key "concert_favorites", "profiles"
   add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
   add_foreign_key "imdb_title_matches", "media_collections"

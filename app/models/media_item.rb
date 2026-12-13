@@ -6,6 +6,7 @@ class MediaItem < ApplicationRecord
 
   belongs_to :media_collection, optional: true
   has_many :media_activities, dependent: :destroy
+  has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
 
   scope :in_source, ->(source) { where(source_key: source.key, available: true) }

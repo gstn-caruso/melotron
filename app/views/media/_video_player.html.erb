@@ -3,8 +3,8 @@
   <%= render "playback_element", player: :video %>
 
   <header class="playback-header video-header" data-video-overlay>
-    <% back_label = @concert_return ? t("catalog.recordings") : t("ui.details") %>
-    <%= link_to (@concert_return || media_item_path(@item)), class: "video-icon video-back", data: { remote_return: true },
+    <% back_label = t(@favorites_return ? "ui.favorites" : @concert_return ? "catalog.recordings" : "ui.details") %>
+    <%= link_to (@favorites_return || @concert_return || media_item_path(@item)), class: "video-icon video-back", data: { remote_return: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
@@ -95,12 +95,14 @@
             </div>
           </details>
         <% end %>
+        <%= render "media/next_favorite", button_class: "video-icon video-text-control" if @next_favorite %>
         <% if @next_item %>
           <%= link_to media_item_path(@next_item, reproducir: 1), class: "video-icon video-text-control",
             aria: { label: t("player.next_episode") }, title: t("player.next_episode") do %>
             <%= icon(:next, size: 22) %><span><%= t("player.next_episode") %></span>
           <% end %>
         <% end %>
+        <%= render "shared/favorite_button", entry: @item, compact: true, button_class: "video-icon" %>
         <% if @item.kind == "movie" %>
           <%= link_to media_item_path(@item, anchor: "resena"), class: "video-icon video-text-control",
             aria: { label: t("player.rate_film") }, title: t("player.rate_film"),

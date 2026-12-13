@@ -1,5 +1,6 @@
 <% content_for :title, @title %>
 <h1 class="sr-only"><%= @title %></h1>
+<%= render "browse_favorites", favorites: @browse_favorites, tab: @tab if @browse_favorites %>
 <% if @tab.nil? || @query.present? %>
   <div class="browse-search">
     <%= form_with url: browse_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>

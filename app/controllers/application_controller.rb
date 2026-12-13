@@ -48,6 +48,10 @@ class ApplicationController < ActionController::Base
     MediaCollection.in_source(source)
   end
 
+  def favorite_catalog
+    @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, items: items, collections: collections)
+  end
+
   def load_discussion(title)
     @discussion = MediaDiscussion.new(title, profile: current_profile, before: params[:comentarios_antes])
   end
