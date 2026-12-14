@@ -1,4 +1,7 @@
 class MediaController < ApplicationController
+  MAX_CACHED_FILE_BYTES = 1.megabyte
+  CACHE_TTL = 5.minutes
+
   before_action :load_media, except: :collection_art
 
   def show
@@ -49,7 +52,7 @@ class MediaController < ApplicationController
     return serve_poster(@item) if params[:poster] == "1"
 
     file = @files.artwork(backdrop: params[:fondo] == "1")
-    file ? serve_file(file, cache: "private, max-age=3600") : head(:not_found)
+    file ? serve_file(file) : head(:not_found)
   end
 
   def collection_art
@@ -57,12 +60,12 @@ class MediaController < ApplicationController
     return serve_poster(collection) if params[:poster] == "1"
 
     if collection.artwork_path.present? && params[:fondo] != "1"
-      return serve_file(source.file(collection.artwork_path), cache: "private, max-age=3600")
+      return serve_file(source.file(collection.artwork_path), entry: collection)
     end
 
     item = collection.representative
     file = MediaFiles.new(item, source).artwork(backdrop: params[:fondo] == "1") if item
-    file ? serve_file(file, cache: "private, max-age=3600") : head(:not_found)
+    file ? serve_file(file, entry: collection) : head(:not_found)
   end
 
   def stream
@@ -70,13 +73,18 @@ class MediaController < ApplicationController
   end
 
   def playback
-    playback = MediaPlayback.new(@item, @files)
-    variants = playback.variants(params[:pista]).map do |variant|
-      direct = variant.name == "original"
-      url = direct ? media_stream_path(@item) : media_adapted_stream_path(@item, variant.name, pista: params[:pista])
-      { type: variant.content_type, url: url, direct: direct }
+    track = params[:pista]
+    unless track.nil? || (track.is_a?(String) && track.match?(/\A[0-9]{1,10}\z/))
+      return render json: playback_description(track)
     end
-    render json: { duration: playback.duration, variants: variants }
+
+    payload = nil
+    cached = fetch_media_cache(@item, "playback", request.script_name, track || "default") do
+      description = playback_description(track)
+      payload = description.to_json
+      payload if @files.metadata.present? && (track.nil? || description[:variants].any?)
+    end
+    render json: cached || payload
   end
 
   def adapted_stream
@@ -128,7 +136,10 @@ class MediaController < ApplicationController
 
   def status
     @files.original
-    render json: { status: "ready" }
+    payload = { status: "ready" }
+    return render json: payload unless request.get?
+
+    render json: fetch_media_cache(@item, "status") { payload.to_json }
   end
 
   def activity
@@ -161,6 +172,16 @@ class MediaController < ApplicationController
 
   private
 
+  def playback_description(track)
+    playback = MediaPlayback.new(@item, @files)
+    variants = playback.variants(track).map do |variant|
+      direct = variant.name == "original"
+      url = direct ? media_stream_path(@item) : media_adapted_stream_path(@item, variant.name, pista: track)
+      { type: variant.content_type, url: url, direct: direct }
+    end
+    { duration: playback.duration, variants: variants }
+  end
+
   def catalog_section
     case @item.kind
     when "movie" then "movies"
@@ -180,7 +201,7 @@ class MediaController < ApplicationController
     @favorites_folder = params[:carpeta].presence_in(library_folders) if @favorites_tab
     @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, carpeta: @favorites_folder, anchor: "browse-favorites-title") : favorites_path
     catalog = if @favorites_folder
-      FavoriteCatalog.new(profile: current_profile, items: items.where(category: @favorites_folder),
+      FavoriteCatalog.new(profile: current_profile, source: source, items: items.where(category: @favorites_folder),
         collections: collections.where(category: @favorites_folder))
     else
       favorite_catalog
@@ -192,7 +213,7 @@ class MediaController < ApplicationController
 
   def serve_poster(entry)
     file = CommercialPosters.path(entry) if %w[movie series].include?(entry.kind)
-    file ? serve_file(file, cache: "private, max-age=3600") : head(:not_found)
+    file ? serve_file(file, entry: entry) : head(:not_found)
   end
 
   def load_media
@@ -200,13 +221,35 @@ class MediaController < ApplicationController
     @files = MediaFiles.new(@item, source)
   end
 
-  def serve_file(path, type: nil, cache: "no-store")
-    headers = { "accept-ranges" => "bytes", "cache-control" => cache, "x-content-type-options" => "nosniff" }
+  def serve_file(path, type: nil, entry: @item)
+    headers = { "accept-ranges" => "bytes", "cache-control" => "no-store", "x-content-type-options" => "nosniff" }
     headers["content-type"] = type if type
     status, file_headers, body = Rack::Files.new(nil, headers).serving(Rack::Request.new(request.env), path.to_s)
     self.status = status
     response.headers.merge!(file_headers)
-    self.response_body = body
+    self.response_body = cached_file_body(entry, path, status, file_headers, body)
+  end
+
+  def cached_file_body(entry, path, status, headers, body)
+    length = headers["content-length"].to_i
+    range = headers["content-range"]
+    return body unless request.get? && length.between?(1, MAX_CACHED_FILE_BYTES)
+    return body unless status == 200 || (status == 206 && range)
+
+    file = File.stat(path)
+    content = nil
+    cached = fetch_media_cache(entry, "file", path.to_s, file.dev, file.ino, file.size, file.mtime.to_r, file.ctime.to_r, range) do
+      content = +"".b
+      body.each { |chunk| content << chunk }
+      content if content.bytesize == length
+    end
+    [cached || content]
+  end
+
+  def fetch_media_cache(entry, *parts, &block)
+    # The scan token also invalidates entries in processes other than the scanner.
+    key = ["media", entry.source_key, entry.scan_token, entry.class.table_name, entry.id, *parts]
+    Rails.cache.fetch(key, expires_in: CACHE_TTL, skip_nil: true, &block)
   end
 
   def bounded_time(key)

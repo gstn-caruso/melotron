@@ -53,7 +53,7 @@ class ApplicationController < ActionController::Base
   end
 
   def favorite_catalog
-    @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, items: items, collections: collections)
+    @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, source: source, items: items, collections: collections)
   end
 
   def load_discussion(title)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000400) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -83,6 +83,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000300) do
   create_table "library_indexes", force: :cascade do |t|
     t.string "source_key", null: false
     t.json "folders", default: [], null: false
+    t.string "scan_token"
     t.index ["source_key"], name: "index_library_indexes_on_source_key", unique: true
   end
 
@@ -224,6 +225,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000300) do
     t.text "letterboxd_oauth"
     t.json "imdb_import", default: {}, null: false
     t.string "accent_color"
+    t.integer "favorites_revision", default: 0, null: false
     t.index ["name"], name: "index_profiles_on_name", unique: true
   end
 
