@@ -2,11 +2,19 @@ class FavoriteCatalog
   KINDS = { "movies" => %w[movie], "series" => %w[series episode], "music" => %w[album track],
     "concerts" => %w[video], "videos" => %w[video] }.freeze
 
-  def initialize(profile:, items:, collections:)
+  def self.evict(profile_id)
+    Rails.cache.delete_matched(/\Afavorites\/#{profile_id}\//)
+  end
+
+  def initialize(profile:, source:, items:, collections:)
     @profile = profile
     @items = items
     @collections = collections
     @entries_by_tab = {}
+    @source_key = source.key
+    # Capture the version before reading any entries that the playlist may reuse.
+    scan_token = LibraryIndex.where(source_key: @source_key).pick(:scan_token)
+    @cache_version = [scan_token, profile.favorites_revision].join("/")
   end
 
   def activities
@@ -28,6 +36,14 @@ class FavoriteCatalog
   end
 
   def playback_ids(tab = nil)
+    scope = ActiveSupport::Digest.hexdigest([@items.to_sql, @collections.to_sql].to_json)
+    key = ["favorites", @profile.id, @source_key, scope, tab || "all"]
+    Rails.cache.fetch(key, version: @cache_version, expires_in: 5.minutes) { build_playback_ids(tab) }
+  end
+
+  private
+
+  def build_playback_ids(tab)
     selected_entries = entries(tab)
     collection_ids = selected_entries.grep(MediaCollection).map(&:id).to_set
     concert_video_ids = selected_entries.grep(ConcertCatalog::Concert).flat_map(&:video_ids).to_set
@@ -45,8 +61,6 @@ class FavoriteCatalog
       end
     end.compact
   end
-
-  private
 
   def in_tab?(entry, tab)
     KINDS.fetch(tab).include?(entry.kind) && (tab != "concerts" || ConcertCatalog.category?(entry.category))

@@ -121,7 +121,90 @@ class FavoritesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "favorite writes evict playlists for their profile across cache stores" do
+    with_memory_caches do |writer_cache, reader_cache|
+      with_library do |items|
+        profile = sign_in("Ana")
+        film = items.fetch("Amanecer")
+        episode = items.fetch("Episodio 1")
+        concert = MediaItem.in_source(MediaSource.new).find_by!(relative_path: "Recitales/En el teatro/01 Inicio.mp4")
+        other_profile = Profile.create!(name: "Luna")
+        other_playlist = ["favorites", other_profile.id, "playlist"]
+        writer_cache.write(other_playlist, [film.id])
+
+        [[favorite_media_path(film), "movies", film],
+          [favorite_collection_path(episode.media_collection), "series", episode],
+          [favorite_concert_path(concert), "concerts", concert]].each do |path, tab, first|
+          Rails.cache = reader_cache
+          get browse_path(tipo: tab)
+          assert_select "#play-favorites", count: 0
+          assert_equal [true], favorite_cache_reads { get browse_path(tipo: tab) }
+
+          Rails.cache = writer_cache
+          get browse_path(tipo: tab)
+          old_playlist = ["favorites", profile.id, "playlist"]
+          writer_cache.write(old_playlist, [])
+          post path, params: { favorite: "unknown" }, as: :json
+          assert_response :unprocessable_content
+          assert_equal [true], favorite_cache_reads { get browse_path(tipo: tab) }
+
+          post path, params: { favorite: true }, as: :json
+          assert_equal({ "favorite" => true }, response.parsed_body)
+          assert_nil writer_cache.read(old_playlist)
+          assert_equal [false], favorite_cache_reads { get browse_path(tipo: tab) }
+          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
+
+          Rails.cache = reader_cache
+          assert_equal [false], favorite_cache_reads { get browse_path(tipo: tab) }
+          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
+        end
+
+        assert_equal [film.id], writer_cache.read(other_playlist)
+      end
+    end
+  end
+
+  test "a reindex changes cached favorite playback in another cache store" do
+    with_memory_caches do |web_cache, scanner_cache|
+      with_library do |items|
+        sign_in("Ana")
+        first = items.fetch("Tango")
+        last = items.fetch("Eco")
+        post favorite_collection_path(first.media_collection), params: { favorite: true }
+        get favorites_path
+        assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: 1)
+        assert_equal [true], favorite_cache_reads { get favorites_path }
+
+        Rails.cache = scanner_cache
+        source = MediaSource.new
+        File.delete(source.file(first.relative_path))
+        LibraryScan.new(source).call
+
+        Rails.cache = web_cache
+        assert_equal [false], favorite_cache_reads { get favorites_path }
+        assert_select "#play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: 1)
+      end
+    end
+  end
+
   private
+
+  def with_memory_caches
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    yield Rails.cache, ActiveSupport::Cache::MemoryStore.new
+  ensure
+    Rails.cache = original_cache
+  end
+
+  def favorite_cache_reads
+    hits = []
+    subscriber = ->(_name, _started, _finished, _id, payload) do
+      hits << payload[:hit] if payload[:key].start_with?("favorites/")
+    end
+    ActiveSupport::Notifications.subscribed(subscriber, "cache_read.active_support") { yield }
+    hits
+  end
 
   def sign_in(name)
     Profile.create!(name: name).tap do |profile|

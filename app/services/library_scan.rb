@@ -37,6 +37,7 @@ class LibraryScan
 
       walk(root)
       persist
+      Rails.cache.clear
       @rows.size
     end
   rescue SystemCallError => error
@@ -122,7 +123,7 @@ class LibraryScan
 
       MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
       MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
-      LibraryIndex.upsert({ source_key: @source_key, folders: @folders }, unique_by: :source_key)
+      LibraryIndex.upsert({ source_key: @source_key, folders: @folders, scan_token: @scan_token }, unique_by: :source_key)
     end
   end
 
