@@ -1,6 +1,7 @@
 class MediaCollection < ApplicationRecord
   include ScreenTitle
   include CatalogMetadata
+  include ArtistCredited
 
   has_many :media_items
   has_many :collection_favorites, dependent: :delete_all

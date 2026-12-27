@@ -184,10 +184,10 @@ module ApplicationHelper
   end
 
   def music_artist_link(name, fallback: nil, **options)
-    key = MusicCatalog.artist_key(name)
-    return fallback unless key
+    credit = ArtistCredit.new(name)
+    return fallback unless credit.key
 
-    link_to name.squish, music_artist_path(nombre: key), class: "music-artist-link", **options
+    link_to credit.display_name, music_artist_path(nombre: credit.key), class: "music-artist-link", **options
   end
 
   def release_decade(year)
