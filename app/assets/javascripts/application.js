@@ -365,22 +365,30 @@ function playbackTime(seconds) {
   return minutes + ":" + remainder;
 }
 
+const nextProgressStamp = progressStamps();
+
 function trackPlaybackProgress(player, { feedback, loading, signal, onListen } = {}) {
   const playback = createMediaPlayback(player, { feedback, loading, signal });
-  let lastWrite = 0;
-  let lastPosition;
-  let lastCompleted;
+  const delivery = new ProgressDelivery({
+    nextStamp: nextProgressStamp,
+    send: async ({ url, csrf, ...body }) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify(body),
+        keepalive: true
+      });
+      if (!response.ok) return false;
+
+      if (onListen && response.status !== 204) onListen(url, await response.json());
+      return true;
+    }
+  });
   let playbackId;
-  let queued = Promise.resolve();
 
   function resetProgress() {
-    lastWrite = 0;
-    lastPosition = undefined;
-    lastCompleted = undefined;
-    if (onListen) {
-      const randomWords = crypto.getRandomValues(new Uint32Array(4));
-      playbackId = Array.from(randomWords, (word) => word.toString(16).padStart(8, "0")).join("");
-    }
+    delivery.reset();
+    playbackId = onListen ? randomPlaybackId() : undefined;
   }
 
   resetProgress();
@@ -388,29 +396,11 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
     const url = player.dataset.progressUrl;
     if (!url || player.currentSrc !== player.src || player.readyState === 0) return;
     if (!Number.isFinite(player.currentTime) || !Number.isFinite(player.duration)) return;
-    if (!force && Date.now() - lastWrite < 10000) return;
-    if (lastPosition === player.currentTime && lastCompleted === player.ended) return queued;
 
-    lastWrite = Date.now();
-    lastPosition = player.currentTime;
-    lastCompleted = player.ended;
-    const options = {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
-      body: JSON.stringify({
-        position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
-      }),
-      keepalive: true
-    };
-    const persist = () => fetch(url, options).then(async (response) => {
-      if (onListen && response.ok && response.status !== 204) onListen(url, await response.json());
-    }).catch(() => {});
-    if (immediate) {
-      return persist();
-    } else {
-      queued = queued.then(persist);
-      return queued;
-    }
+    return delivery.save({
+      url, csrf: csrfToken(),
+      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
+    }, { force, immediate });
   }
 
   player.addEventListener("timeupdate", () => { if (!player.paused && player.currentTime > 0) saveProgress(); }, { signal });
