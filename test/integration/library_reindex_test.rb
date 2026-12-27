@@ -58,16 +58,19 @@ class LibraryReindexTest < ActionDispatch::IntegrationTest
       collection = track.media_collection
       album.join("album.nfo").write("<album><title>Título nuevo</title></album>")
       album.join("02 Otro tema.flac").write("audio")
+      album.join("02 Otro tema.nfo").write("<track><title>Otro tema</title></track>")
 
-      interrupted_scan = LibraryScan.new(source)
+      # A real read failure at the NFO boundary after the first track has been interpreted.
+      reader = NfoMetadataReader.new
       interrupt_once = true
-      interrupted_scan.define_singleton_method(:walk) do |directory|
-        super(directory)
-        if directory == root && interrupt_once
+      reader.define_singleton_method(:read) do |path|
+        if File.basename(path) == "02 Otro tema.nfo" && interrupt_once
           interrupt_once = false
           raise Errno::EIO
         end
+        super(path)
       end
+      interrupted_scan = LibraryScan.new(source, metadata_reader: reader)
 
       assert_raises(MediaSource::Unavailable) { interrupted_scan.call }
       assert_equal "Álbum", collection.reload.title
