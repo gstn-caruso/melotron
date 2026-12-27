@@ -1,0 +1,8 @@
+<% FavoritesHelper::BUTTON_STYLES.each_key do |style| %>
+  <%= turbo_stream.replace_all favorite_form_target(entry, style), method: :morph,
+    partial: "shared/favorite_button", locals: { entry: entry, favorite: favorite, style: style } %>
+<% end %>
+<% if @browse_favorites %>
+  <%= turbo_stream.replace favorite_section_id(@tab, @folder), method: :morph,
+    partial: "catalog/browse_favorites", locals: { favorites: @browse_favorites, tab: @tab } %>
+<% end %>
