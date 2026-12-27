@@ -226,7 +226,7 @@ class MediaController < ApplicationController
     headers["content-type"] = type if type
     status, file_headers, body = Rack::Files.new(nil, headers).serving(Rack::Request.new(request.env), path.to_s)
     self.status = status
-    response.headers.merge!(file_headers)
+    response.headers.merge!(file_headers.except("x-cascade"))
     self.response_body = cached_file_body(entry, path, status, file_headers, body)
   end
 

@@ -93,6 +93,12 @@ class MediaCacheTest < ActionDispatch::IntegrationTest
     assert_empty response.body
   end
 
+  test "unsatisfiable ranges return 416 without populating cache" do
+    assert_equal 0, cache_hits { get media_stream_path(@item), headers: { "Range" => "bytes=999-1000" } }
+    assert_response 416
+    assert_equal "bytes */#{@video.size}", response.headers["Content-Range"]
+  end
+
   test "large files stream without caching and small ranges remain cacheable" do
     @video.binwrite("x" * (1.megabyte + 1))
     2.times do
