@@ -263,7 +263,7 @@ img { display: block; width: 100%; }
 .card-favorite .favorite-button { background: #17121dec; color: #fff; border-color: #ffffff55; }
 .card-favorite .favorite-button:hover { background: #332a39; }
 .favorite-button[aria-pressed="true"] svg { color: var(--accent-text); fill: currentColor; }
-.favorite-button[aria-busy="true"] { opacity: .65; }
+.favorite-form[aria-busy="true"] .favorite-button { opacity: .65; }
 :is(.favorites-section, .recommendations-section) { margin-bottom: clamp(23px, 3vw, 40px); }
 .favorites-section .section-head { flex-wrap: wrap; }
 .favorites-heading { flex-wrap: wrap; }

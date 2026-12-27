@@ -8,11 +8,9 @@ class MediaProbe
 
   def refresh
     @source.root
-    pending = MediaItem.in_source(@source).left_joins(:file_metadata).where(<<~SQL)
-      media_file_metadata.id IS NULL
-      OR media_file_metadata.byte_size != media_items.byte_size
-      OR media_file_metadata.file_modified_at != media_items.file_modified_at
-    SQL
+    items = MediaItem.in_source(@source)
+    current = MediaFileMetadata.current_revision.merge(items).select(:media_item_id)
+    pending = items.where.not(id: current)
     pending.find_each.count { |item| read(item) }
   rescue MediaSource::Unavailable
     0
@@ -32,17 +30,16 @@ class MediaProbe
     return saved if saved
 
     path = @source.file(item.relative_path)
-    stat = File.stat(path)
-    return unless matches_file?(item, stat)
+    revision = MediaFileRevision.of(item)
+    return unless MediaFileRevision.from_stat(File.stat(path)) == revision
 
     data = probe(path)
-    return unless data && matches_file?(item, File.stat(path))
+    return unless data && MediaFileRevision.from_stat(File.stat(path)) == revision
 
     item.with_lock do
       # The catalog may have changed while ffprobe was reading the file.
-      if item.available? && matches_file?(item, stat)
-        MediaFileMetadata.upsert({ media_item_id: item.id, byte_size: item.byte_size,
-          file_modified_at: item.file_modified_at, data: data }, unique_by: :media_item_id)
+      if item.available? && MediaFileRevision.of(item) == revision
+        MediaFileMetadata.upsert({ media_item_id: item.id, **revision.to_h, data: data }, unique_by: :media_item_id)
         data
       end
     end
@@ -54,7 +51,7 @@ class MediaProbe
 
   def cached_metadata(item)
     saved = item.file_metadata
-    saved.data if saved && saved.byte_size == item.byte_size && saved.file_modified_at == item.file_modified_at
+    saved.data if saved&.current_for?(item)
   end
 
   def audio_duration(data)
@@ -71,10 +68,6 @@ class MediaProbe
   def positive_duration(value)
     duration = Float(value, exception: false)
     duration if duration&.finite? && duration.positive?
-  end
-
-  def matches_file?(item, stat)
-    stat.size == item.byte_size && stat.mtime.floor(6) == item.file_modified_at
   end
 
   def probe(path)
