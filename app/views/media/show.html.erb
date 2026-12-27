@@ -1,7 +1,6 @@
 <% content_for :title, @item.title %>
 <% if @album %>
-  <%= render "album_player", album: @album, tracks: @audio_tracks, activity: @audio_progress,
-    file_durations: @audio_durations, selected_track: @item %>
+  <%= render "album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% elsif @playing && @item.audio? %>
   <%= render "audio_player" %>
   <%= render "catalog_details", details: @catalog_details if @catalog_details %>

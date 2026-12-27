@@ -14,10 +14,7 @@ class MediaController < ApplicationController
         @album = @item.media_collection unless @favorites_playback
         if @album
           @tab = "music"
-          @audio_tracks = ordered_collection.includes(:file_metadata).to_a.presence || [@item]
-          @audio_durations = MediaProbe.new(source).audio_durations(@audio_tracks)
-          @audio_progress = current_profile.media_activities.with_listen_totals
-            .where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
+          @album_playback = AlbumPlayback.new(album: @album, profile: current_profile, source: source, selected_track: @item)
           load_catalog_details(@album)
         else
           load_catalog_details(@item) unless @favorites_playback
