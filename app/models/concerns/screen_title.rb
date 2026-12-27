@@ -8,6 +8,19 @@ module ScreenTitle
     has_one :imdb_title_match, dependent: :delete
   end
 
+  def rate_by(profile, value)
+    rating = MediaRating.parse(value)
+    return false unless rating
+
+    title_key = self.class.reflect_on_association(:media_ratings).foreign_key
+    media_ratings.upsert({ profile_id: profile.id, rating: rating }, unique_by: [title_key, :profile_id])
+    true
+  end
+
+  def remove_rating_by(profile)
+    media_ratings.where(profile: profile).delete_all
+  end
+
   def imdb_identity
     [title, original_title, year, imdb_id].to_json
   end
