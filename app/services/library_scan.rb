@@ -3,8 +3,6 @@ class LibraryScan
 
   VIDEO = %w[.mp4 .m4v .mkv .webm .avi .mov .mpg .mpeg .ts .m2ts .wmv .ogv .flv].freeze
   AUDIO = %w[.mp3 .flac .m4a .aac .ogg .opus .wav .aiff .ape .wma .alac .mka].freeze
-  ART = %w[.jpg .jpeg .png .webp].freeze
-  SUBTITLES = %w[.vtt .srt].freeze
   ANIME = %w[anime animes].freeze
   SERIES = (%w[series television tv] + ANIME).freeze
   VIDEO_CATEGORIES = %w[documental documentales recitales charlas].freeze
@@ -25,14 +23,13 @@ class LibraryScan
       raise Busy, I18n.t("messages.source_scan_busy") unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
       @root = root
-      @directories = {}
-      @folders = []
-      @metadata = {}
+      @tree = LibraryTree.new(root)
+      @sidecars = LibrarySidecars.new(@tree, metadata_reader: @metadata_reader)
       @collections = {}
       @rows = []
 
-      walk(root)
-      snapshot = LibrarySnapshot.new(folders: @folders, collections: @collections.values, entries: @rows)
+      @tree.each_file { |path, stat| scan_file(path, stat) }
+      snapshot = LibrarySnapshot.new(folders: @tree.folders, collections: @collections.values, entries: @rows)
       count = LibraryIndexPublisher.new(@source_key).publish(snapshot)
       Rails.cache.clear
       count
@@ -44,37 +41,18 @@ class LibraryScan
 
   private
 
-  def walk(directory)
-    children(directory).each do |name|
-      next if name.start_with?(".")
-
-      path = File.join(directory, name)
-      stat = File.lstat(path)
-      if stat.directory?
-        @folders << name if directory == @root
-        walk(path)
-      elsif stat.file?
-        scan_file(path, stat)
-      end
-    end
-  end
-
-  def children(directory)
-    @directories[directory] ||= Dir.children(directory).sort
-  end
-
   def scan_file(path, stat)
     extension = File.extname(path).downcase
     return unless VIDEO.include?(extension) || AUDIO.include?(extension)
 
-    relative_path = relative(path)
+    relative_path = @tree.relative(path)
     parts = relative_path.split("/")
     stem = File.basename(path, File.extname(path))
     category = parts.size > 1 ? parts.first : "Sin categoría"
     kind = kind_for(extension, category, stem, parts[0...-1])
     metadata_names = ["#{stem}.nfo"]
     metadata_names << "movie.nfo" unless kind == "episode"
-    info = metadata(File.dirname(path), *metadata_names)
+    info = @sidecars.metadata(File.dirname(path), *metadata_names)
     collection = collection_for(parts, category, kind)
     season, episode = episode_numbers(parts, stem) if kind == "episode"
     title, year = title_and_year(parts, stem, kind, info, episode)
@@ -83,7 +61,7 @@ class LibraryScan
       disc = (parts[-2].to_s[DISC, 1] || stem[/\A(\d+)-\d{1,3}[ ._-]+/, 1])&.to_i
     end
     artist = info[:artist].presence || collection&.fetch(:artist)
-    subtitle_paths = subtitles_for(path, stem) unless kind == "track"
+    subtitle_paths = @sidecars.subtitles_for(path, stem) unless kind == "track"
     cover_names = kind == "movie" ? ["poster", stem] : [stem, "poster"]
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
@@ -96,13 +74,9 @@ class LibraryScan
       nfo_metadata: info[:catalog_metadata] || {},
       imdb_id: info[:imdb_id] || ImdbItems.id_from(kind == "episode" ? stem : relative_path), tmdb_id: info[:tmdb_id],
       imdb_rating: info[:imdb_rating],
-      artwork_path: artwork(File.dirname(path), artwork_stems),
+      artwork_path: @sidecars.artwork(File.dirname(path), artwork_stems),
       subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime }
     @rows << LibrarySnapshot::Entry.new(collection_path: collection&.fetch(:relative_path), attributes: attributes)
-  end
-
-  def relative(path)
-    path.delete_prefix("#{@root.chomp("/")}/")
   end
 
   def kind_for(extension, category, stem, subfolders)
@@ -141,7 +115,7 @@ class LibraryScan
     path = File.join(*parts)
     @collections[path] ||= begin
       directory = File.join(@root, path)
-      info = metadata(directory, kind == "album" ? "album.nfo" : "tvshow.nfo")
+      info = @sidecars.metadata(directory, kind == "album" ? "album.nfo" : "tvshow.nfo")
       year = MediaText.year(info[:year]) || MediaText.year(label)
       title = info[:title].presence || MediaText.without_year(label).sub(/\A(?:19|20)\d{2}\s+-\s+/, "")
       artist = info[:artist].presence || artist
@@ -152,7 +126,7 @@ class LibraryScan
         artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
         year: year, description: info[:description],
         nfo_metadata: info[:catalog_metadata] || {},
-        artwork_path: artwork(directory, artwork_stems) }
+        artwork_path: @sidecars.artwork(directory, artwork_stems) }
     end
   end
 
@@ -185,29 +159,4 @@ class LibraryScan
     [season&.to_i, number&.to_i]
   end
 
-  def metadata(directory, *names)
-    name = names.find { |candidate| children(directory).include?(candidate) }
-    return {} unless name
-
-    path = File.join(directory, name)
-    @metadata[path] ||= @metadata_reader.read(path)
-  end
-
-  def artwork(directory, stems)
-    files = children(directory)
-    name = stems.flat_map { |stem| ART.map { |extension| "#{stem.downcase}#{extension}" } }
-      .filter_map { |candidate| files.find { |file| file.downcase == candidate } }.first
-    relative(File.join(directory, name)) if name
-  end
-
-  def subtitles_for(path, stem)
-    directory = File.dirname(path)
-    children(directory).filter_map do |name|
-      ext = File.extname(name).downcase
-      next unless SUBTITLES.include?(ext)
-      next unless name.start_with?("#{stem}.") || name == "#{stem}#{ext}"
-
-      relative(File.join(directory, name))
-    end
-  end
 end
