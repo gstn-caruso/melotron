@@ -63,17 +63,14 @@ class CatalogController < ApplicationController
   def collection
     @collection = collections.find(params[:id])
     navigate_catalog(folder: @collection.category)
-    @entries = @collection.available_items
-    progress = current_profile.media_activities.where(media_item_id: @entries.select(:id))
-    progress = progress.with_listen_totals if @collection.kind == "album"
-    @progress = progress.index_by(&:media_item_id)
     if @collection.kind == "album"
       @tab = "music"
-      @entries = @entries.includes(:file_metadata).to_a
-      @audio_durations = MediaProbe.new(source).audio_durations(@entries)
+      @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
       load_catalog_details(@collection)
     else
       @tab = "series"
+      @entries = @collection.available_items
+      @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @first = @entries.first
       load_discussion(@collection)
       load_external_scores(@collection)

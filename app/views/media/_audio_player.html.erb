@@ -1,10 +1,10 @@
-<% cover = artwork_url(@item) %>
-<% artist = @item.artist.presence || @item.category %>
-<div class="audio-view" data-album-player <%= tag.attributes(data: audio_release_data(@item).merge(
-  favorites_playback: (true if @favorites_playback), playlist_id: ("favorite-track-#{@item.id}" if @favorites_playback))) %>>
+<% cover = artwork_url(item) %>
+<% artist = item.artist.presence || item.category %>
+<div class="audio-view" data-album-player <%= tag.attributes(data: audio_release_data(item).merge(
+  favorites_playback: (true if favorites.active?), playlist_id: ("favorite-track-#{item.id}" if favorites.active?))) %>>
   <header class="playback-header">
-    <%= link_to (@favorites_return || browse_path(tipo: "music")), class: "back-link", data: { remote_return: true } do %>
-      <%= icon(:left, size: 19) %> <%= t(@favorites_playback ? "ui.favorites" : "ui.music") %>
+    <%= link_to (favorite_playback_return_path(favorites) || browse_path(tipo: "music")), class: "back-link", data: { remote_return: true } do %>
+      <%= icon(:left, size: 19) %> <%= t(favorites.active? ? "ui.favorites" : "ui.music") %>
     <% end %>
     <%= link_to catalog_home_path, class: "back-link playback-home" do %><%= icon(:home, size: 20) %> <%= t("ui.home") %><% end %>
   </header>
@@ -14,16 +14,16 @@
       <%= image_tag cover, alt: "", data: { hide_on_error: true } %>
     </div>
     <div class="audio-info">
-      <h1><%= @item.title %></h1>
-      <p class="detail-meta"><%= music_artist_link(@item.artist, fallback: artist, id: "track-artist") %></p>
+      <h1><%= item.title %></h1>
+      <p class="detail-meta"><%= music_artist_link(item.artist, fallback: artist, id: "track-artist") %></p>
       <div class="audio-controls" data-queue-source>
-        <%= tag.span hidden: true, data: audio_track_data(@item, artist: artist, entry: @entry).merge(start_track: true) %>
+        <%= tag.span hidden: true, data: audio_track_data(item, artist: artist, entry: entry).merge(start_track: true) %>
         <%= render "media/album_play", label: t("ui.play") %>
         <div class="audio-actions">
-          <%= link_to t("ui.details"), media_item_path(@item), class: "back-link" %>
-          <%= render "media/queue_add", track: @item, compact: false %>
-          <%= render "shared/favorite_button", entry: @item, style: :compact %>
-          <%= render "media/next_favorite", button_class: "button button-secondary" if @next_favorite %>
+          <%= link_to t("ui.details"), media_item_path(item), class: "back-link" %>
+          <%= render "media/queue_add", track: item, compact: false %>
+          <%= render "shared/favorite_button", entry: item, style: :compact %>
+          <%= render "media/next_favorite", button_class: "button button-secondary", favorites: favorites if favorites.next_id %>
         </div>
       </div>
     </div>

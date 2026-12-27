@@ -1,3 +1,8 @@
+<% album = playback.album %>
+<% tracks = playback.tracks %>
+<% activity = playback.progress %>
+<% file_durations = playback.durations %>
+<% selected_track = playback.selected_track %>
 <% cover = artwork_url(album) %>
 <% durations = tracks.to_h do |track|
   duration = file_durations[track.id] || activity[track.id]&.duration.to_f
@@ -82,5 +87,5 @@ end %>
     <% end %>
   </section>
 </article>
-<%= render "media/catalog_details", details: @catalog_details %>
-<%= render "media/related", entries: @related_entries, movie: false %>
+<%= render "media/catalog_details", details: details %>
+<%= render "media/related", entries: related, movie: false %>

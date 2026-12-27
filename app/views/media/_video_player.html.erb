@@ -1,17 +1,18 @@
-<div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(@item) %>"
-  data-saved-subtitle="<%= @selected_subtitle %>">
-  <%= render "playback_element", player: :video %>
+<% favorites_return = favorite_playback_return_path(favorites) %>
+<div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
+  data-saved-subtitle="<%= screen.selected_subtitle %>">
+  <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
 
   <header class="playback-header video-header" data-video-overlay>
-    <% back_label = t(@favorites_return ? "ui.favorites" : @concert_return ? "catalog.recordings" : "ui.details") %>
-    <%= link_to (@favorites_return || @concert_return || media_item_path(@item)), class: "video-icon video-back", data: { remote_return: true },
+    <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : "ui.details") %>
+    <%= link_to (favorites_return || concert_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
     <div class="video-heading">
-      <h1><%= @item.title %></h1>
-      <% if @item.kind == "episode" && @item.season && @item.episode %>
-        <p><%= t("player.episode_position", season: @item.season, episode: @item.episode) %></p>
+      <h1><%= item.title %></h1>
+      <% if item.kind == "episode" && item.season && item.episode %>
+        <p><%= t("player.episode_position", season: item.season, episode: item.episode) %></p>
       <% end %>
     </div>
     <%= link_to catalog_home_path, class: "video-icon video-home", aria: { label: t("ui.home") }, title: t("ui.home") do %>
@@ -19,11 +20,11 @@
     <% end %>
   </header>
 
-  <%= render "playback_error", item: @item %>
+  <%= render "playback_error", item: item %>
   <noscript>
     <div class="player-error">
-      <%= link_to t("player.download_original"), media_stream_path(@item), class: "back-link",
-        download: File.basename(@item.relative_path) %>
+      <%= link_to t("player.download_original"), media_stream_path(item), class: "back-link",
+        download: File.basename(item.relative_path) %>
     </div>
   </noscript>
 
@@ -52,16 +53,16 @@
       </div>
 
       <div class="video-tools">
-        <% if @video_episodes&.many? %>
+        <% if screen.episodes&.many? %>
           <details class="video-options" data-video-enhanced hidden>
             <summary class="video-icon video-text-control" aria-label="<%= t("catalog.episodes") %>" title="<%= t("catalog.episodes") %>">
               <%= icon(:episodes, size: 24) %><span><%= t("catalog.episodes") %></span>
             </summary>
             <div class="video-menu video-episodes" role="group" aria-label="<%= t("catalog.episodes") %>">
-              <% @video_episodes.group_by(&:season).each do |season, episodes| %>
+              <% screen.episodes.group_by(&:season).each do |season, episodes| %>
                 <p><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></p>
                 <% episodes.each do |episode| %>
-                  <%= link_to media_item_path(episode, reproducir: 1), aria: { current: ("true" if episode.id == @item.id) } do %>
+                  <%= link_to media_item_path(episode, reproducir: 1), aria: { current: ("true" if episode.id == item.id) } do %>
                     <span><%= episode.episode %></span><strong><%= episode.title %></strong>
                   <% end %>
                 <% end %>
@@ -69,44 +70,44 @@
             </div>
           </details>
         <% end %>
-        <% if @video_audio_tracks.many? %>
+        <% if screen.audio_tracks.many? %>
           <details class="video-options" data-video-enhanced hidden>
             <summary class="video-icon" aria-label="<%= t("player.audio_tracks") %>" title="<%= t("player.audio_tracks") %>">
               <%= icon(:music, size: 22) %>
             </summary>
             <div class="video-menu" role="group" aria-label="<%= t("player.audio_tracks") %>">
-              <% @video_audio_tracks.each do |index, label, selected| %>
-                <button type="button" data-video-audio="<%= media_playback_path(@item, pista: (index unless selected)) %>" aria-pressed="<%= selected %>"><%= label %><%= icon(:check, size: 16) %></button>
+              <% screen.audio_tracks.each do |index, label, selected| %>
+                <button type="button" data-video-audio="<%= media_playback_path(item, pista: (index unless selected)) %>" aria-pressed="<%= selected %>"><%= label %><%= icon(:check, size: 16) %></button>
               <% end %>
             </div>
           </details>
         <% end %>
-        <% if @tracks.present? %>
+        <% if screen.tracks.present? %>
           <details class="video-options" data-video-enhanced hidden>
             <summary class="video-icon video-text-control" aria-label="<%= t("player.subtitles") %>" title="<%= t("player.subtitles") %>">
               <%= icon(:subtitles, size: 23) %><span><%= t("player.subtitles") %></span>
             </summary>
             <div class="video-menu" role="group" aria-label="<%= t("player.subtitles") %>">
               <p><%= t("player.subtitles") %></p>
-              <button type="button" data-video-subtitle="off" aria-pressed="<%= @tracks.none? { |_, _, key| key == @selected_subtitle } %>"><%= t("player.subtitles_off") %><%= icon(:check, size: 16) %></button>
-              <% @tracks.each do |_, label, key| %>
-                <button type="button" data-video-subtitle="<%= key %>" aria-pressed="<%= key == @selected_subtitle %>"><%= label %><%= icon(:check, size: 16) %></button>
+              <button type="button" data-video-subtitle="off" aria-pressed="<%= screen.tracks.none? { |_, _, key| key == screen.selected_subtitle } %>"><%= t("player.subtitles_off") %><%= icon(:check, size: 16) %></button>
+              <% screen.tracks.each do |_, label, key| %>
+                <button type="button" data-video-subtitle="<%= key %>" aria-pressed="<%= key == screen.selected_subtitle %>"><%= label %><%= icon(:check, size: 16) %></button>
               <% end %>
             </div>
           </details>
         <% end %>
-        <%= render "media/next_favorite", button_class: "video-icon video-text-control" if @next_favorite %>
-        <% if @next_item %>
-          <%= link_to media_item_path(@next_item, reproducir: 1), class: "video-icon video-text-control",
+        <%= render "media/next_favorite", button_class: "video-icon video-text-control", favorites: favorites if favorites.next_id %>
+        <% if screen.next_item %>
+          <%= link_to media_item_path(screen.next_item, reproducir: 1), class: "video-icon video-text-control",
             aria: { label: t("player.next_episode") }, title: t("player.next_episode") do %>
             <%= icon(:next, size: 22) %><span><%= t("player.next_episode") %></span>
           <% end %>
         <% end %>
-        <%= render "shared/favorite_button", entry: @item, style: :video %>
-        <% if @item.kind == "movie" %>
-          <%= link_to media_item_path(@item, anchor: "resena"), class: "video-icon video-text-control",
+        <%= render "shared/favorite_button", entry: item, style: :video %>
+        <% if item.kind == "movie" %>
+          <%= link_to media_item_path(item, anchor: "resena"), class: "video-icon video-text-control",
             aria: { label: t("player.rate_film") }, title: t("player.rate_film"),
-            hidden: !(@entry&.completed? || @entry&.completed_at), data: { after_playback: true } do %>
+            hidden: !(entry&.completed? || entry&.completed_at), data: { after_playback: true } do %>
             <%= icon(:star, size: 22) %><span><%= t("player.rate_film") %></span>
           <% end %>
         <% end %>
