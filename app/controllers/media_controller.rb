@@ -1,7 +1,4 @@
 class MediaController < ApplicationController
-  MAX_CACHED_FILE_BYTES = 1.megabyte
-  CACHE_TTL = 5.minutes
-
   before_action :load_media, except: :collection_art
 
   def show
@@ -33,6 +30,7 @@ class MediaController < ApplicationController
         @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
       end
     end
+    navigate_catalog(folder: @item.category, tab: @tab)
     @next_item = next_in_collection unless @item.audio? || @favorites_playback
     if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
@@ -79,7 +77,7 @@ class MediaController < ApplicationController
     end
 
     payload = nil
-    cached = fetch_media_cache(@item, "playback", request.script_name, track || "default") do
+    cached = MediaReadCache.new(@item).fetch("playback", request.script_name, track || "default") do
       description = playback_description(track)
       payload = description.to_json
       payload if @files.metadata.present? && (track.nil? || description[:variants].any?)
@@ -139,7 +137,7 @@ class MediaController < ApplicationController
     payload = { status: "ready" }
     return render json: payload unless request.get?
 
-    render json: fetch_media_cache(@item, "status") { payload.to_json }
+    render json: MediaReadCache.new(@item).fetch("status") { payload.to_json }
   end
 
   def activity
@@ -209,34 +207,10 @@ class MediaController < ApplicationController
   end
 
   def serve_file(path, type: nil, entry: @item)
-    headers = { "accept-ranges" => "bytes", "cache-control" => "no-store", "x-content-type-options" => "nosniff" }
-    headers["content-type"] = type if type
-    status, file_headers, body = Rack::Files.new(nil, headers).serving(Rack::Request.new(request.env), path.to_s)
+    status, headers, body = MediaHttpDelivery.new(request: request, cache: MediaReadCache.new(entry)).serve(path, type: type)
     self.status = status
-    response.headers.merge!(file_headers)
-    self.response_body = cached_file_body(entry, path, status, file_headers, body)
-  end
-
-  def cached_file_body(entry, path, status, headers, body)
-    length = headers["content-length"].to_i
-    range = headers["content-range"]
-    return body unless request.get? && length.between?(1, MAX_CACHED_FILE_BYTES)
-    return body unless status == 200 || (status == 206 && range)
-
-    file = File.stat(path)
-    content = nil
-    cached = fetch_media_cache(entry, "file", path.to_s, file.dev, file.ino, file.size, file.mtime.to_r, file.ctime.to_r, range) do
-      content = +"".b
-      body.each { |chunk| content << chunk }
-      content if content.bytesize == length
-    end
-    [cached || content]
-  end
-
-  def fetch_media_cache(entry, *parts, &block)
-    # The scan token also invalidates entries in processes other than the scanner.
-    key = ["media", entry.source_key, entry.scan_token, entry.class.table_name, entry.id, *parts]
-    Rails.cache.fetch(key, expires_in: CACHE_TTL, skip_nil: true, &block)
+    response.headers.merge!(headers)
+    self.response_body = body
   end
 
   def next_in_collection
@@ -246,8 +220,6 @@ class MediaController < ApplicationController
   end
 
   def ordered_collection
-    return items.none unless @item.media_collection_id
-
-    items.where(media_collection_id: @item.media_collection_id).in_playback_order
+    @item.collection_members
   end
 end

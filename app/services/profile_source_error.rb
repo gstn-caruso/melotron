@@ -1,0 +1,1 @@
+class ProfileSourceError < StandardError; end

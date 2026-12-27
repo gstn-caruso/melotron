@@ -47,7 +47,7 @@ class LibraryCollectionGrouping
       artwork_stems.unshift("#{label}-poster") if kind == "series"
       { relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
-        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
+        artist: artist, artist_key: ArtistCredit.new(artist).key, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
         year: year, description: info[:description],
         nfo_metadata: info[:catalog_metadata] || {},
         artwork_path: @sidecars.artwork(directory, artwork_stems) }

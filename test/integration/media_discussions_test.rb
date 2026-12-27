@@ -53,6 +53,23 @@ class MediaDiscussionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "invalid ratings leave the saved rating unchanged and removing a rating is idempotent" do
+    sign_in(@ana)
+    [@movie, @series, @episode].each do |entry|
+      route = discussion_route(entry)
+      patch rate_media_discussion_path(**route), params: { rating: { value: "3.5" } }
+      patch rate_media_discussion_path(**route), params: { rating: { value: "4.8" } }
+      assert_response :see_other
+      assert_equal 3.5, entry.media_ratings.sole.rating
+
+      2.times do
+        patch rate_media_discussion_path(**route), params: { rating: { value: "" } }
+        assert_response :see_other
+        assert_empty entry.media_ratings
+      end
+    end
+  end
+
   test "accepts feedback only from signed-in profiles on available screen titles" do
     route = discussion_route(@movie)
     post media_discussion_comments_path(**route), params: { comment: { body: "Sin sesión" } }

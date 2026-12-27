@@ -36,14 +36,13 @@ class CatalogMetadataImport
 
     updated = Set.new
     tags.each do |entry, data|
-      saved = entry.imported_metadata.fetch("embedded", {}).except("checked_at")
-      updated << entry if data != saved && save(entry, "embedded" => data)
+      saved = entry.catalog_metadata_snapshot.content("embedded")
+      updated << entry if data != saved && entry.record_catalog_metadata("embedded", data)
     end
 
     pending = entries.reject do |entry|
       data = tags.fetch(entry)
-      saved = entry.imported_metadata.fetch("musicbrainz", {})
-      fresh?(entry, "musicbrainz") && saved["input_id"] == data["musicbrainz_id"]
+      fresh?(entry, "musicbrainz") && entry.catalog_metadata_snapshot.input_id("musicbrainz") == data["musicbrainz_id"]
     end
     pending.each_slice(12) do |batch|
       groups = fetch { @music.album_groups(batch.select { |entry| entry.kind == "album" }, tags) }
@@ -54,8 +53,7 @@ class CatalogMetadataImport
         details = fetch { @music.details(entry, data, group: groups&.[](entry)) }
         next unless details
 
-        result = details.merge("input_id" => data["musicbrainz_id"]).compact
-        save(entry, "musicbrainz" => result)
+        entry.record_catalog_metadata("musicbrainz", details.compact, input_id: data["musicbrainz_id"])
         updated << entry if details.present?
       end
     end
@@ -72,13 +70,13 @@ class CatalogMetadataImport
         cinemeta = fetch { @movies.cinemeta(film) }
         next unless cinemeta
 
-        updated << film if save(film, "cinemeta" => cinemeta)
+        updated << film if film.record_catalog_metadata("cinemeta", cinemeta)
         lookup |= [film] if cinemeta["imdb_id"].present? && cinemeta["imdb_id"] != previous_id
       end
       matches = fetch { @movies.wikidata(lookup) }
       if matches
         lookup.each do |film|
-          updated << film if save(film, "wikidata" => matches.fetch(film.id, {}))
+          updated << film if film.record_catalog_metadata("wikidata", matches.fetch(film.id, {}))
         end
       end
       updated.size
@@ -90,38 +88,17 @@ class CatalogMetadataImport
     series.find_each.count do |show|
       id = ImdbItems.id_from(show.local_imdb_id) || ImdbItems.id_from(show.official_imdb_match&.imdb_id)
       next false unless id
-      next false if fresh?(show, "cinemeta") && show.imported_metadata.dig("cinemeta", "input_id") == id
+      next false if fresh?(show, "cinemeta") && show.catalog_metadata_snapshot.input_id("cinemeta") == id
 
       details = fetch { @movies.cinemeta_series(id) }
       next false unless details
 
-      save(show, "cinemeta" => details.merge("input_id" => id)) && details.present?
+      show.record_catalog_metadata("cinemeta", details, input_id: id) && details.present?
     end
   end
 
   def fresh?(entry, source)
-    return false if @force
-
-    data = entry.imported_metadata[source]
-    return false unless data && data["checked_at"]
-
-    valid_for = data["url"].present? ? 90.days : 7.days
-    data["checked_at"] > valid_for.ago.to_i
-  end
-
-  def save(entry, results)
-    return false if results.empty?
-
-    identity = entry.catalog_identity
-    entry.with_lock do
-      return false unless entry.available? && entry.catalog_identity == identity
-
-      sources = entry.imported_metadata.merge(results.transform_values do |data|
-        data.merge("checked_at" => Time.current.to_i)
-      end)
-      entry.update_columns(catalog_metadata: { "identity" => identity, "sources" => sources })
-    end
-    results.values.any?(&:present?)
+    !@force && entry.catalog_metadata_snapshot.fresh?(source, at: Time.current)
   end
 
   def fetch

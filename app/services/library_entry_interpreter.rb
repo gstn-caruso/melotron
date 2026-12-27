@@ -39,7 +39,7 @@ class LibraryEntryInterpreter
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
     attributes = { relative_path: relative_path, kind: kind,
-      category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
+      category: category, title: title, original_title: info[:original_title], artist: artist, artist_key: ArtistCredit.new(artist).key, year: year,
       search_text: MediaText.normalize([title, info[:original_title], collection&.fetch(:title), artist, year, category, *info[:genres]].join(" ")),
       season: season, episode: episode, disc: disc, track: track,
       description: kind == "movie" ? info[:unlabeled_description] : info[:description],
