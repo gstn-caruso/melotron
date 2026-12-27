@@ -93,7 +93,8 @@ class MediaFiles
       return input if File.extname(input).downcase == ".vtt"
     end
 
-    build("#{key}.vtt") do |target|
+    name = input ? external_subtitle_artifact_name(key, input) : "#{key}.vtt"
+    build(name) do |target|
       if input
         begin
           ffmpeg("-i", input, "-c:s", "webvtt", target)
@@ -110,6 +111,15 @@ class MediaFiles
 
   def streams(type)
     Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }
+  end
+
+  def external_subtitle_artifact_name(track, input)
+    file = File.stat(input)
+    signature = Digest::SHA256.hexdigest([subtitle_preference_key(track), file.dev, file.ino,
+      file.size, file.mtime.to_r, file.ctime.to_r].join(":"))
+    "file-#{signature}.vtt"
+  rescue SystemCallError
+    raise MediaSource::Unavailable, I18n.t("messages.source_missing")
   end
 
   def artifact_path(name)
