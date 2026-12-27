@@ -32,12 +32,7 @@ class WeeklyCuration
 
     contract = WeeklyShelfContract.new(pool)
     prompt = contract.prompt(week: @week, locale: I18n.locale, activity: @candidates.activity)
-    contract.normalize(ask_model(prompt))
-  end
-
-  private
-
-  def ask_model(prompt)
-    @model.generate(prompt: prompt, schema: WeeklyShelfContract.schema, seed: @week.jd)
+    response = @model.generate(prompt: prompt, schema: WeeklyShelfContract.schema, seed: @week.jd)
+    contract.normalize(response)
   end
 end
