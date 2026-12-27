@@ -1,6 +1,6 @@
 class MovieCatalogMetadata
   WIKIDATA = "https://query.wikidata.org/sparql".freeze
-  CINEMETA = "https://#{CommercialPosters::CATALOG_HOST}".freeze
+  CINEMETA = "https://#{CinemetaIdentityLookup::HOST}".freeze
   CINEMETA_LIVE = "https://cinemeta-live.strem.io".freeze
   ENTITY = %r{\Ahttps?://www\.wikidata\.org/entity/(Q\d+)\z}
 
@@ -138,32 +138,7 @@ class MovieCatalogMetadata
   end
 
   def search_cinemeta(film)
-    return unless film.year
-
-    titles = [film.original_title, film.title].compact.flat_map do |title|
-      short_title = title.sub(/\s+\([^()]*\z/, "")
-      [short_title, *short_title.split(/\s+-\s+/), short_title.split(", ").first]
-    end
-    titles.compact.uniq.each do |title|
-      query = URI.encode_uri_component(title)
-      data = @client.get("#{CINEMETA}/catalog/movie/top/search=#{query}.json")
-      candidates = Array(data&.fetch("metas", [])).select { |entry| ImdbItems::ID.match?(entry["id"].to_s) }
-      same_year = candidates.select { |entry| MediaText.year(entry["releaseInfo"]) == film.year }
-      exact = same_year.select { |entry| title_key(entry["name"]) == title_key(title) }
-      return exact.first.fetch("id") if exact.one?
-      return same_year.first.fetch("id") if same_year.one? && same_year.first == candidates.first
-
-      adjacent = candidates.select do |entry|
-        year = MediaText.year(entry["releaseInfo"])
-        year && (year - film.year).abs == 1 && title_key(entry["name"]) == title_key(title)
-      end
-      return adjacent.first.fetch("id") if same_year.empty? && adjacent.one? && adjacent.first == candidates.first
-    end
-    nil
-  end
-
-  def title_key(title)
-    MediaText.normalize(title).sub(/\Aeste es /, "").sub(/\A(?:the|el|la|los|las) /, "").delete(" ")
+    CinemetaIdentityLookup.new { |resource| @client.get("#{CINEMETA}#{resource}") }.movie_id(film)
   end
 
   def named_credits(names)

@@ -1,4 +1,3 @@
-require "nokogiri"
 require "securerandom"
 
 class LibraryScan
@@ -17,8 +16,9 @@ class LibraryScan
   DISC = /\A(?:cd|disc|disco)\s*(\d+)\z/i
   BATCH_SIZE = 300
 
-  def initialize(source = MediaSource.new)
+  def initialize(source = MediaSource.new, metadata_reader: NfoMetadataReader.new)
     @source = source
+    @metadata_reader = metadata_reader
     @source_key = source.key
   end
 
@@ -91,7 +91,7 @@ class LibraryScan
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
     attributes = standard_fields.merge(relative_path: relative_path, kind: kind,
-      category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
+      category: category, title: title, original_title: info[:original_title], artist: artist, artist_key: ArtistCredit.new(artist).key, year: year,
       search_text: MediaText.normalize([title, info[:original_title], collection&.fetch(:title), artist, year, category, *info[:genres]].join(" ")),
       season: season, episode: episode, disc: disc, track: track,
       description: kind == "movie" ? info[:unlabeled_description] : info[:description],
@@ -175,7 +175,7 @@ class LibraryScan
       artwork_stems.unshift("#{label}-poster") if kind == "series"
       standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
-        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
+        artist: artist, artist_key: ArtistCredit.new(artist).key, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
         year: year, description: info[:description],
         nfo_metadata: info[:catalog_metadata] || {},
         artwork_path: artwork(directory, artwork_stems))
@@ -216,68 +216,7 @@ class LibraryScan
     return {} unless name
 
     path = File.join(directory, name)
-    @metadata[path] ||= parse_metadata(path)
-  end
-
-  def parse_metadata(path)
-    return {} unless File.lstat(path).file? && File.size(path) <= 256.kilobytes
-
-    xml = Nokogiri::XML(File.read(path)) { |config| config.nonet }
-    node = xml.root
-    return {} unless node
-
-    descriptions = node.xpath("./plot | ./synopsis | ./review | ./outline")
-    {
-      title: node.at_xpath("./title")&.text&.strip,
-      original_title: node.at_xpath("./originaltitle")&.text&.strip,
-      artist: node.at_xpath("./artist")&.text&.strip,
-      year: node.at_xpath("./year | ./premiered")&.text&.strip,
-      description: descriptions.first&.text&.strip,
-      genres: node.xpath("./genre").map { |genre| genre.text.strip }.reject(&:empty?),
-      catalog_metadata: catalog_metadata(node),
-      imdb_id: ImdbItems.id_from(node.at_xpath('./uniqueid[@type="imdb"] | ./imdbid | ./id')&.text),
-      tmdb_id: node.at_xpath('./uniqueid[@type="tmdb"] | ./tmdbid')&.text.to_i.nonzero?,
-      imdb_rating: ImdbItems.community_rating(node.at_xpath('./ratings/rating[@name="imdb"]/value')&.text)
-    }.merge(description_languages(descriptions))
-  rescue Nokogiri::XML::SyntaxError
-    {}
-  end
-
-  def catalog_metadata(node)
-    credits = CatalogMetadata::CREDIT_GROUPS.to_h do |group|
-      people = node.xpath("./#{group}").filter_map do |credit|
-        name = (credit.at_xpath("./name") || credit).text.squish.presence
-        role = credit.at_xpath("./role")&.text&.squish&.presence
-        { "name" => name, "role" => role }.compact if name
-      end
-      [group, people]
-    end
-    credits["cast"] += node.xpath("./actor").filter_map do |actor|
-      name = actor.at_xpath("./name")&.text&.squish&.presence
-      role = actor.at_xpath("./role")&.text&.squish&.presence
-      { "name" => name, "role" => role }.compact if name
-    end
-    { "tags" => node.xpath("./tag").map { |tag| tag.text.squish }.reject(&:empty?),
-      "genres" => node.xpath("./genre").map { |genre| genre.text.squish }.reject(&:empty?),
-      "credits" => credits.reject { |_, people| people.empty? } }
-  end
-
-  def description_languages(descriptions)
-    translations = {}
-    unlabeled = nil
-    descriptions.each do |node|
-      text = node.text.strip.presence
-      next unless text
-
-      language = node.lang.presence || node["lang"].presence
-      if language
-        code = language.downcase.split(/[-_]/).first
-        translations[code] ||= text
-      else
-        unlabeled ||= text
-      end
-    end
-    { localized_descriptions: translations, unlabeled_description: unlabeled }
+    @metadata[path] ||= @metadata_reader.read(path)
   end
 
   def artwork(directory, stems)

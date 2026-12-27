@@ -164,6 +164,38 @@ class FavoritesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "repeated explicit favorite states preserve the cache revision" do
+    with_memory_caches do |cache, _|
+      with_library do |items|
+        profile = sign_in("Ana")
+        film = items.fetch("Amanecer")
+        episode = items.fetch("Episodio 1")
+        concert = MediaItem.in_source(MediaSource.new).find_by!(relative_path: "Recitales/En el teatro/01 Inicio.mp4")
+
+        [favorite_media_path(film), favorite_collection_path(episode.media_collection),
+          favorite_concert_path(concert)].each do |path|
+          revision = profile.reload.favorites_revision
+          post path, params: { favorite: true }, as: :json
+          assert_equal({ "favorite" => true }, response.parsed_body)
+          assert_equal revision + 1, profile.reload.favorites_revision
+
+          playlist = ["favorites", profile.id, "playlist"]
+          cache.write(playlist, [film.id])
+          post path, params: { favorite: true }, as: :json
+          assert_equal revision + 1, profile.reload.favorites_revision
+          assert_equal [film.id], cache.read(playlist)
+
+          post path, params: { favorite: false }, as: :json
+          assert_equal({ "favorite" => false }, response.parsed_body)
+          assert_equal revision + 2, profile.reload.favorites_revision
+          assert_nil cache.read(playlist)
+          post path, params: { favorite: false }, as: :json
+          assert_equal revision + 2, profile.reload.favorites_revision
+        end
+      end
+    end
+  end
+
   test "a reindex changes cached favorite playback in another cache store" do
     with_memory_caches do |web_cache, scanner_cache|
       with_library do |items|

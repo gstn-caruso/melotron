@@ -17,11 +17,25 @@ class LibraryReindexTest < ActionDispatch::IntegrationTest
       assert_select "form[action=?][data-long-submit='Reindexando…'] button:not([disabled])",
         scan_library_path, text: "Reindexar catálogo"
 
-      assert_enqueued_with(job: RefreshMediaMetadataJob, args: [source.key]) do
+      assert_enqueued_jobs 1, only: LibraryRefreshJob do
         post scan_library_path, headers: { "Accept-Language" => "es" }
       end
+      assert_empty MediaItem.in_source(source)
       follow_redirect! headers: { "Accept-Language" => "es" }
-      assert_select ".notice[role=status]", text: "1 archivo indexado."
+      assert_select "#library-refresh-status", text: "Actualización pendiente."
+      assert_select "button[disabled]", text: "Reindexar catálogo"
+      assert_no_enqueued_jobs do
+        post scan_library_path, headers: { "Accept-Language" => "es" }
+      end
+      run = LibraryRefreshRun.where(source_key: source.key).sole
+      assert_equal "queued", run.status
+      assert_enqueued_with(job: LibraryRefreshJob, args: [run.id])
+
+      # Exercise the same job without invoking external metadata providers.
+      run.update!(enrich: false)
+      perform_enqueued_jobs(only: LibraryRefreshJob)
+      get library_path, headers: { "Accept-Language" => "es" }
+      assert_select "#library-refresh-status", text: "1 archivo indexado."
       assert_equal "Faro", MediaItem.in_source(source).sole.title
 
       ENV["MELOTRON_MEDIA_SOURCE"] = File.join(root, "unavailable")

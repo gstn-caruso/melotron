@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_193100) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -87,6 +87,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000400) do
     t.index ["source_key"], name: "index_library_indexes_on_source_key", unique: true
   end
 
+  create_table "library_refresh_runs", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "status", default: "queued", null: false
+    t.boolean "enrich", default: true, null: false
+    t.json "result", default: {}, null: false
+    t.string "active_job_id"
+    t.string "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "id"], name: "index_library_refresh_runs_on_source_key_and_id"
+    t.index ["source_key"], name: "one_active_library_refresh_per_source", unique: true, where: "status IN ('queued', 'running')"
+  end
+
   create_table "media_activities", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.integer "media_item_id", null: false
@@ -128,6 +141,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000400) do
     t.float "imdb_rating"
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
+    t.string "artist_key"
+    t.index ["source_key", "artist_key"], name: "index_media_collections_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
   end
@@ -188,7 +203,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000400) do
     t.json "wikipedia_synopses", default: {}, null: false
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
+    t.string "artist_key"
     t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
+    t.index ["source_key", "artist_key"], name: "index_media_items_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
   end

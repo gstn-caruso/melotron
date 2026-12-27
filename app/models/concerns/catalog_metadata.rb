@@ -7,10 +7,23 @@ module CatalogMetadata
     [kind, title, original_title, artist, year, imdb_id]
   end
 
-  def imported_metadata
-    return {} unless catalog_metadata["identity"] == catalog_identity
+  def catalog_metadata_snapshot
+    CatalogMetadataSnapshot.new(catalog_identity, catalog_metadata)
+  end
 
-    catalog_metadata.fetch("sources")
+  def imported_metadata
+    catalog_metadata_snapshot.sources
+  end
+
+  def record_catalog_metadata(provider, data, input_id: nil)
+    identity = catalog_identity
+    with_lock do
+      return false unless available? && catalog_identity == identity
+
+      document = catalog_metadata_snapshot.recording(provider, data, input_id: input_id, at: Time.current)
+      update_columns(catalog_metadata: document)
+    end
+    data.present? || input_id.present?
   end
 
   def catalog_genres
