@@ -3,7 +3,6 @@ class RefreshMediaMetadataJob < ApplicationJob
     source = MediaSource.new
     return unless source.key == source_key
 
-    MediaProbe.new(source).refresh
-    ImportCatalogMetadataJob.perform_later(source_key, "music")
+    LibraryRefresh.new(source).refresh_audio
   end
 end
