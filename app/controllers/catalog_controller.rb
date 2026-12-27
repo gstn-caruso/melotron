@@ -1,10 +1,4 @@
 class CatalogController < ApplicationController
-  TABS = {
-    "movies" => "ui.movies", "series" => "ui.series", "music" => "ui.music",
-    "concerts" => "ui.concerts", "videos" => "ui.videos"
-  }.freeze
-  MUSIC_VIEWS = %w[artist year recent].freeze
-
   def index
     @source_configured = source.configured?
     catalog = HomeCatalog.new(items: items, collections: collections)
@@ -26,14 +20,16 @@ class CatalogController < ApplicationController
   end
 
   def browse
-    @tab = TABS.key?(params[:tipo]) ? params[:tipo] : nil
-    @query = params[:q].to_s.strip.first(120)
-    @folder = params[:carpeta].presence_in(library_folders)
-    return head :not_found if params[:carpeta].present? && !@folder
+    @browse_filter = CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
+      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders)
+    return head :not_found unless @browse_filter.valid?
 
-    @category = params[:categoria].presence
-    @browse_favorites = favorite_catalog if @tab && @query.blank?
-    return browse_concerts if @tab == "concerts" && @query.blank?
+    @tab = @browse_filter.tab
+    @query = @browse_filter.query
+    @folder = @browse_filter.folder
+    @category = @browse_filter.category
+    @browse_favorites = favorite_catalog if @browse_filter.favorites?
+    return browse_concerts if @browse_filter.concerts?
 
     navigate_catalog(folder: @folder, tab: @tab, search: @query.present?, browsing: true)
     @recommended_entries = browse_recommendations if @browse_favorites
@@ -43,12 +39,8 @@ class CatalogController < ApplicationController
     if @genres && @category
       @category = @categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(@category) }
     end
-    @title = if @query.present?
-      t("catalog.search")
-    else
-      @folder || t(TABS.fetch(@tab, "ui.browse"))
-    end
-    if @tab == "music" && @query.blank?
+    @title = @browse_filter.title
+    if @browse_filter.music?
       browse_music
     else
       browse_titles
@@ -129,9 +121,8 @@ class CatalogController < ApplicationController
   end
 
   def browse_titles
-    @sort_orders = CatalogScores::ORDERS if @query.present? || !@tab.in?(%w[music videos])
-    @sort_orders = ["year", *@sort_orders] if @tab.in?(%w[movies series])
-    @sort = params[:orden] if @sort_orders&.include?(params[:orden])
+    @sort_orders = @browse_filter.sort_orders
+    @sort = @browse_filter.sort
 
     @sections = browse_sections.map do |label, scope|
       if @category
@@ -144,16 +135,16 @@ class CatalogController < ApplicationController
   end
 
   def browse_music
-    @music_view = MUSIC_VIEWS.include?(params[:vista]) ? params[:vista] : MUSIC_VIEWS.first
-    @music_views = MUSIC_VIEWS
+    @music_view = @browse_filter.music_view
+    @music_views = @browse_filter.music_views
     music = music_catalog.listing(@music_view)
     @sections = music.sections
     @music_plays = music.played_at
   end
 
   def browse_concerts
-    @concert_view = ConcertCatalog::VIEWS.include?(params[:vista]) ? params[:vista] : ConcertCatalog::VIEWS.first
-    @category ||= @folder
+    @concert_view = @browse_filter.concert_view
+    @category = @browse_filter.concert_category
     scope = @category ? items.where(category: @category) : items
     catalog = ConcertCatalog.new(items: scope)
     if params.key?(:recital)
