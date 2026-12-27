@@ -1,5 +1,3 @@
-require "open3"
-
 class MediaPlayback
   Variant = Data.define(:name, :mime, :codecs, :arguments) do
     def content_type
@@ -17,9 +15,10 @@ class MediaPlayback
   AAC_PROFILES = { "LC" => "mp4a.40.2", "HE-AAC" => "mp4a.40.5", "HE-AACv2" => "mp4a.40.29" }.freeze
   H264_PROFILES = { "Constrained Baseline" => "42E0", "Baseline" => "4200", "Main" => "4D00", "High" => "6400" }.freeze
 
-  def initialize(item, files)
+  def initialize(item, files, ffmpeg: PlaybackFfmpeg.new)
     @item = item
     @files = files
+    @ffmpeg = ffmpeg
     streams = Array(files.metadata["streams"])
     @audio_tracks = streams.select { |stream| stream["codec_type"] == "audio" }
     @default_audio = @audio_tracks.find { |stream| stream.dig("disposition", "default") == 1 } || @audio_tracks.first
@@ -52,46 +51,15 @@ class MediaPlayback
   def start_position(variant, requested)
     return requested unless requested.positive? && @video && variant.copies_video?
 
-    # Copied video must start on a keyframe. Align the audio and the browser timeline to it.
     source_start = Float(@files.metadata.dig("format", "start_time"), exception: false) || 0
-    output, status = Open3.capture2("ffprobe", "-v", "error", "-protocol_whitelist", "file",
-      "-select_streams", @video.fetch("index").to_s, "-read_intervals", "#{requested + source_start}%+#64",
-      "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", @files.original, err: File::NULL)
-    return requested unless status.success?
-
-    keyframes = output.each_line.filter_map do |line|
-      time, flags = line.strip.split(",", 3)
-      Float(time, exception: false) if flags&.include?("K")
-    end
-    previous = keyframes.select { |time| time <= requested + source_start }.max
-    previous ? [previous - source_start, 0].max : requested
+    @ffmpeg.start_position(@files.original, @video.fetch("index"), requested, source_start)
   end
 
   def stream(variant, start)
-    input = @files.original
-    arguments = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-threads", "2", "-filter_threads", "2",
-      "-protocol_whitelist", "file,pipe", "-ss", start.to_s, "-i", input, *variant.arguments, "pipe:1"]
-
-    Enumerator.new do |body|
-      IO.popen(arguments, "rb", err: File::NULL) do |pipe|
-        finished = false
-        loop { body << pipe.readpartial(64.kilobytes) }
-      rescue EOFError
-        finished = true
-      ensure
-        # A seek or a closed tab can drop the response while FFmpeg is still writing.
-        terminate(pipe.pid) unless finished
-      end
-    end
+    @ffmpeg.stream(@files.original, variant, start)
   end
 
   private
-
-  def terminate(pid)
-    Process.kill("TERM", pid)
-  rescue Errno::ESRCH
-    nil
-  end
 
   def original_variant(audio)
     mime = @files.stream_type
