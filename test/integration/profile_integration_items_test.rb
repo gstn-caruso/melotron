@@ -76,6 +76,25 @@ class ProfileIntegrationItemsTest < ActionDispatch::IntegrationTest
     assert_equal "otra_cuenta", owner.letterboxd_name
   end
 
+  test "malformed Letterboxd import leaves the previous feed and CSV records intact" do
+    owner = Profile.create!(name: "Amalia", letterboxd_name: "original",
+      letterboxd_feed: [{ "title" => "Anterior", "year" => 2025, "rating" => 4.0 }],
+      letterboxd_import: { "ratings" => [{ "title" => "Conservada", "year" => 2024, "rating" => 3.0 }] })
+    owner.integration_items.create!(provider: "letterboxd", origin: "comments_csv", kind: "comment",
+      title: "Anterior", body: "Conservado")
+    service = ProfileSources.new(owner)
+    service.define_singleton_method(:download) { |_uri| "<rss><channel>" }
+
+    assert_raises(ProfileSources::Error) { service.sync_letterboxd("otra_cuenta") }
+    assert_raises(ProfileSources::Error) do
+      service.import_letterboxd(uploaded_csv("ratings.csv", "Name,Rating\nNueva,5\n"))
+    end
+    assert_equal "original", owner.reload.letterboxd_name
+    assert_equal "Anterior", owner.letterboxd_feed.sole.fetch("title")
+    assert_equal "Conservada", owner.letterboxd_import.fetch("ratings").sole.fetch("title")
+    assert_equal "Conservado", owner.integration_items.sole.body
+  end
+
   test "shows the full imported Letterboxd list in date order on one page" do
     profile = Profile.create!(name: "Irene")
     date = Time.utc(2026, 1, 10, 12)
