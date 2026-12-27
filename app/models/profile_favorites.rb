@@ -7,45 +7,48 @@ class ProfileFavorites
     update_favorite do
       activity = @profile.media_activities.create_or_find_by!(media_item: item)
       activity.with_lock do
-        activity.update!(favorite: favorite.nil? ? !activity.favorite? : favorite)
-        activity.favorite?
+        state = favorite.nil? ? !activity.favorite? : favorite
+        changed = activity.favorite? != state
+        activity.update!(favorite: state) if changed
+        [state, changed]
       end
     end
   end
 
   def set_collection(collection, favorite:)
-    update_favorite do
-      favorites = @profile.collection_favorites
-      if favorite
-        favorites.create_or_find_by!(media_collection: collection)
-      else
-        favorites.where(media_collection: collection).delete_all
-      end
-      favorite
-    end
+    favorites = @profile.collection_favorites.where(media_collection: collection)
+    set_membership(favorites, { media_collection: collection }, favorite)
   end
 
   def set_concert(concert, favorite:)
-    update_favorite do
-      favorites = @profile.concert_favorites
-      if favorite
-        favorites.create_or_find_by!(media_item: concert.first_video)
-      else
-        favorites.where(media_item_id: concert.video_ids).delete_all
-      end
-      favorite
-    end
+    favorites = @profile.concert_favorites.where(media_item_id: concert.video_ids)
+    set_membership(favorites, { media_item: concert.first_video }, favorite)
   end
 
   private
 
-  def update_favorite
-    result = @profile.with_lock do
-      value = yield
-      @profile.increment!(:favorites_revision)
-      value
+  def set_membership(favorites, attributes, favorite)
+    update_favorite do
+      changed = if favorite
+        unless favorites.exists?
+          favorites.create_or_find_by!(attributes)
+          true
+        end
+      else
+        favorites.delete_all.positive?
+      end
+      [favorite, changed]
     end
-    FavoriteCatalog.evict(@profile.id)
-    result
+  end
+
+  def update_favorite
+    @profile.with_lock do
+      state, changed = yield
+      if changed
+        @profile.increment!(:favorites_revision)
+        ActiveRecord.after_all_transactions_commit { FavoriteCatalog.evict(@profile.id) }
+      end
+      state
+    end
   end
 end
