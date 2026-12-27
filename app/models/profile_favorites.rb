@@ -21,8 +21,9 @@ class ProfileFavorites
   end
 
   def set_concert(concert, favorite:)
-    favorites = @profile.concert_favorites.where(media_item_id: concert.video_ids)
-    set_membership(favorites, { media_item: concert.first_video }, favorite)
+    favorites = @profile.concert_favorites.for_concert(concert)
+    # Retain the original recording reference for compatibility with older releases.
+    set_membership(favorites, { media_item: concert.first_video, concert_key: concert.identity }, favorite)
   end
 
   private

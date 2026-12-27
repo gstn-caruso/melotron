@@ -46,7 +46,7 @@ class CatalogRecommendations
       register(COLLECTION_TABS.fetch(collection.kind), ["collection", collection.id], collection.title, entries, collection: collection)
     end
     ConcertCatalog.new(items: @items).concerts.each do |concert|
-      register("concerts", ["concert", concert.first_video.id], concert.title, concert.recordings.map(&:video))
+      register("concerts", ["concert", concert.identity], concert.title, concert.recordings.map(&:video))
     end
     items.each do |item|
       tab = ITEM_TABS[item.kind]
