@@ -32,7 +32,7 @@ end %>
           <%= icon(:queue, size: 21) %>
         </button>
       <% end %>
-      <%= render "shared/favorite_button", entry: album, compact: true, button_class: "album-play album-enqueue button button-secondary" %>
+      <%= render "shared/favorite_button", entry: album, style: :album %>
     </div>
   <% end %>
   <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
@@ -72,7 +72,7 @@ end %>
                 </span>
               <% end %>
               <%= render "media/queue_add", track: track, compact: true %>
-              <%= render "shared/favorite_button", entry: track, compact: true, button_class: "album-control" %>
+              <%= render "shared/favorite_button", entry: track, style: :track %>
             </li>
           <% end %>
         </ol>
