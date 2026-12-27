@@ -30,6 +30,21 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "music session is a permanent element scoped to the signed-in profile" do
+    first = Profile.create!(name: "First")
+    second = Profile.create!(name: "Second")
+
+    post sign_in_path, params: { profile_id: first.id }
+    get catalog_home_path
+    assert_select "#music-session-#{first.id}[data-turbo-permanent][data-music-session]", count: 1
+    assert_select "#music-session-#{second.id}", count: 0
+
+    post sign_in_path, params: { profile_id: second.id }
+    get catalog_home_path
+    assert_select "#music-session-#{first.id}", count: 0
+    assert_select "#music-session-#{second.id}[data-turbo-permanent]", count: 1
+  end
+
   test "delayed progress cannot overwrite a newer seek but completed listens are counted once" do
     previous = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir do |root|
