@@ -1,5 +1,3 @@
-require "securerandom"
-
 class LibraryScan
   class Busy < StandardError; end
 
@@ -14,7 +12,6 @@ class LibraryScan
   EPISODE = /s(\d{1,3})[ ._-]*e(\d{1,4})|\b(\d{1,3})x(\d{1,4})\b/i
   SEASON = /\A(?:season|temporada|s)\s*(\d+)\b/i
   DISC = /\A(?:cd|disc|disco)\s*(\d+)\z/i
-  BATCH_SIZE = 300
 
   def initialize(source = MediaSource.new, metadata_reader: NfoMetadataReader.new)
     @source = source
@@ -28,7 +25,6 @@ class LibraryScan
       raise Busy, I18n.t("messages.source_scan_busy") unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
       @root = root
-      @scan_token = SecureRandom.hex
       @directories = {}
       @folders = []
       @metadata = {}
@@ -36,9 +32,10 @@ class LibraryScan
       @rows = []
 
       walk(root)
-      persist
+      snapshot = LibrarySnapshot.new(folders: @folders, collections: @collections.values, entries: @rows)
+      count = LibraryIndexPublisher.new(@source_key).publish(snapshot)
       Rails.cache.clear
-      @rows.size
+      count
     end
   rescue SystemCallError => error
     Rails.logger.warn("Error al leer la biblioteca: #{error.class}")
@@ -90,7 +87,7 @@ class LibraryScan
     cover_names = kind == "movie" ? ["poster", stem] : [stem, "poster"]
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
-    attributes = standard_fields.merge(relative_path: relative_path, kind: kind,
+    attributes = { relative_path: relative_path, kind: kind,
       category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
       search_text: MediaText.normalize([title, info[:original_title], collection&.fetch(:title), artist, year, category, *info[:genres]].join(" ")),
       season: season, episode: episode, disc: disc, track: track,
@@ -100,31 +97,8 @@ class LibraryScan
       imdb_id: info[:imdb_id] || ImdbItems.id_from(kind == "episode" ? stem : relative_path), tmdb_id: info[:tmdb_id],
       imdb_rating: info[:imdb_rating],
       artwork_path: artwork(File.dirname(path), artwork_stems),
-      subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime)
-    @rows << [collection&.fetch(:relative_path), attributes]
-  end
-
-  def standard_fields
-    { source_key: @source_key, scan_token: @scan_token, available: true }
-  end
-
-  def persist
-    MediaItem.transaction(requires_new: true) do
-      collection_ids = @collections.values.each_slice(BATCH_SIZE).flat_map do |batch|
-        MediaCollection.upsert_all(batch, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
-      end.to_h
-
-      @rows.each_slice(BATCH_SIZE) do |batch|
-        items = batch.map do |collection_path, attributes|
-          attributes.merge(media_collection_id: collection_path && collection_ids.fetch(collection_path))
-        end
-        MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path])
-      end
-
-      MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
-      MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: @scan_token).update_all(available: false)
-      LibraryIndex.upsert({ source_key: @source_key, folders: @folders, scan_token: @scan_token }, unique_by: :source_key)
-    end
+      subtitles: subtitle_paths || [], byte_size: stat.size, file_modified_at: stat.mtime }
+    @rows << LibrarySnapshot::Entry.new(collection_path: collection&.fetch(:relative_path), attributes: attributes)
   end
 
   def relative(path)
@@ -173,12 +147,12 @@ class LibraryScan
       artist = info[:artist].presence || artist
       artwork_stems = %w[poster cover folder front fanart]
       artwork_stems.unshift("#{label}-poster") if kind == "series"
-      standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
+      { relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
         artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
         year: year, description: info[:description],
         nfo_metadata: info[:catalog_metadata] || {},
-        artwork_path: artwork(directory, artwork_stems))
+        artwork_path: artwork(directory, artwork_stems) }
     end
   end
 
