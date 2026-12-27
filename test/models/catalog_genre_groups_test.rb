@@ -15,8 +15,7 @@ class CatalogGenreGroupsTest < ActiveSupport::TestCase
   end
 
   test "editorial grouping is stricter than exploration" do
-    catalog = HomeCatalog.new(items: MediaItem.none, collections: MediaCollection.none)
-    assert_equal [:action_adventure, :drama], catalog.send(:genre_keys, ["Acción / Drama; noir"])
-    assert_empty catalog.send(:genre_keys, ["Unclassified"])
+    assert_equal [:action_adventure, :drama], GenreVocabulary.editorial_keys(["Acción / Drama; noir"])
+    assert_empty GenreVocabulary.editorial_keys(["Unclassified"])
   end
 end
