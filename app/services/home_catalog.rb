@@ -13,19 +13,6 @@ class HomeCatalog
     end
   end
 
-  GENRES = {
-    action_adventure: ["action", "accion", "adventure", "aventura", "action adventure", "accion y aventura"],
-    comedy: ["comedy", "comedia"],
-    suspense: ["thriller", "suspense", "suspenso", "mystery", "misterio", "crime", "crimen", "policial"],
-    sci_fi_fantasy: ["science fiction", "sci fi", "ciencia ficcion", "fantasy", "fantasia", "sci fi fantasy", "ciencia ficcion y fantasia"],
-    drama: ["drama"],
-    documentary: ["documentary", "documental"],
-    horror: ["horror", "terror"],
-    animation: ["animation", "animacion"],
-    romance: ["romance", "romantica", "romantico"]
-  }.freeze
-  GENRE_KEYS = GENRES.flat_map { |key, names| names.map { |name| [name, key] } }.to_h.freeze
-
   def self.folder_key(name)
     slug = name.parameterize.presence || "origen"
     "carpeta-#{slug}-#{Digest::SHA256.hexdigest(name).first(12)}"
@@ -66,7 +53,7 @@ class HomeCatalog
   def editorial_categories
     groups = Hash.new { |categories, key| categories[key] = [] }
     @items.where(kind: "movie").order(file_modified_at: :desc, id: :asc).each do |film|
-      keys = genre_keys(film.genres)
+      keys = GenreVocabulary.editorial_keys(film.genres)
       keys << :argentine_cinema if MediaText.normalize(film.category) == "cine argentino"
       keys << (film.year < 1980 ? :classics : film.year - film.year % 10) if film.year
       add_to_categories(groups, film, keys.presence || [:movies])
@@ -77,14 +64,14 @@ class HomeCatalog
       .group_by(&:first)
     @collections.where(kind: "series").order(:title, :id).each do |show|
       genres = episode_genres.fetch(show.id, []).flat_map(&:last)
-      add_to_categories(groups, show, [series_key(show), *genre_keys(genres)])
+      add_to_categories(groups, show, [series_key(show), *GenreVocabulary.editorial_keys(genres)])
     end
     standalone_items.where(kind: "episode").includes(:media_collection).order(:title, :id).each do |episode|
-      add_to_categories(groups, episode, [series_key(episode), *genre_keys(episode.genres)])
+      add_to_categories(groups, episode, [series_key(episode), *GenreVocabulary.editorial_keys(episode.genres)])
     end
 
     @items.where(kind: "video").order(file_modified_at: :desc, id: :asc).each do |video|
-      keys = genre_keys(video.genres)
+      keys = GenreVocabulary.editorial_keys(video.genres)
       keys << :live_music if MediaText.normalize(video.category) == "recitales"
       keys << :talks if MediaText.normalize(video.category) == "charlas"
       keys << :documentary if MediaText.normalize(video.category) == "documentales"
@@ -97,7 +84,7 @@ class HomeCatalog
 
     decades = groups.keys.grep(Integer).sort.reverse
     order = [:argentine_cinema, :live_music, :vintage_albums, :talks, :series, :anime,
-      *GENRES.keys, :classics, *decades, :movies]
+      *GenreVocabulary::SCREEN.keys, :classics, *decades, :movies]
     order.filter_map do |key|
       next unless groups.key?(key)
 
@@ -114,11 +101,6 @@ class HomeCatalog
 
   def alphabetically(entries)
     entries.sort_by { |entry| [MediaText.normalize(entry.title), entry.kind, entry.id] }
-  end
-
-  def genre_keys(genres)
-    genres.flat_map { |genre| genre.split(/[\/|;,]/) }
-      .filter_map { |genre| GENRE_KEYS[MediaText.normalize(genre)] }.uniq
   end
 
   def series_key(entry)

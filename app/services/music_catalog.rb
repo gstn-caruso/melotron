@@ -28,10 +28,6 @@ class MusicCatalog
     end
   end
 
-  def self.artist_key(name)
-    name.to_s.squish.presence&.downcase(:fold)&.unicode_normalize
-  end
-
   def initialize(items:, collections:, activities:, genres: nil, genre: nil)
     @tracks = items.where(kind: "track")
     @scopes = { album: collections.where(kind: "album"), track: @tracks.where(media_collection_id: nil) }
@@ -46,14 +42,11 @@ class MusicCatalog
   end
 
   def artist(name)
-    key = self.class.artist_key(name)
-    return unless key
+    credit = ArtistCredit.new(name)
+    return unless credit.key
 
     albums, tracks = @scopes.map do |kind, scope|
-      ids = scope.where.not(artist: nil).pluck(:id, :artist).filter_map do |id, credit|
-        id if self.class.artist_key(credit) == key
-      end
-      selected = scope.where(id: ids).order(:id)
+      selected = scope.credited_to(credit).order(:id)
       selected = selected.includes(:file_metadata) if kind == :track
       selected.to_a
     end
@@ -67,7 +60,7 @@ class MusicCatalog
     available_tracks = album_tracks.values.flatten + tracks
     progress = @activities.where(media_item_id: available_tracks.map(&:id)).with_listen_totals.index_by(&:media_item_id)
 
-    Artist.new(name: first.artist.squish, albums: albums, tracks: tracks, album_tracks: album_tracks,
+    Artist.new(name: first.artist_credit.display_name, albums: albums, tracks: tracks, album_tracks: album_tracks,
       available_tracks: available_tracks, progress: progress)
   end
 
@@ -77,7 +70,7 @@ class MusicCatalog
     by_year = view == "year"
     entries = @scopes.values.flat_map { |scope| scope.order(:id).to_a }
     groups = entries.group_by do |entry|
-      by_year ? entry.year : self.class.artist_key(entry.artist)
+      by_year ? entry.year : entry.artist_key
     end
     keys = groups.keys.compact
     keys = by_year ? keys.sort.reverse : keys.sort_by { |artist| [MediaText.normalize(artist), artist] }
@@ -85,7 +78,7 @@ class MusicCatalog
 
     keys.map do |key|
       group = groups.fetch(key)
-      label = by_year ? key : group.first.artist&.squish&.presence
+      label = by_year ? key : group.first.artist_credit.display_name
       label ||= I18n.t(by_year ? "catalog.unknown_year" : "catalog.unknown_artist")
       ordered = if by_year
         group.sort_by { |entry| title_order(entry) }
