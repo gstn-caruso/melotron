@@ -479,6 +479,30 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  class UnavailableQueue < ActiveJob::QueueAdapters::TestAdapter
+    def enqueue(_job)
+      raise SolidQueue::Job::EnqueueError, "queue unavailable"
+    end
+  end
+
+  test "weekly selection keeps showing the fallback if the queue is unavailable" do
+    with_library(model: "test-model") do |root|
+      add_file(root, "Películas/Faro (1972).mp4")
+      LibraryScan.new.call
+      profile = Profile.create!(name: "Ana")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      adapter = GenerateWeeklyEditionJob.queue_adapter
+      GenerateWeeklyEditionJob.queue_adapter = UnavailableQueue.new
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '.weekly-catalog .card-title', text: "Faro"
+      assert profile.weekly_editions.sole.requested_at.present?
+    ensure
+      GenerateWeeklyEditionJob.queue_adapter = adapter if adapter
+    end
+  end
+
   private
 
   def with_library(model: "")

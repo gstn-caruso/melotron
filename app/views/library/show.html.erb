@@ -7,13 +7,24 @@
     <% if @media_source.configured? %>
       <code class="source-address"><%= @media_source.label %></code>
       <p id="library-source-status" class="source-status <%= "is-error" unless @reachable %>"><span></span><%= @reachable ? t("library.reachable") : @source_error %></p>
+      <% if @refresh_run %>
+        <p id="library-refresh-status" role="status">
+          <% if @refresh_run.completed? %>
+            <%= t("messages.library_scanned", count: @refresh_run.result.fetch("indexed"), formatted_count: number_with_delimiter(@refresh_run.result.fetch("indexed"))) %>
+          <% elsif @refresh_run.failed? %>
+            <%= @refresh_run.error_message %>
+          <% else %>
+            <%= t("library.refresh_status.#{@refresh_run.status}") %>
+          <% end %>
+        </p>
+      <% end %>
       <% if @last_scan %><p class="muted"><%= t("library.last_update") %> · <%= activity_date(@last_scan, include_time: true) %></p><% end %>
     <% else %>
       <p><%= t("library.configure_html") %></p>
     <% end %>
   </div>
   <% if @media_source.configured? %>
-    <%= button_to scan_library_path, class: "button button-primary", disabled: !@reachable,
+    <%= button_to scan_library_path, class: "button button-primary", disabled: !@reachable || @refresh_run&.active?,
         aria: { describedby: "library-source-status" }, data: { remote_focus: @reachable.presence },
         form: { data: { long_submit: t("library.scanning") } } do %>
       <%= icon(:refresh, size: 18) %> <%= t("library.scan") %>
