@@ -1,12 +1,13 @@
 <% content_for :title, t("ui.home") %>
 <div class="home-screen">
 <% if @featured %>
-  <% featured_movie = @featured.kind == "movie" %>
+  <% featured = catalog_entry(@featured) %>
+  <% featured_movie = featured.movie? %>
   <section class="hero" aria-labelledby="featured-title">
-    <% if %w[movie series].include?(@featured.kind) %>
-      <%= image_tag poster_url(@featured), class: "hero-poster", alt: "", decoding: "async", data: { hide_on_error: true } %>
+    <% if featured.poster? %>
+      <%= image_tag featured.poster_url, class: "hero-poster", alt: "", decoding: "async", data: { hide_on_error: true } %>
     <% end %>
-    <%= image_tag artwork_url(@featured, backdrop: !%w[album track].include?(@featured.kind)), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
+    <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <div class="hero-content">
       <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
       <h1 id="featured-title"><%= @featured.title %></h1>
@@ -15,15 +16,15 @@
       <% else %>
         <p class="hero-meta"><%= [t("home.kinds.#{@featured.kind}"), @featured.year].compact.join(" · ") %></p>
       <% end %>
-      <% if (description = entry_description(@featured)) %>
+      <% if (description = featured.description) %>
         <%= tag.p description_preview(description.fetch("text")), class: "hero-description", lang: description["language"] %>
       <% end %>
       <div class="hero-actions">
-        <% if @featured.is_a?(MediaItem) %>
-          <%= link_to media_item_path(@featured, reproducir: 1), id: "home-feature-play", class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-          <%= link_to media_item_path(@featured), id: "home-feature-details", class: "button button-glass", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
+        <% if featured.playable? %>
+          <%= link_to featured.url(reproducir: 1), id: "home-feature-play", class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
+          <%= link_to featured.url, id: "home-feature-details", class: "button button-glass", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
         <% else %>
-          <%= link_to entry_url(@featured), id: "home-feature-#{@featured.kind}", class: "button button-primary", data: { remote_focus: true } do %><%= t("home.open_#{@featured.kind}") %> <%= icon(:arrow, size: 18) %><% end %>
+          <%= link_to featured.url, id: "home-feature-#{@featured.kind}", class: "button button-primary", data: { remote_focus: true } do %><%= t("home.open_#{@featured.kind}") %> <%= icon(:arrow, size: 18) %><% end %>
         <% end %>
       </div>
     </div>

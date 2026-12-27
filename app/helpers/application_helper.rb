@@ -97,39 +97,24 @@ module ApplicationHelper
     "--accent: #{color}; --on-accent: #{foreground}; --accent-text: #{text_color}"
   end
 
-  def artwork_url(entry, backdrop: false)
-    options = backdrop ? { fondo: 1 } : {}
-    entry.is_a?(MediaCollection) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
+  def catalog_entry(entry)
+    CatalogEntryPresentation.for(entry, routes: self, favorites: favorite_selection)
+  end
+
+  def artwork_url(entry, **options)
+    catalog_entry(entry).artwork_url(**options)
   end
 
   def poster_url(entry)
-    entry.kind == "series" ? collection_art_path(entry, poster: 1) : media_art_path(entry, poster: 1)
+    catalog_entry(entry).poster_url
   end
 
   def entry_url(entry, **options)
-    entry.is_a?(MediaCollection) ? media_collection_path(entry, **options) : media_item_path(entry, **options)
-  end
-
-  def entry_favorite?(entry)
-    case entry
-    when ConcertCatalog::Concert
-      @favorite_concerts ||= current_profile.concert_favorites.membership
-      @favorite_concerts.include?(entry)
-    when MediaCollection
-      @favorite_collection_ids ||= current_profile.collection_favorites.pluck(:media_collection_id).to_set
-      @favorite_collection_ids.include?(entry.id)
-    else
-      @favorite_item_ids ||= current_profile.media_activities.where(favorite: true).pluck(:media_item_id).to_set
-      @favorite_item_ids.include?(entry.id)
-    end
+    catalog_entry(entry).url(**options)
   end
 
   def entry_favorite_path(entry)
-    case entry
-    when ConcertCatalog::Concert then favorite_concert_path(entry.identity)
-    when MediaCollection then favorite_collection_path(entry)
-    else favorite_media_path(entry)
-    end
+    catalog_entry(entry).favorite_path
   end
 
   def favorite_playback_return_path(favorites)
@@ -148,28 +133,11 @@ module ApplicationHelper
   end
 
   def entry_icon(entry)
-    case entry.kind
-    when "movie" then :film
-    when "episode", "series" then :tv
-    when "album", "track" then :music
-    else :videos
-    end
+    catalog_entry(entry).icon
   end
 
   def entry_meta(entry)
-    details = case entry.kind
-    when "track", "album" then [entry.artist.presence || entry.category, entry.year]
-    when "episode" then [entry.media_collection&.title || entry.category, ("T#{entry.season} · E#{entry.episode}" if entry.season && entry.episode)]
-    else [entry.category, entry.year]
-    end
-    details.compact.join(" · ")
-  end
-
-  def poster_meta(entry)
-    genres = entry.catalog_genres.flat_map { |genre| genre.split(/[\/|;,]/) }
-      .filter_map { |genre| genre.squish.presence }
-      .uniq { |genre| MediaText.normalize(genre) }
-    [entry.year, *genres.first(2)].compact.join(" · ")
+    catalog_entry(entry).metadata
   end
 
   def music_artist_link(name, fallback: nil, **options)
@@ -184,9 +152,7 @@ module ApplicationHelper
   end
 
   def entry_description(entry)
-    return entry.film_synopsis if entry.kind == "movie"
-
-    { "text" => entry.description } if entry.description.present?
+    catalog_entry(entry).description
   end
 
   def audio_track_data(track, artist:, entry:)
@@ -196,7 +162,7 @@ module ApplicationHelper
   end
 
   def audio_release_data(entry)
-    album = entry.is_a?(MediaCollection) ? entry : entry.media_collection
+    album = catalog_entry(entry).audio_album
     { release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
       release_title: album&.title, release_cover: artwork_url(album || entry) }
   end

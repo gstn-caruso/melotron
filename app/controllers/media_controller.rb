@@ -1,5 +1,6 @@
 class MediaController < ApplicationController
   before_action :load_media, except: :collection_art
+  before_action :load_favorite_selection, only: :show
 
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)

@@ -44,6 +44,7 @@ class FavoritesController < ApplicationController
   def respond_with_favorite(favorite, entry, fallback)
     @tab = params[:tab].presence_in(FavoriteCatalog::KINDS.keys)
     @folder = params[:folder].presence_in(library_folders) if params[:folder].present?
+    load_favorite_selection if @tab
     respond_to do |format|
       format.turbo_stream do
         @browse_favorites = favorite_catalog if @tab

@@ -1,4 +1,6 @@
 class CatalogController < ApplicationController
+  before_action :load_favorite_selection, except: :history
+
   def index
     @source_configured = source.configured?
     catalog = HomeCatalog.new(items: items, collections: collections)
