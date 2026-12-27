@@ -86,6 +86,36 @@ class MediaCacheTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "HEAD preserves Rack semantics without populating cache" do
+    assert_equal 0, cache_hits { head media_stream_path(@item) }
+    assert_response :success
+    assert_equal @video.size.to_s, response.headers["Content-Length"]
+    assert_empty response.body
+  end
+
+  test "large files stream without caching and small ranges remain cacheable" do
+    @video.binwrite("x" * (1.megabyte + 1))
+    2.times do
+      assert_equal 0, cache_hits { get media_stream_path(@item) }
+      assert_response :success
+      assert_equal @video.size, response.body.bytesize
+    end
+
+    headers = { "Range" => "bytes=1-8" }
+    assert_equal 0, cache_hits { get media_stream_path(@item), headers: headers }
+    assert_equal 1, cache_hits { get media_stream_path(@item), headers: headers }
+    assert_response :partial_content
+    assert_equal "xxxxxxxx", response.body
+  end
+
+  test "a changed file produces a new cache entry even before reindexing" do
+    assert_equal 0, cache_hits { get media_stream_path(@item) }
+    assert_equal 1, cache_hits { get media_stream_path(@item) }
+    @video.binwrite("new video bytes")
+    assert_equal 0, cache_hits { get media_stream_path(@item) }
+    assert_equal @video.binread, response.body.b
+  end
+
   private
 
   def cache_hits
