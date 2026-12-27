@@ -264,8 +264,6 @@ class MediaController < ApplicationController
   end
 
   def ordered_collection
-    return items.none unless @item.media_collection_id
-
-    items.where(media_collection_id: @item.media_collection_id).in_playback_order
+    @item.collection_members
   end
 end
