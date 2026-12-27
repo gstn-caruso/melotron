@@ -46,7 +46,7 @@ class MediaFiles
       end
     end
     name = backdrop && !@item.audio? ? "backdrop" : "art"
-    return if File.exist?(artifact_path("no-#{name}"))
+    return if File.exist?(artifact_path("absent-#{name}"))
 
     build("#{name}.webp") do |target|
       filters = ["-frames:v", "1", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libwebp", "-quality", "83"]
@@ -61,7 +61,7 @@ class MediaFiles
       end
     end
   rescue ConversionError
-    FileUtils.touch(artifact_path("no-#{name}"))
+    FileUtils.touch(artifact_path("absent-#{name}")) if artwork_absent?
     nil
   end
 
@@ -111,6 +111,16 @@ class MediaFiles
 
   def streams(type)
     Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }
+  end
+
+  def artwork_absent?
+    inspected = metadata["streams"]
+    return false unless inspected.is_a?(Array)
+
+    inspected.none? do |stream|
+      stream["codec_type"] == "video" && (@item.audio? ||
+        (stream.dig("disposition", "attached_pic") != 1 && stream.dig("disposition", "timed_thumbnails") != 1))
+    end
   end
 
   def external_subtitle_artifact_name(track, input)
