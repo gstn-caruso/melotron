@@ -45,7 +45,6 @@ module ApplicationHelper
     user: '<circle cx="12" cy="8" r="3.2"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
     logout: '<path d="M11 4H5v16h6m3-12 4 4-4 4m-5-4h11"/>'
   }.freeze
-  FOLDER_TABS = { "peliculas" => "movies", "series" => "series", "musica" => "music", "recitales" => "concerts" }.freeze
 
   def icon(name, size: 22)
     content_tag(:svg, ICONS.fetch(name).html_safe, width: size, height: size, viewBox: "0 0 24 24",
@@ -62,22 +61,6 @@ module ApplicationHelper
 
   def profile_entry?
     %w[sessions registrations].include?(controller_name)
-  end
-
-  def active_catalog_section
-    return "search" if @query.present?
-
-    folder = @folder || @item&.category || @collection&.category || @concert&.first_video&.category
-    folder ||= @category if @tab == "concerts"
-    folder ||= @home_category&.title if @home_category&.key.to_s.start_with?("carpeta-")
-    folder ||= library_folders.find { |name| folder_tab(name) == @tab } if @tab.in?(FOLDER_TABS.values)
-    return HomeCatalog.folder_key(folder) if library_folders.include?(folder)
-
-    "browse" if folder || @tab == "browse" || (controller_name == "catalog" && action_name == "browse")
-  end
-
-  def folder_tab(name)
-    FOLDER_TABS[MediaText.normalize(name)]
   end
 
   def navigation_link(section, label, url, active_section, symbol: nil)
@@ -149,6 +132,12 @@ module ApplicationHelper
     end
   end
 
+  def favorite_playback_return_path(favorites)
+    return unless favorites.active?
+
+    favorites.tab ? browse_path(tipo: favorites.tab, carpeta: favorites.folder, anchor: "browse-favorites-title") : favorites_path
+  end
+
   def favorites_playback_path(item, tab: nil, folder: nil)
     media_item_path(item, reproducir: 1, lista: tab || 1, carpeta: folder)
   end
@@ -184,10 +173,10 @@ module ApplicationHelper
   end
 
   def music_artist_link(name, fallback: nil, **options)
-    key = MusicCatalog.artist_key(name)
-    return fallback unless key
+    credit = ArtistCredit.new(name)
+    return fallback unless credit.key
 
-    link_to name.squish, music_artist_path(nombre: key), class: "music-artist-link", **options
+    link_to credit.display_name, music_artist_path(nombre: credit.key), class: "music-artist-link", **options
   end
 
   def release_decade(year)

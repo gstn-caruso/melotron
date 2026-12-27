@@ -45,6 +45,58 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     assert_select "#music-session-#{second.id}[data-turbo-permanent]", count: 1
   end
 
+  test "delayed progress cannot overwrite a newer seek but completed listens are counted once" do
+    previous = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir do |root|
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      path = Pathname(root).join("Música/Artist/Album/Track.flac")
+      path.dirname.mkpath
+      path.binwrite("indexed media")
+      LibraryScan.new.call
+      track = MediaItem.in_source(MediaSource.new).sole
+      profile = Profile.create!(name: "Listener")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      session = "a" * 32
+      playback = "b" * 32
+      common = { duration: 100, progress_session: session, playback_id: playback }
+
+      post media_activity_path(track), params: common.merge(position: 0, progress_sequence: 2), as: :json
+      assert_response :no_content
+      post media_activity_path(track), params: common.merge(position: 12, progress_sequence: 1), as: :json
+      assert_response :no_content
+      assert_empty profile.media_activities.played
+
+      post media_activity_path(track), params: common.merge(position: 15, progress_sequence: 4), as: :json
+      assert_response :no_content
+      entry = profile.media_activities.sole
+      played_at = entry.played_at
+
+      2.times do
+        post media_activity_path(track), params: common.merge(position: 100, completed: true, progress_sequence: 3), as: :json
+        assert_equal 1, response.parsed_body.fetch("listen_count")
+      end
+      assert_equal 15, entry.reload.position
+      assert_equal played_at, entry.played_at
+      assert_not entry.completed?
+      assert entry.completed_at
+
+      post media_activity_path(track), params: common.merge(position: 4, progress_sequence: 5), as: :json
+      assert_response :no_content
+      assert_equal 4, entry.reload.position
+
+      post media_activity_path(track), params: common.merge(position: 50, progress_sequence: 5), as: :json
+      assert_response :no_content
+      assert_equal 4, entry.reload.position
+
+      post media_activity_path(track), params: common.merge(position: 50, progress_sequence: "bad"), as: :json
+      assert_response :unprocessable_content
+      assert_equal 4, entry.reload.position
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = previous
+  end
+
   test "keeps reviews private to the profile and available during a rewatch" do
     original_source = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir("melotron-review") do |directory|

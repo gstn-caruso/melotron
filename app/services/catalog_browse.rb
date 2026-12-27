@@ -1,0 +1,106 @@
+class CatalogBrowse
+  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats)
+
+  attr_reader :items, :collections
+
+  def initialize(filter, items:, collections:, activities:)
+    @filter = filter
+    @items = filter.folder ? items.where(category: filter.folder).where("instr(relative_path, '/') > 0") : items
+    @collections = filter.folder ? collections.where(category: filter.folder) : collections
+    @activities = activities
+  end
+
+  def listing
+    genres = browse_genres unless @filter.searching?
+    categories = genres ? genres.choices : folder_choices
+    category = @filter.category
+    if genres && category
+      category = categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(category) }
+    end
+
+    if @filter.music?
+      music = MusicCatalog.new(items: items, collections: collections, activities: @activities,
+        genres: genres, genre: category).listing(@filter.music_view)
+      sections = music.sections
+      music_plays = music.played_at
+    else
+      sections = title_sections(genres, category)
+      if CatalogScores::ORDERS.include?(@filter.sort)
+        scores = CatalogScores.for(sections.flat_map(&:second), @filter.sort)
+        sections = sort_by_score(sections, scores)
+      end
+    end
+    audio_formats = AudioFormats.for_entries(sections.flat_map(&:second), items: items)
+    Listing.new(sections: sections, categories: categories, category: category,
+      genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats)
+  end
+
+  def concerts
+    category = @filter.concert_category
+    ConcertCatalog.new(items: category ? items.where(category: category) : items)
+  end
+
+  private
+
+  def title_sections(genres, category)
+    section_scopes.map do |label, scope|
+      scope = genres ? genres.filter(scope, category) : scope.where(category: category) if category
+      scope = scope.matching(@filter.query) if @filter.searching?
+      scope = scope.order(year: :desc) if @filter.sort == "year"
+      [I18n.t(label), scope.order(:title, :id).to_a]
+    end
+  end
+
+  def sort_by_score(sections, scores)
+    sections.map do |label, entries|
+      ordered = entries.sort_by.with_index do |entry, index|
+        score = scores[entry]
+        [score ? -score : Float::INFINITY, index]
+      end
+      [label, ordered]
+    end
+  end
+
+  def browse_genres
+    case @filter.tab
+    when "movies"
+      CatalogGenres.new(items: items.where(kind: "movie"))
+    when "series"
+      CatalogGenres.new(items: items.where(kind: "episode"), collections: collections.where(kind: "series"))
+    when "music"
+      CatalogGenres.new(items: items.where(kind: "track"), collections: collections.where(kind: "album"), music: true)
+    end
+  end
+
+  def folder_choices
+    return [] unless @filter.tab == "videos"
+
+    items.where(kind: "video").distinct.order(:category).pluck(:category)
+  end
+
+  def section_scopes
+    if @filter.searching?
+      return [["catalog.titles", items.where(kind: %w[movie video])], ["catalog.collections", collections],
+        ["catalog.tracks_and_episodes", items.where(kind: %w[track episode]).includes(:media_collection)]]
+    end
+
+    case @filter.tab
+    when "movies"
+      sections = [["ui.movies", items.where(kind: "movie")]]
+      sections << ["ui.videos", items.where(kind: "video")] if @filter.folder
+      sections
+    when "series"
+      sections = [["ui.series", collections.where(kind: "series")],
+        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)]]
+      sections << ["ui.videos", items.where(kind: "video")] if @filter.folder
+      sections
+    when "videos" then [["ui.videos", items.where(kind: "video")]]
+    else
+      [["ui.movies", items.where(kind: "movie")], ["ui.series", collections.where(kind: "series")],
+        ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)],
+        ["catalog.albums", collections.where(kind: "album")],
+        ["catalog.loose_tracks", items.where(kind: "track", media_collection_id: nil)],
+        ["ui.videos", items.where(kind: "video")]]
+    end
+  end
+end

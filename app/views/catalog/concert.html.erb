@@ -22,7 +22,7 @@
           id: dom_id(recording.video, "recording"), class: "track-link" do %>
           <%= icon(:play, size: 18) %><strong><%= recording.stem %></strong>
         <% end %>
-        <%= render "shared/favorite_button", entry: recording.video, compact: true %>
+        <%= render "shared/favorite_button", entry: recording.video, style: :compact %>
       </li>
     <% end %>
   </ol>

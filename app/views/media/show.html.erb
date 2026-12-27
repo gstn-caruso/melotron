@@ -1,14 +1,13 @@
 <% content_for :title, @item.title %>
-<% if @album %>
-  <%= render "album_player", album: @album, tracks: @audio_tracks, activity: @audio_progress,
-    file_durations: @audio_durations, selected_track: @item %>
+<% if @audio_screen&.album_playback %>
+  <%= render "album_player", playback: @audio_screen.album_playback, details: @catalog_details, related: @related_entries %>
 <% elsif @playing && @item.audio? %>
-  <%= render "audio_player" %>
+  <%= render "audio_player", item: @item, entry: @entry, favorites: @favorites %>
   <%= render "catalog_details", details: @catalog_details if @catalog_details %>
   <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
-  <%= render "video_player" %>
+  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen %>
 <% else %>
   <% movie = @item.kind == "movie" %>
   <%= render layout: "shared/detail_overview", locals: {

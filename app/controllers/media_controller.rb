@@ -1,51 +1,12 @@
 class MediaController < ApplicationController
-  MAX_CACHED_FILE_BYTES = 1.megabyte
-  CACHE_TTL = 5.minutes
-
   before_action :load_media, except: :collection_art
 
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
-    load_favorites_playback if @playing
-    @tab ||= catalog_section
-    if @playing
-      if @item.audio?
-        @album = @item.media_collection unless @favorites_playback
-        if @album
-          @tab = "music"
-          @audio_tracks = ordered_collection.includes(:file_metadata).to_a.presence || [@item]
-          @audio_durations = MediaProbe.new(source).audio_durations(@audio_tracks)
-          @audio_progress = current_profile.media_activities.with_listen_totals
-            .where(media_item_id: @audio_tracks.map(&:id)).index_by(&:media_item_id)
-          load_catalog_details(@album)
-        else
-          load_catalog_details(@item) unless @favorites_playback
-        end
-      else
-        if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
-          @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
-            anchor: helpers.dom_id(@item, "recording"))
-        end
-        @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
-        @video_audio_tracks = MediaPlayback.new(@item, @files).audio_tracks
-        @selected_subtitle = @entry&.subtitle_track
-        @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
-      end
-    end
-    @next_item = next_in_collection unless @item.audio? || @favorites_playback
-    if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
-      load_discussion(@item)
-      load_external_scores(@item)
-    end
-    if !@playing && @item.audio?
-      album = @item.media_collection
-      album = nil unless album&.available? && album.source_key == @item.source_key
-      load_catalog_details(album || @item)
-      @catalog_credit_heading = t("metadata.album_credits") if album
-    elsif !@playing && @item.kind == "movie"
-      load_catalog_details(@item)
-    end
+    @tab = catalog_section
+    @playing ? prepare_playback_screen : prepare_detail_screen
+    navigate_catalog(folder: @item.category, tab: @tab)
   end
 
   def art
@@ -79,7 +40,7 @@ class MediaController < ApplicationController
     end
 
     payload = nil
-    cached = fetch_media_cache(@item, "playback", request.script_name, track || "default") do
+    cached = MediaReadCache.new(@item).fetch("playback", request.script_name, track || "default") do
       description = playback_description(track)
       payload = description.to_json
       payload if @files.metadata.present? && (track.nil? || description[:variants].any?)
@@ -139,15 +100,18 @@ class MediaController < ApplicationController
     payload = { status: "ready" }
     return render json: payload unless request.get?
 
-    render json: fetch_media_cache(@item, "status") { payload.to_json }
+    render json: MediaReadCache.new(@item).fetch("status") { payload.to_json }
   end
 
   def activity
+    stamp = PlaybackProgressStamp.parse(params[:progress_session], params[:progress_sequence])
+    return head :unprocessable_content if !stamp && (params.key?(:progress_session) || params.key?(:progress_sequence))
+
     result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/])
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp)
 
     if result.listen_count
       count = result.listen_count
@@ -179,23 +143,35 @@ class MediaController < ApplicationController
     end
   end
 
-  def load_favorites_playback
-    @favorites_tab = params[:lista].presence_in(FavoriteCatalog::KINDS.keys)
-    return unless params[:lista] == "1" || @favorites_tab
-
-    @tab = @favorites_tab || "browse"
-    @favorites_playback = true
-    @favorites_folder = params[:carpeta].presence_in(library_folders) if @favorites_tab
-    @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, carpeta: @favorites_folder, anchor: "browse-favorites-title") : favorites_path
-    catalog = if @favorites_folder
-      FavoriteCatalog.new(profile: current_profile, source: source, items: items.where(category: @favorites_folder),
-        collections: collections.where(category: @favorites_folder))
+  def prepare_playback_screen
+    @favorites = FavoritePlayback.new(item: @item, profile: current_profile, source: source, items: items,
+      collections: collections, folders: library_folders, requested_tab: params[:lista], requested_folder: params[:carpeta])
+    @tab = @favorites.tab || "browse" if @favorites.active?
+    if @item.audio?
+      @audio_screen = AudioPlaybackScreen.new(@item, profile: current_profile, source: source, favorites: @favorites)
+      load_catalog_details(@audio_screen.catalog_entry) if @audio_screen.catalog_entry
     else
-      favorite_catalog
+      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites)
+      if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
+        @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
+          anchor: helpers.dom_id(@item, "recording"))
+      end
     end
-    playlist = catalog.playback_ids(@favorites_tab)
-    index = playlist.index(@item.id)
-    @next_favorite = playlist[index + 1] if index
+  end
+
+  def prepare_detail_screen
+    if MediaItem::SCREEN_KINDS.include?(@item.kind)
+      load_discussion(@item)
+      load_external_scores(@item)
+    end
+    if @item.audio?
+      album = @item.media_collection
+      album = nil unless album&.available? && album.source_key == @item.source_key
+      load_catalog_details(album || @item)
+      @catalog_credit_heading = t("metadata.album_credits") if album
+    elsif @item.kind == "movie"
+      load_catalog_details(@item)
+    end
   end
 
   def serve_poster(entry)
@@ -209,43 +185,9 @@ class MediaController < ApplicationController
   end
 
   def serve_file(path, type: nil, entry: @item)
-    headers = { "accept-ranges" => "bytes", "cache-control" => "no-store", "x-content-type-options" => "nosniff" }
-    headers["content-type"] = type if type
-    status, file_headers, body = Rack::Files.new(nil, headers).serving(Rack::Request.new(request.env), path.to_s)
+    status, headers, body = MediaHttpDelivery.new(request: request, cache: MediaReadCache.new(entry)).serve(path, type: type)
     self.status = status
-    response.headers.merge!(file_headers)
-    self.response_body = cached_file_body(entry, path, status, file_headers, body)
-  end
-
-  def cached_file_body(entry, path, status, headers, body)
-    length = headers["content-length"].to_i
-    range = headers["content-range"]
-    return body unless request.get? && length.between?(1, MAX_CACHED_FILE_BYTES)
-    return body unless status == 200 || (status == 206 && range)
-
-    file = File.stat(path)
-    content = nil
-    cached = fetch_media_cache(entry, "file", path.to_s, file.dev, file.ino, file.size, file.mtime.to_r, file.ctime.to_r, range) do
-      content = +"".b
-      body.each { |chunk| content << chunk }
-      content if content.bytesize == length
-    end
-    [cached || content]
-  end
-
-  def fetch_media_cache(entry, *parts, &block)
-    # The scan token also invalidates entries in processes other than the scanner.
-    key = ["media", entry.source_key, entry.scan_token, entry.class.table_name, entry.id, *parts]
-    Rails.cache.fetch(key, expires_in: CACHE_TTL, skip_nil: true, &block)
-  end
-
-  def next_in_collection
-    ordered = @video_episodes ? @video_episodes.map(&:id) : ordered_collection.ids
-    index = ordered.index(@item.id)
-    ordered[index + 1] if index
-  end
-
-  def ordered_collection
-    @item.collection_members
+    response.headers.merge!(headers)
+    self.response_body = body
   end
 end

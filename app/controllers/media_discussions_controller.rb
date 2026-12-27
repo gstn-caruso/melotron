@@ -3,13 +3,9 @@ class MediaDiscussionsController < ApplicationController
 
   def rate
     value = params.expect(rating: [:value]).fetch(:value)
-    ratings = @title.media_ratings
     if value == ""
-      ratings.where(profile: current_profile).delete_all
-    elsif (rating = MediaRating.parse(value))
-      title_key = @series ? :media_collection_id : :media_item_id
-      ratings.upsert({ profile_id: current_profile.id, rating: rating }, unique_by: [title_key, :profile_id])
-    else
+      @title.remove_rating_by(current_profile)
+    elsif !@title.rate_by(current_profile, value)
       return back_to_discussion(alert: t("messages.review_rating_invalid"))
     end
     back_to_discussion(notice: t("community.rating_saved"))
