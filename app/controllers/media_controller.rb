@@ -33,6 +33,7 @@ class MediaController < ApplicationController
         @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
       end
     end
+    navigate_catalog(folder: @item.category, tab: @tab)
     @next_item = next_in_collection unless @item.audio? || @favorites_playback
     if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
@@ -246,8 +247,6 @@ class MediaController < ApplicationController
   end
 
   def ordered_collection
-    return items.none unless @item.media_collection_id
-
-    items.where(media_collection_id: @item.media_collection_id).in_playback_order
+    @item.collection_members
   end
 end

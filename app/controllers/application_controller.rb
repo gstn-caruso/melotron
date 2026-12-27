@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile, :library_folders
+  helper_method :current_profile, :catalog_navigation
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -50,6 +50,14 @@ class ApplicationController < ActionController::Base
 
   def collections
     MediaCollection.in_source(source)
+  end
+
+  def catalog_navigation
+    @catalog_navigation ||= CatalogNavigation.new(folders: library_folders)
+  end
+
+  def navigate_catalog(**context)
+    @catalog_navigation = CatalogNavigation.new(folders: library_folders, **context)
   end
 
   def favorite_catalog
