@@ -1,10 +1,7 @@
-require "net/http"
 require "zlib"
 
 class WeeklyCuration
-  class Unavailable < StandardError; end
-
-  MODEL_ENDPOINT = URI("http://127.0.0.1:11434/api/generate")
+  Unavailable = LocalWeeklyModel::Unavailable
   ITEM_KINDS = %w[movie episode].freeze
   COLLECTION_KINDS = %w[series].freeze
   GROUPS = {
@@ -13,20 +10,21 @@ class WeeklyCuration
   }.freeze
 
   def self.model
-    ENV.fetch("MELOTRON_OLLAMA_MODEL", "qwen3.5:4b").strip
+    LocalWeeklyModel.configured_name
   end
 
-  def initialize(profile, source, week: Date.current.beginning_of_week)
+  def initialize(profile, source, week: Date.current.beginning_of_week, model: LocalWeeklyModel.new)
     @profile = profile
     @source = source
     @week = week
+    @model = model
     @items = MediaItem.in_source(source).where(kind: ITEM_KINDS)
     @collections = MediaCollection.in_source(source).where(kind: COLLECTION_KINDS)
     @random = Random.new(Zlib.crc32([profile.id, source.key, week].join("/")))
   end
 
   def shelves
-    if self.class.model.present?
+    if @model.enabled?
       edition = @profile.weekly_editions.create_or_find_by!(source_key: @source.key, week: @week, locale: I18n.locale.to_s)
       if edition.shelves.present?
         saved = resolve(edition.shelves)
@@ -45,7 +43,7 @@ class WeeklyCuration
     preference = Recommendations.new(@profile, @items.includes(:media_collection)).picks(limit: 10, external: false)
       .map(&:series_or_self).uniq
     pool = (preference + GROUPS.values.flat_map { |kinds| discovery(kinds, 8) }).uniq
-    return [] if pool.empty? || self.class.model.blank?
+    return [] if pool.empty? || !@model.enabled?
 
     choices = pool.index_by { |entry| entry_key(entry) }
     catalog = choices.map do |key, entry|
@@ -124,31 +122,11 @@ class WeeklyCuration
   end
 
   def ask_model(prompt)
-    model = self.class.model
-    if model.match?(/(?:-cloud\b|:cloud\b)/i)
-      raise Unavailable, "El modelo configurado tiene que ejecutarse localmente."
-    end
     schema = { type: "object", required: ["shelves"], properties: {
       shelves: { type: "array", maxItems: 3, items: { type: "object", required: %w[title ids], properties: {
         title: { type: "string" }, ids: { type: "array", maxItems: 8, items: { type: "string" } }
       } } }
     } }
-    uri = MODEL_ENDPOINT
-    request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json")
-    request.body = { model: model, prompt: prompt, stream: false, think: false, format: schema,
-      options: { temperature: 0.55, seed: @week.jd, num_predict: 600, num_ctx: 4096 } }.to_json
-    http = Net::HTTP.new(uri.host, uri.port, nil)
-    http.open_timeout = 3
-    http.read_timeout = 180
-    response = http.request(request)
-    raise Unavailable, "Ollama respondió con HTTP #{response.code}." unless response.is_a?(Net::HTTPSuccess)
-
-    payload = JSON.parse(response.body)
-    result = JSON.parse(payload.fetch("response"))
-    raise Unavailable, "Ollama no devolvió estantes válidos." unless result.is_a?(Hash)
-
-    result
-  rescue Timeout::Error, SocketError, SystemCallError, IOError, JSON::ParserError, KeyError, TypeError => error
-    raise Unavailable, "#{error.class} al consultar el modelo local."
+    @model.generate(prompt: prompt, schema: schema, seed: @week.jd)
   end
 end
