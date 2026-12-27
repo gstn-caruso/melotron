@@ -1,6 +1,8 @@
 class MediaItem < ApplicationRecord
   include ScreenTitle
   include CatalogMetadata
+  include CatalogEntry
+  include ArtistCredited
 
   SCREEN_KINDS = %w[movie episode].freeze
 
@@ -9,11 +11,15 @@ class MediaItem < ApplicationRecord
   has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
 
-  scope :in_source, ->(source) { where(source_key: source.key, available: true) }
-  scope :matching, ->(query) { where("search_text LIKE ?", "%#{sanitize_sql_like(MediaText.normalize(query))}%") }
   scope :in_playback_order, -> {
     order(:season, :episode).order(Arel.sql("COALESCE(disc, 1)"), :track, :relative_path)
   }
+
+  def collection_members
+    return self.class.none unless media_collection_id
+
+    self.class.in_source_key(source_key).where(media_collection_id: media_collection_id).in_playback_order
+  end
 
   def audio?
     kind == "track"

@@ -14,15 +14,15 @@ class CatalogGenreGroups
 
   ALTERNATIVE_ROCK = ["alternative", "alternativo", "indie", "alternative indie", "alternative en indie"].freeze
 
-  SCREEN = HomeCatalog::GENRES.merge(
-    action_adventure: HomeCatalog::GENRES.fetch(:action_adventure) + ["western", "martial arts", "samurai", "superhero"],
-    comedy: HomeCatalog::GENRES.fetch(:comedy) + ["satire", "satirical", "tragicomedy"],
-    suspense: HomeCatalog::GENRES.fetch(:suspense) + ["noir", "police procedural", "gangster", "heist"],
-    sci_fi_fantasy: HomeCatalog::GENRES.fetch(:sci_fi_fantasy) + ["cyberpunk", "dystopian", "post apocalyptic"],
-    drama: HomeCatalog::GENRES.fetch(:drama) + ["melodrama", "history", "historical", "biography", "biographical", "war", "belica"],
-    horror: HomeCatalog::GENRES.fetch(:horror) + ["vampire", "slasher", "splatter"],
-    animation: HomeCatalog::GENRES.fetch(:animation) + ["animated", "anime", "animada"],
-    romance: HomeCatalog::GENRES.fetch(:romance) + ["romantic"],
+  SCREEN = GenreVocabulary::SCREEN.merge(
+    action_adventure: GenreVocabulary::SCREEN.fetch(:action_adventure) + ["western", "martial arts", "samurai", "superhero"],
+    comedy: GenreVocabulary::SCREEN.fetch(:comedy) + ["satire", "satirical", "tragicomedy"],
+    suspense: GenreVocabulary::SCREEN.fetch(:suspense) + ["noir", "police procedural", "gangster", "heist"],
+    sci_fi_fantasy: GenreVocabulary::SCREEN.fetch(:sci_fi_fantasy) + ["cyberpunk", "dystopian", "post apocalyptic"],
+    drama: GenreVocabulary::SCREEN.fetch(:drama) + ["melodrama", "history", "historical", "biography", "biographical", "war", "belica"],
+    horror: GenreVocabulary::SCREEN.fetch(:horror) + ["vampire", "slasher", "splatter"],
+    animation: GenreVocabulary::SCREEN.fetch(:animation) + ["animated", "anime", "animada"],
+    romance: GenreVocabulary::SCREEN.fetch(:romance) + ["romantic"],
     family: ["family", "familia", "familiar", "children", "infantil"]
   ).freeze
 
@@ -33,7 +33,7 @@ class CatalogGenreGroups
   end
 
   def keys(genres)
-    names = genres.flat_map { |genre| genre.split(/[\/|;,]/) }.map { |genre| MediaText.normalize(genre) }.reject(&:blank?)
+    names = GenreVocabulary.names(genres)
     groups = names.flat_map do |name|
       next [:rock] if @music && ALTERNATIVE_ROCK.include?(name)
 
