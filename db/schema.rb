@@ -143,6 +143,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_193500) do
     t.float "imdb_rating"
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
+    t.string "artist_key"
+    t.index ["source_key", "artist_key"], name: "index_media_collections_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
   end
@@ -203,7 +205,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_193500) do
     t.json "wikipedia_synopses", default: {}, null: false
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
+    t.string "artist_key"
     t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
+    t.index ["source_key", "artist_key"], name: "index_media_items_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
   end

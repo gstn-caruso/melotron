@@ -1,4 +1,6 @@
 class GenerateWeeklyEditionJob < ApplicationJob
+  limits_concurrency key: ->(edition_id) { edition_id }, duration: 1.hour, on_conflict: :discard
+
   def perform(edition_id)
     edition = WeeklyEdition.find_by(id: edition_id)
     return unless edition && edition.source_key == MediaSource.new.key && edition.shelves.empty?

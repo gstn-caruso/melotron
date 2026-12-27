@@ -1,5 +1,5 @@
 <% content_for :title, @artist.name %>
-<% artist_key = MusicCatalog.artist_key(@artist.name) %>
+<% artist_key = ArtistCredit.new(@artist.name).key %>
 <% cover = (@artist.albums + @artist.tracks).find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
 <% first_album_track = @artist.albums.filter_map { |album| @artist.album_tracks[album.id]&.first }.first %>
 <% cover_url = artwork_url(cover) %>
