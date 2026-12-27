@@ -7,8 +7,9 @@ class CatalogController < ApplicationController
     @featured = catalog.featured
     return unless @featured
 
-    @home_categories = catalog.editorial_categories
-    @home_folders = catalog.folder_categories
+    previews = catalog.previews
+    @home_categories = previews.editorial
+    @home_folders = previews.folders
     screen_items = items.where(kind: %w[movie episode])
     return unless screen_items.exists? || @featured.kind == "series"
 

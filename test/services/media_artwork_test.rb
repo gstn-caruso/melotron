@@ -99,6 +99,18 @@ class MediaArtworkTest < ActiveSupport::TestCase
     assert_equal "original de prueba", @original.binread
   end
 
+  test "keeps the existing artifact identity for an unchanged indexed revision" do
+    extraction = Extraction.new(failures: 0)
+    artwork = files(extraction).artwork
+    signature = Digest::SHA256.hexdigest([MediaFiles::CACHE_VERSION, @item.source_key, @item.relative_path,
+      @item.file_modified_at.to_f, @item.byte_size].join(":"))
+
+    assert_equal "#{signature}-art.webp", artwork.basename.to_s
+    assert_equal signature.first(2), artwork.dirname.basename.to_s
+    assert_equal artwork, files(extraction).artwork
+    assert_equal 1, extraction.attempts.size
+  end
+
   private
 
   def files(extraction)

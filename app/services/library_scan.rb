@@ -91,7 +91,7 @@ class LibraryScan
     artwork_stems = ["#{stem}-poster", *cover_names, "cover", "folder", "fanart"]
 
     attributes = standard_fields.merge(relative_path: relative_path, kind: kind,
-      category: category, title: title, original_title: info[:original_title], artist: artist, year: year,
+      category: category, title: title, original_title: info[:original_title], artist: artist, artist_key: ArtistCredit.new(artist).key, year: year,
       search_text: MediaText.normalize([title, info[:original_title], collection&.fetch(:title), artist, year, category, *info[:genres]].join(" ")),
       season: season, episode: episode, disc: disc, track: track,
       description: kind == "movie" ? info[:unlabeled_description] : info[:description],
@@ -175,7 +175,7 @@ class LibraryScan
       artwork_stems.unshift("#{label}-poster") if kind == "series"
       standard_fields.merge(relative_path: path, kind: kind, category: category, title: title,
         search_text: MediaText.normalize([title, info[:original_title], artist, year, category].join(" ")),
-        artist: artist, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
+        artist: artist, artist_key: ArtistCredit.new(artist).key, original_title: info[:original_title], imdb_id: info[:imdb_id], imdb_rating: info[:imdb_rating],
         year: year, description: info[:description],
         nfo_metadata: info[:catalog_metadata] || {},
         artwork_path: artwork(directory, artwork_stems))

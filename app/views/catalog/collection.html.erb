@@ -29,7 +29,7 @@
               <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
               <%= icon(:right, size: 17) %>
             <% end %>
-            <%= render "shared/favorite_button", entry: entry, compact: true %>
+            <%= render "shared/favorite_button", entry: entry, style: :compact %>
           </li>
         <% end %>
       </ol>

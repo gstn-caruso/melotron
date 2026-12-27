@@ -2,6 +2,7 @@ class MediaCollection < ApplicationRecord
   include ScreenTitle
   include CatalogMetadata
   include CatalogEntry
+  include ArtistCredited
 
   has_many :media_items
   has_many :available_items, ->(collection) { in_source_key(collection.source_key).in_playback_order }, class_name: "MediaItem"
