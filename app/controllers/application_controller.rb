@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile, :catalog_navigation
+  helper_method :current_profile, :catalog_navigation, :favorite_selection
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -62,6 +62,14 @@ class ApplicationController < ActionController::Base
 
   def favorite_catalog
     @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, source: source, items: items, collections: collections)
+  end
+
+  def favorite_selection
+    @favorite_selection
+  end
+
+  def load_favorite_selection
+    @favorite_selection = ProfileFavoriteSelection.load(current_profile)
   end
 
   def load_discussion(title)

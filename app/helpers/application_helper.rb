@@ -112,15 +112,9 @@ module ApplicationHelper
 
   def entry_favorite?(entry)
     case entry
-    when ConcertCatalog::Concert
-      @favorite_concerts ||= current_profile.concert_favorites.membership
-      @favorite_concerts.include?(entry)
-    when MediaCollection
-      @favorite_collection_ids ||= current_profile.collection_favorites.pluck(:media_collection_id).to_set
-      @favorite_collection_ids.include?(entry.id)
-    else
-      @favorite_item_ids ||= current_profile.media_activities.where(favorite: true).pluck(:media_item_id).to_set
-      @favorite_item_ids.include?(entry.id)
+    when ConcertCatalog::Concert then favorite_selection.concert?(entry)
+    when MediaCollection then favorite_selection.collection?(entry)
+    else favorite_selection.item?(entry)
     end
   end
 
