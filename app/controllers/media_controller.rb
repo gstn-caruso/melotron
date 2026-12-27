@@ -7,43 +7,9 @@ class MediaController < ApplicationController
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
-    load_favorites_playback if @playing
-    @tab ||= catalog_section
-    if @playing
-      if @item.audio?
-        @album = @item.media_collection unless @favorites_playback
-        if @album
-          @tab = "music"
-          @album_playback = AlbumPlayback.new(album: @album, profile: current_profile, source: source, selected_track: @item)
-          load_catalog_details(@album)
-        else
-          load_catalog_details(@item) unless @favorites_playback
-        end
-      else
-        if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
-          @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
-            anchor: helpers.dom_id(@item, "recording"))
-        end
-        @tracks = @files.subtitle_tracks.map { |track, label| [track, label, @files.subtitle_preference_key(track)] }
-        @video_audio_tracks = MediaPlayback.new(@item, @files).audio_tracks
-        @selected_subtitle = @entry&.subtitle_track
-        @video_episodes = ordered_collection.select(:id, :season, :episode, :title).to_a if @item.kind == "episode"
-      end
-    end
+    @tab = catalog_section
+    @playing ? prepare_playback_screen : prepare_detail_screen
     navigate_catalog(folder: @item.category, tab: @tab)
-    @next_item = next_in_collection unless @item.audio? || @favorites_playback
-    if !@playing && MediaItem::SCREEN_KINDS.include?(@item.kind)
-      load_discussion(@item)
-      load_external_scores(@item)
-    end
-    if !@playing && @item.audio?
-      album = @item.media_collection
-      album = nil unless album&.available? && album.source_key == @item.source_key
-      load_catalog_details(album || @item)
-      @catalog_credit_heading = t("metadata.album_credits") if album
-    elsif !@playing && @item.kind == "movie"
-      load_catalog_details(@item)
-    end
   end
 
   def art
@@ -177,23 +143,35 @@ class MediaController < ApplicationController
     end
   end
 
-  def load_favorites_playback
-    @favorites_tab = params[:lista].presence_in(FavoriteCatalog::KINDS.keys)
-    return unless params[:lista] == "1" || @favorites_tab
-
-    @tab = @favorites_tab || "browse"
-    @favorites_playback = true
-    @favorites_folder = params[:carpeta].presence_in(library_folders) if @favorites_tab
-    @favorites_return = @favorites_tab ? browse_path(tipo: @favorites_tab, carpeta: @favorites_folder, anchor: "browse-favorites-title") : favorites_path
-    catalog = if @favorites_folder
-      FavoriteCatalog.new(profile: current_profile, source: source, items: items.where(category: @favorites_folder),
-        collections: collections.where(category: @favorites_folder))
+  def prepare_playback_screen
+    @favorites = FavoritePlayback.new(item: @item, profile: current_profile, source: source, items: items,
+      collections: collections, folders: library_folders, requested_tab: params[:lista], requested_folder: params[:carpeta])
+    @tab = @favorites.tab || "browse" if @favorites.active?
+    if @item.audio?
+      @audio_screen = AudioPlaybackScreen.new(@item, profile: current_profile, source: source, favorites: @favorites)
+      load_catalog_details(@audio_screen.catalog_entry) if @audio_screen.catalog_entry
     else
-      favorite_catalog
+      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites)
+      if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
+        @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
+          anchor: helpers.dom_id(@item, "recording"))
+      end
     end
-    playlist = catalog.playback_ids(@favorites_tab)
-    index = playlist.index(@item.id)
-    @next_favorite = playlist[index + 1] if index
+  end
+
+  def prepare_detail_screen
+    if MediaItem::SCREEN_KINDS.include?(@item.kind)
+      load_discussion(@item)
+      load_external_scores(@item)
+    end
+    if @item.audio?
+      album = @item.media_collection
+      album = nil unless album&.available? && album.source_key == @item.source_key
+      load_catalog_details(album || @item)
+      @catalog_credit_heading = t("metadata.album_credits") if album
+    elsif @item.kind == "movie"
+      load_catalog_details(@item)
+    end
   end
 
   def serve_poster(entry)
@@ -235,15 +213,5 @@ class MediaController < ApplicationController
     # The scan token also invalidates entries in processes other than the scanner.
     key = ["media", entry.source_key, entry.scan_token, entry.class.table_name, entry.id, *parts]
     Rails.cache.fetch(key, expires_in: CACHE_TTL, skip_nil: true, &block)
-  end
-
-  def next_in_collection
-    ordered = @video_episodes ? @video_episodes.map(&:id) : ordered_collection.ids
-    index = ordered.index(@item.id)
-    ordered[index + 1] if index
-  end
-
-  def ordered_collection
-    @item.collection_members
   end
 end
