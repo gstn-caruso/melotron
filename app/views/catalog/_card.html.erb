@@ -1,25 +1,26 @@
-<% poster = local_assigns[:show_posters] && %w[movie series].include?(entry.kind) %>
-<% destination = local_assigns.fetch(:destination) { local_assigns[:resume] ? media_item_path(entry, reproducir: 1) : entry_url(entry) } %>
-<% image_url = poster ? poster_url(entry) : artwork_url(entry, backdrop: local_assigns[:resume]) %>
+<% presentation = local_assigns.fetch(:presentation) { catalog_entry(entry) } %>
+<% poster = local_assigns[:show_posters] && presentation.poster? %>
+<% destination = local_assigns.fetch(:destination) { local_assigns[:resume] ? presentation.url(reproducir: 1) : presentation.url } %>
+<% image_url = poster ? presentation.poster_url : presentation.artwork_url(backdrop: local_assigns[:resume]) %>
 <% focus_prefix = local_assigns[:focus_prefix] %>
 <% initial_focus = local_assigns[:focus_first] && local_assigns.fetch(:entry_counter, 0) == 0 %>
-<% compact_movie = local_assigns[:compact_movie] && entry.kind == "movie" %>
+<% compact_movie = local_assigns[:compact_movie] && presentation.movie? %>
 <% metadata = local_assigns.fetch(:metadata) do
   if poster
-    poster_meta(entry)
+    presentation.poster_metadata
   elsif compact_movie
     entry.year
   else
-    entry_meta(entry)
+    presentation.metadata
   end
 end %>
 <% title = local_assigns.fetch(:card_title, entry.title) %>
-<% favorite_entry = local_assigns.fetch(:favorite_entry, entry) %>
+<% favorite_presentation = local_assigns.fetch(:favorite_presentation, presentation) %>
 <div class="media-card-shell">
   <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
     class: class_names("media-card media-#{entry.kind}", "media-poster": poster) do %>
     <div class="card-image">
-      <span class="card-fallback"><%= icon(entry_icon(entry), size: 28) %></span>
+      <span class="card-fallback"><%= icon(presentation.icon, size: 28) %></span>
       <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
       <span class="card-action" aria-hidden="true"><%= icon(local_assigns.fetch(:action_icon, :play), size: 17) %></span>
       <% if local_assigns[:activity] && activity.percent.positive? %>
@@ -28,7 +29,7 @@ end %>
     </div>
     <div class="card-heading">
       <strong class="card-title" title="<%= title %>"><%= title %></strong>
-      <% if !local_assigns[:manage_favorites] && entry_favorite?(favorite_entry) %>
+      <% if !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
           <%= icon(:star, size: 14) %>
           <span class="sr-only"><%= t("ui.favorite") %></span>
@@ -45,15 +46,15 @@ end %>
     <% if (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
       <%= tag.span activity_date(played_at, include_time: true), class: "card-meta" %>
     <% end %>
-    <% description = if !poster && (local_assigns[:show_description] || (!compact_movie && entry.kind == "movie"))
-      entry_description(entry)
+    <% description = if !poster && (local_assigns[:show_description] || (!compact_movie && presentation.movie?))
+      presentation.description
     end %>
     <% if description %>
       <%= tag.span description_preview(description.fetch("text")), class: "card-description", lang: description["language"] %>
     <% end %>
   <% end %>
   <% if local_assigns[:manage_favorites] %>
-    <%= render "shared/favorite_button", entry: favorite_entry, style: :compact,
+    <%= render "shared/favorite_button", entry: favorite_presentation.entry, presentation: favorite_presentation, style: :compact,
       form_class: "card-favorite", refresh: true %>
   <% end %>
 </div>

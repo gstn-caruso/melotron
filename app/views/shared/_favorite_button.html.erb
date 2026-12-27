@@ -1,4 +1,5 @@
-<% favorite = local_assigns.fetch(:favorite) { entry_favorite?(entry) } %>
+<% presentation = local_assigns.fetch(:presentation) { catalog_entry(entry) } %>
+<% favorite = local_assigns.fetch(:favorite) { presentation.favorite? } %>
 <% style = local_assigns.fetch(:style, :standard) %>
 <% compact = style != :standard %>
 <% live = !local_assigns[:refresh] %>
@@ -6,7 +7,7 @@
 <% remove_label = t("ui.favorite_remove", title: entry.title) %>
 <% fields = { favorite: (!favorite).to_s } %>
 <% fields.merge!(tab: @tab, folder: @folder) if @browse_favorites %>
-<%= button_to entry_favorite_path(entry), params: fields,
+<%= button_to presentation.favorite_path, params: fields,
   form: { class: class_names("favorite-form", local_assigns[:form_class]),
     data: { favorite_form: (true if live), favorite_key: (favorite_form_key(entry) if live), favorite_style: (style if live) } },
   class: class_names("favorite-button", FavoritesHelper::BUTTON_STYLES.fetch(style)),
