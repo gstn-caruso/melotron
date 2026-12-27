@@ -410,6 +410,9 @@ en:
     summary: Source and index for your media files.
     media_source: Media source
     reachable: Source reachable
+    refresh_status:
+      queued: Update queued.
+      running: Update in progress.
     scanning: Reindexing…
     scan: Reindex catalog
     folders: Folders
@@ -506,6 +509,8 @@ en:
       mounted and update the library again.
     letterboxd_imported: "%{count} Letterboxd entries imported."
     imdb_imported: "%{count} IMDb titles imported."
+    library_refresh_requested: Library update requested.
+    library_refresh_failed: Library update could not be completed.
     library_scanned:
       one: 1 file indexed.
       other: "%{formatted_count} files indexed."

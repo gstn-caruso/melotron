@@ -1,0 +1,56 @@
+require "test_helper"
+
+class CatalogMetadataClientTest < ActiveSupport::TestCase
+  Response = Data.define(:code, :headers, :body) do
+    def [](name) = headers[name]
+    def read_body = yield(body)
+  end
+
+  class Transport
+    attr_reader :options, :recorded_request
+
+    def initialize(response)
+      @response = response
+    end
+
+    def start(_host, _port, **options)
+      @options = options
+      yield self
+    end
+
+    def request(request)
+      @recorded_request = request
+      yield @response
+    end
+  end
+
+  test "missing metadata is not an error and timeout limits remain explicit" do
+    transport = Transport.new(Response.new("404", {}, ""))
+    client = CatalogMetadataClient.new(http: transport)
+
+    assert_nil client.get("https://example.test/metadata", query: "Test")
+    assert_equal({ use_ssl: true, open_timeout: 5, read_timeout: 18, max_retries: 0 }, transport.options)
+    assert_equal "/metadata?query=Test", transport.recorded_request.path
+    assert_match(/Melotron/, transport.recorded_request["User-Agent"])
+  end
+
+  test "HTTP errors expose numerical status and redirection location" do
+    [429, 503, 307].each do |status|
+      transport = Transport.new(Response.new(status.to_s, { "location" => "/other" }, ""))
+      error = assert_raises(CatalogMetadataClient::Unavailable) do
+        CatalogMetadataClient.new(http: transport).get("https://example.test/metadata")
+      end
+      assert_equal status, error.status
+      assert_equal "/other", error.location
+    end
+  end
+
+  test "a permanent redirect exposes its destination without following it" do
+    transport = Transport.new(Response.new("301", { "location" => "/other" }, ""))
+    error = assert_raises(CatalogMetadataClient::Moved) do
+      CatalogMetadataClient.new(http: transport).get("https://example.test/metadata")
+    end
+    assert_equal 301, error.status
+    assert_equal "/other", error.location
+  end
+end
