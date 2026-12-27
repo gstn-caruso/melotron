@@ -517,8 +517,16 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       profile = Profile.create!(name: "Preview")
       post sign_in_path, params: { profile_id: profile.id }
 
-      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      instantiated = 0
+      counter = lambda do |*args|
+        payload = args.last
+        instantiated += payload.fetch(:record_count) if %w[MediaItem MediaCollection].include?(payload[:class_name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, "instantiation.active_record") do
+        get catalog_home_path, headers: { "Accept-Language" => "es" }
+      end
       assert_response :success
+      assert_operator instantiated, :<=, 30, "Inicio materializó #{instantiated} objetos de catálogo para dos avances de doce"
       expected_preview = (1..12).map { |index| format("Álbum %02d", index) }
       assert_equal expected_preview, css_select('[aria-labelledby="category-vintage_albums-title"] .card-title').map(&:text)
       folder_key = HomeCatalog.folder_key("Música")
