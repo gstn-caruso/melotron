@@ -48,15 +48,15 @@ class MediaFiles
     name = backdrop && !@item.audio? ? "backdrop" : "art"
     return if File.exist?(artifact_path("absent-#{name}"))
 
-    build("#{name}.webp") do |target|
+    build("#{name}.webp", valid: method(:webp?)) do |target|
       filters = ["-frames:v", "1", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libwebp", "-quality", "83"]
       if @item.audio?
-        ffmpeg("-i", original, "-map", "0:v:0", *filters, target)
+        extract_webp("-i", original, "-map", "0:v:0", *filters, target)
       else
         begin
-          ffmpeg("-ss", backdrop ? "120" : "30", "-i", original, "-map", "0:V:0", *filters, target)
+          extract_webp("-ss", backdrop ? "120" : "30", "-i", original, "-map", "0:V:0", *filters, target)
         rescue ConversionError
-          ffmpeg("-i", original, "-map", "0:V:0", *filters, target)
+          extract_webp("-i", original, "-map", "0:V:0", *filters, target)
         end
       end
     end
@@ -113,6 +113,18 @@ class MediaFiles
     Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }
   end
 
+  def extract_webp(*arguments)
+    ffmpeg(*arguments)
+    raise ConversionError unless webp?(arguments.last)
+  end
+
+  def webp?(path)
+    header = File.binread(path, 12)
+    header&.start_with?("RIFF") && header.byteslice(8, 4) == "WEBP"
+  rescue Errno::ENOENT
+    false
+  end
+
   def artwork_absent?
     inspected = metadata["streams"]
     return false unless inspected.is_a?(Array)
@@ -137,14 +149,14 @@ class MediaFiles
     Rails.root.join("storage", "media_cache", signature.first(2), "#{signature}-#{name}")
   end
 
-  def build(name)
+  def build(name, valid: File.method(:file?))
     path = artifact_path(name)
-    return path if File.file?(path)
+    return path if valid.call(path)
 
     FileUtils.mkdir_p(path.dirname)
     File.open("#{path}.lock", "w") do |lock|
       return unless lock.flock(File::LOCK_EX)
-      return path if File.file?(path)
+      return path if valid.call(path)
 
       extension = path.extname
       temporary_path = "#{path.to_s.delete_suffix(extension)}-#{SecureRandom.hex(5)}#{extension}"

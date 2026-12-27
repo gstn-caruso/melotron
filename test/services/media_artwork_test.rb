@@ -2,11 +2,14 @@ require "test_helper"
 require "tmpdir"
 
 class MediaArtworkTest < ActiveSupport::TestCase
+  WEBP = "RIFF".b + [11].pack("V") + "WEBPartwork"
+
   class Extraction
     attr_reader :attempts
 
-    def initialize(failures:)
+    def initialize(failures:, invalid_first: false)
       @failures = failures
+      @invalid_first = invalid_first
       @attempts = []
     end
 
@@ -15,7 +18,9 @@ class MediaArtworkTest < ActiveSupport::TestCase
       File.binwrite(target, "partial")
       raise MediaFiles::ConversionError if @attempts.size <= @failures
 
-      File.binwrite(target, "artwork")
+      return if @invalid_first && @attempts.one?
+
+      File.binwrite(target, WEBP)
     end
   end
 
@@ -55,7 +60,7 @@ class MediaArtworkTest < ActiveSupport::TestCase
     assert_nil files(extraction).artwork
     refute File.exist?(extraction.attempts.first)
     artwork = files(extraction).artwork
-    assert_equal "artwork", artwork&.binread
+    assert_equal WEBP, artwork&.binread
     assert_equal artwork, files(extraction).artwork
     assert_equal 2, extraction.attempts.size
     assert extraction.attempts.none? { |path| File.exist?(path) }
@@ -66,8 +71,21 @@ class MediaArtworkTest < ActiveSupport::TestCase
     save_metadata({})
     extraction = Extraction.new(failures: 1)
     assert_nil files(extraction).artwork
-    assert_equal "artwork", files(extraction).artwork&.binread
+    assert_equal WEBP, files(extraction).artwork&.binread
     assert_equal 2, extraction.attempts.size
+  end
+
+  test "a nonempty but invalid output is retried and old malformed cached images are rebuilt" do
+    save_metadata("streams" => [{ "codec_type" => "video", "disposition" => { "attached_pic" => 1 } }])
+    extraction = Extraction.new(failures: 0, invalid_first: true)
+
+    assert_nil files(extraction).artwork
+    artwork = files(extraction).artwork
+    assert_equal WEBP, artwork.binread
+    artwork.binwrite("damaged")
+    assert_equal artwork, files(extraction).artwork
+    assert_equal WEBP, artwork.binread
+    assert_equal 3, extraction.attempts.size
   end
 
   test "known absence of a video stream is cached for the indexed revision" do
