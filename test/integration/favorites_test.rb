@@ -92,6 +92,34 @@ class FavoritesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "favorite cards preserve destinations artwork and controls for each catalog entry" do
+    with_library do |items|
+      sign_in("Ana")
+      film = items.fetch("Amanecer")
+      series = items.fetch("Episodio 1").media_collection
+      album = items.fetch("Tango").media_collection
+      first = MediaItem.in_source(MediaSource.new).find_by!(relative_path: "Recitales/En el teatro/01 Inicio.mp4")
+      concert = ConcertCatalog.new(items: MediaItem.in_source(MediaSource.new)).find(first.id)
+
+      cases = [
+        [favorite_media_path(film), media_item_path(film), media_art_path(film, poster: 1)],
+        [favorite_collection_path(series), media_collection_path(series), collection_art_path(series, poster: 1)],
+        [favorite_collection_path(album), media_collection_path(album), collection_art_path(album)],
+        [favorite_concert_path(concert.identity), browse_path(tipo: "concerts", recital: concert.identity), media_art_path(concert.artwork)]
+      ]
+      cases.each { |form, _, _| post form, params: { favorite: true }, as: :json }
+      get favorites_path
+      assert_response :success
+      cases.each do |form, destination, artwork|
+        shell = css_select(".media-card-shell").find { |card| card.at_css("a.media-card")["href"] == destination }
+        assert shell, "Missing card for #{destination}"
+        assert_equal artwork, shell.at_css("a.media-card img")["src"]
+        assert_equal form, shell.at_css("form")["action"]
+        assert_equal "true", shell.at_css("form button")["aria-pressed"]
+      end
+    end
+  end
+
   test "plays mixed favorites and expands a starred album in track order without duplicates" do
     with_library do |items|
       sign_in("Ana")
