@@ -144,27 +144,14 @@ class MediaController < ApplicationController
   end
 
   def activity
-    position = bounded_time(:position)
-    duration = bounded_time(:duration)
-    completed = params[:completed] == true || (duration > 0 && position / duration >= 0.96)
-    if position.zero? && !completed
-      entry = current_profile.media_activities.played.find_by(media_item: @item)
-      return head :no_content unless entry
-    end
+    result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
+      position: Float(params[:position], exception: false),
+      duration: Float(params[:duration], exception: false),
+      completed: params[:completed] == true,
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/])
 
-    playback_id = params[:playback_id].to_s[/\A[0-9a-f]{32}\z/]
-    listened = @item.audio? && completed
-    entry ||= current_profile.media_activities.create_or_find_by!(media_item: @item)
-    entry.with_lock do
-      now = Time.current
-      entry.record_listen(playback_id) if listened
-      entry.completed_at ||= now if completed
-      entry.update!(position: duration.positive? ? position.clamp(0, duration) : position,
-        duration: duration, completed: completed, played_at: now)
-    end
-
-    if listened && playback_id
-      count = entry.track_listens.count
+    if result.listen_count
+      count = result.listen_count
       render json: { listen_count: count, listen_label: t("player.listen_count", count: count) }
     else
       head :no_content
@@ -253,11 +240,6 @@ class MediaController < ApplicationController
     Rails.cache.fetch(key, expires_in: CACHE_TTL, skip_nil: true, &block)
   end
 
-  def bounded_time(key)
-    value = Float(params[key], exception: false)
-    value&.finite? ? value.clamp(0, 30.days.to_i) : 0
-  end
-
   def next_in_collection
     ordered = @video_episodes ? @video_episodes.map(&:id) : ordered_collection.ids
     index = ordered.index(@item.id)
@@ -265,8 +247,6 @@ class MediaController < ApplicationController
   end
 
   def ordered_collection
-    return items.none unless @item.media_collection_id
-
-    items.where(media_collection_id: @item.media_collection_id).in_playback_order
+    @item.collection_members
   end
 end

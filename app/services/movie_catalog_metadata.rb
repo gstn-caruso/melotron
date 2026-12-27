@@ -67,7 +67,7 @@ class MovieCatalogMetadata
     begin
       meta = @client.get("#{CINEMETA}#{resource}")&.fetch("meta", {})
     rescue CatalogMetadataClient::Unavailable => error
-      raise unless error.message.end_with?("HTTP 307")
+      raise unless error.status == 307
 
       meta = @client.get("#{CINEMETA_LIVE}#{resource}")&.fetch("meta", {})
     end

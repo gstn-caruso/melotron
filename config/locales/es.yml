@@ -429,6 +429,9 @@ es:
     summary: Origen e índice de tus archivos multimedia.
     media_source: Origen multimedia
     reachable: Origen accesible
+    refresh_status:
+      queued: Actualización pendiente.
+      running: Actualización en curso.
     scanning: Reindexando…
     scan: Reindexar catálogo
     folders: Carpetas
@@ -529,6 +532,8 @@ es:
       montado y volvé a actualizar.
     letterboxd_imported: "%{count} entradas de Letterboxd importadas."
     imdb_imported: "%{count} títulos de IMDb importados."
+    library_refresh_requested: Actualización de biblioteca solicitada.
+    library_refresh_failed: No se pudo completar la actualización de la biblioteca.
     library_scanned:
       one: 1 archivo indexado.
       other: "%{formatted_count} archivos indexados."
