@@ -24,26 +24,6 @@ document.addEventListener("click", async (event) => {
   if (button) button.hidden = true;
 });
 
-function initializeShelf(shelf, observer) {
-  const row = shelf.querySelector("[data-shelf-row]");
-  const buttons = Array.from(shelf.querySelectorAll("[data-scroll]"));
-  const update = () => {
-    const canScroll = row.scrollWidth - row.clientWidth >= 3;
-    buttons.forEach((button) => { button.hidden = !canScroll; });
-    buttons[0].disabled = row.scrollLeft < 3;
-    buttons[1].disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 3;
-  };
-  buttons.forEach((button) => {
-    button.addEventListener("click", () => {
-      row.scrollBy({ left: Number(button.dataset.scroll) * row.clientWidth * 0.85, behavior: reducedMotion ? "instant" : "smooth" });
-    });
-  });
-  row.addEventListener("scroll", update, { passive: true });
-  if (observer) observer.observe(row);
-  update();
-  return update;
-}
-
 const directions = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] };
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]';
 const remoteBackKeys = ["BrowserBack", "GoBack", "Back", "Escape"];
@@ -433,85 +413,32 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
   };
 }
 
-let page;
+let activePage;
 let music;
-let pageCleanup;
 let restoringVisit = false;
 let cardVisitUrl;
 
 function initializePage(autoplay = true) {
-  const nextPage = document.querySelector("[data-site-page]");
-  if (!nextPage || nextPage === page) return;
+  const page = document.querySelector("[data-site-page]");
+  if (!page || page === activePage?.element) return;
 
-  pageCleanup?.();
-  page = nextPage;
-  const lifecycle = new AbortController();
-  const { signal } = lifecycle;
-  const shelfUpdates = new Map();
-  const shelfObserver = "ResizeObserver" in window
-    ? new ResizeObserver((entries) => entries.forEach(({ target }) => shelfUpdates.get(target)?.()))
-    : null;
-  page.querySelectorAll("[data-shelf]").forEach((shelf) => {
-    shelfUpdates.set(shelf.querySelector("[data-shelf-row]"), initializeShelf(shelf, shelfObserver));
-  });
-  page.querySelectorAll("[data-hide-on-error]").forEach((image) => {
-    const hide = () => { image.hidden = true; };
-    image.addEventListener("error", hide, { once: true, signal });
-    if (image.complete && image.naturalWidth === 0) hide();
-  });
-  const install = page.querySelector("[data-install]");
-  if (install) install.hidden = !installation;
-
+  activePage?.disconnect();
   const session = document.querySelector("[data-music-session]");
   if (session && !music) music = initializeAlbumPlayer(session);
-  const video = page.querySelector("[data-video-view]");
-  music?.showPage(page.querySelector("[data-album-player]"), { video: Boolean(video), autoplay });
 
-  let leaveVideo;
-  if (video) {
-    const player = video.querySelector("video");
-    const progress = trackPlaybackProgress(player, {
-      feedback: video.querySelector("[data-player-error]"),
-      loading: video.querySelector("[data-player-loading]"),
-      signal
-    });
-    const disposeVideo = initializeVideoPlayer(video, player, progress, signal);
-    const nextFavorite = video.querySelector("[data-favorites-next]");
-    if (nextFavorite) player.addEventListener("ended", () => nextFavorite.click(), { signal });
-    progress.playback.load(player.dataset.playbackUrl, {
-      position: Number(player.dataset.resume) || 0,
-      autoplay,
-      originalUrl: player.getAttribute("src")
-    });
-    leaveVideo = () => {
-      progress.save();
-      player.pause();
-      disposeVideo();
-    };
-  }
-  pageCleanup = () => {
-    leaveVideo?.();
-    lifecycle.abort();
-    shelfObserver?.disconnect();
-  };
+  document.documentElement.style.cssText = page.dataset.accentStyle;
+  activePage = new SitePage(page, { music, autoplay, installation });
 }
 
 document.addEventListener("turbo:before-render", (event) => {
-  const incoming = event.detail.newBody.querySelector("[data-site-page]");
   const profile = document.body.dataset.profileId;
-  if (!profile || !incoming) return;
-  if (event.detail.newBody.dataset.profileId !== profile) {
+  if (profile && event.detail.newBody.dataset.profileId !== profile) {
     event.detail.render = () => window.location.reload();
     return;
   }
 
-  event.detail.render = () => {
-    // Keeping the audio connected also keeps its buffer and playback position.
-    pageCleanup?.();
-    pageCleanup = undefined;
-    document.querySelector("[data-site-page]").replaceWith(incoming);
-    document.documentElement.style.cssText = incoming.dataset.accentStyle;
-  };
+  activePage?.disconnect();
+  activePage = undefined;
 });
 
 document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {

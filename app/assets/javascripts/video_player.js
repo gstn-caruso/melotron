@@ -160,11 +160,12 @@ function initializeVideoPlayer(view, player, progress, signal) {
     });
   }
 
-  toggle.addEventListener("click", togglePlayback);
-  player.addEventListener("pointerdown", (event) => {
+  const listen = (target, type, handler, options = {}) => target.addEventListener(type, handler, { ...options, signal });
+  listen(toggle, "click", togglePlayback);
+  listen(player, "pointerdown", (event) => {
     revealOnTap = event.pointerType === "touch" && view.classList.contains("is-idle");
   });
-  player.addEventListener("click", () => {
+  listen(player, "click", () => {
     const openMenu = menus.find((menu) => menu.open);
     if (openMenu) closeMenu(openMenu);
     else if (revealOnTap || (touchPlayer.matches && view.classList.contains("is-idle"))) showControls();
@@ -172,20 +173,20 @@ function initializeVideoPlayer(view, player, progress, signal) {
     revealOnTap = false;
   });
   skipButtons.forEach((button) => {
-    button.addEventListener("click", () => seekBy(Number(button.dataset.videoSeek)));
+    listen(button, "click", () => seekBy(Number(button.dataset.videoSeek)));
   });
-  timeline.addEventListener("input", () => seekTo(timeline.valueAsNumber));
-  player.addEventListener("seeked", () => {
+  listen(timeline, "input", () => seekTo(timeline.valueAsNumber));
+  listen(player, "seeked", () => {
     if (saveAfterSeek && player.paused) progress.save();
     saveAfterSeek = false;
   });
-  fullscreen.addEventListener("click", toggleFullscreen);
-  document.addEventListener("fullscreenchange", syncFullscreen, { signal });
-  player.addEventListener("webkitbeginfullscreen", syncFullscreen);
-  player.addEventListener("webkitendfullscreen", syncFullscreen);
+  listen(fullscreen, "click", toggleFullscreen);
+  listen(document, "fullscreenchange", syncFullscreen);
+  listen(player, "webkitbeginfullscreen", syncFullscreen);
+  listen(player, "webkitendfullscreen", syncFullscreen);
 
   menus.forEach((menu) => {
-    menu.addEventListener("toggle", () => {
+    listen(menu, "toggle", () => {
       if (menu.open) {
         menus.filter((other) => other !== menu && other.open).forEach((other) => closeMenu(other));
         const selected = menu.querySelector('[aria-pressed="true"], [aria-current="true"]');
@@ -193,12 +194,12 @@ function initializeVideoPlayer(view, player, progress, signal) {
       }
       showControls();
     });
-    menu.addEventListener("focusout", (event) => {
+    listen(menu, "focusout", (event) => {
       if (menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) closeMenu(menu);
     });
   });
   subtitleButtons.forEach((button) => {
-    button.addEventListener("click", () => {
+    listen(button, "click", () => {
       const selection = button.dataset.videoSubtitle;
       selectSubtitle(selection);
       saveSubtitlePreference(selection);
@@ -206,7 +207,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
     });
   });
   audioButtons.forEach((button) => {
-    button.addEventListener("click", () => {
+    listen(button, "click", () => {
       if (button.getAttribute("aria-pressed") !== "true") {
         progress.save();
         progress.playback.load(button.dataset.videoAudio, { position: player.currentTime, autoplay: !player.paused });
@@ -216,39 +217,39 @@ function initializeVideoPlayer(view, player, progress, signal) {
     });
   });
   speedButtons.forEach((button) => {
-    button.addEventListener("click", () => {
+    listen(button, "click", () => {
       player.playbackRate = Number(button.dataset.videoSpeed);
       closeMenu(button.closest("details"), true);
     });
   });
 
-  ["play", "playing", "pause", "ended", "emptied", "error"].forEach((event) => player.addEventListener(event, syncPlayback));
+  ["play", "playing", "pause", "ended", "emptied", "error"].forEach((event) => listen(player, event, syncPlayback));
   ["timeupdate", "progress", "loadedmetadata", "durationchange", "emptied", "error"].forEach((event) => {
-    player.addEventListener(event, syncTimeline);
+    listen(player, event, syncTimeline);
   });
-  player.addEventListener("ratechange", syncSpeed);
-  player.textTracks.addEventListener("change", () => {
+  listen(player, "ratechange", syncSpeed);
+  listen(player.textTracks, "change", () => {
     const selection = syncSubtitles();
     if (player.webkitDisplayingFullscreen && subtitleTracks.size) saveSubtitlePreference(selection);
   });
-  view.addEventListener("click", (event) => {
+  listen(view, "click", (event) => {
     menus.filter((menu) => menu.open && !menu.contains(event.target)).forEach((menu) => closeMenu(menu));
   });
-  view.addEventListener("focusin", showControls);
-  view.addEventListener("pointermove", (event) => {
+  listen(view, "focusin", showControls);
+  listen(view, "pointermove", (event) => {
     if (event.pointerType !== "touch") showControls();
   });
-  view.addEventListener("pointerleave", showControls);
-  timeline.addEventListener("pointerdown", () => {
+  listen(view, "pointerleave", showControls);
+  listen(timeline, "pointerdown", () => {
     draggingTimeline = true;
     showControls();
   });
-  ["pointerup", "pointercancel"].forEach((event) => document.addEventListener(event, () => {
+  ["pointerup", "pointercancel"].forEach((event) => listen(document, event, () => {
     if (!draggingTimeline) return;
 
     draggingTimeline = false;
     showControls();
-  }, { signal }));
+  }));
 
   const mediaActions = {
     MediaPlayPause: togglePlayback,
@@ -263,7 +264,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
     l: mediaActions.MediaFastForward,
     f: toggleFullscreen
   };
-  document.addEventListener("keydown", (event) => {
+  listen(document, "keydown", (event) => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
 
     showControls();
