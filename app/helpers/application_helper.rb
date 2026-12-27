@@ -113,8 +113,8 @@ module ApplicationHelper
   def entry_favorite?(entry)
     case entry
     when ConcertCatalog::Concert
-      @favorite_concert_ids ||= current_profile.concert_favorites.pluck(:media_item_id).to_set
-      entry.video_ids.any? { |id| @favorite_concert_ids.include?(id) }
+      @favorite_concerts ||= current_profile.concert_favorites.membership
+      @favorite_concerts.include?(entry)
     when MediaCollection
       @favorite_collection_ids ||= current_profile.collection_favorites.pluck(:media_collection_id).to_set
       @favorite_collection_ids.include?(entry.id)
@@ -126,7 +126,7 @@ module ApplicationHelper
 
   def entry_favorite_path(entry)
     case entry
-    when ConcertCatalog::Concert then favorite_concert_path(entry.first_video)
+    when ConcertCatalog::Concert then favorite_concert_path(entry.identity)
     when MediaCollection then favorite_collection_path(entry)
     else favorite_media_path(entry)
     end

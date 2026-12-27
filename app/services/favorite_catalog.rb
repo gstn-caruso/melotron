@@ -14,7 +14,7 @@ class FavoriteCatalog
     @source_key = source.key
     # Capture the version before reading any entries that the playlist may reuse.
     scan_token = LibraryIndex.where(source_key: @source_key).pick(:scan_token)
-    @cache_version = [scan_token, profile.favorites_revision].join("/")
+    @cache_version = ["concert-identity", scan_token, profile.favorites_revision].join("/")
   end
 
   def activities
@@ -30,7 +30,7 @@ class FavoriteCatalog
       entries += favorite_concerts if tab.nil? || tab == "concerts"
       entries.sort_by do |entry|
         title = MediaText.normalize(entry.title)
-        entry.is_a?(ConcertCatalog::Concert) ? [title, "concert", entry.first_video.id] : [title, entry.kind, entry.id]
+        entry.is_a?(ConcertCatalog::Concert) ? [title, "concert", entry.identity] : [title, entry.kind, entry.id]
       end
     end
   end
@@ -67,11 +67,9 @@ class FavoriteCatalog
   end
 
   def favorite_concerts
-    video_ids = @profile.concert_favorites.where(media_item_id: @items.select(:id)).pluck(:media_item_id).to_set
-    return [] if video_ids.empty?
+    favorites = @profile.concert_favorites.membership
+    return [] if favorites.empty?
 
-    ConcertCatalog.new(items: @items).concerts.select do |concert|
-      concert.video_ids.any? { |id| video_ids.include?(id) }
-    end
+    ConcertCatalog.new(items: @items).concerts.select { |concert| favorites.include?(concert) }
   end
 end

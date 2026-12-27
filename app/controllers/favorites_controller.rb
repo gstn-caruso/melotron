@@ -25,7 +25,7 @@ class FavoritesController < ApplicationController
     return head :not_found unless concert
 
     profile_favorites.set_concert(concert, favorite: favorite)
-    respond_with_favorite(favorite, browse_path(tipo: "concerts", recital: concert.first_video.id))
+    respond_with_favorite(favorite, browse_path(tipo: "concerts", recital: concert.identity))
   end
 
   private

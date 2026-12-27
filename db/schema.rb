@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_005000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -29,7 +29,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_000100) do
   create_table "concert_favorites", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.integer "media_item_id", null: false
+    t.string "concert_key"
     t.index ["media_item_id"], name: "index_concert_favorites_on_media_item_id"
+    t.index ["profile_id", "concert_key"], name: "index_concert_favorites_on_profile_id_and_concert_key", unique: true
     t.index ["profile_id", "media_item_id"], name: "index_concert_favorites_on_profile_id_and_media_item_id", unique: true
   end
 
