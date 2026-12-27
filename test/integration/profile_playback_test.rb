@@ -124,6 +124,47 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source
   end
 
+  test "ignores initial zero progress and bounds playback times" do
+    original_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir("melotron-progress") do |directory|
+      ENV["MELOTRON_MEDIA_SOURCE"] = directory
+      Pathname(directory).join("Película (2025).webm").binwrite("test film")
+      LibraryScan.new.call
+      film = MediaItem.in_source(MediaSource.new).sole
+      profile = Profile.create!(name: "Ana")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      post media_activity_path(film), params: { position: -2, duration: 100 }, as: :json
+      assert_response :no_content
+      assert_empty profile.media_activities
+
+      post media_activity_path(film), params: { position: 95, duration: 100 }, as: :json
+      assert_response :no_content
+      activity = profile.media_activities.sole
+      assert_equal 95, activity.position
+      assert_not activity.completed?
+
+      post media_activity_path(film), params: { position: 101, duration: 100 }, as: :json
+      assert_response :no_content
+      assert_equal 100, activity.reload.position
+      assert activity.completed?
+      finished_at = activity.completed_at
+
+      post media_activity_path(film), params: { position: 0, duration: 100 }, as: :json
+      assert_response :no_content
+      assert_equal 0, activity.reload.position
+      assert_not activity.completed?
+      assert_equal finished_at, activity.completed_at
+
+      post media_activity_path(film), params: { position: 40.days.to_i, duration: 0 }, as: :json
+      assert_response :no_content
+      assert_equal 30.days.to_i, activity.reload.position
+      assert_not activity.completed?
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = original_source
+  end
+
   test "remembers the selected subtitles for each profile when resuming a title" do
     original_source = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir("melotron-subtitles") do |directory|
