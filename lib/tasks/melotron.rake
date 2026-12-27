@@ -1,11 +1,19 @@
 namespace :melotron do
   desc "Indexa la biblioteca configurada en MELOTRON_MEDIA_SOURCE"
-  task scan: :environment do
+  task :scan, [:mode] => :environment do |_task, arguments|
+    abort "Usá inventory o full." unless [nil, "inventory", "full"].include?(arguments[:mode])
+
     source = MediaSource.new
-    puts "#{LibraryScan.new(source).call} archivos indexados."
-    puts "#{MediaProbe.new(source).refresh} archivos con metadatos técnicos actualizados."
-    puts "#{CommercialPosters.new(source).import} pósters comerciales incorporados."
-    Rake::Task["melotron:metadata"].invoke
+    run = LibraryRefreshRun.request!(source, enrich: arguments[:mode] != "inventory").perform(source)
+    result = run.result
+    puts "#{result.fetch("indexed")} archivos indexados." if result.key?("indexed")
+    puts "#{result.fetch("probed")} archivos con metadatos técnicos actualizados." if result.key?("probed")
+    puts "#{result.fetch("posters")} pósters comerciales incorporados." if result.key?("posters")
+    labels = { "films" => "películas", "series" => "series", "music" => "fichas de música" }
+    result.fetch("metadata", {}).each do |kind, details|
+      puts "#{details.fetch("updated")} #{labels.fetch(kind)} con etiquetas o créditos actualizados."
+    end
+    abort run.error_message if run.failed?
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     abort error.message
   end
