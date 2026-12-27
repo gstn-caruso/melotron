@@ -131,15 +131,16 @@ class FavoritesTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "concerts")
       assert_select ".concert-grid .favorite-button", count: 0
+      group = ConcertCatalog.new(items: MediaItem.in_source(MediaSource.new)).find(first.id)
       get browse_path(tipo: "concerts", recital: first.id)
-      assert_select ".detail-actions form[action=?] button[aria-pressed=false]", favorite_concert_path(first)
+      assert_select ".detail-actions form[action=?] button[aria-pressed=false]", favorite_concert_path(group.identity)
       post favorite_concert_path(first), params: { favorite: true, tab: "concerts" }, as: :json
       assert_response :success
       assert_includes response.parsed_body.fetch("section"), "En el teatro"
       post favorite_media_path(last), params: { favorite: true }
 
       get browse_path(tipo: "concerts")
-      assert_select ".concert-grid a[href=?] .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: first.id)
+      assert_select ".concert-grid a[href=?] .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: group.identity)
       assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: "concerts")
       get media_item_path(first, reproducir: 1, lista: "concerts")
       assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
@@ -150,6 +151,68 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "concerts")
       assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
       assert_select "[data-browse-favorites] .card-title", count: 1
+    end
+  end
+
+  test "a saved recital survives removing and adding recordings without changing the detail URL" do
+    with_library do
+      profile = sign_in("Ana")
+      source = MediaSource.new
+      first, last = MediaItem.in_source(source).where("relative_path LIKE ?", "Recitales/En el teatro/%").order(:relative_path)
+
+      post favorite_concert_path(first), params: { favorite: true }, as: :json
+      assert_response :success
+      get browse_path(tipo: "concerts")
+      detail = css_select("[data-browse-favorites] a.media-card").sole["href"]
+      assert_match(/\Aconcert-[0-9a-f]{64}\z/, profile.concert_favorites.sole.concert_key)
+
+      File.delete(source.file(first.relative_path))
+      LibraryScan.new(source).call
+      get detail
+      assert_response :success
+      assert_select ".concert-recordings .track-link", count: 1
+      assert_select ".concert-recordings a[href=?]", media_item_path(last, reproducir: 1, de_recital: 1, vista: "artist")
+      get browse_path(tipo: "concerts")
+      assert_equal detail, css_select("[data-browse-favorites] a.media-card").sole["href"]
+      assert_select "#play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
+
+      earlier_path = "Recitales/En el teatro/00 Preludio.mp4"
+      Pathname(source.root).join(earlier_path).write("media")
+      LibraryScan.new(source).call
+      earlier = MediaItem.in_source(source).find_by!(relative_path: earlier_path)
+      get browse_path(tipo: "concerts")
+      assert_equal detail, css_select("[data-browse-favorites] a.media-card").sole["href"]
+      assert_select "#play-favorites[href=?]", media_item_path(earlier, reproducir: 1, lista: "concerts")
+      get media_item_path(earlier, reproducir: 1, lista: "concerts")
+      assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
+
+      post favorite_concert_path(last), params: { favorite: false }, as: :json
+      assert_empty profile.concert_favorites.reload
+    end
+  end
+
+  test "legacy recital favorite and numeric detail link resolve after the original recording disappears" do
+    with_library do
+      profile = sign_in("Ana")
+      source = MediaSource.new
+      first, last = MediaItem.in_source(source).where("relative_path LIKE ?", "Recitales/En el teatro/%").order(:relative_path)
+      favorite = profile.concert_favorites.create!(media_item: first)
+      assert_nil favorite.concert_key
+
+      File.delete(source.file(first.relative_path))
+      LibraryScan.new(source).call
+
+      get browse_path(tipo: "concerts", recital: first.id)
+      assert_response :success
+      assert_select ".concert-recordings .track-link", count: 1
+      group = ConcertCatalog.new(items: MediaItem.in_source(source)).find(first.id)
+      assert_select "form[action=?] button[aria-pressed=true]", favorite_concert_path(group.identity)
+      get favorites_path
+      assert_select "#play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: 1)
+
+      post favorite_concert_path(group.identity), params: { favorite: false }, as: :json
+      assert_response :success
+      assert_empty profile.concert_favorites.reload
     end
   end
 

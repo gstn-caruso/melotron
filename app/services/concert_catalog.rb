@@ -1,3 +1,5 @@
+require "digest"
+
 class ConcertCatalog
   VIEWS = %w[artist year].freeze
   TITLE_SEPARATOR = /\s+[-–—]\s+/
@@ -46,7 +48,7 @@ class ConcertCatalog
     end
   end
 
-  Concert = Data.define(:title, :artist, :year, :recordings) do
+  Concert = Data.define(:identity, :title, :artist, :year, :recordings, :known_video_ids) do
     def first_video
       recordings.first.video
     end
@@ -67,7 +69,8 @@ class ConcertCatalog
   end
 
   def initialize(items:)
-    videos = items.where(kind: "video")
+    # Scans retain unavailable rows; their grouping information preserves old recital identities and links.
+    videos = items.unscope(where: :available).where(kind: "video")
     categories = videos.distinct.pluck(:category).select { |name| self.class.category?(name) }
     recordings = videos.where(category: categories).order(:relative_path).map do |video|
       path = video.relative_path.split("/")
@@ -77,10 +80,14 @@ class ConcertCatalog
       Recording.new(video: video, stem: stem, folder: (folders.join("/") if folders.size > 1))
     end
 
-    @artists = recordings.filter_map do |recording|
-      recording.video.artist&.squish&.presence || (split_artist(recording.concert_title) unless recording.folder)
-    end.uniq { |artist| artist_key(artist) }.sort_by { |artist| -artist.length }
-    @concerts = group_recordings(recordings).map { |group| build_concert(group) }
+    @concerts = recordings.group_by { |recording| recording.video.source_key }.flat_map do |source_key, source_recordings|
+      @artists = source_recordings.filter_map do |recording|
+        recording.video.artist&.squish&.presence || (split_artist(recording.concert_title) unless recording.folder)
+      end.uniq { |artist| artist_key(artist) }.sort_by { |artist| -artist.length }
+      group_recordings(source_recordings).filter_map do |key, group|
+        build_concert(source_key, key, group)
+      end
+    end
   end
 
   def sections(view)
@@ -91,14 +98,16 @@ class ConcertCatalog
     keys << nil if groups.key?(nil)
 
     keys.map do |key|
-      concerts = groups.fetch(key).sort_by { |concert| [-concert.year.to_i, MediaText.normalize(concert.title), concert.first_video.id] }
+      concerts = groups.fetch(key).sort_by { |concert| [-concert.year.to_i, MediaText.normalize(concert.title), concert.identity] }
       label = by_year ? key : concerts.first.artist
       [label || I18n.t(by_year ? "catalog.unknown_year" : "catalog.unknown_artist"), concerts]
     end
   end
 
-  def find(video_id)
-    @concerts.find { |concert| concert.recordings.any? { |recording| recording.video.id.to_s == video_id } }
+  def find(reference)
+    @concerts.find do |concert|
+      concert.identity == reference.to_s || concert.known_video_ids.any? { |id| id.to_s == reference.to_s }
+    end
   end
 
   private
@@ -107,10 +116,10 @@ class ConcertCatalog
     nested, loose = recordings.partition(&:folder)
     folders = nested.group_by(&:folder)
     parts, single_files = loose.partition(&:part_number)
-    sets = parts.group_by { |recording| [recording.video.category, MediaText.normalize(recording.concert_title), recording.year] }.values
-    sets_by_prefix = sets.group_by { |set| folder_prefix(set.first) }
+    sets = parts.group_by { |recording| [recording.video.category, MediaText.normalize(recording.concert_title), recording.year] }
+    sets_by_prefix = sets.values.group_by { |set| folder_prefix(set.first) }
 
-    separate_sets = sets.filter_map do |set|
+    separate_sets = sets.filter_map do |key, set|
       recording = set.first
       exact_title = MediaText.normalize(recording.concert_title)
       prefix = folder_prefix(recording)
@@ -123,13 +132,13 @@ class ConcertCatalog
         title = MediaText.normalize(MediaText.without_year(File.basename(folder)))
         title == exact_title || (title == prefix && sets_by_prefix.fetch(prefix).one?)
       end
-      next set unless matches.one?
+      next [[:parts, *key], set] unless matches.one?
 
       folders.fetch(matches.first).concat(set)
       nil
     end
 
-    folders.values + separate_sets + group_standalone(single_files)
+    folders.map { |folder, group| [[:folder, folder], group] } + separate_sets + group_standalone(single_files)
   end
 
   def group_standalone(recordings)
@@ -146,9 +155,9 @@ class ConcertCatalog
     shows.group_by do |recording, artist, date, venue_key|
       dates = dates_by_venue.fetch(venue_key, []).uniq
       date ||= dates.first if dates.one?
-      artist && date ? [artist, date] : recording.video.id
-    end.values.map do |group|
-      group.map(&:first)
+      artist && date ? [:dated, artist, date.iso8601] : [:recording, recording.video.relative_path]
+    end.map do |key, group|
+      [key, group.map(&:first)]
     end
   end
 
@@ -156,8 +165,11 @@ class ConcertCatalog
     MediaText.normalize(recording.concert_title.split(TITLE_SEPARATOR, 2).first)
   end
 
-  def build_concert(recordings)
+  def build_concert(source_key, key, recordings)
     ordered = recordings.sort_by(&:order)
+    available = ordered.select { |recording| recording.video.available? }
+    return if available.empty?
+
     first = ordered.first
     folder = recordings.filter_map(&:folder).first
     title = if first.part_number && first.folder.nil?
@@ -171,8 +183,9 @@ class ConcertCatalog
     artist = ordered.filter_map { |recording| recording.video.artist&.squish&.presence }.tally.max_by(&:last)&.first
     artist ||= folder_artist(ordered, folder) if folder
     artist ||= artist_for(first)
-    Concert.new(title: title.presence || first.video.title, artist: artist,
-      year: ordered.filter_map(&:year).first, recordings: ordered)
+    identity = "concert-#{Digest::SHA256.hexdigest([source_key, *key].to_json)}"
+    Concert.new(identity: identity, title: title.presence || first.video.title, artist: artist,
+      year: ordered.filter_map(&:year).first, recordings: available, known_video_ids: ordered.map { |recording| recording.video.id })
   end
 
   def folder_artist(recordings, folder)
