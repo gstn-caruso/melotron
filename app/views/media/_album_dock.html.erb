@@ -1,4 +1,4 @@
-<%= tag.div class: "music-session", data: { music_session: true }, hidden: video do %>
+<%= tag.div id: "music-session-#{current_profile.id}", class: "music-session", data: { music_session: true, turbo_permanent: true }, hidden: video do %>
   <%= tag.audio src: (media_stream_path(item) if item), hidden: true,
     preload: (item ? "metadata" : "none"), playsinline: true,
     data: { music_audio: true, progress_url: (media_activity_path(item) if item), resume: (entry.position if item && entry && !entry.completed?) } do %>

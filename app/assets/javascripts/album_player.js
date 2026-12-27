@@ -377,7 +377,7 @@ function initializeAlbumPlayer(session) {
     if (playbackQueue.current && playbackQueue.playlistId === pagePlaylistId) return pageView?.querySelector("[data-favorites-next]");
   }
 
-  function showPage(view, { video, autoplay }) {
+  function showPage(view, { video, autoplay, signal }) {
     pageView = view;
     if (fullscreen.open) fullscreen.close();
     session.hidden = video;
@@ -403,21 +403,21 @@ function initializeAlbumPlayer(session) {
         button.addEventListener("click", () => {
           const message = queueStatus.dataset.addedLabel.replace("%{title}", () => track.title);
           addToQueue([track], message, button);
-        });
+        }, { signal });
       });
       const enqueueAll = view.querySelector("[data-queue-add-all]");
       if (enqueueAll) {
         enqueueAll.hidden = false;
         enqueueAll.addEventListener("click", () => {
           addToQueue(Array.from(pageTracks.values()), enqueueAll.dataset.addedLabel, enqueueAll);
-        });
+        }, { signal });
       }
       const shuffleAll = view.querySelector("[data-playlist-shuffle]");
       if (shuffleAll) {
         shuffleAll.hidden = false;
         shuffleAll.addEventListener("click", () => {
           startPlaylist(undefined, { includeExtras: true, shuffle: true });
-        });
+        }, { signal });
       }
     }
     albumPlay = view?.querySelector("[data-album-play]");
@@ -432,7 +432,7 @@ function initializeAlbumPlayer(session) {
     albumPlay.addEventListener("click", () => {
       if (currentIsFromPage() && (!player.ended || playbackQueue.playlistId === pagePlaylistId)) togglePlayback(true);
       else startPlaylist();
-    });
+    }, { signal });
     pageTracks.forEach((track, row) => {
       if (!row.matches("a")) return;
 
@@ -441,7 +441,7 @@ function initializeAlbumPlayer(session) {
         event.preventDefault();
         if (row === currentRow()) togglePlayback();
         else startPlaylist(track);
-      });
+      }, { signal });
     });
 
     const start = view.querySelector("[data-start-track]");
