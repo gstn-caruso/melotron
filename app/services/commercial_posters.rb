@@ -6,7 +6,7 @@ require "tempfile"
 require "uri"
 
 class CommercialPosters
-  CATALOG_HOST = "v3-cinemeta.strem.io"
+  CATALOG_HOST = CinemetaIdentityLookup::HOST
   POSTER_HOST = "images.metahub.space"
   LIVE_POSTER_HOST = "live.metahub.space"
   IMAGE_EXTENSIONS = { "mjpeg" => ".jpg", "png" => ".png", "webp" => ".webp" }.freeze
@@ -107,40 +107,13 @@ class CommercialPosters
   end
 
   def search(entry)
-    titles = [entry.title, entry.original_title].compact.flat_map do |title|
-      [title, *title.sub(/\s+\([^()]*\z/, "").split(/\s+-\s+/)]
+    lookup = CinemetaIdentityLookup.new do |resource|
+      _, body = get(CATALOG_HOST, resource)
+      JSON.parse(body) if body
     end
-    titles.uniq.each do |title|
-      query = URI.encode_uri_component(title)
-      _, body = get(CATALOG_HOST, "/catalog/#{entry.kind}/top/search=#{query}.json")
-      next unless body
-
-      matches = Array(JSON.parse(body)["metas"]).select do |candidate|
-        candidate["type"] == entry.kind && ImdbItems::ID.match?(candidate["id"].to_s)
-      end
-      match = poster_match(matches, title, entry.year)
-      return match.fetch("id") if match
-    end
-    nil
+    lookup.poster_id(entry)
   rescue JSON::ParserError
     nil
-  end
-
-  def poster_match(matches, title, year)
-    eligible = matches.select do |candidate|
-      release_year = MediaText.year(candidate["releaseInfo"])
-      year ? release_year == year : release_year && release_year <= Date.current.year
-    end
-    exact = eligible.select { |candidate| title_key(candidate["name"]) == title_key(title) }
-    return exact.first if exact.one?
-    return if exact.many?
-
-    # Cinemeta searches translated titles but may return the title in English.
-    eligible.first if eligible.one? && eligible.first == matches.first
-  end
-
-  def title_key(title)
-    MediaText.normalize(title).sub(/\A(?:the|el|la|los|las) /, "").delete(" ")
   end
 
   def get(host, resource)

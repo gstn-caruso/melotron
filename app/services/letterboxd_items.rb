@@ -5,6 +5,10 @@ require "uri"
 module LetterboxdItems
   DOMAINS = %w[letterboxd.com www.letterboxd.com boxd.it].freeze
 
+  def self.profile_entry(title, year, rating)
+    { "title" => title, "year" => year.to_i, "rating" => rating.to_f.clamp(0, 5) }
+  end
+
   def self.review_from_feed(item)
     return unless item.at_xpath("./guid")&.text&.start_with?("letterboxd-review-")
 
@@ -21,7 +25,7 @@ module LetterboxdItems
     columns = csv.headers.compact.index_by { |name| name.strip.downcase }
     text_columns = kind == "review" ? %w[review] : %w[comment text content body]
     text_column = text_columns.filter_map { |name| columns[name] }.first
-    raise ProfileSources::Error, I18n.t("messages.letterboxd_csv_body") unless text_column
+    raise ProfileSourceError, I18n.t("messages.letterboxd_csv_body") unless text_column
 
     title_column = columns["name"] || columns["title"]
     link_column = columns["letterboxd uri"] || columns["url"] || columns["link"]
