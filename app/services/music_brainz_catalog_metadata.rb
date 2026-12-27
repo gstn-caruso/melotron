@@ -1,4 +1,6 @@
 class MusicBrainzCatalogMetadata
+  class Busy < CatalogMetadataClient::Unavailable; end
+
   ENDPOINT = "https://musicbrainz.org/ws/2".freeze
   RELEASE_INCLUDES = "recordings+release-groups+artist-credits+artist-rels+recording-level-rels+genres+tags".freeze
   RELATIONSHIP_GROUPS = {
@@ -143,7 +145,11 @@ class MusicBrainzCatalogMetadata
       sleep(wait) if wait.positive?
       @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
       data = @client.get(url, fmt: "json", **parameters)
-      raise CatalogMetadataClient::Unavailable, "MusicBrainz: #{data['error']}" if data&.key?("error")
+      if data&.key?("error")
+        message = data.fetch("error")
+        error_class = message.to_s.match?(/currently busy/i) ? Busy : CatalogMetadataClient::Unavailable
+        raise error_class, "MusicBrainz: #{message}"
+      end
 
       data
     rescue CatalogMetadataClient::Moved => error
@@ -155,7 +161,7 @@ class MusicBrainzCatalogMetadata
       retry
     rescue CatalogMetadataClient::Unavailable => error
       attempts += 1
-      raise unless attempts < 3 && error.message.match?(/HTTP (?:429|503)\z|currently busy/i)
+      raise unless attempts < 3 && (error.is_a?(Busy) || [429, 503].include?(error.status))
 
       sleep(2 * attempts)
       retry
