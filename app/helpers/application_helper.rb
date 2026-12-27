@@ -132,6 +132,12 @@ module ApplicationHelper
     end
   end
 
+  def favorite_playback_return_path(favorites)
+    return unless favorites.active?
+
+    favorites.tab ? browse_path(tipo: favorites.tab, carpeta: favorites.folder, anchor: "browse-favorites-title") : favorites_path
+  end
+
   def favorites_playback_path(item, tab: nil, folder: nil)
     media_item_path(item, reproducir: 1, lista: tab || 1, carpeta: folder)
   end
@@ -167,10 +173,10 @@ module ApplicationHelper
   end
 
   def music_artist_link(name, fallback: nil, **options)
-    key = MusicCatalog.artist_key(name)
-    return fallback unless key
+    credit = ArtistCredit.new(name)
+    return fallback unless credit.key
 
-    link_to name.squish, music_artist_path(nombre: key), class: "music-artist-link", **options
+    link_to credit.display_name, music_artist_path(nombre: credit.key), class: "music-artist-link", **options
   end
 
   def release_decade(year)

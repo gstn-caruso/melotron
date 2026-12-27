@@ -1,7 +1,6 @@
 <% content_for :title, @collection.title %>
 <% if @collection.kind == "album" %>
-  <%= render "media/album_player", album: @collection, tracks: @entries, activity: @progress,
-    file_durations: @audio_durations, selected_track: nil %>
+  <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render layout: "shared/detail_overview", locals: {
     backdrop: artwork_url(@collection, backdrop: true), back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
@@ -29,7 +28,7 @@
               <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
               <%= icon(:right, size: 17) %>
             <% end %>
-            <%= render "shared/favorite_button", entry: entry, compact: true %>
+            <%= render "shared/favorite_button", entry: entry, style: :compact %>
           </li>
         <% end %>
       </ol>

@@ -299,54 +299,48 @@ document.addEventListener("submit", ({ target: form }) => {
   button.setAttribute("aria-busy", "true");
 });
 
-const pendingFavorites = new Set();
-let favoriteUpdates = Promise.resolve();
+const favoriteFocus = new WeakSet();
 
 document.addEventListener("submit", (event) => {
+  if (event.target.matches("[data-favorite-form]") && event.submitter === document.activeElement) favoriteFocus.add(event.target);
+}, true);
+
+document.addEventListener("turbo:submit-start", (event) => {
+  if (!event.target.matches("[data-favorite-form]")) return;
+
+  const error = document.querySelector("[data-favorite-error]");
+  if (error) error.hidden = true;
+});
+
+document.addEventListener("turbo:submit-end", (event) => {
   const form = event.target;
   if (!form.matches("[data-favorite-form]")) return;
 
-  event.preventDefault();
-  const url = form.action;
-  if (pendingFavorites.has(url)) return;
-
-  const button = form.querySelector("button");
-  const body = new FormData(form);
-  pendingFavorites.add(url);
-  button.setAttribute("aria-busy", "true");
-  favoriteUpdates = favoriteUpdates.then(async () => {
-    const section = document.querySelector("[data-browse-favorites]");
+  if (favoriteFocus.delete(form)) {
+    requestAnimationFrame(() => {
+      if (form.isConnected && document.activeElement === document.body) form.querySelector("button")?.focus({ preventScroll: true });
+    });
+  }
+  if (!event.detail.success && form.isConnected) {
     const error = document.querySelector("[data-favorite-error]");
-    if (section) body.set("tab", section.dataset.browseFavorites);
-    if (error) error.hidden = true;
+    if (error) error.hidden = false;
+  }
+});
 
-    try {
-      const response = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, body });
-      if (!response.ok) throw new Error();
+document.addEventListener("turbo:before-stream-render", (event) => {
+  const target = event.target.getAttribute("target");
+  if (!target?.startsWith("browse-favorites-")) return;
 
-      const result = await response.json();
-      if (section?.isConnected && result.section) {
-        const focusWasInSection = section.contains(document.activeElement);
-        section.outerHTML = result.section;
-        if (focusWasInSection) document.getElementById("browse-favorites-title").focus({ preventScroll: true });
-      }
+  const section = document.getElementById(target);
+  const focused = document.activeElement;
+  if (!section?.contains(focused)) return;
 
-      document.querySelectorAll("[data-favorite-form]").forEach((control) => {
-        if (control.action !== url) return;
-
-        const toggle = control.querySelector("button");
-        toggle.setAttribute("aria-pressed", String(result.favorite));
-        toggle.title = result.favorite ? control.dataset.removeLabel : control.dataset.addLabel;
-        control.elements.namedItem("favorite").value = String(!result.favorite);
-      });
-    } catch {
-      if (error) error.hidden = false;
-    } finally {
-      pendingFavorites.delete(url);
-      button.removeAttribute("aria-busy");
-    }
-  });
-}, true);
+  const render = event.detail.render;
+  event.detail.render = async (stream) => {
+    await render(stream);
+    if (!focused.isConnected) document.getElementById("browse-favorites-title")?.focus({ preventScroll: true });
+  };
+});
 
 function showMediaMetadata({ title, artist, album, cover }) {
   if (!navigator.mediaSession || !("MediaMetadata" in window)) return;
@@ -365,22 +359,30 @@ function playbackTime(seconds) {
   return minutes + ":" + remainder;
 }
 
+const nextProgressStamp = progressStamps();
+
 function trackPlaybackProgress(player, { feedback, loading, signal, onListen } = {}) {
   const playback = createMediaPlayback(player, { feedback, loading, signal });
-  let lastWrite = 0;
-  let lastPosition;
-  let lastCompleted;
+  const delivery = new ProgressDelivery({
+    nextStamp: nextProgressStamp,
+    send: async ({ url, csrf, ...body }) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify(body),
+        keepalive: true
+      });
+      if (!response.ok) return false;
+
+      if (onListen && response.status !== 204) onListen(url, await response.json());
+      return true;
+    }
+  });
   let playbackId;
-  let queued = Promise.resolve();
 
   function resetProgress() {
-    lastWrite = 0;
-    lastPosition = undefined;
-    lastCompleted = undefined;
-    if (onListen) {
-      const randomWords = crypto.getRandomValues(new Uint32Array(4));
-      playbackId = Array.from(randomWords, (word) => word.toString(16).padStart(8, "0")).join("");
-    }
+    delivery.reset();
+    playbackId = onListen ? randomPlaybackId() : undefined;
   }
 
   resetProgress();
@@ -388,29 +390,11 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
     const url = player.dataset.progressUrl;
     if (!url || player.currentSrc !== player.src || player.readyState === 0) return;
     if (!Number.isFinite(player.currentTime) || !Number.isFinite(player.duration)) return;
-    if (!force && Date.now() - lastWrite < 10000) return;
-    if (lastPosition === player.currentTime && lastCompleted === player.ended) return queued;
 
-    lastWrite = Date.now();
-    lastPosition = player.currentTime;
-    lastCompleted = player.ended;
-    const options = {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
-      body: JSON.stringify({
-        position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
-      }),
-      keepalive: true
-    };
-    const persist = () => fetch(url, options).then(async (response) => {
-      if (onListen && response.ok && response.status !== 204) onListen(url, await response.json());
-    }).catch(() => {});
-    if (immediate) {
-      return persist();
-    } else {
-      queued = queued.then(persist);
-      return queued;
-    }
+    return delivery.save({
+      url, csrf: csrfToken(),
+      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
+    }, { force, immediate });
   }
 
   player.addEventListener("timeupdate", () => { if (!player.paused && player.currentTime > 0) saveProgress(); }, { signal });

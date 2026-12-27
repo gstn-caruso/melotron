@@ -503,6 +503,47 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "preview shelves keep their ordering and link to the complete category" do
+    with_library do |root|
+      120.times do |index|
+        add_file(root, format("Música/Tema %03d.flac", index + 1))
+      end
+      24.times do |index|
+        album = format("Música/Artista/Álbum %02d", index + 1)
+        add_file(root, "#{album}/01 Pista.flac")
+        add_file(root, "#{album}/album.nfo", "<album><year>1972</year></album>")
+      end
+      LibraryScan.new.call
+      profile = Profile.create!(name: "Preview")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      instantiated = 0
+      counter = lambda do |*args|
+        payload = args.last
+        instantiated += payload.fetch(:record_count) if %w[MediaItem MediaCollection].include?(payload[:class_name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, "instantiation.active_record") do
+        get catalog_home_path, headers: { "Accept-Language" => "es" }
+      end
+      assert_response :success
+      assert_operator instantiated, :<=, 30, "Inicio materializó #{instantiated} objetos de catálogo para dos avances de doce"
+      expected_preview = (1..12).map { |index| format("Álbum %02d", index) }
+      assert_equal expected_preview, css_select('[aria-labelledby="category-vintage_albums-title"] .card-title').map(&:text)
+      folder_key = HomeCatalog.folder_key("Música")
+      assert_equal expected_preview, css_select(%([aria-labelledby="category-#{folder_key}-title"] .card-title)).map(&:text)
+      assert_select 'a#category-vintage_albums-all[data-shelf-all]', count: 1
+
+      get catalog_home_path(categoria: "vintage_albums")
+      assert_response :success
+      assert_equal (1..24).map { |index| format("Álbum %02d", index) },
+        css_select(".media-grid .card-title").map(&:text)
+
+      get catalog_home_path(categoria: folder_key)
+      assert_response :success
+      assert_select ".media-grid .media-card", count: 144
+    end
+  end
+
   private
 
   def with_library(model: "")

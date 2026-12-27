@@ -145,7 +145,8 @@ class MediaFiles
   end
 
   def artifact_path(name)
-    signature = Digest::SHA256.hexdigest([CACHE_VERSION, @item.source_key, @item.relative_path, @item.file_modified_at.to_f, @item.byte_size].join(":"))
+    revision = MediaFileRevision.of(@item)
+    signature = Digest::SHA256.hexdigest([CACHE_VERSION, @item.source_key, @item.relative_path, *revision.artifact_key].join(":"))
     Rails.root.join("storage", "media_cache", signature.first(2), "#{signature}-#{name}")
   end
 

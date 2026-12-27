@@ -60,6 +60,38 @@ class FavoritesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "streams replace the matching favorite controls with their own presentation and tab" do
+    with_library do |items|
+      profile = sign_in("Ana")
+      track = items.fetch("Tango")
+      headers = { "Accept" => Mime[:turbo_stream].to_s }
+
+      get media_collection_path(track.media_collection)
+      assert_select "form[data-favorite-form][data-favorite-style=track] button.album-control[aria-pressed=false]"
+      assert_select "form[data-favorite-form][data-favorite-style=album] button.album-enqueue[aria-pressed=false]"
+
+      post favorite_media_path(track), params: { favorite: true, tab: "music" }, headers: headers
+      assert_response :success
+      assert_equal Mime[:turbo_stream].to_s, response.media_type
+      assert_select "turbo-stream[action=replace][method=morph][targets]", count: FavoritesHelper::BUTTON_STYLES.size
+      assert_select "turbo-stream[targets=?] template input[name=favorite][value=false]",
+        "[data-favorite-key='#{profile.id}-#{favorite_media_path(track).parameterize}'][data-favorite-style='track']"
+      assert_select "turbo-stream[targets] template button.album-control[aria-pressed=true]", count: 1
+      assert_select "turbo-stream[targets] template button.icon-button[aria-pressed=true]", count: 1
+      assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-music] template .card-title", text: "Tango"
+
+      post favorite_media_path(track), params: { favorite: false }, headers: headers
+      assert_response :success
+      assert_select "turbo-stream[targets] template button[aria-pressed=false]", count: FavoritesHelper::BUTTON_STYLES.size
+      assert_select "turbo-stream[target]", count: 0
+      assert_not profile.media_activities.find_by!(media_item: track).favorite?
+
+      post favorite_media_path(track), params: { favorite: true }
+      assert_redirected_to media_item_path(track)
+      assert profile.media_activities.find_by!(media_item: track).favorite?
+    end
+  end
+
   test "plays mixed favorites and expands a starred album in track order without duplicates" do
     with_library do |items|
       sign_in("Ana")

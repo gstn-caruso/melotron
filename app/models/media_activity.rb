@@ -19,7 +19,7 @@ class MediaActivity < ApplicationRecord
 
   ProgressResult = Data.define(:status, :listen_count)
 
-  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil)
+  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil, stamp: nil)
     position = bounded_time(position)
     duration = bounded_time(duration)
     completed ||= duration.positive? && position.fdiv(duration) >= 0.96
@@ -27,11 +27,11 @@ class MediaActivity < ApplicationRecord
     activities = profile.media_activities
     if position.zero? && !completed
       activity = activities.played.find_by(media_item: media_item)
-      return ProgressResult.new(:ignored, nil) unless activity
+      return ProgressResult.new(:ignored, nil) unless activity || stamp
     end
 
     activity ||= activities.create_or_find_by!(media_item: media_item)
-    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id)
+    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id, stamp: stamp)
   end
 
   def self.bounded_time(value)
@@ -39,12 +39,26 @@ class MediaActivity < ApplicationRecord
   end
   private_class_method :bounded_time
 
-  def record_progress!(position:, duration:, completed:, playback_id:)
+  def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil)
     with_lock do
       now = Time.current
       listened = media_item.audio? && completed
       record_listen(playback_id) if listened
       self.completed_at ||= now if completed
+      if stamp && !stamp.newer_than?(progress_stamp)
+        # A late completion can still record the listen without changing the resume point.
+        self.played_at ||= now if completed
+        save! if changed?
+        return ProgressResult.new(:ignored, (track_listens.count if listened && playback_id))
+      end
+
+      self.progress_session, self.progress_sequence = stamp.session, stamp.sequence if stamp
+      if position.zero? && !completed && played_at.nil?
+        # Retain the ordering marker without adding an unplayed item to the history.
+        save! if changed?
+        return ProgressResult.new(:ignored, nil)
+      end
+
       update!(position: duration.positive? ? position.clamp(0, duration) : position,
         duration: duration, completed: completed, played_at: now)
 
@@ -59,6 +73,10 @@ class MediaActivity < ApplicationRecord
   end
 
   private
+
+  def progress_stamp
+    PlaybackProgressStamp.new(progress_session, progress_sequence) if progress_session && progress_sequence
+  end
 
   def record_listen(playback_id)
     if playback_id
