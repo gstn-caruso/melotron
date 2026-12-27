@@ -50,9 +50,8 @@ class LastfmCredentialsTest < ActionDispatch::IntegrationTest
   test "uses the saved key and secret in Last.fm requests" do
     profile = Profile.create!(name: "Joaquín", password: "test-password-joaquin",
       lastfm_api_key: "joaquin-test-key", lastfm_api_secret: "joaquin-test-secret")
-    service = ProfileSources.new(profile)
     queries = []
-    service.define_singleton_method(:download) do |uri|
+    download = lambda do |uri|
       query = URI.decode_www_form(uri.query).to_h
       queries << query
       if query["method"] == "auth.getSession"
@@ -62,7 +61,7 @@ class LastfmCredentialsTest < ActionDispatch::IntegrationTest
       end
     end
 
-    service.authenticate_lastfm("test-token")
+    ProfileSources.new(profile, download: download).authenticate_lastfm("test-token")
 
     signature = Digest::MD5.hexdigest("api_keyjoaquin-test-keymethodauth.getSessiontokentest-tokenjoaquin-test-secret")
     assert_equal %w[auth.getSession user.getTopArtists], queries.map { |query| query.fetch("method") }
