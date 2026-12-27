@@ -1,6 +1,7 @@
 class LibraryController < ApplicationController
   def show
     @media_source = source
+    @refresh_run = LibraryRefreshRun.latest(source)
     @counts = items.group(:category).count.sort_by { |category, _| MediaText.normalize(category) }
     @last_scan = items.maximum(:updated_at)
     begin
@@ -12,12 +13,13 @@ class LibraryController < ApplicationController
   end
 
   def scan
-    count = LibraryScan.new(source).call
-    RefreshMediaMetadataJob.perform_later(source.key)
-    ImportCommercialPostersJob.perform_later(source.key)
-    ImportCatalogMetadataJob.perform_later(source.key, "films")
-    ImportCatalogMetadataJob.perform_later(source.key, "series")
-    redirect_to library_path, notice: t("messages.library_scanned", count: count, formatted_count: view_context.number_with_delimiter(count))
+    run = LibraryRefreshRun.request!(source)
+    run.enqueue
+    if run.failed?
+      redirect_to library_path, alert: run.error_message
+    else
+      redirect_to library_path, notice: t("messages.library_refresh_requested")
+    end
   rescue LibraryScan::Busy, MediaSource::Unavailable => error
     redirect_to library_path, alert: error.message
   end

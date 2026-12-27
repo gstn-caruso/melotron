@@ -34,6 +34,8 @@ class CatalogController < ApplicationController
     @category = params[:categoria].presence
     @browse_favorites = favorite_catalog if @tab && @query.blank?
     return browse_concerts if @tab == "concerts" && @query.blank?
+
+    navigate_catalog(folder: @folder, tab: @tab, search: @query.present?, browsing: true)
     @recommended_entries = browse_recommendations if @browse_favorites
 
     @genres = browse_genres if @query.blank?
@@ -60,6 +62,7 @@ class CatalogController < ApplicationController
     return head :not_found unless @artist
 
     @tab = "music"
+    navigate_catalog(tab: @tab)
     @artist_decades = @artist.decades
     @artist_decade = params[:decada].presence_in(@artist_decades.keys.map { |year| year&.to_s || "sin-fecha" })
     @artist_albums = if @artist_decade
@@ -76,7 +79,8 @@ class CatalogController < ApplicationController
 
   def collection
     @collection = collections.find(params[:id])
-    @entries = items.where(media_collection: @collection).in_playback_order
+    navigate_catalog(folder: @collection.category)
+    @entries = @collection.available_items
     progress = current_profile.media_activities.where(media_item_id: @entries.select(:id))
     progress = progress.with_listen_totals if @collection.kind == "album"
     @progress = progress.index_by(&:media_item_id)
@@ -95,6 +99,7 @@ class CatalogController < ApplicationController
 
   def favorites
     @tab = "browse"
+    navigate_catalog(tab: @tab)
     @entries = favorite_catalog.entries
     @progress = favorite_catalog.activities
     @first_favorite = favorite_catalog.playback_ids.first
@@ -155,8 +160,10 @@ class CatalogController < ApplicationController
       @concert = catalog.find(params[:recital])
       return head :not_found unless @concert
 
+      navigate_catalog(folder: @folder || @concert.first_video.category, tab: @tab, browsing: true)
       render :concert
     else
+      navigate_catalog(folder: @folder || @category, tab: @tab, browsing: true)
       @concert_sections = catalog.sections(@concert_view)
       @recommended_entries = browse_recommendations(concerts: catalog.concerts)
       render :concerts
@@ -192,6 +199,7 @@ class CatalogController < ApplicationController
     @home_category = catalog.category(params[:categoria])
     return head :not_found unless @home_category
 
+    navigate_catalog(folder: @home_category.title) if @home_category.key.to_s.start_with?("carpeta-")
     @entries = @home_category.entries
     @audio_formats = AudioFormats.for_entries(@entries, items: items)
     render :home_category
