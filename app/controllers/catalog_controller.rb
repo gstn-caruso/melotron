@@ -76,7 +76,7 @@ class CatalogController < ApplicationController
 
   def collection
     @collection = collections.find(params[:id])
-    @entries = items.where(media_collection: @collection).in_playback_order
+    @entries = @collection.available_items
     progress = current_profile.media_activities.where(media_item_id: @entries.select(:id))
     progress = progress.with_listen_totals if @collection.kind == "album"
     @progress = progress.index_by(&:media_item_id)

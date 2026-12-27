@@ -4,7 +4,7 @@ class WikipediaFilmSynopses
   class Unavailable < StandardError; end
 
   LANGUAGES = %w[es en].freeze
-  USER_AGENT = "Melotron/0.1 (https://github.com/gstn-caruso/melotron)".freeze
+  USER_AGENT = CatalogMetadataClient::USER_AGENT
   PLOT_HEADING = /^={2,6}\s*(?:argumento|sinopsis|trama|plot|synopsis)\s*={2,6}[ \t]*$/i
   HEADING = /^={2,6}.+?={2,6}[ \t]*$/
   FILM_TITLE_SUFFIX = /\s+\((?:(?:\d{4} )?film|(?:película|documental)(?: de \d{4})?|\d{4})\)\z/i
