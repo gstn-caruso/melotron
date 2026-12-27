@@ -103,7 +103,7 @@
             <%= icon(:next, size: 22) %><span><%= t("player.next_episode") %></span>
           <% end %>
         <% end %>
-        <%= render "shared/favorite_button", entry: item, compact: true, button_class: "video-icon" %>
+        <%= render "shared/favorite_button", entry: item, style: :video %>
         <% if item.kind == "movie" %>
           <%= link_to media_item_path(item, anchor: "resena"), class: "video-icon video-text-control",
             aria: { label: t("player.rate_film") }, title: t("player.rate_film"),

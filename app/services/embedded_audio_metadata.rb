@@ -7,10 +7,7 @@ class EmbeddedAudioMetadata
   def initialize(tracks)
     @albums = Hash.new { |hash, key| hash[key] = [] }
     @tracks = {}
-    rows = MediaFileMetadata.joins(:media_item).merge(tracks).where(<<~SQL)
-      media_file_metadata.byte_size = media_items.byte_size
-      AND media_file_metadata.file_modified_at = media_items.file_modified_at
-    SQL
+    rows = MediaFileMetadata.current_revision.merge(tracks)
     rows.pluck("media_items.media_collection_id", "media_items.id",
       Arel.sql("json_extract(media_file_metadata.data, '$.format.tags')")).each do |album_id, track_id, json|
       next unless json

@@ -22,7 +22,7 @@
         <div class="audio-actions">
           <%= link_to t("ui.details"), media_item_path(item), class: "back-link" %>
           <%= render "media/queue_add", track: item, compact: false %>
-          <%= render "shared/favorite_button", entry: item, compact: true %>
+          <%= render "shared/favorite_button", entry: item, style: :compact %>
           <%= render "media/next_favorite", button_class: "button button-secondary", favorites: favorites if favorites.next_id %>
         </div>
       </div>

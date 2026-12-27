@@ -1,6 +1,6 @@
 <% entries = favorites.entries(tab) %>
 <% first = favorites.playback_ids(tab).first %>
-<section class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title">
+<section id="<%= favorite_section_id(tab, @folder) %>" class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title">
   <div class="section-head">
     <h2 id="browse-favorites-title" tabindex="-1"><%= t("ui.favorites") %></h2>
     <% if first %>
