@@ -11,3 +11,5 @@ storage
 test
 tmp
 vendor/bundle
+
+RELEASE_VERSION
