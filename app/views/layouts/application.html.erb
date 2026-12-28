@@ -32,6 +32,7 @@
         <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
           <%= render "shared/flash" %>
           <%= yield %>
+          <%= render "shared/catalog_footer", status: catalog_status %>
         </main>
       <% elsif content_for?(:player_layout) %>
         <main class="playback-page" id="contenido">

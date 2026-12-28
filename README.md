@@ -50,15 +50,17 @@ Para construir la imagen localmente, usá el código del tag correspondiente a l
 version=v0.0.1
 git fetch --tags
 git switch --detach "$version"
-docker build -f Dockerfile.yml -t "melotron:$version" .
+docker build -f Dockerfile.yml --build-arg "MELOTRON_VERSION=$version" -t "melotron:$version" .
 ```
+
+El argumento guarda la versión de esa release en la imagen (etiqueta OCI y archivo `RELEASE_VERSION`), que se muestra al pie del catálogo. Si no se proporciona una versión válida, se indica **Sin versión**.
 
 Al ejecutar el contenedor, configurá `SECRET_KEY_BASE` con un valor estable, montá un volumen en `/rails/storage` y montá la biblioteca en modo de solo lectura. Indicá su ruta dentro del contenedor con `MELOTRON_MEDIA_SOURCE`. Rails escucha en el puerto 3000 y espera un proxy que termine HTTPS.
 
 ## Biblioteca y recomendaciones
 
 - En **Biblioteca local**, elegí **Reindexar catálogo**. También podés ejecutar `bin/rails melotron:scan`. Melotron guarda en SQLite el catálogo, los datos de las fichas NFO y los metadatos técnicos que obtiene con `ffprobe`, como la duración, los códecs y las pistas de subtítulos. Desde la web, el catálogo y su enriquecimiento se actualizan en segundo plano; el estado y el resultado se consultan en Biblioteca local. La tarea de consola permite ejecutar solamente el inventario con `bin/rails melotron:scan[inventory]`. Los archivos que conservan su tamaño y fecha de modificación reutilizan los metadatos técnicos guardados.
-- Si falla la lectura de la biblioteca durante el escaneo, Melotron conserva el catálogo anterior. Al completar un escaneo, marca como no disponibles los archivos que faltan y conserva sus fichas y su actividad. Si reaparecen en la misma ruta, recuperan su ficha y su historial.
+- Si falla la lectura de la biblioteca durante el escaneo, Melotron conserva el catálogo anterior. Al completar un escaneo, marca como no disponibles los archivos que faltan y conserva sus fichas y su actividad. Si reaparecen en la misma ruta, recuperan su ficha y su historial. El pie indica la fecha y hora argentina de la última incorporación persistida a esa fuente, no el último reindexado, modificación de metadatos o consulta.
 - En **Explorar** y en sus fichas, las películas y series muestran el mismo póster comercial en vertical. La importación usa los archivos locales `poster` o `*-poster` y busca los que faltan en Cinemeta por identificador de IMDb o por título. Los pósters se guardan en `storage/posters/`. Podés recuperar los que falten sin volver a recorrer la biblioteca con `bin/rails melotron:posters`. [Cinemeta](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/advanced.md#understanding-cinemeta)
 - Las películas muestran la sinopsis debajo del año en el idioma de la interfaz, con inglés como alternativa. Melotron guarda en SQLite las sinopsis del NFO y las que trae de Wikipedia. Para obtener estas últimas, ejecutá `bin/rails melotron:synopses`. La importación busca por identificador de IMDb cuando está disponible, o por título y año. La ficha acredita el texto a su artículo de Wikipedia.
 - Las fichas muestran etiquetas, dirección y reparto de Wikidata y Cinemeta, y créditos de MusicBrainz para álbumes y canciones sueltas. Melotron también usa los NFO y las etiquetas incluidas en los archivos de audio. **Películas relacionadas** y **Música relacionada** enlazan a títulos disponibles en la biblioteca con temas, géneros o créditos en común. El reindexado actualiza los datos, incluidos los géneros de las series identificadas por IMDb. También podés ejecutar `bin/rails melotron:metadata` para importar los metadatos, o indicar `films`, `series` o `music` entre corchetes.

@@ -16,7 +16,14 @@ es:
         name: Nombre
         password: Contraseña
         avatar: Avatar
+  time:
+    formats:
+      catalog_footer: "%d/%m/%Y %H:%M ART"
   ui:
+    catalog_status: Estado del catálogo
+    version_unavailable: Sin versión
+    last_catalog_addition: Última incorporación al catálogo
+    no_catalog_additions: Sin incorporaciones
     home: Inicio
     browse: Explorar
     movies: Películas

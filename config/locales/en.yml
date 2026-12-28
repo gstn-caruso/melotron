@@ -1,6 +1,13 @@
 ---
 en:
+  time:
+    formats:
+      catalog_footer: "%Y-%m-%d %H:%M ART"
   ui:
+    catalog_status: Catalog status
+    version_unavailable: Unknown version
+    last_catalog_addition: Last addition to the catalog
+    no_catalog_additions: No additions
     home: Home
     browse: Browse
     movies: Films
