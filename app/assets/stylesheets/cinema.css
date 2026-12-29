@@ -110,7 +110,6 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .catalog-detail-page .track-list .favorite-row { padding-inline-end: 0; }
 .catalog-detail-page .track-link { border-radius: 4px; }
 .catalog-detail-page .film-opinion :is(select, textarea) { border-radius: 4px; }
-.catalog-detail-page .imdb-rating-history { max-width: min(100%, 440px); }
 
 @media (max-width: 640px) {
   .flat-catalog-navigation .topbar { gap: 8px; padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }

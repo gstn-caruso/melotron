@@ -28,9 +28,15 @@ class CatalogMetadataSnapshot
     checked_at > (at - valid_for).to_i
   end
 
+  # A partial refresh replaces the source document without changing the
+  # timestamp of the full metadata import. The caller owns the field merge.
+  def amending(provider, data)
+    @document.merge("identity" => @identity, "sources" => sources.merge(provider => data))
+  end
+
   def recording(provider, data, input_id: nil, at:)
     result = data.merge("checked_at" => at.to_i)
     result["input_id"] = input_id unless input_id.nil?
-    @document.merge("identity" => @identity, "sources" => sources.merge(provider => result))
+    amending(provider, result)
   end
 end

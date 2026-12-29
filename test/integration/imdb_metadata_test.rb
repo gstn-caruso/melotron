@@ -3,7 +3,7 @@ require "tmpdir"
 require "zlib"
 
 class ImdbMetadataTest < ActionDispatch::IntegrationTest
-  test "confirmed ambiguous title presents the chosen facts and history without using the old poster cache" do
+  test "confirmed ambiguous title presents the chosen facts and current rating without using the old poster cache" do
     original_source = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir("imdb-review-ui") do |path|
       ENV["MELOTRON_MEDIA_SOURCE"] = path
@@ -42,9 +42,8 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
       assert_equal 1, import.refresh("films").fetch(:updated)
       assert_equal 0, import.refresh("films").fetch(:updated)
       assert_equal "tt1000002", film.reload.imported_metadata.dig("wikidata", "input_id")
-      assert_equal 1, ImdbRatingsHistoryImport.new.refresh(directory: root)
-      assert_equal 0, ImdbRatingsHistoryImport.new.refresh(directory: root)
-      assert_equal ["tt1000002"], ImdbRatingObservation.pluck(:imdb_id)
+      assert_equal 0, ImdbCurrentRatingsImport.new.refresh(directory: root)
+      assert_empty ImdbRatingObservation.all
       profile = Profile.create!(name: "Revisión IMDb")
       post sign_in_path, params: { profile_id: profile.id }
 
