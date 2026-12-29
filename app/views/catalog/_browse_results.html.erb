@@ -15,11 +15,11 @@
   </section>
 <% elsif @browse_filter.catalog_landing? %>
   <% @listing.genre_shelves.each_with_index do |(label, entries), index| %>
-    <%= render "shelf", id: "browse-genre-shelf-#{index}", title: label, entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true,
+    <%= render "grid_section", id: "browse-genre-shelf-#{index}", title: label, entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true,
       url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) %>
   <% end %>
   <% visible_sections.each_with_index do |(label, entries), index| %>
-    <%= render "shelf", id: "browse-result-#{index}", title: (label == @browse_filter.title ? t("home.all_catalog") : label),
+    <%= render "grid_section", id: "browse-result-#{index}", title: (label == @browse_filter.title ? t("home.all_catalog") : label),
       entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true, results: true,
       url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: "all") %>
   <% end %>
@@ -27,7 +27,7 @@
   <% visible_sections.each_with_index do |(label, entries), index| %>
     <% title = label || t("catalog.music_views.#{@browse_filter.music_view}") %>
     <% heading = @browse_filter.music_view == "artist" ? music_artist_link(entries.first.artist, fallback: title, id: "browse-artist-#{index}") : title %>
-    <%= render "shelf", id: "browse-result-#{index}", title: title, heading_content: heading, entries: entries, results: true,
+    <%= render "grid_section", id: "browse-result-#{index}", title: title, heading_content: heading, entries: entries, results: true,
       show_posters: true, card_options: { played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats } %>
   <% end %>
 <% else %>
