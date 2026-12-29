@@ -1,0 +1,49 @@
+require "test_helper"
+require "tmpdir"
+require "zlib"
+
+class ImdbMetadataTest < ActionDispatch::IntegrationTest
+  test "shows verified data and votes on film details, and uses IMDb genres in existing browsing" do
+    original_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir("imdb-ui") do |path|
+      ENV["MELOTRON_MEDIA_SOURCE"] = path
+      root = Pathname(path)
+      root.join("Faro (2020).mp4").write("video")
+      root.join("Puerto (2020).mp4").write("video")
+      LibraryScan.new.call
+      film = MediaItem.in_source(MediaSource.new).find_by!(title: "Faro")
+      Zlib::GzipWriter.open(root.join(ImdbCatalog::BASICS)) do |file|
+        file.puts(ImdbCatalog::HEADERS.fetch(ImdbCatalog::BASICS).join("\t"))
+        file.puts(["tt1000001", "movie", "Faro", "Lighthouse", "0", "2020", "\\N", "95", "Drama,Mystery"].join("\t"))
+      end
+      Zlib::GzipWriter.open(root.join(ImdbCatalog::RATINGS)) do |file|
+        file.puts(ImdbCatalog::HEADERS.fetch(ImdbCatalog::RATINGS).join("\t"))
+        file.puts("tt1000001\t7.8\t1234")
+      end
+      assert_equal 1, ImdbCatalog.new.refresh(directory: root)
+      profile = Profile.create!(name: "Ana IMDb")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      get media_item_path(film), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select ".imdb-metadata h3", text: "Datos de IMDb"
+      assert_select ".imdb-metadata dd", text: "Lighthouse"
+      assert_select ".imdb-metadata dd", text: "95 minutos"
+      assert_select ".imdb-metadata dd", text: "Drama · Mystery"
+      assert_select ".film-score .imdb-votes", text: /1[.,]234 votos/
+      assert_select ".imdb-credit", text: /Information courtesy of IMDb/
+      assert_select ".catalog-credit-sources a", text: "IMDb"
+
+      get browse_path, params: { tipo: "movies", categoria: "Drama" }, headers: { "Accept-Language" => "es" }
+      assert_select ".media-movie .card-title", text: "Faro"
+      assert_select ".media-movie .card-title", text: "Puerto", count: 0
+      assert_select ".catalog-footer-imdb", text: /Information courtesy of IMDb/
+
+      film.update!(title: "Faro corregido")
+      get media_item_path(film)
+      assert_select ".imdb-metadata, .imdb-votes", count: 0
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = original_source
+  end
+end

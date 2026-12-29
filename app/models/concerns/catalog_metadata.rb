@@ -4,7 +4,9 @@ module CatalogMetadata
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
   def catalog_identity
-    [kind, title, original_title, artist, year, imdb_id]
+    fields = [kind, title, original_title, artist, year, imdb_id]
+    fields.concat(episode_position_identity) if kind == "episode"
+    fields
   end
 
   def catalog_metadata_snapshot
@@ -50,7 +52,11 @@ module CatalogMetadata
     {
       **topics_from(data),
       credits: credits,
-      sources: sources.filter_map { |provider, entry| [provider, entry["url"]] if entry["url"].present? }.to_h
+      sources: sources.filter_map do |provider, entry|
+        next if provider == "imdb" && entry["genres"].blank?
+
+        [provider, entry["url"]] if entry["url"].present?
+      end.to_h
     }
   end
 

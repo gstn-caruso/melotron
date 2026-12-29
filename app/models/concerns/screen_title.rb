@@ -22,7 +22,13 @@ module ScreenTitle
   end
 
   def imdb_identity
-    [title, original_title, year, imdb_id].to_json
+    fields = [title, original_title, year, imdb_id]
+    fields.concat(episode_position_identity) if kind == "episode"
+    fields.to_json
+  end
+
+  def episode_position_identity
+    [media_collection_id, season, episode, media_collection&.imdb_identity]
   end
 
   def local_imdb_id

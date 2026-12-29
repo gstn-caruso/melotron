@@ -1,5 +1,6 @@
 <%# locals: (status:) %>
 <footer class="catalog-footer" aria-label="<%= t("ui.catalog_status") %>">
+  <span class="catalog-footer-imdb"><%= render "shared/imdb_credit" %></span>
   <span class="catalog-footer-version">Melotron · <%= status.version || t("ui.version_unavailable") %></span>
   <span class="catalog-footer-last-added">
     <%= t("ui.last_catalog_addition") %>:

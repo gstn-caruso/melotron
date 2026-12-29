@@ -4,6 +4,7 @@ class CatalogGenres
     @item_ids = Hash.new { |hash, key| hash[key] = Set.new }
     @collection_ids = Hash.new { |hash, key| hash[key] = Set.new }
 
+    items = items.includes(:media_collection) unless music
     collection_ids = Set.new
     collections.find_each do |entry|
       collection_ids << entry.id
