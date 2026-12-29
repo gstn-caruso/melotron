@@ -72,7 +72,7 @@ class MovieDetailHierarchyTest < ActionDispatch::IntegrationTest
     assert_select ".movie-reactions button[aria-label='No me gusta'][aria-pressed=true]"
     assert_select ".movie-reactions button[aria-label='Me gusta'][aria-pressed=false]"
     patch movie_preference_path(@movie), params: {operation:"hide",profile_id:@profile.id}
-    assert_redirected_to catalog_home_path
+    assert_redirected_to browse_path(tipo: "movies", carpeta: "Películas")
     get media_item_path(@movie), headers: {"Accept-Language"=>"es"}
     assert_select ".movie-hidden-status", text: "Oculta de tu catálogo"
     assert_select ".movie-reactions button[aria-label='Volver a mostrar Faro']"

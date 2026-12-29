@@ -378,7 +378,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
     linear-gradient(150deg, var(--movie-base), #141414 83%);
   border-radius: 6px;
   padding: clamp(14px, 2.4vw, 32px);
-  margin-bottom: clamp(18px, 2.2vw, 32px);
+  margin-bottom: clamp(8px, 1.1vw, 16px);
 }
 .movie-theme--action-adventure { --movie-accent: #363020; --movie-base: #27241d; }
 .movie-theme--comedy { --movie-accent: #393126; --movie-base: #26221b; }
@@ -426,6 +426,11 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 }
 .movie-information > *, .movie-participation > * { min-width: 0; max-width: none; margin-block: 0; }
 .movie-participation { margin-top: clamp(18px, 2.3vw, 34px); }
+.catalog-detail-page:has(.movie-detail) .movie-detail :is(.catalog-section, .catalog-details, .track-section, .shelf):not(#watch-status) {
+  border-top: 0;
+}
+.catalog-detail-page:has(.movie-detail) .movie-detail .movie-information > .catalog-details { padding-top: 0; }
+.movie-detail .discussion :is(.discussion-comments, .discussion-comment) { border-top: 0; }
 .movie-information > .catalog-details .catalog-credits { margin-top: 0; }
 .movie-information .catalog-credits dd { max-width: none; }
 .movie-detail .movie-information .catalog-credits > div { grid-template-columns: minmax(92px, 15ch) minmax(0, 1fr); gap: 8px 16px; align-items: baseline; overflow-wrap: anywhere; }
