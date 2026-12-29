@@ -1,4 +1,3 @@
-<% cinema_landing = @browse_filter.cinema_landing? %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
 <% if @listing.scores&.empty? && visible_sections.any? %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
@@ -14,7 +13,7 @@
       <p><%= @browse_filter.query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p>
     <% end %>
   </section>
-<% elsif cinema_landing %>
+<% elsif @browse_filter.catalog_landing? %>
   <% @listing.genre_shelves.each_with_index do |(label, entries), index| %>
     <%= render "shelf", id: "browse-genre-shelf-#{index}", title: label, entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true,
       url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) %>
@@ -23,6 +22,13 @@
     <%= render "shelf", id: "browse-result-#{index}", title: (label == @browse_filter.title ? t("home.all_catalog") : label),
       entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true, results: true,
       url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: "all") %>
+  <% end %>
+<% elsif @browse_filter.music? %>
+  <% visible_sections.each_with_index do |(label, entries), index| %>
+    <% title = label || t("catalog.music_views.#{@browse_filter.music_view}") %>
+    <% heading = @browse_filter.music_view == "artist" ? music_artist_link(entries.first.artist, fallback: title, id: "browse-artist-#{index}") : title %>
+    <%= render "shelf", id: "browse-result-#{index}", title: title, heading_content: heading, entries: entries, results: true,
+      show_posters: true, card_options: { played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats } %>
   <% end %>
 <% else %>
   <% focus_results = @browse_filter.query.present? || ((@browse_filter.tab.present? || @browse_filter.folder) && !@browse_filter.music_view && !@listing.category) %>

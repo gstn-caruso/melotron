@@ -18,7 +18,7 @@ class CatalogBrowseFilterTest < ActiveSupport::TestCase
     assert_equal "a" * 120, request.query
     assert request.searching?
     assert_not request.music?
-    assert_not request.favorites?
+    assert_not request.catalog_landing?
     assert_nil request.music_view
     assert_equal "profiles", request.sort
   end

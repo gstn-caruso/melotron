@@ -187,6 +187,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[data-site-page].cinema-page.catalog-surface.flat-catalog-navigation', count: 1
       assert_select '.topbar .main-nav:not(.glass-surface)', count: 1
       assert_select "main h1.sr-only", text: "Anime"
+      assert_select ".catalog-section[data-shelf] .shelf-row[data-shelf-row]"
+      assert_select ".cinema-filter summary", text: /Orden/
       assert_select ".media-grid .media-series .card-title", text: "Luna"
       assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
       assert_select ".media-grid .card-title", text: /Órbita|Faro|Conversación/, count: 0
@@ -241,6 +243,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "concerts"), headers: spanish
       assert_response :success
       assert_select '#browse-concerts-artist[aria-current="true"]', text: "Por artista"
+      assert_select ".cinema-filter summary", text: "Por artista"
+      assert_select "[data-browse-favorites], [data-browse-recommendations]", count: 0
+      assert_select ".catalog-section[data-shelf] .shelf-row[data-shelf-row]"
       artist_section = css_select(".catalog-section").find { |section| section.at_css("h2").text == "Luis Alberto Spinetta" }
       assert artist_section
       assert_equal [venue, "Luis Alberto Spinetta - Jardines de ATC"], artist_section.css(".card-title").map(&:text)
@@ -248,7 +253,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get css_select("#browse-concerts-year").sole["href"], headers: spanish
       assert_select '#browse-concerts-year[aria-current="true"]', text: "Por año"
-      assert_select ".catalog-section > h2" do |headings|
+      assert_select ".catalog-section[data-shelf] > .section-head > h2" do |headings|
         assert_equal %w[2009 2001 1988], headings.map(&:text)
       end
       card = css_select(".catalog-section .media-card").first
@@ -275,7 +280,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "groups the whole library while keeping the film and series recommendations" do
+  test "groups the whole library without personalized recommendations" do
     with_library(model: "local-test") do |root|
       add_file(root, "Cine Argentino/Faro (1972)/Faro.mp4")
       add_file(root, "Cine Argentino/Faro (1972)/Faro.nfo", "<movie><genre>Acción / Thriller</genre></movie>")
@@ -338,10 +343,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-sci_fi_fantasy-title"] .card-title', text: "Órbita", count: 1
       assert_select '#category-romance-title', count: 0
       assert_select '[aria-labelledby="continue-title"] a[href=?]', media_item_path(episode, reproducir: 1), text: /Caída/
-      assert_select '[aria-labelledby="picks-title"] .card-title', text: "Bruma"
-      assert_select '.weekly-catalog .shelf', count: 1
-      assert_select '.weekly-catalog .card-title', text: "Órbita"
-      assert_select '.weekly-catalog .media-album, .weekly-catalog .media-track, .weekly-catalog .media-video', count: 0
+      assert_select "#home-favorites-title, #picks-title, .weekly-catalog", count: 0
+      assert profile.weekly_editions.exists?
       assert_select '#category-live_music-title', text: "Desde la primera fila"
       assert_select '[aria-labelledby="category-live_music-title"] .media-video .card-title', text: "Grabación"
       assert_select '#category-talks-title', text: "Ideas en voz alta"
@@ -495,7 +498,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".hero", count: 0
       assert_select ".media-series[href=?]", media_collection_path(series)
       assert_select '[aria-labelledby="category-series-title"] .media-episode', count: 1
-      assert_select '.weekly-catalog .media-series .card-title', text: "Órbita"
+      assert_select ".weekly-catalog", count: 0
     end
   end
 
@@ -505,7 +508,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "weekly selection keeps showing the fallback if the queue is unavailable" do
+  test "home does not enqueue editorial recommendations if the queue is unavailable" do
     with_library(model: "test-model") do |root|
       add_file(root, "Películas/Faro (1972).mp4")
       LibraryScan.new.call
@@ -516,8 +519,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       GenerateWeeklyEditionJob.queue_adapter = UnavailableQueue.new
       get catalog_home_path, headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select '.weekly-catalog .card-title', text: "Faro"
-      assert profile.weekly_editions.sole.requested_at.present?
+      assert_select ".weekly-catalog", count: 0
+      assert_not profile.weekly_editions.exists?
     ensure
       GenerateWeeklyEditionJob.queue_adapter = adapter if adapter
     end

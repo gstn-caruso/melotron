@@ -44,33 +44,27 @@ class CatalogRecommendationsTest < ActionDispatch::IntegrationTest
       add_item("Cierre", kind: "video", category: "Recitales", path: "Recitales/Noche de jazz/02 Cierre.mp4", tags: ["Jazz Fusión"])
 
       post sign_in_path, params: { profile_id: profile.id }
-      assert_enqueued_with(job: RefreshCatalogRecommendationsJob) { get browse_path(tipo: "movies") }
+      assert_no_enqueued_jobs(only: RefreshCatalogRecommendationsJob) { get browse_path(tipo: "movies") }
       generated_at = Time.utc(2026, 12, 30, 12)
-      travel_to(generated_at) { perform_enqueued_jobs(only: RefreshCatalogRecommendationsJob) }
+      travel_to(generated_at) { RefreshCatalogRecommendationsJob.perform_now }
 
-      get browse_path(tipo: "movies")
-      assert_select "[data-browse-favorites] + section[data-browse-recommendations=movies]" do
-        assert_select "h2", text: "Recomendados"
-      end
-      titles = css_select("[data-browse-recommendations=movies] .card-title").map(&:text)
+      items = MediaItem.in_source(@source)
+      collections = MediaCollection.in_source(@source)
+      concerts = ConcertCatalog.new(items: items).concerts
+      entries_for = ->(owner, tab) { owner.catalog_recommendations.sole.entries_for(tab, items: items, collections: collections, concerts: concerts) }
+      titles = entries_for.call(profile, "movies").map(&:title)
       assert_equal 10, titles.size
       assert_equal [exact.title, "A la deriva"], titles.first(2)
       assert_empty titles & [film.title, "Aventura alpina", "Afuera", "Ajena"]
 
       { "series" => series.title, "music" => album.title, "concerts" => "Noche de jazz", "videos" => "Documental orbital" }.each do |tab, title|
+        assert_includes entries_for.call(profile, tab).map(&:title), title
         get browse_path(tipo: tab)
-        assert_select "[data-browse-recommendations=?] .card-title", tab, count: 1, text: title
+        assert_select "[data-browse-favorites], [data-browse-recommendations]", count: 0
       end
-      get browse_path(tipo: "music")
-      assert_select "[data-browse-recommendations] a[href=?]", media_collection_path(album)
-
-      post sign_in_path, params: { profile_id: other.id }
-      get browse_path(tipo: "movies")
-      assert_select "[data-browse-recommendations] .card-title", count: 1, text: "Aventura alpina"
+      assert_includes entries_for.call(other, "movies").map(&:title), "Aventura alpina"
       exact.update!(available: false)
-      post sign_in_path, params: { profile_id: profile.id }
-      get browse_path(tipo: "movies")
-      assert_select "[data-browse-recommendations] .card-title", count: 0, text: exact.title
+      assert_not_includes entries_for.call(profile, "movies").map(&:title), exact.title
       snapshot = profile.catalog_recommendations.sole
       initial_selections = snapshot.selections
 
