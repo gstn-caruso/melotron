@@ -39,6 +39,38 @@ class CommercialPosters
   end
 
   def import
+    with_import_directory do |directory|
+      films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
+      series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
+      films.find_each.count { |film| import_entry(film, directory) } + series.find_each.count { |show| import_entry(show, directory) }
+    end
+  end
+
+  # Scoped saga pilot: only current, verified identities. A mere name or
+  # unverified local IMDb hint never leads to a remote lookup in this mode.
+  def import_verified(entries)
+    return 0 unless entries.is_a?(Array) && entries.size.between?(1, CatalogSagaCoverImport::MAX_SAGAS) &&
+      entries.uniq.size == entries.size && entries.all? { |entry| eligible?(entry) }
+
+    with_import_directory do |directory|
+      entries.count do |entry|
+        entry.reload
+        next false unless eligible?(entry)
+        next false if CatalogSagaArtwork.new(entry).route_params
+
+        id = entry.official_imdb_match&.imdb_id || entry.manually_confirmed_imdb_id
+        next false unless ImdbItems::ID.match?(id.to_s) && entry.catalog_imdb_id == id
+
+        import_entry(entry, directory, verified_id: id)
+      rescue ActiveRecord::RecordNotFound
+        false
+      end
+    end
+  end
+
+  private
+
+  def with_import_directory
     return 0 unless @source.configured?
 
     @provider_unavailable = false
@@ -46,23 +78,23 @@ class CommercialPosters
     FileUtils.mkdir_p(directory)
     File.open(directory.join("import.lock"), "a") do |lock|
       lock.flock(File::LOCK_EX)
-      films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
-      series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
-      films.find_each.count { |film| import_entry(film, directory) } +
-        series.find_each.count { |show| import_entry(show, directory) }
+      yield directory
     end
   end
 
-  private
+  def eligible?(entry)
+    ((entry.is_a?(MediaItem) && entry.kind == "movie") || (entry.is_a?(MediaCollection) && entry.kind == "series")) &&
+      entry.source_key == @source.key && entry.available?
+  end
 
-  def import_entry(entry, directory)
+  def import_entry(entry, directory, verified_id: nil)
     return false if self.class.path(entry)
 
     local_path = local_poster(entry)
     return true if local_path && store_poster(entry, directory) { |file| IO.copy_stream(local_path, file) }
     return false if @provider_unavailable
 
-    id = ImdbItems.id_from(entry.catalog_imdb_id)
+    id = verified_id || ImdbItems.id_from(entry.catalog_imdb_id)
     return download_poster(entry, directory, id) if id
     return false unless entry.imdb_name_match_allowed?
 
