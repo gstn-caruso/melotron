@@ -1,0 +1,3 @@
+<%= link_to "#comunidad", class: "button button-secondary" do %>
+  <%= t("community.your_rating") %><% if discussion.rating %> · <%= number_with_precision(discussion.rating, precision: 1, strip_insignificant_zeros: true) %>/5<% end %>
+<% end %>

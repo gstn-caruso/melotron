@@ -1,5 +1,8 @@
 ---
 es:
+  screen_details:
+    technical: "Detalles del archivo"
+    format: "Formato"
   errors:
     format: "%{attribute} %{message}"
     messages:

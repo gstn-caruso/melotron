@@ -1,5 +1,8 @@
 ---
 en:
+  screen_details:
+    technical: "File details"
+    format: "Format"
   time:
     formats:
       catalog_footer: "%Y-%m-%d %H:%M ART"

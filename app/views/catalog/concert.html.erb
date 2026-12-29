@@ -2,7 +2,7 @@
 <% cover = artwork_url(@concert.artwork) %>
 <%= render layout: "shared/detail_overview", locals: {
   back_path: browse_path(tipo: "concerts", vista: @concert_view, categoria: @category, anchor: dom_id(@concert.artwork, "concert")),
-  back_label: t("ui.concerts"), cover_icon: :videos, cover_url: cover, cover_decoding: "async", landscape: true, title: @concert.title
+  back_label: t("ui.concerts"), cover_icon: :videos, cover_url: cover, cover_decoding: "async", landscape: true, title: @concert.title, screen: true
 } do %>
   <p class="detail-meta"><%= [@concert.artist, @concert.year, t("catalog.concert_recordings", count: @concert.recordings.size)].compact.join(" · ") %></p>
   <div class="detail-actions">

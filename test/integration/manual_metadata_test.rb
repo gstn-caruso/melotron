@@ -28,7 +28,9 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
   test "ordinary detail is read only and authorized editing is explicit" do
     get media_item_path(@item)
     assert_response :success
-    assert_select "a[href=?]", "/titulo/#{@item.id}/editar", text: "Editar"
+    assert_select ".screen-overview .detail-actions a[href=?]", "/titulo/#{@item.id}/editar", text: "Editar"
+    assert_select ".screen-overview .detail-actions .button-primary"
+    assert_select ".screen-overview .detail-actions a[href='#comunidad']", count: 1
     assert_select "form[data-manual-metadata]", count: 0
     get "/titulo/#{@item.id}/editar"
     assert_response :success
@@ -175,7 +177,8 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
     album = MediaCollection.in_source(@source).find_by!(kind: "album")
     [[series, { title: "Selected Series", genres: "Comedy", cast: "New Actor" }], [album, { title: "Selected Album", year: "1972", artist: "Curated Artist", genres: "Jazz" }]].each do |entry, fields|
       get media_collection_path(entry)
-      assert_select "a[href=?]", edit_collection_metadata_path(entry), text: "Editar"
+      assert_select ".detail-overview .detail-actions a[href=?]", edit_collection_metadata_path(entry), text: "Editar"
+      assert_select ".screen-overview", count: (entry.kind == "series" ? 1 : 0)
       update_entry(entry, **fields)
       assert_redirected_to media_collection_path(entry)
       get media_collection_path(entry)
