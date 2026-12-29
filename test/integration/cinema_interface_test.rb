@@ -105,6 +105,21 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "music and documentary cards share the catalog surface without changing playback layout" do
+    documentary = item("video", "Documentales", "El mundo de cerca")
+    get catalog_home_path
+    assert_select "[data-site-page].catalog-surface.cinema-page .media-video[href=?]", media_item_path(documentary)
+
+    get browse_path(tipo: "movies")
+    assert_select "[data-site-page].catalog-surface.cinema-page .media-movie"
+
+    get browse_path(tipo: "music")
+    assert_select "[data-site-page].catalog-surface:not(.cinema-page) .media-track"
+
+    get media_item_path(@track)
+    assert_select "[data-site-page].catalog-surface", count: 0
+  end
+
   private
 
   def item(kind, category, title)

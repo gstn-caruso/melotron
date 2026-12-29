@@ -1,5 +1,6 @@
 <% content_for :title, @browse_filter.title %>
 <% content_for :cinema_page, "true" if @browse_filter.cinema? %>
+<% content_for :catalog_surface, "true" if @browse_filter.music? %>
 <% cinema_landing = @browse_filter.cinema_landing? %>
 <h1 class="<%= @browse_filter.cinema? ? "cinema-browse-title" : "sr-only" %>"><%= @browse_filter.title %></h1>
 <% if @browse_favorites %>
