@@ -46,7 +46,7 @@ end %>
     <% if (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
       <%= tag.span activity_date(played_at, include_time: true), class: "card-meta" %>
     <% end %>
-    <% description = if !poster && (local_assigns[:show_description] || (!compact_movie && presentation.movie?))
+    <% description = if local_assigns[:feature] || (!poster && (local_assigns[:show_description] || (!compact_movie && presentation.movie?)))
       presentation.description
     end %>
     <% if description %>

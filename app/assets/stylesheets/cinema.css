@@ -292,6 +292,46 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .saga-episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
 }
 
+/* Declarative editorial variations reuse the existing cards and their natural
+   image roles. DOM order is visual order for keyboard/remote navigation. */
+.catalog-surface .media-grid.catalog-grid--compact,
+.cinema-page .media-grid.catalog-grid--compact:has(.media-poster):not(:has(.media-album, .media-track)) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(112px, 10.5vw, 165px)), 1fr));
+  gap: 15px 10px;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child {
+  grid-column: span 2;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child .media-card {
+  display: grid;
+  grid-template-columns: minmax(84px, 38%) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  gap: 6px 12px;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child .card-image {
+  grid-column: 1; grid-row: 1 / span 4; max-block-size: 196px;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child .card-image img { object-fit: contain; }
+.catalog-grid--featured_grid > .media-card-shell:first-child :is(.card-heading, .card-title, .card-meta, .card-description) {
+  grid-column: 2; margin: 0;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child .card-title {
+  font-size: clamp(15px, 1.6vw, 23px); line-height: 1.22;
+}
+.catalog-grid--featured_grid > .media-card-shell:first-child .card-description {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; white-space: normal;
+}
+@media (max-width: 640px) {
+  .catalog-surface .media-grid.catalog-grid--compact,
+  .cinema-page .media-grid.catalog-grid--compact:has(.media-poster):not(:has(.media-album, .media-track)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-grid--featured_grid > .media-card-shell:first-child { grid-column: 1 / -1; }
+  .catalog-grid--featured_grid > .media-card-shell:first-child .card-image { max-block-size: 144px; }
+}
+
 /* Sol's stored cover treatment varies only the shared detail heading. */
 .detail-overview[data-work-design="compact"] .detail-heading {
   grid-template-columns: clamp(112px, 14vw, 174px) minmax(0, 760px);

@@ -10,7 +10,14 @@
   <%= render "catalog/advanced_filters", facets: @concert_facets, context: context,
     action: browse_path, open: @browse_filter.advanced.any? %>
 <% end %>
-<% if @concert_sections.empty? %>
+<% if @section_composition&.active? %>
+  <% all_url = browse_path(tipo: "concerts", carpeta: @folder, vista: @concert_view) %>
+  <% options = @concert_sections.each_with_index.to_h do |(label, _entries), index|
+    [CatalogSectionShelves.shelf_key("concert", label), { id: "concert-shelf-#{index}", url: all_url }]
+  end %>
+  <%= render "catalog/planned_sections", composition: @section_composition, options_by_key: options, all_url: all_url,
+    concert_view: @concert_view, concert_category: @category %>
+<% elsif @concert_sections.empty? %>
   <section class="empty-state">
     <%= icon(:videos, size: 30) %>
     <h2><%= t("catalog.no_results") %></h2>

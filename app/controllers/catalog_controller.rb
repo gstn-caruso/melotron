@@ -12,10 +12,13 @@ class CatalogController < ApplicationController
     @featured = catalog.featured unless @cinema_home
     return unless @cinema_home || @featured
 
-    @home_categories = catalog.editorial_previews
-    return unless @cinema_home
-
-    @continue = ContinueWatching.new(profile: current_profile, items: items).entries
+    @continue = ContinueWatching.new(profile: current_profile, items: items).entries if @cinema_home
+    payload = published_section_plan("home")
+    @home_categories = catalog.editorial_previews(limit: payload ? CatalogSectionShelves::CANDIDATE_LIMIT : HomeCatalog::SHELF_SIZE)
+    if payload
+      shelves = CatalogSectionShelves.home(catalog: catalog, sagas: @home_sagas, previews: @home_categories)
+      compose_sections(shelves, payload, pinned: Array(@continue).map { |activity| CatalogSectionShelves.reference(activity.media_item) })
+    end
   end
 
   def browse
@@ -32,6 +35,9 @@ class CatalogController < ApplicationController
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
     @listing = catalog.listing
+    if (payload = landing_section_plan)
+      compose_sections(CatalogSectionShelves.browse(listing: @listing, filter: @browse_filter), payload)
+    end
     if @browse_filter.music? && @listing.category.blank?
       @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
     end
@@ -126,6 +132,24 @@ class CatalogController < ApplicationController
 
   private
 
+  def published_section_plan(surface)
+    CatalogSectionPlan.published_for(source_key: source.key, surface: surface, locale: I18n.locale.to_s) if surface
+  end
+
+  def landing_section_plan
+    # A user-selected view, filter, sort or query is a catalogue request,
+    # not a request for editorial composition.
+    return unless params.values_at(:vista, :orden, :categoria).all?(&:blank?) &&
+      @browse_filter.advanced.values.all?(&:blank?) && !@browse_filter.searching?
+
+    published_section_plan(CatalogSectionShelves.surface_for(@browse_filter, folders: library_folders))
+  end
+
+  def compose_sections(shelves, payload, pinned: [])
+    @section_composition = CatalogSectionComposition.new(shelves: shelves.shelves, payload: payload,
+      pinned: pinned, reference: CatalogSectionShelves.method(:reference))
+  end
+
   def browse_filter
     CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
       category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders,
@@ -146,6 +170,9 @@ class CatalogController < ApplicationController
       navigate_catalog(folder: @folder || @category, tab: @browse_filter.tab, browsing: true)
       @concert_facets = catalog.concert_facets(concerts)
       @concert_sections = concerts.sections(@concert_view, facets: @concert_facets)
+      if (payload = landing_section_plan)
+        compose_sections(CatalogSectionShelves.concerts(sections: @concert_sections), payload)
+      end
       render :concerts
     end
   end

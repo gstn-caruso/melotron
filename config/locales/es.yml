@@ -351,6 +351,7 @@ es:
   home:
     browse_categories: Explorá por categoría
     all_catalog: Todo el catálogo
+    more_catalog: Más del catálogo
     entry_count:
       one: 1 entrada
       other: "%{formatted_count} entradas"

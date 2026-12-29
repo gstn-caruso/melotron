@@ -1,0 +1,16 @@
+<%# locals: (composition:, options_by_key:, all_url:, heading: :h2, concert_view: nil, concert_category: nil, card_options: {}) %>
+<% composition.blocks.each do |block| %>
+  <% options = options_by_key.fetch(block.key) %>
+  <%= render "catalog/grid_section", id: options.fetch(:id), title: options.fetch(:title, block.title), entries: block.entries,
+    heading: heading, heading_content: options[:heading_content] || options.fetch(:title, block.title),
+    results: true, show_posters: true, url: options.fetch(:url, all_url), variant: block.variant,
+    concert_view: concert_view, concert_category: concert_category, card_options: card_options %>
+<% end %>
+<% if composition.overflow.any? %>
+  <%= render "catalog/grid_section", id: "planned-more", title: t("home.more_catalog"), entries: composition.overflow,
+    heading: heading, results: true, show_posters: true, url: all_url, variant: "standard",
+    concert_view: concert_view, concert_category: concert_category, card_options: card_options %>
+<% end %>
+<div class="section-actions planned-catalog-all">
+  <%= link_to t("home.all_catalog"), all_url, class: "subtle-link shelf-all", id: "planned-catalog-all" %>
+</div>

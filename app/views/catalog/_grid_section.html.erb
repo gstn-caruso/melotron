@@ -9,9 +9,14 @@
         </div>
       <% end %>
     </div>
-    <div class="<%= class_names("media-grid", "concert-grid": local_assigns[:concert_view]) %>" data-remote-grid>
-      <% entries.each do |entry| %>
-        <% if local_assigns[:concert_view] %>
+    <% variant = local_assigns[:variant].presence_in(CatalogSectionComposition::VARIANTS) %>
+    <div class="<%= class_names("media-grid", ("catalog-grid--#{variant}" if variant), "concert-grid": local_assigns[:concert_view]) %>" data-remote-grid>
+      <% entries.each_with_index do |entry, index| %>
+        <% featured = variant == "featured_grid" && index.zero? %>
+        <% if entry.is_a?(CatalogSagaProjection::Card) %>
+          <%= render "catalog_sagas/card", saga: entry.saga, members: entry.members, feature: featured,
+            return_url: SagaNavigation.safe_origin("#{request.fullpath}##{dom_id(entry.saga)}") %>
+        <% elsif local_assigns[:concert_view] %>
           <%= render "catalog/concert_card", concert: entry, view: concert_view, category: local_assigns[:concert_category] %>
         <% elsif entry.is_a?(MediaActivity) %>
           <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, destination: media_item_path(entry.media_item), action_icon: :info, dismiss_continue: true, focus_prefix: id, compact_movie: true %>
@@ -19,7 +24,7 @@
           <% context = local_assigns[:saga_navigation]&.for_destination(entry)&.item_params %>
           <% options = local_assigns.fetch(:card_options, {}) %>
           <% options = options.merge(destination: media_item_path(entry, **context)) if context %>
-          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, **options %>
+          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, feature: featured, **options %>
         <% end %>
       <% end %>
     </div>
