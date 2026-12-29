@@ -1,0 +1,31 @@
+<% content_for :title, t("personal_collections.title") %>
+<div class="page-heading">
+  <div>
+    <h1><%= t("personal_collections.title") %></h1>
+    <p><%= t("personal_collections.help") %></p>
+  </div>
+</div>
+<div class="personal-collection-editor">
+  <%= form_with model: @new_collection, class: "settings-form personal-collection-form" do |form| %>
+    <%= form.label :name, t("personal_collections.name") %>
+    <div class="inline-form">
+      <%= form.text_field :name, required: true, maxlength: 80, autocomplete: "off" %>
+      <%= form.submit t("personal_collections.create"), class: "button button-primary" %>
+    </div>
+  <% end %>
+</div>
+<% if @personal_collections.any? %>
+  <ul class="personal-collection-list" role="list">
+    <% @personal_collections.each do |collection| %>
+      <li>
+        <%= link_to personal_collection_path(collection), class: "personal-collection-link" do %>
+          <%= icon(:grid, size: 21) %>
+          <strong><%= collection.name %></strong>
+          <%= icon(:right, size: 17) %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="muted personal-collection-empty"><%= t("personal_collections.empty") %></p>
+<% end %>

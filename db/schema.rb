@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -316,6 +316,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
     t.index ["profile_id"], name: "index_music_playlists_on_profile_id"
   end
 
+  create_table "personal_collection_entries", force: :cascade do |t|
+    t.integer "personal_collection_id", null: false
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id"], name: "index_personal_collection_entries_on_media_collection_id"
+    t.index ["media_item_id"], name: "index_personal_collection_entries_on_media_item_id"
+    t.index ["personal_collection_id", "media_collection_id"], name: "personal_collection_entries_unique_collection", unique: true
+    t.index ["personal_collection_id", "media_item_id"], name: "personal_collection_entries_unique_item", unique: true
+    t.index ["personal_collection_id", "position"], name: "personal_collection_entries_order"
+    t.index ["personal_collection_id"], name: "index_personal_collection_entries_on_personal_collection_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "personal_collection_entries_one_title"
+    t.check_constraint "position > 0", name: "personal_collection_entries_positive_position"
+  end
+
+  create_table "personal_collections", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "profile_id, lower(name)", name: "index_personal_collections_on_profile_and_name", unique: true
+    t.index ["profile_id"], name: "index_personal_collections_on_profile_id"
+  end
+
   create_table "playback_consumptions", force: :cascade do |t|
     t.integer "media_activity_id", null: false
     t.string "playback_id", null: false
@@ -395,6 +421,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
   add_foreign_key "music_playlist_entries", "media_items", on_delete: :cascade
   add_foreign_key "music_playlist_entries", "music_playlists", on_delete: :cascade
   add_foreign_key "music_playlists", "profiles", on_delete: :cascade
+  add_foreign_key "personal_collection_entries", "media_collections", on_delete: :cascade
+  add_foreign_key "personal_collection_entries", "media_items", on_delete: :cascade
+  add_foreign_key "personal_collection_entries", "personal_collections", on_delete: :cascade
+  add_foreign_key "personal_collections", "profiles", on_delete: :cascade
   add_foreign_key "playback_consumptions", "media_activities"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"

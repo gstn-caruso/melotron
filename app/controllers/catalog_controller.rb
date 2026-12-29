@@ -70,6 +70,7 @@ class CatalogController < ApplicationController
 
   def collection
     @collection = collections.find(params[:id])
+    load_personal_collection_options
     navigate_catalog(folder: @collection.category)
     if @collection.kind == "album"
       @tab = "music"

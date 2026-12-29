@@ -46,6 +46,7 @@
         <%= render "media/queue_add", track: @item, compact: false %>
       <% end %>
       <%= render "shared/favorite_button", entry: @item %>
+      <%= render "shared/personal_collection_action", entry: @item, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion if @discussion %>
       <%= render "shared/manual_metadata_link", entry: @item %>
     </div>
