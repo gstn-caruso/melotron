@@ -1,6 +1,14 @@
 <header class="topbar">
+  <% if content_for?(:cinema_page) %>
+    <%= link_to "Melotron", catalog_home_path, class: "cinema-brand" %>
+  <% end %>
   <nav class="main-nav glass-surface" aria-label="<%= t("ui.main_menu") %>">
-    <% navigation.folder_links.each do |link| %>
+    <% if content_for?(:cinema_page) %>
+      <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: ("page" if controller_name == "catalog" && action_name == "index" && !@home_category) } %>
+    <% end %>
+    <% links = navigation.folder_links %>
+    <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } if content_for?(:cinema_page) %>
+    <% links.each do |link| %>
       <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.name), navigation.active_section) %>
     <% end %>
     <%= navigation_link("browse", t("ui.browse"), browse_path, navigation.active_section, symbol: :grid) %>

@@ -1,5 +1,5 @@
 <% if entries.present? %>
-  <section class="shelf" aria-labelledby="<%= id %>-title" data-shelf>
+  <section class="<%= class_names("shelf", "catalog-section": local_assigns[:results]) %>" aria-labelledby="<%= id %>-title" data-shelf>
     <div class="section-head">
       <%= content_tag local_assigns.fetch(:heading, :h2), title, id: "#{id}-title" %>
       <div class="section-actions">
@@ -7,11 +7,10 @@
           <%= link_to t("ui.see_all"), url, id: "#{id}-all", class: "subtle-link shelf-all",
             aria: { label: t("home.see_all_category", title: title) }, data: { shelf_all: true } %>
         <% end %>
-        <button class="icon-button shelf-arrow" type="button" tabindex="-1" data-scroll="-1" aria-label="<%= t("ui.shelf_previous", title: title) %>" hidden><%= icon(:left, size: 18) %></button>
-        <button class="icon-button shelf-arrow" type="button" tabindex="-1" data-scroll="1" aria-label="<%= t("ui.shelf_next", title: title) %>" hidden><%= icon(:right, size: 18) %></button>
+        <%= render "catalog/shelf_arrows", title: title %>
       </div>
     </div>
-    <div class="shelf-row" data-shelf-row>
+    <div class="<%= class_names("shelf-row", "media-grid": local_assigns[:results]) %>" data-shelf-row>
       <% entries.each do |entry| %>
         <% if entry.is_a?(MediaActivity) %>
           <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, focus_prefix: id, compact_movie: true %>

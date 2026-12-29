@@ -31,6 +31,17 @@ class CatalogGenres
     @labels.sort_by { |key, label| [key == :other ? 1 : 0, MediaText.normalize(label)] }.map(&:last)
   end
 
+  # Reuse the same membership that powers genre filtering; do not rescan titles.
+  def shelves(entries)
+    choices.filter_map do |label|
+      key = @labels.key(label)
+      movies = @item_ids.fetch(key, Set.new)
+      collections = @collection_ids.fetch(key, Set.new)
+      matching = entries.select { |entry| (entry.is_a?(MediaCollection) ? collections : movies).include?(entry.id) }
+      [label, matching] if matching.any?
+    end
+  end
+
   def filter(scope, genre)
     ids = scope.model == MediaCollection ? @collection_ids : @item_ids
     scope.where(id: ids.fetch(@labels.key(genre), []).to_a)

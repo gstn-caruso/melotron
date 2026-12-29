@@ -313,12 +313,18 @@ document.addEventListener("turbo:before-stream-render", (event) => {
 
   const section = document.getElementById(target);
   const focused = document.activeElement;
-  if (!section?.contains(focused)) return;
+  const focusedInside = section?.contains(focused);
 
   const render = event.detail.render;
   event.detail.render = async (stream) => {
     await render(stream);
-    if (!focused.isConnected) document.getElementById("browse-favorites-title")?.focus({ preventScroll: true });
+    activePage?.refreshShelf(document.getElementById(target));
+    if (focusedInside && (!focused.isConnected || focused.closest("[hidden]"))) {
+      const next = document.querySelector("[data-browse-favorites]:not([hidden]) #browse-favorites-title") ||
+        document.querySelector("main .catalog-section .media-card, main [data-shelf] .media-card") ||
+        document.querySelector(".main-nav [aria-current=page]");
+      next?.focus({ preventScroll: true });
+    }
   };
 });
 

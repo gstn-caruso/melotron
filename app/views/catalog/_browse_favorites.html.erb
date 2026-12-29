@@ -1,6 +1,7 @@
 <% entries = favorites.entries(tab) %>
 <% first = favorites.playback_ids(tab).first %>
-<section id="<%= favorite_section_id(tab, @folder) %>" class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title">
+<% screen = tab.in?(%w[movies series]) %>
+<section id="<%= favorite_section_id(tab, @folder) %>" class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title" <%= "hidden" if screen && entries.empty? %> <%= "data-shelf" if screen %>>
   <div class="section-head">
     <h2 id="browse-favorites-title" tabindex="-1"><%= t("ui.favorites") %></h2>
     <% if first %>
@@ -8,9 +9,10 @@
         <%= icon(:play, size: 18) %> <%= t("player.play_all_favorites") %>
       <% end %>
     <% end %>
+    <% if screen %><%= render "catalog/shelf_arrows", title: t("ui.favorites") %><% end %>
   </div>
-  <% if entries.any? %>
-    <%= render "catalog/curated_cards", entries: entries, focus_prefix: "favorite" %>
+  <% if screen || entries.any? %>
+    <%= render "catalog/curated_cards", entries: entries, focus_prefix: "favorite", shelf: screen %>
   <% else %>
     <p class="muted"><%= t("catalog.favorite_help") %></p>
   <% end %>

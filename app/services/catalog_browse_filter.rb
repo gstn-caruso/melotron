@@ -33,6 +33,14 @@ class CatalogBrowseFilter
     tab == "concerts" && !searching?
   end
 
+  def cinema?
+    tab.in?(%w[movies series]) && !searching?
+  end
+
+  def cinema_landing?
+    cinema? && category.blank? && sort.nil? && @view != "all"
+  end
+
   def favorites?
     tab.present? && !searching?
   end

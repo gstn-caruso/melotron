@@ -130,9 +130,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "series"), headers: spanish
       assert_select '.main-nav a[aria-current="page"]', text: "Series"
-      assert_select "main h1.sr-only", text: "Series"
-      assert_select "main .catalog-section > h2", text: "Series", count: 0
-      assert_select "main .catalog-section > h2", text: "Episodios sueltos"
+      assert_select "main h1.cinema-browse-title", text: "Series"
+      assert_select "main .catalog-section h2", text: "Episodios sueltos"
+      assert_select "main .catalog-section[data-shelf] .shelf-row"
       assert_select "main .media-series .card-title", text: "Faro"
 
       get browse_path, headers: spanish

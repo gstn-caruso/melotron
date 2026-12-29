@@ -1,5 +1,5 @@
 class CatalogBrowse
-  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats)
+  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves)
 
   attr_reader :items, :collections
 
@@ -30,9 +30,12 @@ class CatalogBrowse
         sections = sort_by_score(sections, scores)
       end
     end
-    audio_formats = AudioFormats.for_entries(sections.flat_map(&:second), items: items)
+    entries = sections.flat_map(&:second)
+    audio_formats = AudioFormats.for_entries(entries, items: items)
+    genre_shelves = @filter.cinema_landing? && genres ? genres.shelves(entries) : []
     Listing.new(sections: sections, categories: categories, category: category,
-      genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats)
+      genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats,
+      genre_shelves: genre_shelves)
   end
 
   def concerts

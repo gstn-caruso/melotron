@@ -10,6 +10,7 @@
   <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen %>
 <% else %>
   <% movie = @item.kind == "movie" %>
+  <% content_for :cinema_page, "true" if movie || @item.kind == "episode" %>
   <%= render layout: "shared/detail_overview", locals: {
     backdrop: artwork_url(@item, backdrop: movie),
     back_path: (@item.media_collection ? media_collection_path(@item.media_collection) : browse_path),

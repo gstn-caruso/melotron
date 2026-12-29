@@ -21,19 +21,18 @@ function initializeShelf(shelf, observer, signal) {
 class SitePage {
   #lifecycle = new AbortController();
   #shelfObserver;
+  #shelfUpdates = new Map();
+  #shelfBindings = new Map();
   #leaveVideo;
 
   constructor(element, { music, autoplay, installation }) {
     this.element = element;
     const { signal } = this.#lifecycle;
 
-    const shelfUpdates = new Map();
     this.#shelfObserver = "ResizeObserver" in window
-      ? new ResizeObserver((entries) => entries.forEach(({ target }) => shelfUpdates.get(target)?.()))
+      ? new ResizeObserver((entries) => entries.forEach(({ target }) => this.#shelfUpdates.get(target)?.()))
       : null;
-    element.querySelectorAll("[data-shelf]").forEach((shelf) => {
-      shelfUpdates.set(shelf.querySelector("[data-shelf-row]"), initializeShelf(shelf, this.#shelfObserver, signal));
-    });
+    element.querySelectorAll("[data-shelf]").forEach((shelf) => this.refreshShelf(shelf));
     element.querySelectorAll("[data-hide-on-error]").forEach((image) => {
       const hide = () => { image.hidden = true; };
       image.addEventListener("error", hide, { once: true, signal });
@@ -45,6 +44,22 @@ class SitePage {
     const video = element.querySelector("[data-video-view]");
     music?.showPage(element.querySelector("[data-album-player]"), { video: Boolean(video), autoplay, signal });
     if (video) this.#leaveVideo = this.#connectVideo(video, autoplay, signal);
+  }
+
+  refreshShelf(shelf) {
+    if (!shelf || this.#lifecycle.signal.aborted) return;
+    const row = shelf.querySelector("[data-shelf-row]");
+    if (!row) return;
+    const key = shelf.id || shelf;
+    const previous = this.#shelfBindings.get(key);
+    if (previous) {
+      previous.controller.abort();
+      this.#shelfObserver?.unobserve(previous.row);
+      this.#shelfUpdates.delete(previous.row);
+    }
+    const controller = new AbortController();
+    this.#shelfBindings.set(key, { row, controller });
+    this.#shelfUpdates.set(row, initializeShelf(shelf, this.#shelfObserver, controller.signal));
   }
 
   #connectVideo(video, autoplay, signal) {
@@ -74,6 +89,9 @@ class SitePage {
 
     this.#leaveVideo?.();
     this.#lifecycle.abort();
+    this.#shelfBindings.forEach(({ controller }) => controller.abort());
+    this.#shelfBindings.clear();
+    this.#shelfUpdates.clear();
     this.#shelfObserver?.disconnect();
   }
 }
