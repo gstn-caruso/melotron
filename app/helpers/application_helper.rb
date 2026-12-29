@@ -120,7 +120,7 @@ module ApplicationHelper
   def favorite_playback_return_path(favorites)
     return unless favorites.active?
 
-    favorites.tab ? browse_path(tipo: favorites.tab, carpeta: favorites.folder, anchor: "browse-favorites-title") : favorites_path
+    favorites_path
   end
 
   def favorites_playback_path(item, tab: nil, folder: nil)

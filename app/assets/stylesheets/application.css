@@ -165,13 +165,8 @@ img { display: block; width: 100%; }
   padding-block-start: var(--hero-top-overlap); overflow: hidden;
   background: radial-gradient(ellipse at 77% 30%, #5d3d3e, #2a202e 52%, var(--background) 87%);
 }
-.hero-image, .hero-poster, .hero::after { position: absolute; }
+.hero-image, .hero::after { position: absolute; }
 .hero-image { inset: 0 0 0 auto; z-index: -2; width: 86%; height: 100%; object-fit: cover; object-position: center 39%; }
-.hero-poster {
-  z-index: -2; right: max(8%, var(--gutter)); top: calc(8% + var(--hero-top-overlap));
-  width: clamp(180px, 22vw, 390px); height: calc(79% - var(--hero-top-overlap));
-  object-fit: contain; filter: drop-shadow(0 16px 38px #0008);
-}
 .hero::after {
   content: ""; z-index: -1; inset: 0;
   background: linear-gradient(90deg, #110f14 0%, #110f14ef 17%, #110f1480 48%, transparent 78%),
@@ -267,7 +262,7 @@ img { display: block; width: 100%; }
 .card-favorite .favorite-button:hover { background: #332a39; }
 .favorite-button[aria-pressed="true"] svg { color: var(--accent-text); fill: currentColor; }
 .favorite-form[aria-busy="true"] .favorite-button { opacity: .65; }
-:is(.favorites-section, .recommendations-section) { margin-bottom: clamp(23px, 3vw, 40px); }
+.favorites-section { margin-bottom: clamp(23px, 3vw, 40px); }
 .favorites-section .section-head { flex-wrap: wrap; }
 .favorites-heading { flex-wrap: wrap; }
 .favorite-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -604,7 +599,6 @@ img { display: block; width: 100%; }
   .hero { min-height: 373px; }
   .hero::after { background: linear-gradient(0deg, #110f14 1%, #110f14ed 29%, #110f145c 74%, #110f1416); }
   .hero-image { width: 100%; object-position: 56% 25%; }
-  .hero-poster { height: 60%; width: 45%; top: 3%; right: var(--gutter); }
   .hero h1 { font-size: clamp(32px, 7.8vw, 42px); }
   .hero-content { width: 100%; padding: 115px var(--gutter) 26px; }
   .hero-description { font-size: 14px; }
@@ -701,15 +695,6 @@ img { display: block; width: 100%; }
   .home-screen .shelf-arrow { width: 44px; height: 44px; }
 }
 
-.weekly-catalog {
-  margin: 32px 0;
-  padding: clamp(16px, 2.6vw, 32px);
-  border-radius: 16px;
-  background: linear-gradient(140deg, #28202b, #191921 65%);
-  border: 1px solid #41343e;
-}
-.weekly-catalog > h2 { color: var(--accent-text); font-size: clamp(24px, 3vw, 37px); letter-spacing: -.045em; }
-.weekly-catalog .section-head h3 { font-size: clamp(18px, 2vw, 25px); }
 
 .playback-page { min-height: 100svh; background: #0c0d10; }
 .playback-header {
