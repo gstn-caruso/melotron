@@ -13,6 +13,12 @@ class MediaItem < ApplicationRecord
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
   has_one :library_audit_observation, dependent: :delete
 
+  before_save :allocate_movie_slug, if: -> { kind == "movie" && (new_record? || movie_slug.nil?) }
+
+  private def allocate_movie_slug
+    self.movie_slug = MovieSlug.allocate(self)
+  end
+
   scope :in_playback_order, -> {
     order(:season, :episode).order(Arel.sql("COALESCE(disc, 1)"), :track, :relative_path)
   }

@@ -1,5 +1,5 @@
 class FavoritePlayback
-  attr_reader :tab, :folder, :next_id
+  attr_reader :tab, :folder, :next_item
 
   def initialize(item:, profile:, source:, items:, collections:, folders:, requested_tab:, requested_folder:)
     @tab = requested_tab.presence_in(FavoriteCatalog::KINDS.keys)
@@ -12,7 +12,7 @@ class FavoritePlayback
       collections = collections.where(category: folder)
     end
     catalog = FavoriteCatalog.new(profile: profile, source: source, items: items, collections: collections)
-    @next_id = PlaybackQueue.new(catalog.playback_ids(tab)).next_after(item)
+    @next_item = items.find_by(id: PlaybackQueue.new(catalog.playback_ids(tab)).next_after(item))
   end
 
   def active?

@@ -52,11 +52,17 @@ class CatalogSagaEdit
   end
 
   def add_member(value, role)
-    match = value.to_s.strip.match(%r{\A/(titulo|coleccion)/([1-9]\d*)\z})
-    raise Invalid, "Invalid local link" unless match
+    path = value.to_s.strip
+    if path.start_with?("/peliculas/") && MovieSlug.valid?(path.delete_prefix("/peliculas/"))
+      model = MediaItem
+      entry = model.in_source_key(@saga.source_key).find_by(kind: "movie", movie_slug: path.delete_prefix("/peliculas/"))
+    else
+      match = path.match(%r{\A/(titulo|coleccion)/([1-9]\d*)\z})
+      raise Invalid, "Invalid local link" unless match
 
-    model = match[1] == "titulo" ? MediaItem : MediaCollection
-    entry = model.in_source_key(@saga.source_key).find_by(id: match[2])
+      model = match[1] == "titulo" ? MediaItem : MediaCollection
+      entry = model.in_source_key(@saga.source_key).find_by(id: match[2])
+    end
     raise Invalid, "Invalid role or entry" unless entry && CatalogSagaMember.role_allowed?(role, entry)
 
     attributes = model == MediaItem ? { media_item_id: entry.id } : { media_collection_id: entry.id }

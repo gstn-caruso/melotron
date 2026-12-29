@@ -117,7 +117,7 @@ class CatalogController < ApplicationController
     navigate_catalog(tab: @tab)
     @entries = favorite_catalog.entries
     @progress = favorite_catalog.activities
-    @first_favorite = favorite_catalog.playback_ids.first
+    @first_favorite = favorite_catalog.first_playback_item
   end
 
   def history

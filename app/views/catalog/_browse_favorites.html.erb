@@ -1,5 +1,5 @@
 <% entries = favorites.entries(tab) %>
-<% first = favorites.playback_ids(tab).first %>
+<% first = favorites.first_playback_item(tab) %>
 <% screen = tab.in?(%w[movies series]) %>
 <section id="<%= favorite_section_id(tab, @folder) %>" class="favorites-section" data-browse-favorites="<%= tab %>" aria-labelledby="browse-favorites-title" <%= "hidden" if screen && entries.empty? %>>
   <div class="section-head">
