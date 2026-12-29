@@ -3,11 +3,12 @@ class CatalogController < ApplicationController
 
   def index
     @source_configured = source.configured?
-    catalog = HomeCatalog.new(items: items, collections: collections)
+    catalog = HomeCatalog.new(items: items, collections: collections, source_key: source.key)
     return render_home_category(catalog) if params.key?(:categoria)
 
+    @home_sagas = catalog.saga_cards
     screen_items = items.where(kind: %w[movie episode])
-    @cinema_home = screen_items.exists? || collections.where(kind: "series").exists?
+    @cinema_home = @home_sagas.any? || screen_items.exists? || collections.where(kind: "series").exists?
     @featured = catalog.featured unless @cinema_home
     return unless @cinema_home || @featured
 
@@ -152,7 +153,8 @@ class CatalogController < ApplicationController
     return head :not_found unless @home_category
 
     navigate_catalog(home_category: @home_category)
-    @entries = @home_category.entries
+    @home_sagas = catalog.saga_cards(entries: @home_category.entries)
+    @entries = catalog.without_grouped(@home_category.entries, @home_sagas)
     @audio_formats = AudioFormats.for_entries(@entries, items: items)
     render :home_category
   end

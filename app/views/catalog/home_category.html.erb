@@ -2,10 +2,12 @@
 <% content_for :cinema_page, "true" %>
 <% shelf_id = "category-#{@home_category.key}" %>
 <% return_anchor = unless @home_category.key == HomeCatalog::ALL_KEY || @home_category.key.to_s.start_with?("carpeta-")
-  if @home_category.more_entries?
+  if @entries.empty? && @home_sagas.any?
+    "home-sagas-title"
+  elsif @entries.size > HomeCatalog::SHELF_SIZE
     "#{shelf_id}-all"
-  else
-    dom_id(@home_category.entries.first, shelf_id)
+  elsif @entries.any?
+    dom_id(@entries.first, shelf_id)
   end
 end %>
 <div class="home-category-screen">
@@ -14,22 +16,23 @@ end %>
   <% end %>
   <% if catalog_navigation.active_folder_named?(@home_category.title) %>
     <h1 class="sr-only"><%= @home_category.title %></h1>
-    <p class="sr-only"><%= t("home.entry_count", count: @home_category.entries.size, formatted_count: section_count(@home_category.entries.size)) %></p>
+    <p class="sr-only"><%= t("home.entry_count", count: (@entries.size + @home_sagas.size), formatted_count: section_count((@entries.size + @home_sagas.size))) %></p>
   <% else %>
     <div class="page-heading">
       <div>
         <h1 class="cinema-browse-title"><%= @home_category.title %></h1>
-        <p><%= t("home.entry_count", count: @home_category.entries.size, formatted_count: section_count(@home_category.entries.size)) %></p>
+        <p><%= t("home.entry_count", count: (@entries.size + @home_sagas.size), formatted_count: section_count((@entries.size + @home_sagas.size))) %></p>
       </div>
     </div>
   <% end %>
+  <%= render "catalog_sagas/section", cards: @home_sagas, id: "home-category-sagas", initial_focus: true %>
   <% if @entries.present? %>
     <div class="media-grid" data-remote-grid>
       <%= render partial: "catalog/card", collection: @entries, as: :entry,
-        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: true,
+        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: @home_sagas.empty?,
           audio_formats_by_entry: @audio_formats } %>
     </div>
-  <% else %>
+  <% elsif @home_sagas.empty? %>
     <section class="empty-state"><p><%= t("catalog.empty_section") %></p></section>
   <% end %>
 </div>

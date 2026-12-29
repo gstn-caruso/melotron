@@ -23,9 +23,10 @@ class HomeCatalog
     "carpeta-#{slug}-#{Digest::SHA256.hexdigest(name).first(12)}"
   end
 
-  def initialize(items:, collections:)
+  def initialize(items:, collections:, source_key: nil)
     @items = items
     @collections = collections
+    @source_key = source_key
   end
 
   def featured
@@ -36,8 +37,25 @@ class HomeCatalog
       @items.where(kind: "track").order_display_title.first
   end
 
+  def saga_cards(entries: nil)
+    return [] unless @source_key
+
+    projection = saga_projection
+    projection.order(projection.matching_cards(entries: entries))
+  end
+
+  def without_grouped(entries, cards)
+    return entries if cards.empty?
+
+    grouped = saga_projection.grouped_entries(cards)
+    entries.reject { |entry| grouped.include?(entry) }
+  end
+
   def editorial_previews
-    shelves = editorial_shelves(limit: SHELF_SIZE + 1)
+    grouped = @source_key ? saga_projection.grouped_entries(saga_cards) : Set.new
+    items, collections = grouped.partition { |entry| entry.is_a?(MediaItem) }
+    shelves = editorial_shelves(limit: SHELF_SIZE + 1, items: @items.where.not(id: items.map(&:id)),
+      collections: @collections.where.not(id: collections.map(&:id)))
     visible = shelves.flat_map { |shelf| shelf.references.first(SHELF_SIZE) }
     records = load_records(visible)
 
@@ -65,6 +83,11 @@ class HomeCatalog
   end
 
   private
+
+  def saga_projection
+    @saga_projection ||= CatalogSagaProjection.new(source_key: @source_key,
+      items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), preload_metadata: false)
+  end
 
   def preview(shelf, records)
     entries = shelf.references.first(SHELF_SIZE).filter_map { |reference| records[reference] }
@@ -98,9 +121,9 @@ class HomeCatalog
     groups.map { |folder, references| Shelf.new(self.class.folder_key(folder), folder, references) }
   end
 
-  def editorial_shelves(limit: nil, target: nil)
+  def editorial_shelves(limit: nil, target: nil, items: @items, collections: @collections)
     groups = Hash.new { |categories, key| categories[key] = [] }
-    @items.where(kind: "movie").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category, MediaItem.display_year_expression, :manual_metadata).each do |id, genres, category, year, manual|
+    items.where(kind: "movie").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category, MediaItem.display_year_expression, :manual_metadata).each do |id, genres, category, year, manual|
       genres = manual.fetch("genres", genres)
       keys = GenreVocabulary.editorial_keys(genres)
       argentine = manual.key?("countries") ? manual.fetch("countries").any? { |country| MediaText.normalize(country) == "argentina" } : MediaText.normalize(category) == "cine argentino"
@@ -112,17 +135,17 @@ class HomeCatalog
     episode_genres = @items.where(kind: "episode").where.not(media_collection_id: nil)
       .distinct.pluck(:media_collection_id, :genres)
       .group_by(&:first)
-    @collections.where(kind: "series").order_display_title.pluck(:id, :category, :manual_metadata).each do |id, category, manual|
+    collections.where(kind: "series").order_display_title.pluck(:id, :category, :manual_metadata).each do |id, category, manual|
       genres = manual.fetch("genres") { episode_genres.fetch(id, []).flat_map(&:last) }
       keys = [series_key(category), *GenreVocabulary.editorial_keys(genres)]
       add_to_categories(groups, Reference.new(:collection, id), keys, limit: limit, target: target)
     end
-    standalone_items.where(kind: "episode").order(:title, :id).pluck(:id, :category, :genres).each do |id, category, genres|
+    standalone_items(items: items).where(kind: "episode").order(:title, :id).pluck(:id, :category, :genres).each do |id, category, genres|
       keys = [series_key(category), *GenreVocabulary.editorial_keys(genres)]
       add_to_categories(groups, Reference.new(:item, id), keys, limit: limit, target: target)
     end
 
-    @items.where(kind: "video").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category).each do |id, genres, category|
+    items.where(kind: "video").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category).each do |id, genres, category|
       keys = GenreVocabulary.editorial_keys(genres)
       keys << :live_music if MediaText.normalize(category) == "recitales"
       keys << :talks if MediaText.normalize(category) == "charlas"
@@ -130,7 +153,7 @@ class HomeCatalog
       add_to_categories(groups, Reference.new(:item, id), keys, limit: limit, target: target)
     end
 
-    albums = @collections.where(kind: "album").where(MediaCollection.display_year_expression.lt(1980)).order_display_year.order_display_title
+    albums = collections.where(kind: "album").where(MediaCollection.display_year_expression.lt(1980)).order_display_year.order_display_title
     albums = albums.limit(limit) if limit
     albums.ids.each do |id|
       add_to_categories(groups, Reference.new(:collection, id), [:vintage_albums], limit: limit, target: target)
@@ -146,9 +169,9 @@ class HomeCatalog
     end
   end
 
-  def standalone_items
-    grouped_items = @items.where(kind: %w[episode track], media_collection_id: @collections.select(:id))
-    @items.where.not(id: grouped_items.select(:id))
+  def standalone_items(items: @items)
+    grouped_items = items.where(kind: %w[episode track], media_collection_id: @collections.select(:id))
+    items.where.not(id: grouped_items.select(:id))
   end
 
   def alphabetically(entries)
