@@ -197,6 +197,11 @@ es:
     played: Reproducido
     empty_source: Configurá un origen en el servidor para empezar a explorar.
     search: Buscar
+    global_search_hint: "Buscar títulos, artistas o créditos"
+    search_type: "Tipo de contenido"
+    search_all_types: "Todos los tipos"
+    search_scope: "Limitada a: %{context}"
+    search_entire_library: "Toda la biblioteca"
     titles: Títulos
     collections: Colecciones
     tracks_and_episodes: Pistas y episodios

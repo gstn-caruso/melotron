@@ -68,10 +68,11 @@ class CatalogBrowse
   end
 
   def title_sections(genres, category, facets)
+    return CatalogSearch.new(@filter, items: items, collections: collections).sections if @filter.searching?
+
     section_scopes.map do |label, scope|
       scope = genres ? genres.filter(scope, category) : scope.where(category: category) if category
       scope = facets.filter(scope) if facets
-      scope = scope.matching(@filter.query) if @filter.searching?
       scope = scope.order_display_year if @filter.sort == "year"
       [I18n.t(label), scope.with_catalog_metadata_identities.order_display_title.to_a]
     end
@@ -105,11 +106,6 @@ class CatalogBrowse
   end
 
   def section_scopes
-    if @filter.searching?
-      return [["catalog.titles", items.where(kind: %w[movie video])], ["catalog.collections", collections],
-        ["catalog.tracks_and_episodes", items.where(kind: %w[track episode]).includes(:media_collection)]]
-    end
-
     case @filter.tab
     when "movies"
       sections = [["ui.movies", items.where(kind: "movie")]]
