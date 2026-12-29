@@ -60,7 +60,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       get media_item_path(first, reproducir: 1, lista: "music")
       assert_response :success
       assert_select ".audio-view h1", text: "Inicio"
-      assert_select ".playback-header [data-remote-return][href=?]", browse_path(tipo: "music", anchor: "browse-favorites-title")
+      assert_select ".playback-header [data-remote-return][href=?]", favorites_path
       assert_select "a[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "music")
       assert_select ".album-view", count: 0
 

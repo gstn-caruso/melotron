@@ -128,7 +128,6 @@ en:
   catalog:
     featured: Featured from your library
     keep_playing: Continue watching
-    picks: For you
     artist: Artist
     artist_page:
       library: In your library
@@ -219,8 +218,6 @@ en:
     empty_section: This section is empty.
     empty_favorites: You haven’t liked anything yet
     favorite_help: Open a title and mark it as a favorite to save it here.
-    recommended: Recommended
-    recommendation_help: Titles related to what you recently watched or listened to will appear here.
     unavailable: Unavailable
     finished: Finished
     in_progress: In progress
@@ -277,7 +274,6 @@ en:
       decade: Cinema from %{first_year} to %{last_year}
       movies: Movies
   weekly:
-    heading: This week
     cinema: Films to discover
     series: Series to start
   player:

@@ -147,7 +147,6 @@ es:
   catalog:
     featured: Destacado de tu biblioteca
     keep_playing: Seguí viendo
-    picks: Para vos
     artist: Artista
     artist_page:
       library: En tu biblioteca
@@ -238,8 +237,6 @@ es:
     empty_section: Esta sección está vacía.
     empty_favorites: Todavía no marcaste favoritos
     favorite_help: Abrí la ficha de un título y marcalo como favorito para guardarlo acá.
-    recommended: Recomendados
-    recommendation_help: Acá van a aparecer títulos relacionados con lo último que viste o escuchaste.
     unavailable: No disponible
     finished: Terminado
     in_progress: En curso
@@ -296,7 +293,6 @@ es:
       decade: Cine de %{first_year} a %{last_year}
       movies: Películas
   weekly:
-    heading: Esta semana
     cinema: Cine para descubrir
     series: Series para empezar
   player:
