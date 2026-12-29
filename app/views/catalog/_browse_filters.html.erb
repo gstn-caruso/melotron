@@ -1,0 +1,22 @@
+<%# locals: (filter:, listing:) %>
+<% context = { tipo: filter.tab, carpeta: filter.folder, categoria: listing.category,
+    vista: filter.catalog_view, orden: filter.sort, q: filter.query.presence } %>
+<% action = filter.searching? ? catalog_search_path : browse_path %>
+<% if !filter.searching? %>
+  <% if filter.music_view %>
+    <%= render "catalog/native_filter", id: "browse-music-view", name: :vista,
+      label: t("catalog.music_view"), choices: filter.music_views.map { |view| [t("catalog.music_views.#{view}"), view] },
+      selected: filter.music_view, action: action, context: context, remote_focus: listing.category.blank? %>
+  <% end %>
+  <% if listing.categories.size > (listing.genre_filter ? 0 : 1) %>
+    <%= render "catalog/native_filter", id: (listing.genre_filter ? "browse-genre" : "browse-folder"), name: :categoria,
+      label: t(listing.genre_filter ? "catalog.genre" : "catalog.source_folder"),
+      choices: [[t(listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders"), ""]] + listing.categories.map { |category| [category, category] },
+      selected: listing.category, action: action, context: context, remote_focus: listing.category.present? %>
+  <% end %>
+<% end %>
+<% if filter.sort_orders %>
+  <%= render "catalog/native_filter", id: "browse-sort", name: :orden,
+    label: t("catalog.sort_by"), choices: [[t("catalog.sort.title"), ""]] + filter.sort_orders.map { |order| [t("catalog.sort.#{order}"), order] },
+    selected: filter.sort, action: action, context: context %>
+<% end %>

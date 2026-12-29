@@ -223,6 +223,8 @@ es:
       romance: Romance
       family: Familiar
       other: Otros
+    filters: Filtros del catálogo
+    apply_filter: Aplicar
     sort_by: Ordenar por
     no_scores_for_order: Todavía no hay puntajes para este orden en los resultados.
     sort:
@@ -598,3 +600,64 @@ es:
     format:
       delimiter: "."
       separator: ","
+  administration:
+    title: Administración
+    summary: Diagnóstico de la biblioteca sin modificar ni borrar archivos originales.
+    audit: Comprobación de la biblioteca
+    coverage: "%{checked} de %{total} archivos comprobados en su revisión actual"
+    last_index: Último indexado
+    status:
+      queued: Pendiente
+      running: Comprobando
+      completed: Completado
+      failed: Fallido
+    checked:
+      one: 1 archivo comprobado
+      other: "%{count} archivos comprobados"
+    errors:
+      enqueue_failed: No se pudo iniciar la comprobación.
+      interrupted: La comprobación se interrumpió; podés repetirla.
+      source_unavailable: Origen no disponible; se conservan los resultados anteriores.
+      source_changed: Cambió el origen; no se comprobó ningún archivo.
+    source_unconfigured: No hay un origen configurado.
+    batch_help: "Comprobá hasta %{count} archivos por lote, empezando por los pendientes y los más antiguos. No se recorre el NAS al consultar este panel."
+    check_batch: Comprobar siguiente lote
+    check_item: Volver a comprobar
+    missing:
+      one: 1 archivo faltante confirmado por el índice
+      other: "%{count} archivos faltantes confirmados por el índice"
+    missing_help: Sólo un indexado completo confirma faltantes; volver a comprobar un archivo no cambia el índice.
+    incidents:
+      one: 1 incidencia observada
+      other: "%{count} incidencias observadas"
+    incident_help: Un archivo inaccesible durante una comprobación no implica que falte. Los errores de reproducción registrados son los de acceso al archivo observados por el servidor.
+    observation:
+      ok: Inspección correcta
+      inaccessible: Acceso fallido (posiblemente temporal)
+      changed: El archivo cambió desde el indexado
+      inspection_failed: La inspección FFprobe falló o excedió su límite
+    playback_failure: Último fallo de acceso durante reproducción
+    candidates:
+      one: 1 grupo de posibles duplicados
+      other: "%{count} grupos de posibles duplicados"
+    candidate_help: "Mismo tamaño no significa contenido idéntico. La comprobación explícita SHA-256 se limita a archivos de hasta %{max}; los demás permanecen como candidatos no verificados."
+    files:
+      one: 1 archivo
+      other: "%{count} archivos"
+    checksum_saved: SHA-256 comprobado para esta revisión del archivo
+    checksum_unverified: SHA-256 no comprobado
+    verify_checksum: Comprobar SHA-256
+    exact:
+      one: 1 grupo de duplicados exactos comprobados
+      other: "%{count} grupos de duplicados exactos comprobados"
+    exact_help: Todos los archivos de cada grupo tienen mismo tamaño y SHA-256 comprobado para su revisión indexada.
+    group_limit: "Se muestran los primeros %{count} archivos del grupo."
+    pagination: Páginas del diagnóstico
+    previous: Anterior
+    next: Siguiente
+    all_groups: Todos los grupos por tamaño
+    view_group: Ver todos los archivos del grupo
+    identity_candidates:
+      one: 1 grupo de películas con la misma identidad IMDb
+      other: "%{count} grupos de películas con la misma identidad IMDb"
+    identity_help: Una misma identidad puede corresponder a distintas ediciones; no significa que los archivos sean idénticos.

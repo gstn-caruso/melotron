@@ -1,0 +1,10 @@
+<%# locals: (id:, label:, name:, choices:, selected:, action:, context:, remote_focus: false) %>
+<%= form_with url: action, method: :get, local: true, class: "catalog-native-filter" do %>
+  <% context.except(name.to_sym).compact_blank.each do |key, value| %>
+    <%= hidden_field_tag key, value, id: nil %>
+  <% end %>
+  <%= label_tag id, label %>
+  <%= select_tag name, options_for_select(choices, selected.to_s), id: id,
+    data: { catalog_filter: true, remote_focus: (true if remote_focus) } %>
+  <noscript><%= submit_tag t("catalog.apply_filter"), name: nil, class: "button button-secondary" %></noscript>
+<% end %>

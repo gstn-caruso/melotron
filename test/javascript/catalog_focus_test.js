@@ -74,6 +74,70 @@ test("remote back on an independently opened album still returns to Música with
   assert.deepEqual(calls, ["prevent", "history"]);
 });
 
+test("native catalog filter submits its GET form and receives focus after navigation", () => {
+  const calls = [], listeners = {};
+  const filter = {
+    id: "browse-sort", form: { requestSubmit: () => calls.push("submit") },
+    matches: (selector) => selector === "select[data-catalog-filter]" || selector.includes("select"),
+    focus: ({ preventScroll }) => calls.push(["focus", preventScroll]),
+    scrollIntoView: () => calls.push("scroll"),
+    closest: () => null, getClientRects: () => [{}]
+  };
+  const body = {};
+  const document = {
+    body, activeElement: body,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null,
+    getElementById: (id) => id === filter.id ? filter : null
+  };
+  const context = {
+    document, navigator: {}, location: { hash: "" }, history: { state: {} },
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  };
+  vm.runInNewContext(script, context);
+  listeners.change({ target: { matches: () => false } });
+  assert.deepEqual(calls, []);
+  listeners.change({ target: filter });
+  vm.runInContext("restorePageFocus()", context);
+  assert.deepEqual(calls, ["submit", ["focus", true], "scroll"]);
+  vm.runInContext("restorePageFocus()", context);
+  assert.equal(calls.length, 3);
+});
+
+test("remote Escape releases a closed native filter without stealing native picker keys", () => {
+  const listeners = {}, calls = [];
+  let open = false;
+  const filter = { matches: selector => selector === "select[data-catalog-filter]" || (selector === "select:open" && open) };
+  const card = {
+    getClientRects: () => [{}], closest: () => null,
+    focus: ({ preventScroll }) => calls.push(["focus", preventScroll]),
+    scrollIntoView: () => calls.push("scroll")
+  };
+  const document = {
+    activeElement: filter,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null, querySelectorAll: () => [card], getElementById: () => null
+  };
+  vm.runInNewContext(script, {
+    document, navigator: {}, history: { state: {} }, location: { hash: "" },
+    window: { CSS: { supports: () => true }, matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  });
+  const key = (key, repeat = false) => listeners.keydown({ key, repeat, preventDefault: () => calls.push("prevent") });
+  open = true;
+  key("Escape"); key("ArrowDown"); key("Enter");
+  assert.deepEqual(calls, []);
+  open = false;
+  key("ArrowDown");
+  assert.deepEqual(calls, []);
+  key("Escape");
+  assert.deepEqual(calls, ["prevent", ["focus", true], "scroll"]);
+  calls.length = 0;
+  key("BrowserBack", true);
+  assert.deepEqual(calls, ["prevent"]);
+});
+
 test("the remote moves from a continue card to dismiss, back to its card, then to the next grid card", () => {
   const rectangle = { top: 10 };
   const dismiss = { getClientRects: () => [rectangle], matches: (selector) => selector.includes("data-continue-dismiss") };

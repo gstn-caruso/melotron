@@ -122,8 +122,31 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .cinema-page .home-catalog-heading:has(#home-catalog-title) { margin: 0; }
 .cinema-page .favorites-section .section-head { align-items: center; }
 
-.cinema-filter { display: inline-block; max-width: 100%; margin: 8px 8px 4px 0; vertical-align: top; }
-.cinema-filter[open] { display: block; }
-.cinema-filter summary { cursor: pointer; width: fit-content; min-height: 44px; padding: 11px 14px; border: 1px solid #484848; border-radius: 4px; background: #222; font-size: 14px; font-weight: 700; }
-.cinema-filter nav { margin: 8px 0 12px; }
-.cinema-filter summary:focus-visible { outline-offset: 2px; }
+/* The header composes a sticky, flat nav with native controls in normal document flow. */
+.flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"])::after {
+  content: ""; position: absolute; inset-inline: 8px; inset-block-end: 2px;
+  height: 1px; background: #8d8d8d; pointer-events: none;
+}
+.catalog-filter-row {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 8px 14px;
+  max-width: 1920px; margin: 0 auto; padding: 6px var(--gutter) 2px;
+}
+.catalog-filter-row:empty { display: none; }
+.catalog-native-filter { min-width: 0; display: grid; gap: 4px; max-width: 100%; }
+.catalog-native-filter label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.catalog-native-filter select {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px; min-height: 44px;
+  padding: 8px 28px 8px 10px; max-width: min(100%, 280px); cursor: pointer;
+}
+.catalog-native-filter select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.catalog-filter-row .browse-search { margin: 0; min-width: 0; max-width: 100%; }
+@media (max-width: 540px) {
+  .catalog-filter-row { gap: 8px; }
+  .catalog-native-filter { flex: 1 1 124px; }
+  .catalog-native-filter select { width: 100%; max-width: 100%; font-size: 16px; }
+}
+@media (forced-colors: active) {
+  .flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"])::after { background: currentColor; }
+  .catalog-native-filter select:focus-visible { outline-color: Highlight; }
+}

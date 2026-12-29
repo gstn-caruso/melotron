@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status
+  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status, :administration_allowed?
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -31,9 +31,14 @@ class ApplicationController < ActionController::Base
     redirect_to sign_in_path
   end
 
-  def start_profile_session(profile)
+  def start_profile_session(profile, password_authenticated: false)
     reset_session
     session[:profile_id] = profile.id
+    session[:admin_password_proof] = AdminAccess.password_proof(profile) if password_authenticated
+  end
+
+  def administration_allowed?
+    AdminAccess.new(profile: current_profile, password_proof: session[:admin_password_proof]).allowed?
   end
 
   def source

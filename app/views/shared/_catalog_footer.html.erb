@@ -5,6 +5,7 @@
     <%= link_to t("ui.history"), history_path %>
     <%= link_to t("ui.profile"), profiles_path %>
     <%= link_to t("ui.source"), library_path %>
+    <%= link_to t("administration.title"), administration_path if administration_allowed? %>
   </nav>
   <span class="catalog-footer-imdb"><%= render "shared/imdb_credit" %></span>
   <span class="catalog-footer-version">Melotron · <%= status.version || t("ui.version_unavailable") %></span>

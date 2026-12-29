@@ -1,44 +1,10 @@
 <% content_for :title, @browse_filter.title %>
 <% content_for :cinema_page, "true" if @browse_filter.cinema_surface? %>
 <% content_for :catalog_surface, "true" if @browse_filter.music? %>
-<% content_for :flat_catalog_navigation, "true" if @browse_filter.music? %>
 <% heading = @listing.category || @browse_filter.title %>
 <% duplicate_heading = catalog_navigation.active_folder_named?(heading) %>
 <h1 class="<%= (@browse_filter.cinema_surface? || @browse_filter.music?) && !duplicate_heading ? "cinema-browse-title" : "sr-only" %>"><%= heading %></h1>
-<% if @browse_filter.query.blank? %>
-  <% if @browse_filter.music_view %>
-    <details class="cinema-filter">
-      <summary <%= "data-remote-focus" unless @listing.category %>><%= t("catalog.music_views.#{@browse_filter.music_view}") %></summary>
-    <nav class="chips" aria-label="<%= t("catalog.music_view") %>">
-      <% @browse_filter.music_views.each do |view| %>
-        <% selected = @browse_filter.music_view == view %>
-        <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: view, categoria: @listing.category),
-          id: "browse-music-#{view}", class: class_names("chip", selected: selected),
-          aria: { current: ("true" if selected) } %>
-      <% end %>
-    </nav>
-    </details>
-  <% end %>
-  <% if @listing.categories.size > (@listing.genre_filter ? 0 : 1) %>
-    <% filter_type = @listing.genre_filter ? "genre" : "folder" %>
-    <% filter_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: @browse_filter.music_view, orden: @browse_filter.sort } %>
-    <% if (@browse_filter.cinema_surface? || @browse_filter.music?) %>
-      <details class="cinema-filter" <%= "open" if @listing.category.present? %>>
-        <summary><%= @listing.category || t(@listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders") %></summary>
-    <% end %>
-    <nav class="chips secondary-chips" aria-label="<%= t(@listing.genre_filter ? "catalog.genre" : "catalog.source_folder") %>">
-      <%= link_to t(@listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders"), browse_path(**filter_options),
-        id: "browse-#{filter_type}-all", class: class_names("chip", selected: !@listing.category),
-        aria: { current: ("true" unless @listing.category) } %>
-      <% @listing.categories.each_with_index do |category, index| %>
-        <% selected = @listing.category == category %>
-        <%= link_to category, browse_path(**filter_options, categoria: category),
-          id: "browse-#{filter_type}-#{index}", class: class_names("chip", selected: selected),
-          aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected) } %>
-      <% end %>
-    </nav>
-    <% if (@browse_filter.cinema_surface? || @browse_filter.music?) %></details><% end %>
-  <% end %>
+<% content_for :catalog_filters do %>
+  <%= render "catalog/browse_filters", filter: @browse_filter, listing: @listing %>
 <% end %>
-<%= render "browse_sort" %>
 <%= render "browse_results" %>

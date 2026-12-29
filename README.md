@@ -82,6 +82,14 @@ Al ejecutar el contenedor, configurá `SECRET_KEY_BASE` con un valor estable, mo
 
 SQLite, las miniaturas y los subtítulos preparados se guardan en `storage/`. La adaptación durante la reproducción se transmite sin crear copias en disco. Si usás un proxy inverso, permití que entregue esas respuestas por partes desactivando el almacenamiento en búfer para `/titulo/*/compatible/*`. Al mover la base de datos, conservá el mismo `secret_key_base` de Rails para que las credenciales guardadas se puedan descifrar.
 
+## Administración de la biblioteca
+
+El panel **Administración** es independiente de Biblioteca local y está deshabilitado de forma predeterminada. Configurá `MELOTRON_ADMIN_PROFILE_IDS` con los identificadores numéricos de los perfiles locales explícitamente autorizados (separados por comas). El operador debe configurar la contraseña de cada perfil antes de incluir su ID; la inscripción de contraseña por autoservicio se bloquea para un perfil autorizado sin contraseña. Cada administrador debe volver a iniciar sesión con su contraseña; una sesión anterior sin contraseña no habilita el panel. No se asignan permisos automáticamente. El acceso se comprueba tanto al consultar el panel como al solicitar una comprobación.
+
+Desde el enlace Administración del pie se consultan los faltantes confirmados por el último indexado completo, las incidencias y los candidatos a duplicados por tamaño o por identidad IMDb de películas. Visualizar el panel no inspecciona el NAS. **Comprobar siguiente lote** encola como máximo diez archivos, priorizando los nunca comprobados o con revisión nueva y después los más antiguos. Cada hallazgo incluye su fecha y resultado; si falla el acceso al origen, se conservan los hallazgos anteriores. Una inspección no confirma que un archivo falte ni cambia el índice; para confirmar faltantes, se mantiene el reindexado en Biblioteca local.
+
+La comprobación explícita SHA-256 se limita a archivos de hasta 128 MiB, se realiza individualmente en segundo plano y sólo compara hashes de la revisión vigente, indicando la fecha de la última verificación. Un grupo de mismo tamaño nunca se presenta como duplicado exacto sin verificación. Las incidencias de reproducción registradas corresponden a fallos de acceso al archivo observados por el servidor, no a todos los errores del decodificador o navegador. No se guardan usuarios, historial de actividad ni detalles privados para este diagnóstico. No se escriben, mueven ni borran archivos originales.
+
 ## Imagen de bienvenida
 
 [Ambiente](public/images/ambiente.webp) se generó con ImageGen integrado. Es una imagen de bienvenida y de biblioteca vacía. Las fichas del catálogo usan el origen configurado.

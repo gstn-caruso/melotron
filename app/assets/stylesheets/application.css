@@ -817,3 +817,14 @@ img { display: block; width: 100%; }
 .imdb-metadata { margin-block: 12px; }
 .imdb-metadata h3 { margin-block: 0 8px; font-size: 1rem; }
 .catalog-footer-imdb a { text-decoration: underline; }
+
+/* Library diagnostics can contain long relative paths. */
+.administration-audit { overflow-wrap: anywhere; }
+.administration-audit .track-list li { padding-block: 12px; }
+.administration-audit .favorite-row { gap: 12px; }
+.administration-audit .track-list p { color: var(--muted); margin: 4px 0; }
+.administration-audit .favorite-row .button { white-space: normal; text-align: center; }
+@media (max-width: 520px) {
+  .administration-audit .favorite-row { grid-template-columns: minmax(0, 1fr); }
+  .administration-audit .favorite-row form { padding-bottom: 4px; }
+}

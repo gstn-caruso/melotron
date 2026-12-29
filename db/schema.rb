@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_140100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -109,6 +109,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_140100) do
     t.datetime "updated_at", null: false
     t.index ["profile_id", "provider", "occurred_at"], name: "idx_on_profile_id_provider_occurred_at_7e0bdffd6b"
     t.index ["profile_id", "provider", "origin"], name: "index_integration_items_on_profile_id_and_provider_and_origin"
+  end
+
+  create_table "library_audit_observations", force: :cascade do |t|
+    t.integer "media_item_id", null: false
+    t.bigint "byte_size", null: false
+    t.datetime "file_modified_at", null: false
+    t.string "status"
+    t.datetime "checked_at"
+    t.string "sha256"
+    t.datetime "checksum_checked_at"
+    t.datetime "playback_failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_item_id"], name: "index_library_audit_observations_on_media_item_id", unique: true
+  end
+
+  create_table "library_audit_runs", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "status", default: "queued", null: false
+    t.bigint "requested_item_id"
+    t.boolean "verify_checksum", default: false, null: false
+    t.integer "checked_count", default: 0, null: false
+    t.string "error_code"
+    t.string "active_job_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "id"], name: "index_library_audit_runs_on_source_key_and_id"
+    t.index ["source_key"], name: "one_active_library_audit_per_source", unique: true, where: "status IN ('queued', 'running')"
   end
 
   create_table "library_indexes", force: :cascade do |t|
@@ -314,6 +342,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_140100) do
   add_foreign_key "imdb_title_matches", "media_collections"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
+  add_foreign_key "library_audit_observations", "media_items", on_delete: :cascade
   add_foreign_key "media_activities", "media_items"
   add_foreign_key "media_activities", "profiles"
   add_foreign_key "media_comments", "media_collections"

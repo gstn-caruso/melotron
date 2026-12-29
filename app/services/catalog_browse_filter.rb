@@ -65,6 +65,10 @@ class CatalogBrowseFilter
     @order if sort_orders&.include?(@order)
   end
 
+  def catalog_view
+    music_view || ("all" if @view == "all" && !searching?)
+  end
+
   def music_views
     MUSIC_VIEWS if music?
   end
