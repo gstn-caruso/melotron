@@ -55,6 +55,7 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { LibraryScan.new(@source).call }
     assert_equal movie.id, MediaItem.find_by!(source_key: @source.key, relative_path: renamed_path).id
     assert_equal original_token, saga.reload.request_token
+    assert_equal original_signature, CatalogSagaEditorialInput.new(saga).signature
 
     add_file("Anime/Crimson/Season 2/S02E02.mp4")
     assert_enqueued_jobs 1, only: GenerateCatalogSagaJob do

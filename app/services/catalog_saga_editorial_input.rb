@@ -23,7 +23,7 @@ class CatalogSagaEditorialInput
     # or local poster-cache availability. Metadata refresh must not trigger work.
     payload = members.map do |member|
       entry = member.entry
-      [member.reference, member.role, entry.relative_path,
+      [member.reference, member.role,
         (entry.season if entry.is_a?(MediaItem)), (entry.episode if entry.is_a?(MediaItem))]
     end
     Digest::SHA256.hexdigest(payload.to_json)
