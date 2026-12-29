@@ -110,9 +110,9 @@ La comprobación explícita SHA-256 se limita a archivos de hasta 128 MiB, se re
 
 > Photorealistic cinema still for a dark home cinema web app banner. Widescreen landscape 16:9 JPEG-like, quality film photography. Far above an ocean of clouds at a blazing amber-orange sunset, an enormous ringed gas giant dominates the RIGHT half, with its huge diagonal thin luminous planetary rings sweeeping from upper center across to the upper right. Dense glowing amber, smoke and soft gray clouds below, a single small full-body explorer in a dark space suit with no logos on a craggy dark ridge, standing at 72 percent from the left, low center right, looking up at the planet. Rich copper sunset and warm ivory rim light contrasted with deep ink shadows. Keep the LEFT 40 percent dark neutral twilight with very little hard detail for white text overlay. Distant rocky mountain silhouettes. Atmosphere and grain, grand scale, original sci-fi film aesthetic, editorial still shot on film. Wallpaper, edge-to-edge image, no typography, no characters in foreground left, no words, no border, no interface.
 
-### Mis colecciones
+### Almacenamiento de colecciones personales retiradas
 
-Accedé a **Mis colecciones** desde el pie del catálogo. Creá grupos propios con películas, series, álbumes u otros títulos disponibles. En la ficha del título, elegí la colección y agregalo. Podés renombrarla, ordenar con las flechas, quitar títulos o eliminar sólo la colección; los archivos, favoritos y progreso no cambian. Cada perfil tiene sus propias colecciones, y los títulos de otra fuente o no disponibles no se muestran. Las colecciones no son listas de reproducción ni agregan filas automáticas a Inicio.
+La funcionalidad de colecciones personales se retiró. Las tablas históricas `personal_collections` y `personal_collection_entries` se conservan sin migración destructiva, con sus relaciones existentes, para permitir rollback. No se accede a esas tablas desde ninguna ruta ni ficha activa. Las playlists musicales, álbumes, series, sagas y favoritos son funcionalidades independientes.
 
 ### Renombres físicos de recitales
 

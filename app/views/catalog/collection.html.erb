@@ -16,7 +16,6 @@
         <% end %>
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
-      <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion %>
       <% @series_sagas.each do |saga| %>
         <% next if @saga_navigation&.saga == saga %>
