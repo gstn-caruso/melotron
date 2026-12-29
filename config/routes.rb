@@ -6,6 +6,10 @@ Rails.application.routes.draw do
   get "artista", to: "catalog#artist", as: :music_artist
   get "coleccion/:id", to: "catalog#collection", as: :media_collection
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
+  resources :personal_collections, path: "colecciones-personales", only: %i[index show create update destroy] do
+    resources :entries, controller: "personal_collection_entries", path: "entradas", only: %i[update destroy]
+  end
+  post "colecciones-personales/agregar", to: "personal_collection_entries#create", as: :add_personal_collection_entry
   get "mi-lista", to: "catalog#favorites", as: :favorites
   get "historial", to: "catalog#history", as: :history
   get "titulo/:id", to: "media#show", as: :media_item

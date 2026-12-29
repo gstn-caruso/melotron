@@ -76,6 +76,10 @@ class ApplicationController < ActionController::Base
     @favorite_selection = ProfileFavoriteSelection.load(current_profile)
   end
 
+  def load_personal_collection_options
+    @personal_collection_options = current_profile.personal_collections.order(:name, :id).pluck(:name, :id)
+  end
+
   def load_discussion(title)
     @discussion = MediaDiscussion.new(title, profile: current_profile, before: params[:comentarios_antes])
   end

@@ -13,6 +13,7 @@
         <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
+      <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" %>
     </div>
   <% end %>

@@ -7,6 +7,7 @@ class MediaController < ApplicationController
     @playing = params[:reproducir] == "1"
     @tab = catalog_section
     @playing ? prepare_playback_screen : prepare_detail_screen
+    load_personal_collection_options unless @playing && !@item.audio?
     navigate_catalog(folder: @item.category, tab: @tab)
   end
 

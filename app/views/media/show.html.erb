@@ -37,6 +37,7 @@
         <%= render "media/queue_add", track: @item, compact: false %>
       <% end %>
       <%= render "shared/favorite_button", entry: @item %>
+      <%= render "shared/personal_collection_action", entry: @item, options: @personal_collection_options %>
       <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
     </div>
   <% end %>
