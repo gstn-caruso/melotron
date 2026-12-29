@@ -37,6 +37,26 @@ class CatalogSagaEditorialTest < ActiveSupport::TestCase
     FileUtils.rm_rf(@root)
   end
 
+  test "the actual editorial input passes the Codex bridge contract and stores only a bounded result" do
+    transport = Object.new
+    calls = []
+    transport.define_singleton_method(:generate) do |envelope|
+      calls << envelope
+      inventory = envelope.fetch("inventory")
+      { "summary" => "Ficha validada por el puente de prueba.", "cover" => nil,
+        "works" => inventory.fetch("works").map { |row| row.slice("ref", "role") } }
+    end
+    model = CodexSagaModel.new(path: "/tmp/saga-fake-test.sock", transport: transport)
+    CatalogSagaEditorial.new(@saga, model: model).generate(@saga.request_token)
+
+    assert_equal 1, calls.size
+    assert_equal "saga_editorial", calls.first.fetch("kind")
+    refute_includes calls.first.to_json, @root
+    refute_includes calls.first.to_json, "relative_path"
+    assert_equal "completed", @saga.reload.generation_state
+    assert_equal "Ficha validada por el puente de prueba.", @saga.summary
+  end
+
   test "a valid bounded agent proposal persists while invalid and unavailable responses preserve the last valid entry" do
     response = proposal("Saga de prueba con una serie, una película y un OAD.")
     fake = FakeModel.new(response: response, enabled: true, calls: 0)
