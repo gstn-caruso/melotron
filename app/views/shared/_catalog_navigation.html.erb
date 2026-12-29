@@ -1,4 +1,4 @@
-<% category_context = @home_category ? "location" : "page" %>
+<% category_context = (@home_category || @saga_navigation) ? "location" : "page" %>
 <header class="topbar">
   <span class="cinema-brand">Melotron</span>
   <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">

@@ -24,7 +24,8 @@ class CatalogSagasController < ApplicationController
     entries = @members.select { |member| SagaEpisodeSections::ROLES.include?(member.role) }.map(&:entry)
     ActiveRecord::Associations::Preloader.new(records: entries, associations: [:file_metadata, { media_collection: :imdb_match_decisions }]).call
     @episode_sections = SagaEpisodeSections.new(members: @members, progress: @progress, requested: params[:seccion].to_s)
-    @saga_navigation = SagaNavigation.new(saga: @saga, section: @episode_sections.selected&.key, origin: params[:return_url])
+    @saga_navigation = SagaNavigation.new(saga: @saga, section: @episode_sections.selected&.key, origin: params[:return_url], origin_section: params[:nav_section], members: @members)
+    navigate_catalog(saga_navigation: @saga_navigation)
     films = @members.select { |member| member.role == "movie" }.map do |member|
       SeriesEpisodes::Episode.new(member.entry, @progress[member.media_item_id], nil)
     end

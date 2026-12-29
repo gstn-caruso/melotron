@@ -39,6 +39,54 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(@root)
   end
 
+  test "saga cards retain the active top navigation of their actual catalogue origin and nested detail" do
+    series_file = Pathname(@root).join("Series/Segunda/S01E01.mp4")
+    series_file.dirname.mkpath
+    series_file.write("synthetic")
+    LibraryScan.new(@source).call
+    @saga.reload
+    movie = MediaItem.in_source(@source).find_by!(title: "Otra")
+    movie.update!(year: 2020)
+    other_series = MediaCollection.in_source(@source).find_by!(category: "Series")
+    @saga.members.create!(media_collection: other_series, role: "series", evidence: "manual", decision: "included")
+    @saga.members.create!(media_item: movie, role: "movie", evidence: "manual", decision: "included")
+    series = @saga.members.where(role: "series").map(&:entry).find { |entry| entry.category == "Anime" }
+    origins = { catalog_home_path => "Inicio", browse_path(carpeta: "Anime") => "Anime",
+      browse_path(tipo: "movies", carpeta: "Películas") => "Películas",
+      browse_path(tipo: "series", carpeta: "Series") => "Series",
+      catalog_home_path(categoria: "2020") => "Películas",
+      catalog_home_path(categoria: HomeCatalog.folder_key("Anime")) => "Anime" }
+    origins.each do |origin, label|
+      get origin
+      assert_response :success
+      assert_select ".main-nav [aria-current]", text: label, count: 1
+      card = css_select("a#catalog_saga_#{@saga.id}").first
+      assert card, "expected actual saga card on #{origin}"
+      get card["href"]
+      assert_response :success
+      assert_select '.main-nav [aria-current="location"]', text: label, count: 1
+      back = css_select(".saga-overview .back-link").first
+      assert_equal "#{origin}#catalog_saga_#{@saga.id}", back["href"]
+      detail = css_select("a.saga-series-link").first
+      get detail["href"]
+      assert_response :success
+      assert_select '.main-nav [aria-current="location"]', text: label, count: 1
+      assert_select ".detail-overview .back-link[href^=?]", catalog_saga_path(@saga), count: 1
+    end
+    get catalog_saga_path(@saga)
+    assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+    get catalog_saga_path(@saga, return_url: media_collection_path(series))
+    assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+    get catalog_saga_path(@saga, return_url: media_item_path(movie))
+    assert_select ".main-nav [aria-current]", text: "Películas", count: 1
+    get catalog_saga_path(@saga, return_url: "//example.invalid")
+    assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+    get catalog_saga_path(@saga, return_url: "/explorar?carpeta=Inventada")
+    assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+    get catalog_saga_path(@saga, return_url: "/inicio?categoria=2020", nav_section: HomeCatalog.folder_key("Inventada"))
+    assert_select ".main-nav [aria-current]", text: "Inicio", count: 1
+  end
+
   test "the saga route is local, available, grouped by recorded roles and contains no duplicate works or new inference" do
     FileUtils.rm_rf(@root)
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
