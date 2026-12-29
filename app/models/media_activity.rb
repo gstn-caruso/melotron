@@ -2,6 +2,7 @@ class MediaActivity < ApplicationRecord
   belongs_to :profile
   belongs_to :media_item
   has_many :track_listens, dependent: :delete_all
+  has_many :playback_consumptions, dependent: :delete_all
 
   scope :continue_watching, -> { where(completed: false, continue_dismissed: false, manual_watched: [nil, false]).where("position > 0") }
 
@@ -21,7 +22,7 @@ class MediaActivity < ApplicationRecord
 
   ProgressResult = Data.define(:status, :listen_count)
 
-  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil, stamp: nil, revision: 0)
+  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil, stamp: nil, revision: 0, consumption: nil)
     position = bounded_time(position)
     duration = bounded_time(duration)
     completed ||= duration.positive? && position.fdiv(duration) >= 0.96
@@ -33,7 +34,7 @@ class MediaActivity < ApplicationRecord
     end
 
     activity ||= activities.create_or_find_by!(media_item: media_item)
-    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id, stamp: stamp, revision: revision)
+    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id, stamp: stamp, revision: revision, consumption: consumption)
   end
 
   def self.bounded_time(value)
@@ -41,12 +42,13 @@ class MediaActivity < ApplicationRecord
   end
   private_class_method :bounded_time
 
-  def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil, revision: 0)
+  def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil, revision: 0, consumption: nil)
     with_lock do
       screen = MediaItem::SCREEN_KINDS.include?(media_item.kind)
       return ProgressResult.new(:ignored, nil) if screen && revision != progress_revision
       return ProgressResult.new(:ignored, nil) if screen && position.zero? && !completed && (continue_dismissed? || !manual_watched.nil?)
 
+      PlaybackConsumption.record!(self, consumption) if consumption
       now = Time.current
       listened = media_item.audio? && completed
       record_listen(playback_id) if listened

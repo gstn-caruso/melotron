@@ -386,9 +386,12 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
     }
   });
   let playbackId;
+  let consumption;
+  const playbackProfileId = document.body.dataset.profileId;
 
   function resetProgress() {
     delivery.reset();
+    consumption = new PlaybackConsumption(randomPlaybackId());
     playbackId = onListen ? randomPlaybackId() : undefined;
   }
 
@@ -401,11 +404,22 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
     return delivery.save({
       url, csrf: csrfToken(),
       position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId,
-      progress_revision: player.dataset.progressRevision === undefined ? undefined : Number(player.dataset.progressRevision)
+      progress_revision: player.dataset.progressRevision === undefined ? undefined : Number(player.dataset.progressRevision),
+      playback_profile_id: playbackProfileId, playback_consumption: consumption.payload()
     }, { force, immediate });
   }
 
-  player.addEventListener("timeupdate", () => { if (!player.paused && player.currentTime > 0) saveProgress(); }, { signal });
+  player.addEventListener("timeupdate", () => {
+    if (player.paused || player.seeking || player.readyState < 2 || player.currentSrc !== player.src) {
+      consumption.discontinue();
+      return;
+    }
+    consumption.observe({ position: player.currentTime, clock: performance.now(), date: Date.now(), rate: player.playbackRate });
+    if (player.currentTime > 0) saveProgress();
+  }, { signal });
+  ["seeking", "waiting", "pause", "ended", "ratechange", "emptied"].forEach((event) => {
+    player.addEventListener(event, () => consumption.discontinue(), { signal });
+  });
   player.addEventListener("pause", () => saveProgress(true), { signal });
   player.addEventListener("ended", () => saveProgress(true), { signal });
   window.addEventListener("pagehide", () => { if (player.currentTime > 0) saveProgress(true, true); }, { signal });

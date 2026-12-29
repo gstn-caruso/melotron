@@ -1,8 +1,6 @@
-require "digest"
-
 class AdminAccess
   def self.password_proof(profile)
-    Digest::SHA256.hexdigest(profile.password_digest) if profile.password_digest?
+    ProfilePasswordProof.for(profile)
   end
 
   def self.configured?(profile, allowed_ids: ENV["MELOTRON_ADMIN_PROFILE_IDS"])
@@ -18,7 +16,6 @@ class AdminAccess
   def allowed?
     return false unless self.class.configured?(@profile, allowed_ids: @allowed_ids)
 
-    expected = self.class.password_proof(@profile)
-    expected.present? && ActiveSupport::SecurityUtils.secure_compare(expected, @password_proof.to_s)
+    ProfilePasswordProof.valid?(@profile, @password_proof)
   end
 end

@@ -13,6 +13,18 @@ class ProfilesController < ApplicationController
   def index
   end
 
+  def statistics
+    unless current_profile.password_digest?
+      return redirect_to profiles_path, alert: t("statistics.protect_profile")
+    end
+
+    unless profile_password_verified?
+      return redirect_to sign_in_path(perfil: current_profile.id), alert: t("statistics.verify_profile")
+    end
+
+    @statistics = ProfileStatistics.new(current_profile)
+  end
+
   def integration
     @provider = params[:provider]
     @integration_name = INTEGRATIONS.fetch(@provider) { raise ActiveRecord::RecordNotFound }

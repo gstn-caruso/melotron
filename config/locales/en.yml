@@ -634,3 +634,26 @@ en:
       one: 1 group of movies with the same IMDb identity
       other: "%{count} groups of movies with the same IMDb identity"
     identity_help: The same identity can represent different editions; it does not mean that the files are identical.
+
+  statistics:
+    title: "My statistics"
+    protect_profile: "Protect your profile with a password to see your private statistics."
+    verify_profile: "Sign in again with your password to view your private statistics."
+    all_time: "Recorded activity (available history)"
+    completed_movies: "Completed movies"
+    completed_episodes: "Completed episodes"
+    started_series: "Series with completed episodes"
+    recent_completed: "Recently completed titles"
+    top_tracks: "Most listened tracks"
+    top_artists: "Most listened artists"
+    measured_listening: "Measured listening time"
+    measured_watching: "Measured viewing time"
+    history_help: "History records each title's first completion and full listens. Manual watched markers are not playbacks."
+    measurement_help: "Measured time counts only observed advancement during playback, excluding seeks, pauses and waiting. It may be incomplete. It is not inferred from file durations or retroactively estimated."
+    coverage: "First stored measurement: %{date} (UTC)."
+    monthly: "Last 12 months (UTC)"
+    monthly_help: "First completions, full listens and measured time. No data means no records for that metric in the month, not zero consumption."
+    month: "Month"
+    listens: "Listens"
+    no_data: "No data"
+    duration: "%{hours} h %{minutes} min %{seconds} s"

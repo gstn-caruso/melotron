@@ -37,6 +37,10 @@ class ApplicationController < ActionController::Base
     session[:admin_password_proof] = AdminAccess.password_proof(profile) if password_authenticated
   end
 
+  def profile_password_verified?
+    ProfilePasswordProof.valid?(current_profile, session[:admin_password_proof])
+  end
+
   def administration_allowed?
     AdminAccess.new(profile: current_profile, password_proof: session[:admin_password_proof]).allowed?
   end
