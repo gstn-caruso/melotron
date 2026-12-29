@@ -165,3 +165,54 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 @media (max-width: 640px) {
   .catalog-advanced-filters { flex-basis: 100%; }
 }
+
+/* Audiovisual details put the title and decisions first. Albums and playback
+   retain their separate layout. The native synopsis disclosure is unmodified. */
+.screen-overview { gap: 8px; margin-bottom: clamp(20px, 3vw, 40px); }
+.screen-overview .detail-heading {
+  grid-template-columns: clamp(130px, 17vw, 224px) minmax(0, 1fr);
+  gap: 16px clamp(16px, 3vw, 40px);
+}
+.screen-overview .detail-heading:has(.detail-landscape) {
+  grid-template-columns: clamp(150px, 24vw, 340px) minmax(0, 1fr);
+}
+.screen-overview .detail-copy { max-width: 74ch; }
+.screen-overview h1 { font-size: clamp(26px, 3.4vw, 48px); margin-bottom: 6px; }
+.screen-overview .detail-meta { line-height: 1.5; margin-bottom: 8px; }
+.screen-overview .screen-score { margin: 8px 0; }
+.screen-overview .film-score { margin: 0; }
+.screen-overview .film-score strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.screen-overview .detail-actions { margin-top: 10px; gap: 8px; }
+.screen-overview #watch-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin-top: 10px; padding: 0;
+}
+.screen-overview #watch-status h2 {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.screen-overview #watch-status .detail-actions { margin: 0; }
+.screen-overview #watch-status .button { min-height: 44px; }
+.screen-overview #watch-status p { margin: 0; font-size: .86rem; }
+.screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 14px; margin-bottom: 0; }
+.catalog-detail-page:has(.screen-overview) :is(.catalog-section, .catalog-details, .track-section, .shelf):not(#watch-status) {
+  border-top: 1px solid var(--border); padding-top: clamp(15px, 2vw, 24px);
+}
+.catalog-detail-page:has(.screen-overview) .imdb-metadata { border-top: 0; }
+@media (max-width: 640px) {
+  .screen-overview .detail-heading {
+    grid-template-columns: clamp(72px, 23vw, 112px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto; gap: 8px 12px;
+  }
+  .screen-overview .detail-heading:has(.detail-landscape) {
+    grid-template-columns: clamp(92px, 33vw, 160px) minmax(0, 1fr);
+  }
+  .screen-overview .detail-cover { grid-row: 1 / 4; }
+  .screen-overview h1 { margin: 0; font-size: clamp(22px, 5.2vw, 32px); }
+  .screen-overview .detail-meta { margin: 0; }
+  .screen-overview .screen-score { grid-column: 2; margin: 0; }
+  .screen-overview .detail-copy > :is(.detail-actions, #watch-status, .detail-description, .film-synopsis, .synopsis-source) { grid-column: 1 / -1; }
+  .screen-overview .detail-actions { margin: 0; }
+  .screen-overview #watch-status { margin-top: 0; }
+  .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 4px; }
+}
