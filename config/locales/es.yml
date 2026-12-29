@@ -54,8 +54,6 @@ es:
     see_all: Ver todo
     profile_label: Mi perfil, %{name}
     brand_label: Melotron · Inicio
-    shelf_previous: Retroceder en %{title}
-    shelf_next: Avanzar en %{title}
   profiles:
     listened_tracks: Canciones escuchadas
     empty_listened_tracks: Todavía no hay canciones escuchadas

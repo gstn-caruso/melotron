@@ -47,6 +47,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         assert_select '.topbar .main-nav:not(.glass-surface)'
         assert_select '.topbar a[href=?]', catalog_home_path, count: 1
         assert_select '.page-backdrop', count: 0
+        assert_select "[data-shelf], [data-shelf-row], [data-scroll], .shelf-row, .shelf-arrow", count: 0
         assert_select '.detail-overview .detail-cover img', count: 1
       end
     end
@@ -148,7 +149,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '.main-nav a[aria-current="page"]', text: "Series"
       assert_select "main h1.sr-only", text: "Series"
       assert_select "main .catalog-section h2", text: "Episodios sueltos"
-      assert_select "main .catalog-section[data-shelf] .shelf-row"
+      assert_select "main .catalog-section .media-grid[data-remote-grid]"
       assert_select "main .media-series .card-title", text: "Faro"
 
       get browse_path, headers: spanish
@@ -196,7 +197,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[data-site-page].cinema-page.catalog-surface.flat-catalog-navigation', count: 1
       assert_select '.topbar .main-nav:not(.glass-surface)', count: 1
       assert_select "main h1.sr-only", text: "Anime"
-      assert_select ".catalog-section[data-shelf] .shelf-row[data-shelf-row]"
+      assert_select ".catalog-section .media-grid[data-remote-grid]"
       assert_select ".cinema-filter summary", text: /Orden/
       assert_select ".media-grid .media-series .card-title", text: "Luna"
       assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
@@ -254,7 +255,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '#browse-concerts-artist[aria-current="true"]', text: "Por artista"
       assert_select ".cinema-filter summary", text: "Por artista"
       assert_select "[data-browse-favorites], [data-browse-recommendations]", count: 0
-      assert_select ".catalog-section[data-shelf] .shelf-row[data-shelf-row]"
+      assert_select ".catalog-section .media-grid[data-remote-grid]"
       artist_section = css_select(".catalog-section").find { |section| section.at_css("h2").text == "Luis Alberto Spinetta" }
       assert artist_section
       assert_equal [venue, "Luis Alberto Spinetta - Jardines de ATC"], artist_section.css(".card-title").map(&:text)
@@ -262,7 +263,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get css_select("#browse-concerts-year").sole["href"], headers: spanish
       assert_select '#browse-concerts-year[aria-current="true"]', text: "Por año"
-      assert_select ".catalog-section[data-shelf] > .section-head > h2" do |headings|
+      assert_select ".catalog-section > .section-head > h2" do |headings|
         assert_equal %w[2009 2001 1988], headings.map(&:text)
       end
       card = css_select(".catalog-section .media-card").first
@@ -441,7 +442,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-1990-title"]' do
         assert_select '.media-card', count: 12
         assert_select '.card-title', text: "Título 13", count: 0
-        assert_select 'a#category-1990-all[data-shelf-all][href=?]', category_path, text: "Ver todo"
+        assert_select 'a#category-1990-all[href=?]', category_path, text: "Ver todo"
       end
       assert_select '[aria-labelledby="category-classics-title"] .subtle-link', count: 0
 
@@ -563,7 +564,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_equal expected_preview, css_select('[aria-labelledby="category-vintage_albums-title"] .card-title').map(&:text)
       folder_key = HomeCatalog.folder_key("Música")
       assert_select %([aria-labelledby="category-#{folder_key}-title"]), count: 0
-      assert_select 'a#category-vintage_albums-all[data-shelf-all]', count: 1
+      assert_select 'a#category-vintage_albums-all', count: 1
 
       get catalog_home_path(categoria: "vintage_albums")
       assert_response :success

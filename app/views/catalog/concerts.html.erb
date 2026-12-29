@@ -21,7 +21,7 @@
   </section>
 <% else %>
   <% @concert_sections.each_with_index do |(label, concerts), index| %>
-    <%= render "shelf", id: "concert-shelf-#{index}", title: label, entries: concerts, results: true,
+    <%= render "grid_section", id: "concert-shelf-#{index}", title: label, entries: concerts, results: true,
       concert_view: @concert_view, concert_category: @category %>
   <% end %>
 <% end %>

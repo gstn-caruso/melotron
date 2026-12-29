@@ -1,4 +1,3 @@
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function csrfToken() {
   return document.querySelector('meta[name="csrf-token"]')?.content || "";
 }
@@ -57,47 +56,6 @@ function focusControl(element) {
   }
 }
 
-function shelfTarget(active, row, direction) {
-  const shelf = row.closest("[data-shelf]");
-  const all = shelf.querySelector("[data-shelf-all]");
-  const [horizontal, vertical] = direction;
-  if (horizontal) {
-    const cards = Array.from(row.querySelectorAll(".media-card"));
-    const adjacent = cards[cards.indexOf(active) + horizontal];
-    if (adjacent) return adjacent;
-    if (horizontal > 0) return all || active;
-    return;
-  }
-
-  const start = active.getBoundingClientRect();
-  if (vertical < 0 && all) {
-    const button = all.getBoundingClientRect();
-    if (button.left < start.right && button.right > start.left) return all;
-  }
-
-  const shelves = Array.from(document.querySelectorAll("[data-shelf]"));
-  const nextShelf = shelves[shelves.indexOf(shelf) + vertical];
-  const nextRow = nextShelf?.querySelector("[data-shelf-row]");
-  if (!nextRow) return;
-
-  const bounds = nextRow.getBoundingClientRect();
-  const column = start.left + start.width / 2;
-  let closest;
-  let closestDistance = Infinity;
-  nextRow.querySelectorAll(".media-card").forEach((card) => {
-    const rectangle = card.getBoundingClientRect();
-    const center = rectangle.left + rectangle.width / 2;
-    if (center < bounds.left || center > bounds.right) return;
-
-    const distance = Math.abs(center - column);
-    if (distance < closestDistance) {
-      closest = card;
-      closestDistance = distance;
-    }
-  });
-  return closest;
-}
-
 function directionalTarget(active, direction) {
   const navigation = active.closest(".topbar");
   if (navigation) {
@@ -109,16 +67,17 @@ function directionalTarget(active, direction) {
   const card = active.closest(".media-card-shell")?.querySelector(".media-card");
   if (card && active.matches(".favorite-button") && direction[0] < 0) return card;
 
-  const row = active.closest("[data-shelf-row]");
-  const inShelf = row && shelfTarget(card || active, row, direction);
-  if (inShelf) return inShelf;
-
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
+    // A favorite control remains reachable by the remote before advancing to the next card.
+    if (card === active && direction[0] > 0) {
+      const favorite = card.closest(".media-card-shell").querySelector(".favorite-button");
+      if (visibleControl(favorite)) return favorite;
+    }
     const cards = Array.from(grid.querySelectorAll(".media-card"));
     const adjacent = cards[cards.indexOf(card || active) + direction[0]];
     if (adjacent && adjacent.getBoundingClientRect().top === (card || active).getBoundingClientRect().top) return adjacent;
-    if (direction[0] > 0) return active;
+    return active;
   }
 
   const start = active.getBoundingClientRect();
@@ -134,11 +93,6 @@ function directionalTarget(active, direction) {
     if (direction[0] && grid?.contains(element)) return;
     const rectangle = element.getBoundingClientRect();
     if (navigationBottom && rectangle.bottom <= navigationBottom) return;
-    const shelf = element.closest("[data-shelf-row]");
-    if (shelf) {
-      const bounds = shelf.getBoundingClientRect();
-      if (rectangle.right < bounds.left || rectangle.left > bounds.right) return;
-    }
 
     const primary = direction[0] ? rectangle.x + rectangle.width / 2 : rectangle.y + rectangle.height / 2;
     const cross = direction[0] ? rectangle.y + rectangle.height / 2 : rectangle.x + rectangle.width / 2;
@@ -199,7 +153,7 @@ function restorePageFocus() {
   if (current) revealNavigationLink(current, nav);
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
-  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-shelf]:not([hidden]) .media-card");
+  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-remote-grid] .media-card");
   const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
     (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
   if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
@@ -329,10 +283,9 @@ document.addEventListener("turbo:before-stream-render", (event) => {
   const render = event.detail.render;
   event.detail.render = async (stream) => {
     await render(stream);
-    activePage?.refreshShelf(document.getElementById(target));
     if (focusedInside && (!focused.isConnected || focused.closest("[hidden]"))) {
       const next = document.querySelector("[data-browse-favorites]:not([hidden]) #browse-favorites-title") ||
-        document.querySelector("main .catalog-section .media-card, main [data-shelf] .media-card") ||
+        document.querySelector("main [data-remote-grid] .media-card") ||
         document.querySelector(".main-nav [aria-current=page]");
       next?.focus({ preventScroll: true });
     }

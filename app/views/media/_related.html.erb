@@ -1,6 +1,6 @@
 <% title = t(movie ? "metadata.related_films" : "metadata.related_music") %>
 <% if entries.present? %>
-  <%= render "catalog/shelf", id: "related-media", entries: entries, show_posters: movie, title: title %>
+  <%= render "catalog/grid_section", id: "related-media", entries: entries, show_posters: movie, title: title %>
 <% else %>
   <section class="shelf" aria-labelledby="related-media-title">
     <h2 id="related-media-title"><%= title %></h2>

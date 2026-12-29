@@ -15,15 +15,15 @@ function pageFocus({ detail = false, explicit = false, previous = false, anchor 
     getClientRects: () => [{}],
     matches: () => true
   });
-  const shelfCard = control("shelf"), play = control("play"), restored = control("restored"), fragment = control("anchor");
+  const gridCard = control("grid"), play = control("play"), restored = control("restored"), fragment = control("anchor");
   const body = {};
   const document = {
     body, activeElement: body, addEventListener() {},
     querySelector(selector) {
       if (selector === "[data-remote-focus]") return explicit ? play : null;
-      // The detail includes a secondary shelf, but it must not match the landing-only query.
-      if (selector.includes("[data-shelf]") &&
-        (!detail || !selector.includes(":not(.catalog-detail-page)"))) return shelfCard;
+      // The detail includes a secondary grid, but it must not match the landing-only query.
+      if (selector.includes("[data-remote-grid]") &&
+        (!detail || !selector.includes(":not(.catalog-detail-page)"))) return gridCard;
       return null;
     },
     getElementById(id) { return id === "previous" ? restored : id === "anchor" ? fragment : null; }
@@ -37,7 +37,7 @@ function pageFocus({ detail = false, explicit = false, previous = false, anchor 
   return calls;
 }
 
-test("an empty album detail does not autofocus its related shelf", () => {
+test("an empty album detail does not autofocus its related grid", () => {
   assert.deepEqual(pageFocus({ detail: true }), []);
 });
 
@@ -46,7 +46,7 @@ test("the explicit play button wins over related media on a new album", () => {
 });
 
 test("landing cards and navigation restoration retain their previous behavior", () => {
-  assert.deepEqual(pageFocus(), [["shelf", "focus", true], ["shelf", "scroll"]]);
+  assert.deepEqual(pageFocus(), [["grid", "focus", true], ["grid", "scroll"]]);
   assert.deepEqual(pageFocus({ detail: true, explicit: true, previous: true }), [["restored", "focus", true], ["restored", "scroll"]]);
   assert.deepEqual(pageFocus({ detail: true, explicit: true, anchor: true }), [["anchor", "focus", true], ["anchor", "scroll"]]);
 });
