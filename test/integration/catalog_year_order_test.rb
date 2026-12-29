@@ -29,7 +29,7 @@ class CatalogYearOrderTest < ActionDispatch::IntegrationTest
       headers = { "Accept-Language" => "es" }
       %w[movies series].each do |type|
         get browse_path(tipo: type), headers: headers
-        assert_equal %w[Alfa Bruma Cielo Delta Espejo], css_select(".media-grid .card-title").map(&:text)
+        assert_equal %w[Alfa Bruma Cielo Delta Espejo], css_select('[aria-labelledby="browse-result-0-title"] .media-grid .card-title').map(&:text)
         sorted_path = browse_path(tipo: type, orden: "year")
         assert_select ".browse-sort a[href=?]", sorted_path, text: "Año"
 
