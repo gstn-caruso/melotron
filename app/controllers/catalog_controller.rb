@@ -11,9 +11,7 @@ class CatalogController < ApplicationController
     @featured = catalog.featured unless @cinema_home
     return unless @cinema_home || @featured
 
-    previews = catalog.previews
-    @home_categories = previews.editorial
-    @home_folders = previews.folders
+    @home_categories = catalog.editorial_previews
     return unless @cinema_home
 
     @home_favorites = favorite_catalog.entries("movies") + favorite_catalog.entries("series")

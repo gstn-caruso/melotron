@@ -15,7 +15,6 @@ class HomeCatalog
     end
   end
 
-  Previews = Data.define(:editorial, :folders)
   Reference = Data.define(:kind, :id)
   Shelf = Data.define(:key, :title, :references)
 
@@ -37,14 +36,12 @@ class HomeCatalog
       @items.where(kind: "track").order(:title, :id).first
   end
 
-  def previews
-    editorial = editorial_shelves(limit: SHELF_SIZE + 1)
-    folders = folder_shelves(limit: SHELF_SIZE + 1)
-    visible = (editorial + folders).flat_map { |shelf| shelf.references.first(SHELF_SIZE) }
+  def editorial_previews
+    shelves = editorial_shelves(limit: SHELF_SIZE + 1)
+    visible = shelves.flat_map { |shelf| shelf.references.first(SHELF_SIZE) }
     records = load_records(visible)
 
-    Previews.new(editorial: editorial.map { |shelf| preview(shelf, records) },
-      folders: folders.map { |shelf| preview(shelf, records) })
+    shelves.map { |shelf| preview(shelf, records) }
   end
 
   def category(key)
@@ -86,16 +83,16 @@ class HomeCatalog
     (@collections.distinct.pluck(:category) + standalone_items.distinct.pluck(:category)).uniq
   end
 
-  def folder_shelves(limit: nil, name: nil)
-    collections = name ? @collections.where(category: name) : @collections
-    items = name ? standalone_items.where(category: name) : standalone_items
+  def folder_shelves(name:)
+    collections = @collections.where(category: name)
+    items = standalone_items.where(category: name)
     rows = collections.pluck(:id, :title, :kind, :category).map { |row| [:collection, *row] } +
       items.pluck(:id, :title, :kind, :category).map { |row| [:item, *row] }
 
     groups = Hash.new { |categories, key| categories[key] = [] }
     rows.sort_by { |_, id, title, kind, category| [MediaText.normalize(category), category, MediaText.normalize(title), kind, id] }
       .each do |type, id, _title, _kind, category|
-        add_to_categories(groups, Reference.new(type, id), [category], limit: limit)
+        add_to_categories(groups, Reference.new(type, id), [category], limit: nil)
       end
 
     groups.map { |folder, references| Shelf.new(self.class.folder_key(folder), folder, references) }

@@ -1,8 +1,8 @@
 <% content_for :title, @home_category.title %>
 <% content_for :cinema_page, "true" if @entries.present? && @entries.all? { |entry| entry.kind.in?(%w[movie series episode]) } %>
 <% shelf_id = "category-#{@home_category.key}" %>
-<% return_anchor = unless @home_category.key == HomeCatalog::ALL_KEY
-  if @home_category.more_entries? || @home_category.key.to_s.start_with?("carpeta-")
+<% return_anchor = unless @home_category.key == HomeCatalog::ALL_KEY || @home_category.key.to_s.start_with?("carpeta-")
+  if @home_category.more_entries?
     "#{shelf_id}-all"
   else
     dom_id(@home_category.entries.first, shelf_id)
