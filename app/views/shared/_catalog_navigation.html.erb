@@ -1,15 +1,10 @@
-<% flat_navigation = content_for?(:cinema_page) || content_for?(:flat_catalog_navigation) %>
 <% category_context = @home_category ? "location" : "page" %>
 <header class="topbar">
-  <% if flat_navigation %>
-    <span class="cinema-brand">Melotron</span>
-  <% end %>
-  <nav class="<%= class_names("main-nav", "glass-surface": !flat_navigation) %>" aria-label="<%= t("ui.main_menu") %>">
-    <% if flat_navigation %>
-      <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: (category_context if (controller_name == "catalog" && action_name == "index" && !@home_category) || navigation.active_section == "home") } %>
-    <% end %>
+  <span class="cinema-brand">Melotron</span>
+  <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
+    <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: (category_context if (controller_name == "catalog" && action_name == "index" && !@home_category) || navigation.active_section == "home") } %>
     <% links = navigation.folder_links %>
-    <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } if flat_navigation %>
+    <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } %>
     <% links.each do |link| %>
       <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.name), navigation.active_section, current: category_context) %>
     <% end %>

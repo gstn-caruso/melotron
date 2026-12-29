@@ -204,6 +204,8 @@ en:
       romance: Romance
       family: Family
       other: Other
+    filters: Catalog filters
+    apply_filter: Apply
     sort_by: Sort by
     no_scores_for_order: No scores are available for this sort in the results yet.
     sort:

@@ -225,6 +225,8 @@ es:
       romance: Romance
       family: Familiar
       other: Otros
+    filters: Filtros del catálogo
+    apply_filter: Aplicar
     sort_by: Ordenar por
     no_scores_for_order: Todavía no hay puntajes para este orden en los resultados.
     sort:

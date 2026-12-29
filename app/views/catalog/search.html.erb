@@ -1,6 +1,7 @@
 <% content_for :title, t("catalog.search") %>
 <% content_for :cinema_page, "true" %>
 <h1 class="sr-only"><%= t("catalog.search") %></h1>
+<% content_for :catalog_filters do %>
 <div class="browse-search">
   <%= form_with url: catalog_search_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
     <%= form.hidden_field :orden, value: @browse_filter.sort if @browse_filter.sort %>
@@ -13,9 +14,10 @@
       <%= icon(:search, size: 22) %>
     <% end %>
   <% end %>
-  <% if @browse_filter.searching? %><p class="muted"><%= t("catalog.search_results", query: @browse_filter.query) %></p><% end %>
 </div>
+<%= render "catalog/browse_filters", filter: @browse_filter, listing: @listing if @listing %>
+<% end %>
+<% if @browse_filter.searching? %><p class="muted"><%= t("catalog.search_results", query: @browse_filter.query) %></p><% end %>
 <% if @listing %>
-  <%= render "browse_sort" %>
   <%= render "browse_results" %>
 <% end %>
