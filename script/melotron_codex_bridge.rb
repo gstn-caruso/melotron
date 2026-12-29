@@ -1,0 +1,15 @@
+require_relative "../lib/melotron_codex_saga/bridge_server"
+require_relative "../lib/melotron_codex_saga/app_server"
+
+# Run on the host as the Codex desktop user, not in the Rails container.
+# The existing daemon's authenticated ChatGPT session is used; no API key is read.
+%w[OPENAI_API_KEY CODEX_API_KEY CENTRO_MCP_TOKEN].each { |name| ENV.delete(name) }
+quota = MelotronCodexSaga::IncludedQuota.new(account: ENV["MELOTRON_CODEX_ACCOUNT"],
+  verified: ENV["MELOTRON_CODEX_INCLUDED_VERIFIED"] == "1")
+provider = MelotronCodexSaga::AppServer.new(quota: quota)
+begin
+  MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider).run
+rescue StandardError
+  warn "Melotron Codex bridge unavailable."
+  exit 1
+end

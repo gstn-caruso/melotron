@@ -1,7 +1,7 @@
 <% presentation = local_assigns.fetch(:presentation) { catalog_entry(entry) } %>
 <% poster = local_assigns[:show_posters] && presentation.poster? %>
 <% destination = local_assigns.fetch(:destination) { local_assigns[:resume] ? presentation.url(reproducir: 1) : presentation.url } %>
-<% image_url = poster ? presentation.poster_url : presentation.artwork_url(backdrop: local_assigns[:resume]) %>
+<% image_url = local_assigns.fetch(:image_url) { poster ? presentation.poster_url : presentation.artwork_url(backdrop: local_assigns[:resume]) } %>
 <% focus_prefix = local_assigns[:focus_prefix] %>
 <% initial_focus = local_assigns[:focus_first] && local_assigns.fetch(:entry_counter, 0) == 0 %>
 <% compact_movie = local_assigns[:compact_movie] && presentation.movie? %>
@@ -21,7 +21,7 @@ end %>
     class: class_names("media-card media-#{entry.kind}", "media-poster": poster) do %>
     <div class="card-image">
       <span class="card-fallback"><%= icon(presentation.icon, size: 28) %></span>
-      <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
+      <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if image_url.present? %>
       <span class="card-action" aria-hidden="true"><%= icon(local_assigns.fetch(:action_icon, :play), size: 17) %></span>
       <% if local_assigns[:activity] && activity.percent.positive? %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>

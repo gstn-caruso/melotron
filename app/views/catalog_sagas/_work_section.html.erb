@@ -1,0 +1,13 @@
+<%# locals: (id:, title:, members:) %>
+<% if members.present? %>
+  <section class="catalog-section" aria-labelledby="<%= id %>-title">
+    <div class="section-head"><h2 id="<%= id %>-title"><%= title %></h2></div>
+    <div class="media-grid" data-remote-grid>
+      <% members.each do |member| %>
+        <% options = member.role == "episode" ? { metadata: (format("E%02d", member.entry.episode) if member.entry.episode) } : {} %>
+        <%= render "catalog/card", entry: member.entry, show_posters: true, image_url: saga_artwork_url(member.entry),
+          focus_prefix: id, action_icon: :info, compact_movie: true, **options %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

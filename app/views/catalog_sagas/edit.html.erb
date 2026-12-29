@@ -1,0 +1,43 @@
+<% content_for :title, t("sagas.edit") %>
+<% content_for :catalog_surface, "true" %>
+<h1 class="cinema-browse-title"><%= t("sagas.edit") %> · <%= @saga.display_title %></h1>
+<%= form_with model: @saga, url: catalog_saga_path(@saga), method: :patch, scope: nil, local: true, class: "settings-panel saga-edit" do |form| %>
+  <div class="manual-metadata-field">
+    <%= form.label :title, t("sagas.manual_title") %>
+    <%= form.text_field :title, name: "title", value: @saga.manual_title, placeholder: @saga.title, maxlength: CatalogSagaEdit::MAX_TITLE %>
+  </div>
+  <div class="manual-metadata-field">
+    <%= form.label :summary, t("sagas.manual_summary") %>
+    <%= form.text_area :summary, name: "summary", value: @saga.manual_summary, placeholder: @saga.summary, maxlength: CatalogSagaEdit::MAX_SUMMARY, rows: 4 %>
+  </div>
+  <p class="muted"><%= t("sagas.manual_help") %></p>
+  <fieldset>
+    <legend><%= t("sagas.cover") %></legend>
+    <label><%= radio_button_tag "cover", "", @saga.manual_cover_reference.blank? %> <%= t("sagas.automatic_cover") %></label>
+    <% @members.each do |member| %>
+      <% next unless member.entry&.available? && member.entry.source_key == @saga.source_key && CatalogSagaArtwork.new(member.entry).route_params %>
+      <label><%= radio_button_tag "cover", member.reference, @saga.manual_cover_reference == member.reference %> <%= member.entry.display_title %></label>
+    <% end %>
+  </fieldset>
+  <fieldset>
+    <legend><%= t("sagas.membership") %></legend>
+    <p class="muted"><%= t("sagas.membership_help") %></p>
+    <% @members.each do |member| %>
+      <% next unless member.entry %>
+      <label><%= check_box_tag "exclude[]", member.reference, member.decision == "excluded", id: "exclude-#{member.id}" %>
+        <%= member.entry.display_title %> · <%= t("sagas.roles.#{member.role}") %>
+        <%= " · #{t('sagas.unavailable')}" unless member.entry.available? %>
+      </label>
+    <% end %>
+  </fieldset>
+  <div class="manual-metadata-field">
+    <%= label_tag :add_reference, t("sagas.add_reference") %>
+    <%= text_field_tag :add_reference, nil, placeholder: "/titulo/123", autocomplete: "off" %>
+    <%= label_tag :add_role, t("sagas.add_role") %>
+    <%= select_tag :add_role, options_for_select(CatalogSagaMember::ROLES.map { |role| [t("sagas.roles.#{role}"), role] }) %>
+  </div>
+  <div class="detail-actions">
+    <%= form.submit t("sagas.save"), class: "button button-primary" %>
+    <%= link_to t("manual_metadata.cancel"), catalog_saga_path(@saga), class: "button button-secondary" %>
+  </div>
+<% end %>

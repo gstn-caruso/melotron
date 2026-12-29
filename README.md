@@ -110,3 +110,44 @@ Accedé a **Mis colecciones** desde el pie del catálogo. Creá grupos propios c
 ### Renombres físicos de recitales
 
 La clave canónica de una grabación de recital sin fecha completa puede depender de su ruta, por lo que renombrar el archivo no basta para conservar enlaces. En mantenimiento, capturá los grupos de ConcertCatalog antes del cambio, conservá los IDs de MediaItem y la firma del archivo, y después del reindex verificá que el grupo mantenga sus miembros en el mismo orden. Sólo entonces, dentro de la misma transacción de reconciliación, invocá ConcertKeyAlias.record_verified_rename!(before: grupo_anterior, after: grupo_actual, catalog: catalogo_actual). Esta operación explícita registra el alias de la clave anterior y actualiza favoritos y recomendaciones exactos de esa fuente; rechaza colisiones, ciclos y cambios de pertenencia. No se generan aliases al navegar ni se deducen por similitud de títulos. Si aparece una grabación distinta en la ruta anterior, la clave reservada sigue identificando el recital original y el reemplazo recibe su propia clave canónica; nunca se reasigna el enlace viejo a un archivo nuevo. Conservá el manifiesto físico y backup necesarios para revertir, porque la BD y el NAS no comparten una transacción atómica.
+
+
+### Sagas audiovisuales
+
+Melotron guarda las sagas y sus vínculos a obras locales. La detección automática
+usa raíces exactas del catálogo: serie más películas/OVA/OAD/extras explícitos
+o carpetas de franquicias declaradas. No agrupa por semejanza de nombres ni
+mueve archivos. La ruta `/sagas/:id` y el vínculo de cada ficha consultan
+sólo las relaciones persistidas; las obras no disponibles dejan de mostrarse.
+
+Para detectar el histórico sin leer el NAS:
+
+```sh
+bin/rails 'melotron:sagas[20]'
+# Si indica una raíz de continuación:
+bin/rails 'melotron:sagas[20,Anime/Franquicia]'
+# Confirmar explícitamente una carpeta de películas que represente una saga:
+bin/rails 'melotron:saga_confirm_folder[Películas/Saga]'
+# Generar otra vez una sola saga:
+bin/rails 'melotron:saga_regenerate[1]'
+```
+
+La generación editorial usa exclusivamente Codex App Server, a través de
+un puente Unix local y restringido. Sin `MELOTRON_SAGA_CODEX_SOCKET` configurado
+no hay inferencia y las fichas deterministas siguen disponibles. No se
+reutiliza el modelo Ollama de otras funciones ni se cambia a otra API.
+[Configuración segura del puente y control de cupo](docs/codex_saga_bridge.md).
+La respuesta sólo
+contiene texto plano, referencias de portada existente y orden de las obras
+no episódicas ni extras; Rails valida todos los IDs y roles. Temporadas
+y extras conservan la organización comprobable del catálogo. Las sagas
+con demasiadas obras conservan la ficha local, sin mandar un prompt gigante.
+
+Nuevos registros del índice bajo una raíz reconocida marcan únicamente
+esa saga para regeneración post-commit, con dependencia de la firma de
+miembros y debounce. La recarga de una página, la actualización de metadata
+o el reindexado idéntico no invocan el modelo. Un error conserva la ficha
+anterior y requiere reintento explícito; la recuperación de encolado es
+acotada. El editor de administración permite corregir título/resumen/portada,
+excluir miembros o añadir una obra existente con su enlace local
+(`/titulo/ID` o `/coleccion/ID`) sin tocar otras fichas ni el NAS.

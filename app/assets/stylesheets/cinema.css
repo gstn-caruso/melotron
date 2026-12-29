@@ -227,3 +227,25 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .screen-overview #watch-status { margin-top: 0; }
   .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 4px; }
 }
+
+/* A saga is a persisted editorial page, not a media card expanded to a hero. */
+.saga-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.saga-overview .detail-heading {
+  grid-template-columns: clamp(120px, 18vw, 208px) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 36px);
+}
+.saga-overview .detail-copy { max-width: 74ch; }
+.saga-counts { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 12px 0; }
+.saga-counts div { display: flex; align-items: baseline; gap: 6px; color: var(--muted); }
+.saga-jump-links { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
+.saga-jump-links a { min-height: 44px; display: inline-flex; align-items: center; }
+.saga-counts dd { margin: 0; color: var(--text); font-weight: 750; font-variant-numeric: tabular-nums; }
+.saga-edit { display: grid; gap: 20px; max-width: 860px; }
+.saga-edit fieldset { min-width: 0; border: 1px solid var(--border); display: grid; gap: 12px; padding: 16px; }
+.saga-edit fieldset label { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+.saga-edit input:is([type=checkbox], [type=radio]) { flex: none; width: auto; }
+.saga-edit select { min-height: 44px; max-width: 100%; }
+@media (max-width: 640px) {
+  .saga-overview .detail-heading { grid-template-columns: clamp(78px, 24vw, 120px) minmax(0, 1fr); gap: 14px; }
+  .saga-overview h1 { font-size: clamp(22px, 5vw, 32px); }
+}

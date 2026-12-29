@@ -2,6 +2,9 @@ development: &recurring
   refresh_catalog_recommendations:
     class: RefreshCatalogRecommendationsJob
     schedule: every hour
+  recover_catalog_sagas:
+    class: RecoverCatalogSagasJob
+    schedule: every 15 minutes
   recover_weekly_editions:
     class: RecoverWeeklyEditionsJob
     schedule: every 15 minutes

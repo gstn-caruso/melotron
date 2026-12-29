@@ -15,6 +15,9 @@
       <%= render "shared/favorite_button", entry: @collection %>
       <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion %>
+      <% entry_sagas(@collection).each do |saga| %>
+        <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
+      <% end %>
       <%= render "shared/manual_metadata_link", entry: @collection %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>

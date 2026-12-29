@@ -12,6 +12,8 @@ class LibraryIndexPublisher
     standard_fields = { source_key: @source_key, scan_token: scan_token, available: true }
 
     MediaItem.transaction(requires_new: true) do
+      known_ids = MediaItem.where(source_key: @source_key).ids.to_set
+      new_paths = []
       collection_ids = snapshot.collections.each_slice(BATCH_SIZE).flat_map do |batch|
         collections = batch.map { |attributes| standard_fields.merge(attributes) }
         MediaCollection.upsert_all(collections, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
@@ -22,12 +24,16 @@ class LibraryIndexPublisher
           collection_path = entry.collection_path
           standard_fields.merge(entry.attributes, media_collection_id: collection_path && collection_ids.fetch(collection_path))
         end
-        MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path])
+        persisted = MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path], returning: [:id, :relative_path])
+        persisted.rows.each do |id, path|
+          new_paths << path unless known_ids.include?(id)
+        end
       end
 
       MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
       MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
       LibraryIndex.upsert({ source_key: @source_key, folders: snapshot.folders, scan_token: scan_token }, unique_by: :source_key)
+      CatalogSagaDiscovery.new(@source_key).incorporate(new_paths) if new_paths.any?
     end
     snapshot.entries.size
   end
