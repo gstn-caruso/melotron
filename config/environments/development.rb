@@ -6,6 +6,13 @@ Rails.application.configure do
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 
+  # Only the development live-reload channel, using the existing HTTP server.
+  config.action_cable.mount_path = nil
+  config.action_cable.cable = { "adapter" => "async" }
+  config.action_cable.allow_same_origin_as_host = false
+  config.action_cable.allowed_request_origins = %r{\Ahttps?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\z}
+  config.hotwire_livereload.debounce_delay_ms = 150
+
   # Do not eager load code on boot.
   config.eager_load = false
 
