@@ -49,7 +49,7 @@ class LibraryAuditTest < ActionDispatch::IntegrationTest
     # Simulate an operator provisioning a password, not self-service enrollment.
     weak.update!(password: "synthetic-password")
     get "/administracion"
-    assert_response :forbidden
+    assert_redirected_to sign_in_path(perfil: weak.id)
     sign_in(weak)
     get "/administracion"
     assert_response :success

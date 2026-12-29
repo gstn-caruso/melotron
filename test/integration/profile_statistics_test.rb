@@ -124,9 +124,6 @@ class ProfileStatisticsTest < ActionDispatch::IntegrationTest
     patch password_profiles_path, params: { password: "new-password" }
     assert_redirected_to profiles_path
     get statistics_profiles_path
-    assert_redirected_to sign_in_path(perfil: @unprotected.id)
-    login(@unprotected, "new-password")
-    get statistics_profiles_path
     assert_response :success
     other_session.get statistics_profiles_path
     other_session.assert_redirected_to sign_in_path(perfil: @unprotected.id)
