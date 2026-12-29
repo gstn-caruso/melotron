@@ -35,6 +35,10 @@ class CatalogSaga < ApplicationRecord
     CatalogSagaCoverSelection.new(self, entries).representative_member
   end
 
+  def poster_import_member(entries = visible_members)
+    CatalogSagaCoverSelection.new(self, entries).poster_import_member
+  end
+
   # New discovery requests are staged with the index transaction, then dispatched
   # only after commit. Re-indexing identical members cannot create another request.
   def request_generation!(force: false, enabled: CatalogSagaEditorial.model.enabled?)
