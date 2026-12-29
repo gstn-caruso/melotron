@@ -19,6 +19,19 @@ class CatalogSagaMember < ApplicationRecord
     media_item_id ? "item:#{media_item_id}" : "collection:#{media_collection_id}"
   end
 
+  # The editor needs the kind of verified provenance, not the stable
+  # relation key (in particular, never a local set label or its hash).
+  def editorial_evidence
+    case evidence
+    when /\Awikidata:Q[1-9]\d{0,14}\z/
+      "verified_wikidata_franchise" if role.in?(%w[movie series])
+    when /\Anfo:[0-9a-f]{64}\z/
+      "declared_nfo_movie_set" if role == "movie"
+    when "series_root", "same_root_movie", "explicit_ova_folder", "explicit_extra_folder", "series_membership", "manual"
+      evidence
+    end
+  end
+
   def visible?
     decision != "excluded" && entry&.available? && entry.source_key == catalog_saga.source_key
   end

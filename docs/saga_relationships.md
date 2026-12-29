@@ -21,7 +21,12 @@ membresías persistidas, no consulta proveedores desde GET.
   archivos o membresías de carpeta. Las fichas manuales conservan sus valores.
 
 El editor Codex existente sólo recibe **obras previamente verificadas**. El
-detector es un job de datos, no usa el modelo para inventar relaciones. Al
+detector es un job de datos, no usa el modelo para inventar relaciones. El
+inventario editorial permite dos nuevos tipos fijos de procedencia:
+`verified_wikidata_franchise` (película o serie) y `declared_nfo_movie_set`
+(sólo película). La aplicación comprueba el formato exacto de la evidencia
+persistida antes de traducirla; no envía IDs Q, hashes de sets NFO ni etiquetas
+locales como evidencia. El puente valida sólo los tipos y roles permitidos. Al
 incorporar nuevos metadatos se solicita edición sólo si cambió la composición.
 No se amplía el contrato del puente ni se toca la política de cupo.
 

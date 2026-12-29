@@ -57,6 +57,49 @@ class CatalogSagaEditorialTest < ActiveSupport::TestCase
     assert_equal "Ficha validada por el puente de prueba.", @saga.summary
   end
 
+  test "verified Wikidata and local set members use fixed editorial provenance without leaking raw relation keys" do
+    @saga.members.find_by!(role: "series").update!(evidence: "wikidata:Q17164884")
+    @saga.members.find_by!(role: "movie").update!(evidence: "nfo:#{"a" * 64}")
+    transport = Object.new
+    calls = []
+    transport.define_singleton_method(:generate) do |envelope|
+      calls << envelope
+      inventory = envelope.fetch("inventory")
+      { "summary" => "Ficha de procedencias verificadas.", "cover" => nil,
+        "works" => inventory.fetch("works").map { |row| row.slice("ref", "role") } }
+    end
+    model = CodexSagaModel.new(path: "/tmp/saga-fake-test.sock", transport: transport)
+    CatalogSagaEditorial.new(@saga, model: model).generate(@saga.request_token)
+
+    assert_equal 1, calls.size
+    works = calls.sole.fetch("inventory").fetch("works")
+    assert_equal "verified_wikidata_franchise", works.find { |row| row["role"] == "series" }.fetch("evidence")
+    assert_equal "declared_nfo_movie_set", works.find { |row| row["role"] == "movie" }.fetch("evidence")
+    refute_includes calls.sole.to_json, "Q17164884"
+    refute_includes calls.sole.to_json, "a" * 64
+    assert_equal "completed", @saga.reload.generation_state
+    assert_equal "wikidata:Q17164884", @saga.members.find_by!(role: "series").evidence
+  end
+
+  test "malformed or role-incompatible relation evidence fails before transport" do
+    member = @saga.members.find_by!(role: "movie")
+    transport = Object.new
+    calls = []
+    transport.define_singleton_method(:generate) { |request| calls << request }
+    model = CodexSagaModel.new(path: "/tmp/saga-fake-test.sock", transport: transport)
+    ["wikidata:Q0", "wikidata:Q1 extra", "nfo:private-set-label", "nfo:#{"A" * 64}"].each do |bad|
+      member.update!(evidence: bad)
+      token = @saga.request_generation!(force: true)
+      CatalogSagaEditorial.new(@saga, model: model).generate(token)
+      assert_equal "unavailable", @saga.reload.generation_error
+    end
+    @saga.members.find_by!(role: "series").update!(evidence: "nfo:#{"a" * 64}")
+    member.update!(evidence: "same_root_movie")
+    CatalogSagaEditorial.new(@saga, model: model).generate(@saga.request_generation!(force: true))
+    assert_equal "unavailable", @saga.reload.generation_error
+    assert_empty calls
+  end
+
   test "a valid bounded agent proposal persists while invalid and unavailable responses preserve the last valid entry" do
     response = proposal("Saga de prueba con una serie, una película y un OAD.")
     fake = FakeModel.new(response: response, enabled: true, calls: 0)

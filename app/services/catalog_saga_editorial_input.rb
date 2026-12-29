@@ -84,7 +84,7 @@ class CatalogSagaEditorialInput
       extra_count: members.count { |member| member.role == "extra" }, cover_candidates: @cover_references,
       works: works.map do |member|
         entry = member.entry
-        { ref: member.reference, role: member.role, evidence: member.evidence,
+        { ref: member.reference, role: member.role, evidence: member.editorial_evidence,
           title: entry.display_title.to_s.first(120), year: entry.display_year,
           synopsis: entry.display_synopsis&.fetch("text", nil)&.first(120) }.compact
       end }

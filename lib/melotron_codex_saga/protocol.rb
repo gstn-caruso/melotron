@@ -102,9 +102,17 @@ module MelotronCodexSaga
       year, synopsis = value.values_at("year", "synopsis")
       ref.is_a?(String) && REF.match?(ref) && ROLES.include?(role) && role != "extra" &&
         (role == "series" ? ref.start_with?("collection:") : ref.start_with?("item:")) &&
-        EVIDENCE.include?(evidence) && bounded_text?(title, 120) &&
+        valid_evidence?(evidence, role) && bounded_text?(title, 120) &&
         (year.nil? || (year.is_a?(Integer) && year.between?(1, 9999))) &&
         (synopsis.nil? || bounded_text?(synopsis, 120))
+    end
+
+    def valid_evidence?(evidence, role)
+      case evidence
+      when "verified_wikidata_franchise" then %w[movie series].include?(role)
+      when "declared_nfo_movie_set" then role == "movie"
+      else EVIDENCE.include?(evidence)
+      end
     end
 
     def read_line(io, max)

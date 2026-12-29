@@ -147,6 +147,25 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     assert_equal 1, provider.calls.size
   end
 
+  test "bridge accepts only fixed relationship provenance with compatible work roles" do
+    provider = FakeProvider.new
+    bridge = BridgeServer.new(path: "/unused", provider: provider)
+    data = inventory.deep_dup
+    data["works"][0]["evidence"] = "verified_wikidata_franchise"
+    data["works"][1]["evidence"] = "declared_nfo_movie_set"
+    request = { "version" => 1, "kind" => "saga_editorial", "inventory" => data }
+    assert_equal({ "result" => self.class.result }, bridge_request(bridge, request))
+    assert_equal [data], provider.calls
+    [
+      ["wikidata:Q17164884", 0], ["nfo:#{"a" * 64}", 1], ["declared_nfo_movie_set", 0], ["private local label", 1]
+    ].each do |forged, index|
+      invalid = request.deep_dup
+      invalid["inventory"]["works"][index]["evidence"] = forged
+      assert_equal({ "error" => "unavailable" }, bridge_request(bridge, invalid))
+    end
+    assert_equal 1, provider.calls.size
+  end
+
   test "bridge client has a total timeout even for a peer that never returns JSON" do
     Dir.mktmpdir do |directory|
       path = File.join(directory, "saga.sock")
