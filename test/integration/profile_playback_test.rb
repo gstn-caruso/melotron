@@ -97,35 +97,38 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_MEDIA_SOURCE"] = previous
   end
 
-  test "keeps reviews private to the profile and available during a rewatch" do
+  test "legacy private ratings and reviews persist but only community rating is available" do
     original_source = ENV["MELOTRON_MEDIA_SOURCE"]
-    Dir.mktmpdir("melotron-review") do |directory|
+    Dir.mktmpdir("melotron-retired-review") do |directory|
       ENV["MELOTRON_MEDIA_SOURCE"] = directory
       File.binwrite(File.join(directory, "Película (2025).webm"), "test film")
       LibraryScan.new.call
       film = MediaItem.in_source(MediaSource.new).sole
       jose = Profile.create!(name: "José")
       luna = Profile.create!(name: "Luna")
-
       post sign_in_path, params: { profile_id: jose.id }
-      fields = { review: { rating: "4.5", body: "La volvería a ver.", spoilers: "1" } }
-      patch save_film_review_path(film), params: fields
-      assert_empty jose.media_activities
       post media_activity_path(film), params: { position: 100, duration: 100, completed: true }, as: :json
       assert_response :no_content
-      patch save_film_review_path(film), params: fields
-      assert_equal [4.5, "La volvería a ver.", true], jose.media_activities.sole.values_at(:rating, :review, :review_spoilers)
-
+      legacy = jose.media_activities.sole
+      legacy.update!(rating: 4.5, review: "Private fixture review", review_spoilers: true)
       post media_activity_path(film), params: { position: 10, duration: 100 }, as: :json
-      assert_not jose.media_activities.sole.completed?
-      assert jose.media_activities.sole.completed_at
+      assert_not legacy.reload.completed?
+      assert legacy.completed_at
+
       get media_item_path(film)
-      assert_select "#resena textarea", text: /La volvería a ver/
+      assert_response :success
+      assert_select "#resena", count: 0
+      refute_includes response.body, "Private fixture review"
+      patch rate_media_discussion_path(tipo: "titulo", id: film.id), params: { rating: { value: "3.5" } }
+      assert_response :see_other
+      assert_equal 3.5, film.media_ratings.find_by!(profile: jose).rating
 
       post sign_in_path, params: { profile_id: luna.id }
       get media_item_path(film)
-      assert_select "#resena textarea", count: 0
+      assert_response :success
+      refute_includes response.body, "Private fixture review"
       assert_empty luna.media_activities
+      assert_equal [4.5, "Private fixture review", true], legacy.reload.values_at(:rating, :review, :review_spoilers)
     end
   ensure
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source

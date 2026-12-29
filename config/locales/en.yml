@@ -475,37 +475,23 @@ en:
     imdb_votes:
       one: "%{votes} vote"
       other: "%{votes} votes"
-    private_review: Your private rating and review
-    rating: Rating
     no_rating: No rating
     review: Review
     comment: Comment
     spoilers: Contains spoilers
-    save: Save in Melotron
-    send: Send to Letterboxd
-    wait: You can rate and review the film after watching it.
     public_opinions: Ratings and reviews
     imdb_your_score: Your IMDb rating
     imdb_score: IMDb rating
-    read_letterboxd: Read Letterboxd reviews
-    view_letterboxd: View on Letterboxd
     rate_imdb: Rate on IMDb
     read_imdb: Read IMDb reviews
     find_imdb: Search IMDb
     comments: Comments
-    letterboxd_reviews: Letterboxd reviews
     letterboxd_score: Letterboxd rating
     rotten_tomatoes_score: Rotten Tomatoes Tomatometer
     view_rotten_tomatoes: View on Rotten Tomatoes
     find_rotten_tomatoes: Search Rotten Tomatoes
     wikidata_sources: View records on Wikidata
-    back_to_reviews: Back to reviews
     no_comments: No comments yet.
-    no_reviews: No reviews available yet.
-    loading_comments: Loading more comments…
-    loading_reviews: Loading more reviews…
-    show_spoilers: Show review with spoilers
-    read_comments: Read comments
   community:
     rating_help: Choose an optional rating; activate the selected star again to clear it.
     rating_cleared: No rating selected.
@@ -591,33 +577,20 @@ en:
     letterboxd_csv_columns: The CSV must include the Name and Year columns.
     letterboxd_csv_body: The CSV must include the text of the reviews or comments.
     letterboxd_bad_account: Letterboxd did not return a valid account.
-    letterboxd_no_film: Could not identify this film on Letterboxd. Check the title,
-      year, or TMDB ID in the NFO file.
-    letterboxd_edit_rejected: Letterboxd rejected the review changes.
-    letterboxd_save_first: Save a rating or review before sending it to Letterboxd.
     letterboxd_unconfigured: The Letterboxd API is not configured yet.
     letterboxd_bad_token: Letterboxd did not return a valid token.
-    letterboxd_connect_first: Connect your Letterboxd account from My profile.
-    letterboxd_reconnect: Reconnect your Letterboxd account from My profile.
-    letterboxd_bad_id: Letterboxd did not return a valid identifier.
     letterboxd_reauthorize: Authorize Letterboxd again from My profile.
     letterboxd_forbidden: Letterboxd did not enable this action for this account or
       app.
     letterboxd_not_found: This entry was not found on Letterboxd.
-    letterboxd_network: The Letterboxd request could not be completed. If you were
-      publishing, check the site before resending.
+    letterboxd_network: The Letterboxd request could not be completed.
     imdb_empty: No IMDb titles were found in the CSV.
     imdb_choose_csv: Choose a CSV from your IMDb export.
     imdb_csv_columns: The IMDb CSV must include the Const, Title, and Year columns.
     csv_too_large: The CSV exceeds the 5 MB limit.
     bad_csv: The CSV could not be read.
     account_disconnected: The account’s data was removed from this profile.
-    review_watch_first: Finish the film before rating or reviewing it.
     review_rating_invalid: Choose a rating between half a star and five stars.
-    review_saved: Your rating and review were saved to your profile.
-    review_too_long: A review can have up to 10,000 characters.
-    review_watch_before_publishing: Finish the film before publishing to Letterboxd.
-    review_sent: Entry sent to Letterboxd.
     source_unconfigured: Set MELOTRON_MEDIA_SOURCE to add your library.
     source_folder: The source must be a folder.
     source_unreadable: The configured folder could not be read. Check the mount and
