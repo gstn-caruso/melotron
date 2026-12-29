@@ -79,7 +79,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         [media_item_path(episode), "Caída", /T1 · E1/, media_item_path(episode, reproducir: 1)],
         [browse_path(tipo: "concerts", recital: concert.id), "Artista - En vivo", /2 grabaciones/,
           media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist")],
-        [media_item_path(video), "Entrevista", /MP4/, media_item_path(video, reproducir: 1)],
+        [media_item_path(video), "Entrevista", /Documentales/, media_item_path(video, reproducir: 1)],
         [media_collection_path(track.media_collection), "Disco", /2 pistas/, media_item_path(track, reproducir: 1)],
         [media_item_path(loose_track), "Suelta", /FLAC/, media_item_path(loose_track, reproducir: 1)]
       ]
@@ -94,7 +94,15 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
           assert_select "p", text: metadata
           assert_select "a[href=?]", play_path, text: /Reproducir/
         end
+        if [media_collection_path(track.media_collection), media_item_path(loose_track)].include?(path)
+          assert_select ".screen-overview", count: 0
+        else
+          assert_select ".screen-overview", count: 1
+        end
       end
+      get media_item_path(video)
+      assert_select ".screen-file-details dd", text: "MP4"
+      assert_select ".screen-overview .format", count: 0
     end
   end
 

@@ -15,19 +15,28 @@
     back_label: (@item.media_collection&.title || t("ui.home")),
     heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
     cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
-    title: @item.title
+    title: @item.title, screen: !@item.audio?
   } do %>
     <p class="detail-meta">
       <% if @item.audio? && @item.media_collection_id.nil? %>
         <%= music_artist_link(@item.artist, fallback: @item.category, id: "track-artist") %>
         <% if @item.year %> · <%= @item.year %><% end %>
       <% else %>
-        <%= entry_meta(@item) %>
+        <%= entry_meta(@item) %><% if @item.kind == "episode" && @item.year %> · <%= @item.year %><% end %>
       <% end %>
-      <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
-      <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
+      <% if @item.audio? %>
+        <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
+      <% elsif @imdb_metadata&.fetch("runtime_minutes", nil) %>
+        · <%= t("metadata.imdb_runtime", count: @imdb_metadata.fetch("runtime_minutes")) %>
+      <% end %>
+      <% genres = @item.audio? ? @item.genres : @item.catalog_genres %>
+      <% if genres.present? %> · <%= genres.join(" · ") %><% end %>
     </p>
-    <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+    <% if @item.audio? %>
+      <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+    <% else %>
+      <%= render "screen_score", item: @item if @discussion %>
+    <% end %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
       <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
         <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
@@ -37,15 +46,24 @@
         <%= render "media/queue_add", track: @item, compact: false %>
       <% end %>
       <%= render "shared/favorite_button", entry: @item %>
-      <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
+      <%= render "media/rating_link", discussion: @discussion if @discussion %>
     </div>
+    <% unless @item.audio? %>
+      <%= render "watch_status", item: @item, entry: @entry if MediaItem::SCREEN_KINDS.include?(@item.kind) %>
+      <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+    <% end %>
   <% end %>
-  <%= render "watch_status", item: @item, entry: @entry if MediaItem::SCREEN_KINDS.include?(@item.kind) %>
   <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>
   <% if @discussion %>
     <%= render "film_links", item: @item %>
     <%= render "discussion", entry: @item, discussion: @discussion %>
   <% end %>
   <%= render "film_activity" if movie %>
+  <% unless @item.audio? %>
+    <section class="catalog-section screen-file-details" aria-labelledby="screen-file-heading">
+      <h2 id="screen-file-heading"><%= t("screen_details.technical") %></h2>
+      <dl class="catalog-credits"><div><dt><%= t("screen_details.format") %></dt><dd><%= @item.extension.delete_prefix(".").upcase %></dd></div></dl>
+    </section>
+  <% end %>
   <%= render "related", entries: @related_entries, movie: movie if @related_entries %>
 <% end %>

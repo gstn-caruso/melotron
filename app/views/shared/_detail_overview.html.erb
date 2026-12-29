@@ -1,6 +1,6 @@
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
-<header class="detail-overview">
+<header class="<%= class_names("detail-overview", "screen-overview": local_assigns[:screen]) %>">
   <% if local_assigns[:back_path] %>
     <%= link_to back_path, class: "back-link", data: { remote_return: true } do %>
       <%= icon(:left, size: 19) %> <%= back_label %>
