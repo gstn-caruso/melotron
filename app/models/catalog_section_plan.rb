@@ -16,7 +16,7 @@ class CatalogSectionPlan < ApplicationRecord
   # One read-only lookup, the most recent valid edition even across a failed
   # month; controller visits never create, refresh, or enqueue a plan.
   def self.published_for(source_key:, surface:, locale:)
-    where(source_key: source_key, surface: surface, locale: locale.to_s)
+    where(source_key: source_key, surface: surface, locale: locale.to_s, published_version: MelotronCodexSaga::SectionProtocol::VERSION)
       .where.not(generated_at: nil).order(period: :desc, generated_at: :desc).pick(:published_payload)
   end
 

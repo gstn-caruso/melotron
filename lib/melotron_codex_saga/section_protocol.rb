@@ -5,6 +5,7 @@ module MelotronCodexSaga
   # Limited declarative layout; no markup, URLs, commands, arbitrary labels
   # or model selection can cross the private bridge.
   module SectionProtocol
+    VERSION = 1
     MODEL = "gpt-6.3-astra"
     EFFORT = "medium"
     SURFACES = %w[home movies series anime documentaries music concerts].freeze
@@ -27,14 +28,14 @@ module MelotronCodexSaga
     module_function
 
     def request(data)
-      envelope = { "version" => 1, "kind" => "section_design", "inventory" => data }
+      envelope = { "version" => VERSION, "kind" => "section_design", "inventory" => data }
       inventory(envelope)
       envelope
     end
 
     def inventory(envelope)
       raise Unavailable unless Protocol.exact_keys?(envelope, %w[version kind inventory]) &&
-        envelope["version"] == 1 && envelope["kind"] == "section_design" && JSON.generate(envelope).bytesize < Protocol::MAX_REQUEST
+        envelope["version"] == VERSION && envelope["kind"] == "section_design" && JSON.generate(envelope).bytesize < Protocol::MAX_REQUEST
       data = envelope["inventory"]
       raise Unavailable unless Protocol.exact_keys?(data, %w[surface period shelves]) &&
         SURFACES.include?(data["surface"]) && valid_period?(data["period"])

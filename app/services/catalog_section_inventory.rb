@@ -15,7 +15,7 @@ class CatalogSectionInventory
   end
 
   def signature
-    Digest::SHA256.hexdigest([Contract::MODEL, Contract::SCHEMA, @locale, data].to_json)
+    Digest::SHA256.hexdigest([Contract::VERSION, Contract::MODEL, Contract::SCHEMA, @locale, data].to_json)
   end
 
   def empty? = data.fetch("shelves").empty?

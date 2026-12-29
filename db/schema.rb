@@ -77,6 +77,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160000) do
     t.integer "enqueue_attempts", default: 0, null: false
     t.string "failure"
     t.json "published_payload", default: {}, null: false
+    t.integer "published_version", default: 1, null: false
     t.string "published_signature"
     t.string "published_model"
     t.datetime "generated_at"

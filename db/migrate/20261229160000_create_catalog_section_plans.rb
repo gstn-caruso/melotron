@@ -14,6 +14,7 @@ class CreateCatalogSectionPlans < ActiveRecord::Migration[8.1]
       t.integer :enqueue_attempts, null: false, default: 0
       t.string :failure
       t.json :published_payload, null: false, default: {}
+      t.integer :published_version, null: false, default: 1
       t.string :published_signature
       t.string :published_model
       t.datetime :generated_at

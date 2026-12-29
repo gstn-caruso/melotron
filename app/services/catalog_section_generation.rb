@@ -18,7 +18,7 @@ class CatalogSectionGeneration
     return @plan.finish(token, state: "failed", failure: "stale") unless current_inventory.signature == inventory.signature
 
     @plan.finish(token, state: "completed", failure: nil, published_payload: result,
-      published_signature: inventory.signature, published_model: CatalogSectionDesignModel::MODEL, generated_at: Time.current)
+      published_version: contract::VERSION, published_signature: inventory.signature, published_model: CatalogSectionDesignModel::MODEL, generated_at: Time.current)
   rescue CatalogSectionDesignModel::Unavailable
     @plan.finish(token, state: "failed", failure: "unavailable")
   end

@@ -93,6 +93,7 @@ class CatalogSectionDesignTest < ActiveSupport::TestCase
       CatalogSectionGeneration.new(plan, model: fake).generate(plan.request_token)
       assert_equal "completed", plan.reload.state
       assert_equal Contract::MODEL, plan.published_model
+      assert_equal Contract::VERSION, plan.published_version
       assert_equal 1, fake.calls.size
       published = plan.published_payload
       assert_no_difference("CatalogSectionPlan.count") do
