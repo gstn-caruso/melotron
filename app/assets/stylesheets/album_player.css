@@ -72,6 +72,17 @@
 .album-track-columns svg { display: block; }
 .album-track-list { list-style: none; margin: 5px 0 0; padding: 0; }
 .album-track-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-radius: 8px; }
+/* Album and playlist details: separate adjacent tracks without boxing in rows
+   or changing the layout and focus targets (including unavailable tracks). */
+.album-view .album-tracks .album-track-list > li + li { position: relative; }
+.album-view .album-tracks .album-track-list > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 8px auto;
+  height: 1px;
+  background: var(--album-line);
+  pointer-events: none;
+}
 .album-queue-add { justify-self: end; }
 .album-track {
   min-height: 52px;
