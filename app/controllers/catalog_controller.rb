@@ -91,6 +91,12 @@ class CatalogController < ApplicationController
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: @imdb_episode_ratings, requested: params[:temporada].to_s)
+      @series_sagas = CatalogSaga.in_source_key(@collection.source_key).joins(:members)
+        .where(catalog_saga_members: { media_collection_id: @collection.id, role: "series" })
+        .where.not(catalog_saga_members: { decision: "excluded" }).distinct.order(:title).load
+      film_ids = CatalogSagaMember.where(catalog_saga_id: @series_sagas.map(&:id), role: "movie")
+        .where.not(decision: "excluded").select(:media_item_id)
+      @saga_films = items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
       load_discussion(@collection)
       load_external_scores(@collection)
     end

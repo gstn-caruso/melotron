@@ -17,14 +17,16 @@
       <%= render "shared/favorite_button", entry: @collection %>
       <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion %>
-      <% entry_sagas(@collection).each do |saga| %>
+      <% @series_sagas.each do |saga| %>
         <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
       <% end %>
       <%= render "shared/manual_metadata_link", entry: @collection %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>
   <% end %>
-  <%= render "catalog/series_episodes", episodes: @episodes, collection: @collection %>
+  <%= render "catalog/series_episodes", episodes: @episodes, collection: @collection, films_present: @saga_films.any? %>
+  <%= render "catalog/grid_section", id: "series-saga-films", entries: @saga_films, title: t("sagas.series_films"),
+    results: true, show_posters: true, card_options: { action_icon: :info } %>
   <% if @imdb_episode_ratings.seasons.any? %>
     <details class="imdb-episode-disclosure catalog-section">
       <summary><%= t("reviews.imdb_episodes.title") %></summary>
