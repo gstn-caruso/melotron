@@ -4,13 +4,16 @@ require "uri"
 # saga can carry its return context, and only read-only catalogue/detail
 # routes may be the origin.
 class SagaNavigation
-  attr_reader :saga, :section, :origin, :member
+  attr_reader :saga, :section, :origin, :member, :origin_section
 
-  def initialize(saga:, section:, origin:, member: nil)
+  def initialize(saga:, section:, origin:, member: nil, origin_section: nil, members: nil)
     @saga = saga
     @section = section if SagaEpisodeSections.valid_key?(section)
     @origin = self.class.safe_origin(origin)
+    @origin_section = origin_section if editorial_home_origin? && origin_section.is_a?(String) &&
+      origin_section.bytesize <= 120 && origin_section.ascii_only? && origin_section.match?(/\A(?:home|carpeta-[a-z0-9-]+)\z/)
     @member = member
+    @visible_members = members
   end
 
   def self.safe_origin(value)
@@ -20,7 +23,7 @@ class SagaNavigation
     uri = URI.parse(value)
     return if uri.scheme || uri.host || uri.userinfo
     fields = URI.decode_www_form(uri.query.to_s)
-    return if fields.any? { |key, _| %w[reproducir return_url saga seccion].include?(key) }
+    return if fields.any? { |key, _| %w[reproducir return_url saga seccion nav_section].include?(key) }
 
     if %w[/inicio /explorar /sagas].include?(uri.path)
       value
@@ -53,7 +56,7 @@ class SagaNavigation
     member = saga.members.where(**identity).where.not(decision: "excluded").first
     return unless member && entry.available?
 
-    navigation = new(saga: saga, section: params[:seccion], origin: params[:return_url], member: member)
+    navigation = new(saga: saga, section: params[:seccion], origin: params[:return_url], member: member, origin_section: params[:nav_section])
     entry.is_a?(MediaItem) ? navigation.for_destination(entry) : navigation
   end
   private_class_method :from_member
@@ -85,24 +88,36 @@ class SagaNavigation
     new_context(section: section_for(destination), member: destination)
   end
 
+  def visible_members
+    @visible_members ||= saga.visible_members
+  end
+
+  private def editorial_home_origin?
+    return false unless origin
+
+    uri = URI.parse(origin)
+    category = URI.decode_www_form(uri.query.to_s).to_h["categoria"]
+    uri.path == "/inicio" && category.present? && category != HomeCatalog::ALL_KEY && !category.start_with?("carpeta-")
+  end
+
   private def new_context(section:, member:)
-    self.class.new(saga: saga, section: section, origin: origin, member: member)
+    self.class.new(saga: saga, section: section, origin: origin, member: member, origin_section: origin_section, members: @visible_members)
   end
 
   private def visible_items
-    @visible_items ||= saga.visible_members.select(&:media_item_id).index_by(&:media_item_id)
+    @visible_items ||= visible_members.select(&:media_item_id).index_by(&:media_item_id)
   end
 
   private def section_for(destination)
     return section if destination.role == "movie"
 
     SagaEpisodeSections.member_key(destination) do
-      @episode_sections ||= SagaEpisodeSections.new(members: saga.visible_members, progress: {}, requested: nil)
+      @episode_sections ||= SagaEpisodeSections.new(members: visible_members, progress: {}, requested: nil)
     end
   end
 
   def saga_params
-    { seccion: section, return_url: origin }.compact
+    { seccion: section, return_url: origin, nav_section: origin_section }.compact
   end
 
   def item_params

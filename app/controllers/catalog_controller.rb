@@ -86,7 +86,6 @@ class CatalogController < ApplicationController
   def collection
     @collection = collections.find(params[:id])
     load_personal_collection_options
-    navigate_catalog(folder: @collection.category)
     if @collection.kind == "album"
       @tab = "music"
       @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
@@ -109,6 +108,7 @@ class CatalogController < ApplicationController
       load_discussion(@collection)
       load_external_scores(@collection)
     end
+    navigate_catalog(folder: @collection.category, saga_navigation: @saga_navigation)
   end
 
   def favorites
