@@ -10,6 +10,7 @@ module FfmpegCi
   PACKAGE_NAME = /\A[a-zA-Z0-9.+_~:%-]+\.deb\z/
   OFFICIAL_HOSTS = %w[archive.ubuntu.com azure.archive.ubuntu.com security.ubuntu.com].freeze
   UBUNTU_MIRRORLIST = "/etc/apt/apt-mirrors.txt"
+  REGIONAL_UBUNTU_MIRROR = /\A[a-z]{2}-[a-z]+(?:-[a-z]+)*-\d+\.ec2\.archive\.ubuntu\.com\z/
 
   Package = Data.define(:name, :size, :sha256) do
     def valid_in?(directory)
@@ -52,7 +53,7 @@ module FfmpegCi
     end
 
     def self.official_host?(uri)
-      %w[http https].include?(uri.scheme) && OFFICIAL_HOSTS.include?(uri.host) &&
+      %w[http https].include?(uri.scheme) && (OFFICIAL_HOSTS.include?(uri.host) || REGIONAL_UBUNTU_MIRROR.match?(uri.host.to_s)) &&
         uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
     end
 

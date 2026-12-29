@@ -22,6 +22,10 @@ class FfmpegCiTest < Minitest::Test
     line = "'mirror+file:/etc/apt/apt-mirrors.txt/pool/universe/f/ffmpeg/ffmpeg_6.1.1_amd64.deb' ffmpeg_7%3a6.1.1_amd64.deb 7 SHA256:#{'a' * 64}"
     mirrors = "http://azure.archive.ubuntu.com/ubuntu/ priority:1\nhttps://archive.ubuntu.com/ubuntu priority:2"
     assert_equal 1, FfmpegCi::Plan.parse(line, mirrors: mirrors).size
+    # Both Azure and the AWS region actually observed in CI use Canonical's
+    # official archive; never accept a lookalike or a third-party mirror.
+    assert_equal 1, FfmpegCi::Plan.parse(line, mirrors: mirrors.sub("azure.archive.ubuntu.com", "us-west-2.ec2.archive.ubuntu.com")).size
+    assert_nil FfmpegCi::Plan.parse(line, mirrors: mirrors.sub("azure.archive.ubuntu.com", "us-west-2.ec2.archive.ubuntu.com.evil.test"))
     assert_nil FfmpegCi::Plan.parse(line)
     assert_nil FfmpegCi::Plan.parse(line, mirrors: mirrors + "\nhttps://example.org/ubuntu")
     assert_nil FfmpegCi::Plan.parse(line, mirrors: "http://azure.archive.ubuntu.com/other")
