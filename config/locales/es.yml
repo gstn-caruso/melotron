@@ -147,6 +147,51 @@ es:
     imported_titles:
       one: "%{count} título importado."
       other: "%{count} títulos importados."
+  sagas:
+    title: Sagas
+    members:
+      one: "%{count} obra disponible"
+      other: "%{count} obras disponibles"
+    empty: No hay sagas detectadas
+    empty_members: No hay obras disponibles en esta saga.
+    view_saga: "Saga: %{title}"
+    roles:
+      series: Series
+      episode: Episodios
+      movie: Películas
+      ova: OVA / OAD
+      extra: Extras
+    unknown_season: Sin temporada registrada
+    edit: Editar saga
+    regenerate: Regenerar ficha
+    saved: Saga actualizada.
+    requested: Solicitud de generación registrada.
+    invalid: La corrección no es válida. Revisá los vínculos y campos.
+    manual_title: Título manual
+    manual_summary: Resumen manual
+    manual_help: Dejá en blanco para volver a la ficha editorial. Los cambios manuales no serán reemplazados.
+    cover: Portada
+    automatic_cover: Portada editorial / automática
+    membership: Obras vinculadas
+    membership_help: Marcá las obras que querés excluir de la saga.
+    unavailable: No disponible
+    add_reference: Agregar obra mediante enlace local
+    add_role: Tipo de obra
+    save: Guardar correcciones
+    generation:
+      idle: Ficha local o corregida manualmente
+      pending: Generación pendiente
+      running: El agente está preparando la ficha
+      completed: Ficha editorial generada
+      failed: No se pudo regenerar, se conserva la ficha anterior
+      disabled: Modelo editorial no configurado
+    errors:
+      enqueue: No se pudo encolar
+      stale: Cambiaron las obras durante la generación
+      too_large: Saga supera el límite de generación automática
+      invalid_response: Respuesta editorial inválida
+      unavailable: Modelo local no disponible
+      interrupted: Generación interrumpida
   catalog:
     advanced_filters: Filtros avanzados
     all_values: Todos

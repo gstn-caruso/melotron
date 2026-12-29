@@ -105,6 +105,19 @@ module ApplicationHelper
     entry.is_a?(MediaCollection) ? edit_collection_metadata_path(entry) : edit_item_metadata_path(entry)
   end
 
+  def saga_artwork_url(entry)
+    options = CatalogSagaArtwork.new(entry).route_params
+    return unless options
+
+    entry.is_a?(MediaCollection) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
+  end
+
+  def entry_sagas(entry)
+    column = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
+    CatalogSaga.in_source_key(entry.source_key).joins(:members)
+      .where(catalog_saga_members: { column => entry.id }).where.not(catalog_saga_members: { decision: "excluded" }).order(:title)
+  end
+
   def artwork_url(entry, **options)
     catalog_entry(entry).artwork_url(**options)
   end

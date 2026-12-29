@@ -126,6 +126,51 @@ en:
     imported_titles:
       one: "%{count} title imported."
       other: "%{count} titles imported."
+  sagas:
+    title: Sagas
+    members:
+      one: "%{count} available work"
+      other: "%{count} available works"
+    empty: No sagas found
+    empty_members: No works are currently available in this saga.
+    view_saga: "Saga: %{title}"
+    roles:
+      series: Series
+      episode: Episodes
+      movie: Films
+      ova: OVA / OAD
+      extra: Extras
+    unknown_season: Unrecorded season
+    edit: Edit saga
+    regenerate: Regenerate entry
+    saved: Saga updated.
+    requested: Generation requested.
+    invalid: The correction is invalid. Check the links and fields.
+    manual_title: Manual title
+    manual_summary: Manual summary
+    manual_help: Leave blank to restore the editorial entry. Manual corrections will not be overwritten.
+    cover: Cover
+    automatic_cover: Editorial / automatic cover
+    membership: Linked works
+    membership_help: Select the works to exclude from the saga.
+    unavailable: Unavailable
+    add_reference: Add work using a local link
+    add_role: Work type
+    save: Save corrections
+    generation:
+      idle: Local or manually edited entry
+      pending: Generation pending
+      running: Editorial agent is preparing the entry
+      completed: Editorial entry generated
+      failed: Regeneration failed; prior entry retained
+      disabled: Editorial model not configured
+    errors:
+      enqueue: Could not enqueue
+      stale: Works changed during generation
+      too_large: Saga exceeds automatic generation limit
+      invalid_response: Invalid editorial response
+      unavailable: Local model unavailable
+      interrupted: Generation interrupted
   catalog:
     advanced_filters: Advanced filters
     all_values: All

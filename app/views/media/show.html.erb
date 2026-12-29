@@ -48,6 +48,11 @@
       <%= render "shared/favorite_button", entry: @item %>
       <%= render "shared/personal_collection_action", entry: @item, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion if @discussion %>
+      <% unless @item.audio? %>
+        <% entry_sagas(@item).each do |saga| %>
+          <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
+        <% end %>
+      <% end %>
       <%= render "shared/manual_metadata_link", entry: @item %>
     </div>
     <% unless @item.audio? %>

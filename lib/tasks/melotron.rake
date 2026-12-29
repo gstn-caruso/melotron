@@ -1,4 +1,36 @@
 namespace :melotron do
+  desc "Detecta sagas sobre el catálogo persistido por lotes; no recorre el NAS"
+  task :sagas, [:limit, :after] => :environment do |_task, args|
+    limit = args[:limit].present? ? Integer(args[:limit], 10) : 20
+    abort "Límite entre 1 y 100." unless (1..100).cover?(limit)
+    source = MediaSource.new
+    abort "Biblioteca no configurada." unless source.configured?
+    next_root = CatalogSagaDiscovery.new(source.key).scan(limit: limit, after: args[:after])
+    puts "Detección de sagas completada."
+    puts "Continuar después de: #{next_root}" if next_root
+  rescue ArgumentError => error
+    abort error.message
+  end
+
+  desc "Confirma expresamente una raíz de franquicia en el catálogo (sin mover archivos)"
+  task :saga_confirm_folder, [:root] => :environment do |_task, args|
+    source = MediaSource.new
+    abort "Biblioteca no configurada." unless source.configured?
+    saga = CatalogSagaDiscovery.new(source.key).confirm_folder(args[:root])
+    puts "Saga #{saga.id}: #{saga.display_title}"
+  rescue ArgumentError => error
+    abort error.message
+  end
+
+  desc "Solicita regeneración de una saga guardada sin recorrer el NAS"
+  task :saga_regenerate, [:id] => :environment do |_task, args|
+    saga = CatalogSaga.in_source_key(MediaSource.new.key).find(Integer(args[:id], 10))
+    saga.request_generation!(force: true)
+    puts "#{saga.display_title}: #{saga.reload.generation_state}"
+  rescue ArgumentError, ActiveRecord::RecordNotFound
+    abort "Saga inválida."
+  end
+
   desc "Indexa la biblioteca configurada en MELOTRON_MEDIA_SOURCE"
   task :scan, [:mode] => :environment do |_task, arguments|
     abort "Usá inventory o full." unless [nil, "inventory", "full"].include?(arguments[:mode])

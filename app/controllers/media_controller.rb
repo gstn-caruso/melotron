@@ -18,7 +18,15 @@ class MediaController < ApplicationController
 
     return serve_poster(@item) if params[:poster] == "1"
 
-    file = params[:cache] == "1" && params[:fondo] == "1" ? @files.cached_backdrop : @files.artwork(backdrop: params[:fondo] == "1")
+    file = if params[:cache] == "1"
+      if params[:fondo] == "1"
+        @files.cached_backdrop
+      elsif @item.artwork_path.present?
+        source.file(@item.artwork_path)
+      end
+    else
+      @files.artwork(backdrop: params[:fondo] == "1")
+    end
     file ? serve_file(file) : head(:not_found)
   end
 
@@ -32,6 +40,8 @@ class MediaController < ApplicationController
     if collection.artwork_path.present? && params[:fondo] != "1"
       return serve_file(source.file(collection.artwork_path), entry: collection)
     end
+
+    return head :not_found if params[:cache] == "1"
 
     item = collection.representative
     file = MediaFiles.new(item, source).artwork(backdrop: params[:fondo] == "1") if item

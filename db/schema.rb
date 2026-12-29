@@ -10,13 +10,55 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_146000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
     t.json "selections", default: {}, null: false
     t.datetime "generated_at", null: false
     t.index ["profile_id", "source_key"], name: "index_catalog_recommendations_on_profile_id_and_source_key", unique: true
+  end
+
+  create_table "catalog_saga_members", force: :cascade do |t|
+    t.integer "catalog_saga_id", null: false
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.string "role", null: false
+    t.string "decision", default: "auto", null: false
+    t.string "evidence", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["catalog_saga_id", "media_collection_id"], name: "idx_on_catalog_saga_id_media_collection_id_8e112005a3", unique: true
+    t.index ["catalog_saga_id", "media_item_id"], name: "idx_on_catalog_saga_id_media_item_id_1d6442a453", unique: true
+    t.index ["catalog_saga_id"], name: "index_catalog_saga_members_on_catalog_saga_id"
+    t.index ["media_collection_id"], name: "index_catalog_saga_members_on_media_collection_id"
+    t.index ["media_item_id"], name: "index_catalog_saga_members_on_media_item_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "saga_member_one_entry"
+  end
+
+  create_table "catalog_sagas", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "root_path", null: false
+    t.string "title", null: false
+    t.text "summary"
+    t.json "editorial_order", default: [], null: false
+    t.string "cover_reference"
+    t.string "manual_title"
+    t.text "manual_summary"
+    t.string "manual_cover_reference"
+    t.string "input_signature"
+    t.string "request_token"
+    t.string "generation_state", default: "idle", null: false
+    t.string "generation_error"
+    t.datetime "requested_at"
+    t.datetime "enqueued_at"
+    t.datetime "started_at"
+    t.datetime "generated_at"
+    t.integer "enqueue_attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["generation_state", "requested_at"], name: "index_catalog_sagas_on_generation_state_and_requested_at"
+    t.index ["source_key", "root_path"], name: "index_catalog_sagas_on_source_key_and_root_path", unique: true
   end
 
   create_table "collection_favorites", force: :cascade do |t|
@@ -407,6 +449,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_146000) do
   end
 
   add_foreign_key "catalog_recommendations", "profiles"
+  add_foreign_key "catalog_saga_members", "catalog_sagas", on_delete: :cascade
+  add_foreign_key "catalog_saga_members", "media_collections", on_delete: :cascade
+  add_foreign_key "catalog_saga_members", "media_items", on_delete: :cascade
   add_foreign_key "collection_favorites", "media_collections"
   add_foreign_key "collection_favorites", "profiles"
   add_foreign_key "concert_favorites", "media_items"

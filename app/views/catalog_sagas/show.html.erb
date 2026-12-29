@@ -1,0 +1,54 @@
+<% content_for :title, @saga.display_title %>
+<% content_for :cinema_page, "true" %>
+<% content_for :catalog_detail_page, "true" %>
+<header class="detail-overview saga-overview">
+  <%= link_to catalog_sagas_path, class: "back-link", data: { remote_return: true } do %>
+    <%= icon(:left, size: 19) %> <%= t("sagas.title") %>
+  <% end %>
+  <div class="detail-heading">
+    <div class="detail-cover detail-poster">
+      <%= icon(:film, size: 40) %>
+      <% image = saga_artwork_url(@cover.entry) if @cover %>
+      <%= image_tag image, alt: "", decoding: "async", data: { hide_on_error: true } if image %>
+    </div>
+    <div class="detail-copy">
+      <h1><%= @saga.display_title %></h1>
+      <p class="detail-meta"><%= t("sagas.members", count: @members.size) %></p>
+      <% counts = @members.group_by(&:role).transform_values(&:size) %>
+      <dl class="saga-counts">
+        <% CatalogSagaMember::ROLES.each do |role| %>
+          <% next unless counts[role] %>
+          <div><dt><%= t("sagas.roles.#{role}") %></dt><dd><%= counts[role] %></dd></div>
+        <% end %>
+      </dl>
+      <% if @saga.display_summary.present? %>
+        <p class="detail-description"><%= @saga.display_summary %></p>
+      <% end %>
+      <% if administration_allowed? %>
+        <div class="detail-actions">
+          <%= link_to t("sagas.edit"), edit_catalog_saga_path(@saga), class: "button button-secondary" %>
+          <%= button_to t("sagas.regenerate"), regenerate_catalog_saga_path(@saga), class: "button button-secondary" %>
+        </div>
+        <p class="muted" role="status"><%= t("sagas.generation.#{@saga.generation_state}") %><%= " · #{t("sagas.errors.#{@saga.generation_error}")}" if @saga.generation_error.present? %></p>
+      <% end %>
+    </div>
+  </div>
+</header>
+<% grouped = @members.group_by(&:role) %>
+<%= render "work_section", id: "saga-series", title: t("sagas.roles.series"), members: grouped["series"] %>
+<% episodes = Array(grouped["episode"]).sort_by do |member|
+     entry = member.entry
+     [entry.media_collection_id || 0, entry.season || Float::INFINITY, entry.episode || Float::INFINITY, entry.id]
+   end %>
+<% episodes.group_by { |member| [member.entry.media_collection_id, member.entry.season] }.each_with_index do |((collection_id, season), members), index| %>
+  <% label = season ? t("catalog.season", number: season) : t("sagas.unknown_season") %>
+  <% if grouped.fetch("series", []).size > 1 %>
+    <% series = grouped.fetch("series", []).find { |member| member.media_collection_id == collection_id } %>
+    <% label = "#{series.entry.display_title} · #{label}" if series %>
+  <% end %>
+  <%= render "work_section", id: "saga-season-#{index}", title: label, members: members %>
+<% end %>
+<% %w[movie ova extra].each do |role| %>
+  <%= render "work_section", id: "saga-#{role}", title: t("sagas.roles.#{role}"), members: grouped[role] %>
+<% end %>
+<% if @members.empty? %><p class="empty-state"><%= t("sagas.empty_members") %></p><% end %>
