@@ -10,26 +10,9 @@
   <% else %>
     <p class="muted"><%= t("community.no_ratings") %></p>
   <% end %>
-  <%= form_with url: rate_media_discussion_path(**route), method: :patch, scope: :rating, class: "settings-form discussion-rating" do |form| %>
-    <%= form.label :value, t("community.your_rating") %>
-    <div class="discussion-rating-controls">
-      <%= form.select :value, MediaActivity::RATINGS.reverse.map { |rating| ["#{number_with_precision(rating, precision: 1, strip_insignificant_zeros: true)} / 5", rating] },
-        { include_blank: t("reviews.no_rating"), selected: discussion.rating } %>
-      <%= form.submit t("community.save_rating"), class: "button button-secondary" %>
-    </div>
-  <% end %>
+  <%= render "media/discussion_composer", route: route, rating: discussion.rating %>
 
-  <div class="discussion-comments">
-    <h3><%= t("reviews.comments") %></h3>
-    <%= form_with url: media_discussion_comments_path(**route), scope: :comment, class: "settings-form discussion-comment-form" do |form| %>
-      <%= form.label :body, t("community.write_comment") %>
-      <%= form.text_area :body, rows: 3, maxlength: MediaComment::MAX_LENGTH, required: true %>
-      <div class="discussion-comment-controls">
-        <label class="review-checkbox"><%= form.check_box :spoilers %> <%= t("reviews.spoilers") %></label>
-        <%= form.submit t("community.post_comment"), class: "button button-primary" %>
-      </div>
-    <% end %>
-
+  <div class="discussion-comments" aria-label="<%= t("reviews.comments") %>">
     <% if discussion.comments.empty? %>
       <p class="muted"><%= t("reviews.no_comments") %></p>
     <% else %>

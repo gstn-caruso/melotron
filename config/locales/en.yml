@@ -517,7 +517,17 @@ en:
     show_spoilers: Show review with spoilers
     read_comments: Read comments
   community:
-    title: Profile comments and ratings
+    rating_help: Choose an optional rating; activate the selected star again to clear it.
+    rating_cleared: No rating selected.
+    feedback_saved: Your feedback was published.
+    feedback_empty: Choose a rating or write a comment.
+    rating_invalid: Choose one to five stars.
+    stars:
+      one: "%{count} star"
+      other: "%{count} stars"
+    saved_rating: "Current rating: %{value}/5"
+    publish: Publish
+    title: Comments and ratings
     your_rating: Your rating
     save_rating: Save rating
     rating_saved: Your rating was updated.

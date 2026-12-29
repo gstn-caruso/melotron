@@ -54,9 +54,9 @@ class WatchActivitiesTest < ActionDispatch::IntegrationTest
     assert_equal [0, 0, nil, nil], [activity.position, activity.duration, activity.played_at, activity.completed_at]
     get media_item_path(@episode)
     assert_select '#watch-status[data-watched=true] [data-watch-toggle]'
-    assert_select 'form[action=?]', rate_media_discussion_path(tipo: "titulo", id: @episode.id)
-    patch rate_media_discussion_path(tipo: "titulo", id: @episode.id), params: { rating: { value: "4.5" } }
-    assert_equal 4.5, @episode.media_ratings.find_by!(profile: @profile).rating
+    assert_select 'form.discussion-composer[action=?]', media_discussion_comments_path(tipo: "titulo", id: @episode.id)
+    post media_discussion_comments_path(tipo: "titulo", id: @episode.id), params: { feedback: { rating: "4" } }
+    assert_equal 4.0, @episode.media_ratings.find_by!(profile: @profile).rating
     patch media_watch_activity_path(@episode), params: { operation: "unwatched" }
     refute activity.reload.watched?
     assert_nil activity.played_at

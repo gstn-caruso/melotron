@@ -89,6 +89,63 @@ class MediaDiscussionsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "one composer publishes a comment and whole rating separately or together without changing historical halves" do
+    sign_in(@ana)
+    [@movie, @series, @episode].each do |entry|
+      route = discussion_route(entry)
+      destination = entry == @series ? media_collection_path(entry) : media_item_path(entry)
+      entry.rate_by(@ana, "3.5")
+      entry.rate_by(@luz, "2")
+      get destination
+      assert_select ".discussion-composer", count: 1 do
+        assert_select "textarea[name='feedback[body]']:not([required])"
+        assert_select "[data-discussion-stars] input[type=radio]", count: 5
+        assert_select "[data-discussion-stars] input[checked]", count: 0
+        assert_select ".discussion-saved-rating.sr-only", text: /3,5\/5/
+        assert_select "input[type=radio][value=remove]", count: 0
+      end
+
+      post media_discussion_comments_path(**route), params: { feedback: { body: "Sólo comentario", spoilers: "1" } }
+      assert_redirected_to "#{destination}#comunidad"
+      assert_equal 3.5, entry.media_ratings.find_by!(profile: @ana).rating
+      assert entry.media_comments.find_by!(profile: @ana).spoilers?
+
+      assert_no_difference -> { entry.media_comments.count } do
+        post media_discussion_comments_path(**route), params: { feedback: { rating: "4", body: "" } }
+      end
+      assert_equal 4, entry.media_ratings.find_by!(profile: @ana).rating
+
+      assert_difference -> { entry.media_comments.count }, 1 do
+        post media_discussion_comments_path(**route), params: { feedback: { rating: "5", body: "Ambas" } }
+      end
+      assert_equal 5, entry.media_ratings.find_by!(profile: @ana).rating
+      assert_equal 2, entry.media_ratings.find_by!(profile: @luz).rating
+
+      post media_discussion_comments_path(**route), params: { feedback: { rating: "remove" } }
+      assert_nil entry.media_ratings.find_by(profile: @ana)
+      assert_equal 2, entry.media_ratings.find_by!(profile: @luz).rating
+    end
+  end
+
+  test "invalid or empty unified feedback does not partially publish or overwrite scores and ignores other profile IDs" do
+    sign_in(@ana)
+    route = discussion_route(@movie)
+    @movie.rate_by(@ana, "3.5")
+    @movie.rate_by(@luz, "1")
+    [{ rating: "4.5", body: "no" }, { rating: "4", body: "x" * (MediaComment::MAX_LENGTH + 1) },
+      { rating: "6", body: "no" }, { body: "  " }].each do |feedback|
+      assert_no_difference -> { @movie.media_comments.count } do
+        post media_discussion_comments_path(**route), params: { feedback: feedback }
+      end
+      assert_response :see_other
+      assert_equal 3.5, @movie.media_ratings.find_by!(profile: @ana).rating
+    end
+    post media_discussion_comments_path(**route), params: { feedback: { body: "Mío", rating: "5", profile_id: @luz.id } }
+    assert_equal @ana.id, @movie.media_comments.sole.profile_id
+    assert_equal 5, @movie.media_ratings.find_by!(profile: @ana).rating
+    assert_equal 1, @movie.media_ratings.find_by!(profile: @luz).rating
+  end
+
   private
 
   def create_item(title, kind, **attributes)

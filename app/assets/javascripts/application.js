@@ -244,7 +244,25 @@ document.addEventListener("keydown", (event) => {
     else active.blur();
     return;
   }
-  if (active?.matches(singleLineInput)) {
+  if (active?.matches("[data-discussion-rating-option]")) {
+    // Radio navigation and toggle are explicit so neither OK nor arrows
+    // accidentally submit the composer. Vertical arrows leave the group.
+    if (["Enter", "Select", "OK", " "].includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat) toggleDiscussionRating(active);
+      return;
+    }
+    if (direction?.[0]) {
+      event.preventDefault();
+      const group = active.closest("[data-discussion-stars]");
+      const options = Array.from(group.querySelectorAll("input[type=radio]"));
+      const next = options[(options.indexOf(active) + direction[0] + options.length) % options.length];
+      updateDiscussionRating(group, next.value);
+      next.focus({ preventScroll: true });
+      return;
+    }
+    if (!direction?.[1]) return;
+  } else if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
       if (!event.repeat) active.blur();
