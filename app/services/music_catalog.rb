@@ -28,10 +28,11 @@ class MusicCatalog
     end
   end
 
-  def initialize(items:, collections:, activities:, genres: nil, genre: nil)
+  def initialize(items:, collections:, activities:, genres: nil, genre: nil, facets: nil)
     @tracks = items.where(kind: "track")
     @scopes = { album: collections.where(kind: "album"), track: @tracks.where(media_collection_id: nil) }
     @scopes.transform_values! { |scope| genres.filter(scope, genre) } if genre
+    @scopes.transform_values! { |scope| facets.filter(scope) } if facets
     @activities = activities
   end
 

@@ -41,6 +41,12 @@ module CatalogMetadata
     genres_from(metadata_entries(imported_metadata))
   end
 
+  def catalog_countries
+    metadata_entries(imported_metadata).flat_map { |entry| Array(entry["countries"]) }
+      .filter_map { |name| name.squish.presence if name.is_a?(String) }
+      .uniq { |name| MediaText.normalize(name) }
+  end
+
   def catalog_topics
     topics_from(metadata_entries(imported_metadata))
   end

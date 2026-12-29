@@ -106,7 +106,8 @@ class CatalogController < ApplicationController
 
   def browse_filter
     CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
-      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders)
+      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders,
+      advanced: params.permit(*CatalogFacets::PARAMETERS).to_h.symbolize_keys)
   end
 
   def browse_concerts(catalog)
@@ -121,7 +122,8 @@ class CatalogController < ApplicationController
       render :concert
     else
       navigate_catalog(folder: @folder || @category, tab: @browse_filter.tab, browsing: true)
-      @concert_sections = concerts.sections(@concert_view)
+      @concert_facets = catalog.concert_facets(concerts)
+      @concert_sections = concerts.sections(@concert_view, facets: @concert_facets)
       render :concerts
     end
   end
