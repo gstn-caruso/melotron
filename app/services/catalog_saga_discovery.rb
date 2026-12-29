@@ -91,6 +91,15 @@ class CatalogSagaDiscovery
       (confirmed || movie_root) && roles.count("movie") >= 2
     return unless saga || qualifies
 
+    # A path newly appearing around existing metadata members must not split
+    # an already curated saga or duplicate a member in the catalogue.
+    occupied = CatalogSagaMember.where(media_item_id: candidates.map(&:first).grep(MediaItem).map(&:id))
+      .or(CatalogSagaMember.where(media_collection_id: candidates.map(&:first).grep(MediaCollection).map(&:id)))
+      .joins(:catalog_saga).where(catalog_sagas: { source_key: @source_key })
+    occupied = occupied.where.not(catalog_saga_id: saga.id) if saga
+    occupied_refs = occupied.map(&:reference).to_set
+    return if saga.nil? && occupied_refs.any?
+
     saga ||= CatalogSaga.create_or_find_by!(source_key: @source_key, root_path: root) do |record|
       record.title = series&.display_title.presence || root.split("/").last
     end
@@ -99,7 +108,7 @@ class CatalogSagaDiscovery
       refs = saga.members.to_a.index_by(&:reference)
       candidates.each do |entry, role, evidence|
         reference = "#{entry.is_a?(MediaCollection) ? 'collection' : 'item'}:#{entry.id}"
-        next if refs.key?(reference)
+        next if refs.key?(reference) || occupied_refs.include?(reference)
 
         saga.members.create!(role: role, evidence: evidence,
           media_item: (entry if entry.is_a?(MediaItem)), media_collection: (entry if entry.is_a?(MediaCollection)))

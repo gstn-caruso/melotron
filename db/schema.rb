@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_153000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -57,7 +57,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
     t.integer "enqueue_attempts", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "metadata_identity"
     t.index ["generation_state", "requested_at"], name: "index_catalog_sagas_on_generation_state_and_requested_at"
+    t.index ["source_key", "metadata_identity"], name: "index_catalog_sagas_on_source_key_and_metadata_identity", unique: true
     t.index ["source_key", "root_path"], name: "index_catalog_sagas_on_source_key_and_root_path", unique: true
   end
 

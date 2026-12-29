@@ -24,6 +24,30 @@ namespace :melotron do
     abort error.message
   end
 
+  desc "Inspecciona franquicias persistidas (preview, límite, cursor) o solicita backfill sin redactar (apply)"
+  task :saga_relationships, [:mode, :limit, :after] => :environment do |_task, args|
+    source = MediaSource.new
+    abort "Biblioteca no configurada." unless source.configured?
+    case args[:mode]
+    when nil, "preview"
+      result = CatalogSagaRelationshipDiscovery.new(source.key).preview(limit: Integer(args[:limit] || "50", 10), after: args[:after])
+      puts "Inspeccionadas: #{result.fetch(:inspected)}. Candidatas con evidencia: #{result.fetch(:candidates)}. Grupos candidatos en la página: #{result.fetch(:candidate_groups)}. Identidades IMDb elegibles: #{result.fetch(:eligible_imdb)}."
+      puts "Continuar después de: #{result[:next_cursor]}" if result[:next_cursor]
+    when "enrich"
+      result = CatalogSagaFranchiseImport.new(source).call(limit: Integer(args[:limit] || "20", 10), after: args[:after])
+      puts "IDs consultados: #{result.fetch(:queried)}. Obras con evidencia: #{result.fetch(:confirmed)}. Sin redacción automática."
+      puts "Continuar después de: #{result[:next_cursor]}" if result[:next_cursor]
+    when "apply"
+      abort "Apply no admite límite ni cursor." if args[:limit].present? || args[:after].present?
+      DiscoverCatalogSagaRelationshipsJob.perform_later(source.key)
+      puts "Detección de pertenencias encolada, sin redacción automática."
+    else
+      abort "Usá preview, apply o enrich."
+    end
+  rescue ArgumentError, CatalogMetadataClient::Unavailable => error
+    abort error.message
+  end
+
   desc "Confirma expresamente una raíz de franquicia en el catálogo (sin mover archivos)"
   task :saga_confirm_folder, [:root] => :environment do |_task, args|
     source = MediaSource.new

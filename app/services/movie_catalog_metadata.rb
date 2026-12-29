@@ -24,6 +24,14 @@ class MovieCatalogMetadata
           VALUES (?field ?property) { ("genre" wdt:P136) ("tag" wdt:P921) ("director" wdt:P57) }
           ?film ?property ?value.
         } UNION {
+          BIND("franchise" AS ?field)
+          ?film wdt:P8345 ?value.
+          ?value wdt:P31 wd:Q196600.
+        } UNION {
+          BIND("film_series" AS ?field)
+          ?film wdt:P179 ?value.
+          ?value wdt:P31 wd:Q24856.
+        } UNION {
           BIND("cast" AS ?field)
           ?film p:P161 ?statement.
           ?statement ps:P161 ?value.
@@ -47,6 +55,37 @@ class MovieCatalogMetadata
       data = matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) } ? {} : wikidata_details(matches)
       [id, data]
     end.to_h
+  end
+
+  # Targeted initial enrichment: only the canonical public IMDb IDs and the
+  # two typed relationship properties; no local paths, titles or other details.
+  def franchises(ids)
+    raise ArgumentError, "Invalid franchise batch" unless ids.is_a?(Array) && (1..20).cover?(ids.size) &&
+      ids.uniq.size == ids.size && ids.all? { |id| ImdbItems::ID.match?(id.to_s) }
+
+    sparql = <<~SPARQL
+      SELECT DISTINCT ?imdb ?film ?field ?value ?valueLabel WHERE {
+        VALUES ?imdb { #{ids.map(&:to_json).join(' ')} }
+        ?film wdt:P345 ?imdb.
+        OPTIONAL {
+          { BIND("franchise" AS ?field) ?film wdt:P8345 ?value. ?value wdt:P31 wd:Q196600. }
+          UNION
+          { BIND("film_series" AS ?field) ?film wdt:P179 ?value. ?value wdt:P31 wd:Q24856. }
+        }
+        SERVICE wikibase:label { bd:serviceParam wikibase:language "en,es,mul". }
+      }
+    SPARQL
+    response = @client.get(WIKIDATA, query: sparql, format: "json")
+    rows = response.fetch("results").fetch("bindings").map { |row| row.transform_values { |value| value.fetch("value") } }
+    grouped = rows.group_by { |row| row.fetch("imdb") }
+    ids.to_h do |id|
+      matches = grouped.fetch(id, [])
+      entities = matches.pluck("film").uniq
+      relation = entities.one? && ENTITY.match?(entities.first.to_s) ? franchise_from(matches) : nil
+      [id, relation]
+    end
+  rescue KeyError, NoMethodError, TypeError
+    raise CatalogMetadataClient::Unavailable, "Wikidata: respuesta de franquicias inválida"
   end
 
   def cinemeta(film)
@@ -118,9 +157,25 @@ class MovieCatalogMetadata
       wikidata_person(row, role: role || row["roleName"])
     end
     { "url" => "https://www.wikidata.org/wiki/#{entity}", "imdb_id" => (imdb_ids.first if imdb_ids.one?),
+      "franchise" => (franchise_from(rows) if imdb_ids.one?),
       "tags" => fields.fetch("tag", []).pluck("valueLabel").uniq,
       "genres" => fields.fetch("genre", []).pluck("valueLabel").uniq,
       "credits" => { "director" => fields.fetch("director", []).map { |row| wikidata_person(row) }.uniq, "cast" => cast.uniq } }.compact
+  end
+
+  def franchise_from(rows)
+    # Prefer a direct media franchise over the narrower film series. Multiple
+    # distinct claims in the chosen relation are ambiguous, even without labels.
+    candidates = rows.select { |row| row["field"] == "franchise" }
+    candidates = rows.select { |row| row["field"] == "film_series" } if candidates.empty?
+    ids = candidates.pluck("value").uniq
+    return unless ids.one?
+
+    id = ids.first.to_s[ENTITY, 1]
+    labels = candidates.pluck("valueLabel").uniq
+    return unless id && labels.one? && labels.first != id && CatalogSagaRelationship.valid_title?(labels.first)
+
+    { "id" => id, "title" => labels.first }
   end
 
   def wikidata_person(row, role: nil)

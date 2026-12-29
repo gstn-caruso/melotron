@@ -98,9 +98,11 @@ class CatalogMetadataImport
       if matches
         lookup.each do |film|
           data = matches.fetch(film.id, {})
+          CatalogSagaRelationship.retain_provider_evidence(film, data)
           saved = film.record_catalog_metadata("wikidata", data, input_id: input_ids.fetch(film.id))
           updated << film if saved && data.present?
         end
+        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
       end
       updated.size
     end
@@ -129,8 +131,11 @@ class CatalogMetadataImport
       if lookup.any? && (matches = fetch { @movies.wikidata(lookup) })
         lookup.each do |show|
           details = matches.fetch(show.id, {})
-          updated << show if show.record_catalog_metadata("wikidata", details, input_id: ids.fetch(show)) && details.present?
+          CatalogSagaRelationship.retain_provider_evidence(show, details)
+          saved = show.record_catalog_metadata("wikidata", details, input_id: ids.fetch(show))
+          updated << show if saved && details.present?
         end
+        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
       end
       updated.size
     end

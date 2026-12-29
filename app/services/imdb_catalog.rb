@@ -286,7 +286,8 @@ class ImdbCatalog
         current = current.includes(media_collection: :imdb_match_decisions) if model == MediaItem
         current = current.index_by(&:id)
         stored = ImdbTitleMatch.where(key => current.keys).index_by(&key)
-        entries.count do |title|
+        changed_relationships = []
+        count = entries.count do |title|
           entry = current[title.id]
           next false unless entry && entry.imdb_match_identity == title.imdb_match_identity && entry.catalog_identity == title.catalog_identity
 
@@ -294,9 +295,16 @@ class ImdbCatalog
           next false if match && (entry.imdb_candidate_rejected?(match.imdb_id) ||
             (entry.manually_confirmed_imdb_id.present? && entry.manually_confirmed_imdb_id != match.imdb_id))
 
+          identity_may_change = entry.kind.in?(%w[movie series]) &&
+            (match ? entry.catalog_imdb_id != match.imdb_id : stored[title.id] && !entry.imdb_identity_matches?(stored[title.id].media_identity))
           publish_entry(entry, match, stored[title.id], key)
+          changed_relationships << entry.reload if identity_may_change
           match.present?
         end
+        changed_relationships.group_by(&:source_key).each do |source_key, changed|
+          CatalogSagaRelationshipDiscovery.new(source_key).incorporate(changed)
+        end
+        count
       end
     end
   end
