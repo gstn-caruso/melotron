@@ -39,7 +39,7 @@ class WatchActivitiesTest < ActionDispatch::IntegrationTest
     get media_item_path(@movie)
     assert_select 'a[href=?]', media_item_path(@movie, reproducir: 1), text: /Continuar|Continue/
     assert_select '.screen-overview #watch-status[data-watched=false] [data-watch-toggle]'
-    assert_select '.screen-overview a[href="#comunidad"]'
+    assert_select '.movie-detail #comunidad'
     assert_select '.screen-overview .detail-actions a[href=?]', media_item_path(@movie, reproducir: 1)
     post sign_in_path, params: { profile_id: @other.id }
     get catalog_home_path

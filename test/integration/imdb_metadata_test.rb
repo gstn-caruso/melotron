@@ -49,9 +49,9 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
 
       get media_item_path(film), headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select ".imdb-metadata dd", text: "Faro de prueba B"
-      assert_select ".imdb-metadata dd", text: "110 minutos"
-      assert_select ".imdb-metadata dd", text: "Faro de prueba A", count: 0
+      assert_select ".movie-information .catalog-credits dd", text: "Faro de prueba B"
+      assert_select ".movie-information .catalog-credits dd", text: "1 h 50 min"
+      assert_select ".movie-information .catalog-credits dd", text: "Faro de prueba A", count: 0
       assert_select ".detail-description", text: "Argumento de otra película", count: 0
     end
   ensure
@@ -81,13 +81,13 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
 
       get media_item_path(film), headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select ".imdb-metadata h3", text: "Datos de IMDb"
-      assert_select ".imdb-metadata dd", text: "Lighthouse"
-      assert_select ".imdb-metadata dd", text: "95 minutos"
-      assert_select ".imdb-metadata dd", text: "Drama · Mystery"
+      assert_select ".movie-information #catalog-details-title", count: 0
+      assert_select ".movie-information .catalog-credits dd", text: "Lighthouse"
+      assert_select ".movie-information .catalog-credits dd", text: "1 h 35 min"
+      assert_select ".movie-information .catalog-credits dd", text: "Drama · Mystery"
       assert_select ".film-score .imdb-votes", text: /1[.,]234 votos/
-      assert_select ".imdb-credit", text: /Information courtesy of IMDb/
-      assert_select ".catalog-credit-sources a", text: "IMDb"
+      assert_select ".catalog-footer-imdb", text: /Information courtesy of IMDb/
+      assert_select ".movie-information .catalog-credit-sources", count: 0
 
       get browse_path, params: { tipo: "movies", categoria: "Drama" }, headers: { "Accept-Language" => "es" }
       assert_select ".media-movie .card-title", text: "Faro"
@@ -96,7 +96,8 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
 
       film.update!(title: "Faro corregido")
       get media_item_path(film)
-      assert_select ".imdb-metadata, .imdb-votes", count: 0
+      assert_select ".movie-information .catalog-credits dd", text: "Lighthouse", count: 0
+      assert_select ".imdb-votes", count: 0
     end
   ensure
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source

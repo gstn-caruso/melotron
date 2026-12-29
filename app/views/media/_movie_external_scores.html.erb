@@ -1,0 +1,21 @@
+<% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
+<% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
+<% if rotten_tomatoes&.rating || letterboxd&.rating %>
+  <p class="movie-external-scores">
+    <% if rotten_tomatoes&.rating %>
+      <%= link_to rotten_tomatoes.url, rel: "noreferrer" do %>
+        Rotten Tomatoes <strong><%= number_to_percentage(rotten_tomatoes.rating, precision: 0) %></strong>
+      <% end %>
+      <% if rotten_tomatoes.rating_date %><small><%= time_tag(rotten_tomatoes.rating_date, format: t("catalog.date_format")) %></small><% end %>
+    <% end %>
+    <% if letterboxd&.rating %>
+      <%= link_to letterboxd.url, rel: "noreferrer" do %>
+        Letterboxd <strong><%= number_with_precision(letterboxd.rating, precision: 2, strip_insignificant_zeros: true) %>/5</strong>
+      <% end %>
+      <% if letterboxd.rating_date %><small><%= time_tag(letterboxd.rating_date, format: t("catalog.date_format")) %></small><% end %>
+    <% end %>
+  </p>
+<% end %>
+<% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>
+  <p class="muted imdb-credit"><%= link_to t("reviews.wikidata_sources"), wikidata_url, rel: "noreferrer" %></p>
+<% end %>

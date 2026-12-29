@@ -1,6 +1,10 @@
 ---
 es:
   movie_preferences:
+    like: "Me gusta"
+    dislike: "No me gusta"
+    hide_title: "Ocultar %{title}"
+    hidden_status: "Oculta de tu catálogo"
     hidden_movies: "Películas ocultas"
     hidden_help: "Solo tu perfil oculta estas películas del catálogo. Podés volver a mostrarlas sin perder historial, puntajes o favoritos."
     restore: "Volver a mostrar"
@@ -14,6 +18,13 @@ es:
     progress: "%{percent}% reproducido"
     in_progress: En progreso
   screen_details:
+    duration_hours: "%{count} h"
+    duration_minutes: "%{count} min"
+    video: "Video"
+    audio: "Audio"
+    channels:
+      one: "%{count} canal"
+      other: "%{count} canales"
     technical: "Detalles del archivo"
     format: "Formato"
   errors:
@@ -455,6 +466,12 @@ es:
     imdb_runtime:
       one: "%{count} minuto"
       other: "%{count} minutos"
+    movie_details: Datos de la película
+    movie_imdb_fields:
+      original_title: Título original
+      release_years: Estreno
+      runtime: Duración
+      genres: Género
     imdb_fields:
       original_title: Título original
       primary_title: Título principal

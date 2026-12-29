@@ -43,7 +43,8 @@ class CatalogWorkHeaderTest < ActionDispatch::IntegrationTest
     assert_select "header.detail-overview[data-work-design=editorial] .detail-cover img[src=?]", catalog_work_design_cover_path(design)
     assert_select "header h1", text: "Faro"
     assert_select "header .detail-actions a[href=?]", media_item_path(movie, reproducir: 1)
-    assert_select ".screen-file-details", count: 1
+    assert_select ".movie-information .catalog-credits dt", text: "Formato"
+    assert_select ".screen-file-details", count: 0
     assert_select "header [data-cover-original]", count: 0
     get catalog_work_design_cover_path(design)
     assert_response :success

@@ -1,0 +1,17 @@
+<%# locals: (item:, activity:, context:) %>
+<% { "like" => [:thumb_up, "liked"], "dislike" => [:thumb_down, "disliked"] }.each do |operation, (symbol, reaction)| %>
+  <% label = t("movie_preferences.#{operation}") %>
+  <%= button_to movie_preference_path(item), method: :patch, params: context.merge(operation: operation, profile_id: current_profile.id),
+    form: { class: "movie-preference-form" }, class: "button button-secondary icon-button movie-preference-button",
+    aria: { label: label, pressed: activity&.movie_reaction == reaction }, title: label do %>
+    <%= icon(symbol, size: 21) %>
+  <% end %>
+<% end %>
+<% hidden = activity&.movie_hidden? %>
+<% label = t(hidden ? "movie_preferences.restore_title" : "movie_preferences.hide_title", title: item.display_title) %>
+<%= button_to movie_preference_path(item), method: :patch,
+  params: context.merge(operation: (hidden ? "restore" : "hide"), profile_id: current_profile.id),
+  form: { class: "movie-preference-form" }, class: "button button-secondary icon-button movie-preference-button",
+  aria: { label: label }, title: label do %>
+  <%= icon(hidden ? :refresh : :close, size: 21) %>
+<% end %>

@@ -763,7 +763,6 @@ img { display: block; width: 100%; }
 .film-rating a { text-decoration: underline; text-underline-offset: 2px; }
 .film-rating small { color: var(--muted); margin-inline-start: 6px; }
 .film-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.film-opinion form + form { margin-top: 10px; }
 .film-opinion :is(select, textarea) {
   max-width: 100%;
   border-radius: 8px;

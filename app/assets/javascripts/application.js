@@ -151,7 +151,8 @@ function remoteBack(event, active) {
 
   // An explicit saga or playback destination is not browser history: the
   // previous history entry can be another player or a different season.
-  const exactReturn = Array.from(document.querySelectorAll("a[data-remote-return-exact][href]")).find(visibleControl);
+  const exactReturn = Array.from(document.querySelectorAll("a[data-remote-return-exact][href]")).find(visibleControl) ||
+    document.querySelector("a[data-remote-return-exact][data-remote-back-fallback][hidden][href]");
   if (exactReturn) {
     event.preventDefault();
     if (!event.repeat) exactReturn.click();

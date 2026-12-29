@@ -1,6 +1,10 @@
 ---
 en:
   movie_preferences:
+    like: "Like"
+    dislike: "Dislike"
+    hide_title: "Hide %{title}"
+    hidden_status: "Hidden from your catalogue"
     hidden_movies: "Hidden movies"
     hidden_help: "These movies are hidden from your profile only. Restore them without losing history, ratings or favorites."
     restore: "Show again"
@@ -14,6 +18,13 @@ en:
     progress: "%{percent}% played"
     in_progress: In progress
   screen_details:
+    duration_hours: "%{count} h"
+    duration_minutes: "%{count} min"
+    video: "Video"
+    audio: "Audio"
+    channels:
+      one: "%{count} channel"
+      other: "%{count} channels"
     technical: "File details"
     format: "Format"
   time:
@@ -436,6 +447,12 @@ en:
     imdb_runtime:
       one: "%{count} minute"
       other: "%{count} minutes"
+    movie_details: Movie details
+    movie_imdb_fields:
+      original_title: Original title
+      release_years: Release
+      runtime: Runtime
+      genres: Genre
     imdb_fields:
       original_title: Original title
       primary_title: Primary title

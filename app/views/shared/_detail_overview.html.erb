@@ -4,7 +4,8 @@
   original_entry: local_assigns.fetch(:original_entry, local_assigns[:work])) %>
 <%= tag.header class: class_names("detail-overview", local_assigns[:overview_class], "screen-overview": local_assigns[:screen]), data: { work_design: presentation.variant } do %>
   <% if local_assigns[:back_path] %>
-    <%= link_to back_path, class: "back-link", data: { remote_return: true, remote_return_exact: (true if local_assigns[:return_exact]) } do %>
+    <%= link_to back_path, class: "back-link", hidden: (true if local_assigns[:hide_back]),
+      data: { remote_return: true, remote_return_exact: (true if local_assigns[:return_exact]), remote_back_fallback: (true if local_assigns[:hide_back]) } do %>
       <%= icon(:left, size: 19) %> <%= back_label %>
     <% end %>
   <% end %>

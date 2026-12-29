@@ -119,9 +119,9 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "#resena", count: 0
       refute_includes response.body, "Private fixture review"
-      patch rate_media_discussion_path(tipo: "titulo", id: film.id), params: { rating: { value: "3.5" } }
+      post media_discussion_comments_path(tipo: "titulo", id: film.id), params: { feedback: { rating: "4" } }
       assert_response :see_other
-      assert_equal 3.5, film.media_ratings.find_by!(profile: jose).rating
+      assert_equal 4, film.media_ratings.find_by!(profile: jose).rating
 
       post sign_in_path, params: { profile_id: luna.id }
       get media_item_path(film)
