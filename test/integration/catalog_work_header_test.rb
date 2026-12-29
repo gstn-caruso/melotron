@@ -53,10 +53,19 @@ class CatalogWorkHeaderTest < ActionDispatch::IntegrationTest
   test "manual artwork takes precedence and replacement removes stale designs without generation" do
     movie = MediaItem.in_source(@source).find_by!(title: "Faro")
     design = publish(movie, "compact")
-    movie.store_manual_metadata!({ "artwork" => "b" * 64 })
+    manual = CatalogCoverRenderer.new(title: "Manual", year: nil, kind: "movie", reference: "fixture:manual",
+      spec: { "palette" => "amber", "motif" => "horizon", "typography" => "bold" }).render.bytes
+    upload_path = File.join(@root, "manual-upload.png")
+    File.binwrite(upload_path, manual)
+    upload = Rack::Test::UploadedFile.new(upload_path, "image/png")
+    movie.store_manual_metadata!({ "artwork" => ManualArtwork.new(movie).store(upload) })
+    @artifacts << ManualArtwork.path(movie)
     assert_no_enqueued_jobs { get media_item_path(movie) }
     assert_select "header .detail-cover img[src=?]", media_art_path(movie, poster: 1)
     assert_select "header .detail-cover img[src=?]", catalog_work_design_cover_path(design), count: 0
+    get media_art_path(movie, poster: 1)
+    assert_response :success
+    assert_equal "image/webp", response.media_type
     movie.store_manual_metadata!({})
     movie.update!(byte_size: movie.byte_size + 1)
     assert_no_enqueued_jobs { get media_item_path(movie) }
