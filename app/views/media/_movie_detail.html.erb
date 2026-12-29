@@ -1,0 +1,42 @@
+<% presentation = MovieDetailPresentation.new(item, details: @catalog_details, imdb_metadata: @imdb_metadata) %>
+<article class="movie-detail">
+  <%= render layout: "shared/detail_overview", locals: {
+    back_path: (@saga_navigation&.return_path(self) || (item.media_collection ? media_collection_path(item.media_collection) : catalog_home_path)),
+    return_exact: @saga_navigation.present?, hide_back: true,
+    back_label: (@saga_navigation&.saga&.display_title || item.media_collection&.display_title || t("ui.home")),
+    poster: true, landscape: false, cover_icon: entry_icon(item), cover_url: poster_url(item),
+    title: item.display_title, screen: true, work: item,
+    overview_class: "movie-overview movie-theme--#{presentation.theme}"
+  } do %>
+    <% if presentation.metadata.present? %>
+      <p class="detail-meta"><%= presentation.metadata %></p>
+    <% end %>
+    <%= render "screen_score", item: item if @discussion %>
+    <%= render "movie_external_scores" if @discussion %>
+    <div class="detail-actions movie-primary-actions">
+      <%= link_to media_item_path(item, reproducir: 1, **(@saga_navigation&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
+        <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
+      <% end %>
+      <div class="movie-reactions">
+        <%= render "shared/favorite_button", entry: item, style: :compact %>
+      </div>
+    </div>
+    <%= render "shared/detail_synopsis", description: entry_description(item) %>
+    <% if presentation.directors.present? %>
+      <dl class="movie-director catalog-credits">
+        <div><dt><%= t("metadata.roles.director") %></dt><dd><%= safe_join(presentation.directors.map { |person| screen_person_credit(person, group: "director") }, " · ") %></dd></div>
+      </dl>
+    <% end %>
+    <div class="movie-utility">
+      <%= render "watch_status", item: item, entry: @entry %>
+    </div>
+  <% end %>
+
+  <div class="movie-information">
+    <%= render "catalog_details", details: presentation.lower_details, movie_facts: presentation.imdb_facts, movie_file_facts: presentation.file_facts %>
+  </div>
+  <div class="movie-participation">
+    <%= render "discussion", entry: item, discussion: @discussion if @discussion %>
+  </div>
+  <%= render "related", entries: @related_entries, movie: true if @related_entries %>
+</article>

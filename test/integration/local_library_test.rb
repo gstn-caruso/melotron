@@ -493,15 +493,10 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select ".screen-overview .film-score .imdb-mark[aria-hidden='true']", text: "IMDb"
       assert_select ".film-score .imdb-mark", count: 1
       assert_select ".film-score strong", text: "7,8/10"
-      assert_select ".film-rating strong", text: "3,8/5"
-      assert_select '.film-score a[href="https://www.rottentomatoes.com/m/aurora"]' do
-        assert_select ".film-score-tomato[aria-hidden='true']", text: "🍅"
-        assert_select ".sr-only", text: "Tomatometer de Rotten Tomatoes"
-        assert_select "strong", text: "91%"
-      end
-      assert_select ".film-score time[datetime='2021-05-01']", text: "01/05/2021"
-      assert_select '.film-opinion a[href="https://letterboxd.com/film/aurora/"]', minimum: 1
-      assert_select '.film-opinion a[href="https://www.wikidata.org/wiki/Q123"]'
+      assert_select '.movie-external-scores a[href="https://letterboxd.com/film/aurora/"] strong', text: "3,8/5"
+      assert_select '.movie-external-scores a[href="https://www.rottentomatoes.com/m/aurora"] strong', text: "91%"
+      assert_select ".movie-external-scores time[datetime='2021-05-01']", text: "01/05/2021"
+      assert_select '.movie-overview a[href="https://www.wikidata.org/wiki/Q123"]'
     end
   end
 

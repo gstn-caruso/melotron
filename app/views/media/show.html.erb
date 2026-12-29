@@ -8,14 +8,15 @@
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
   <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation %>
+<% elsif @item.kind == "movie" %>
+  <%= render "movie_detail", item: @item %>
 <% else %>
-  <% movie = @item.kind == "movie" %>
   <%= render layout: "shared/detail_overview", locals: {
     back_path: (@saga_navigation&.return_path(self) || (@item.media_collection ? media_collection_path(@item.media_collection, **(@item.kind == "episode" ? { temporada: (params[:temporada] if SeriesEpisodes.valid_section_key?(params[:temporada])) || @item.season&.to_s || SeriesEpisodes::UNKNOWN, anchor: "series-episodes" } : {})) : catalog_home_path)),
     return_exact: @saga_navigation.present?,
     back_label: (@saga_navigation&.saga&.display_title || @item.media_collection&.display_title || t("ui.home")),
-    heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
-    cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
+    heading_data: (audio_release_data(@item) if @item.audio?), poster: false, landscape: !@item.audio?,
+    cover_icon: entry_icon(@item), cover_url: artwork_url(@item),
     title: @item.display_title, screen: !@item.audio?, work: (@item if %w[movie video].include?(@item.kind))
   } do %>
     <p class="detail-meta">
@@ -72,5 +73,5 @@
       <dl class="catalog-credits"><div><dt><%= t("screen_details.format") %></dt><dd><%= @item.extension.delete_prefix(".").upcase %></dd></div></dl>
     </section>
   <% end %>
-  <%= render "related", entries: @related_entries, movie: movie if @related_entries %>
+  <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% end %>

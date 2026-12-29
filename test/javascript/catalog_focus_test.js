@@ -239,3 +239,22 @@ test("explicit contextual Back wins over history and retains its actual href on 
   listeners.click({ button: 0, target: new Element(), preventDefault: () => calls.push("prevent") });
   assert.deepEqual(calls, []);
 });
+
+test("a hidden exact movie return takes priority over browser history without a focusable row", () => {
+  const calls = [];
+  const link = { closest: () => ({}), click: () => calls.push("saga") };
+  const document = {
+    addEventListener() {},
+    querySelector: selector => selector === "a[data-remote-return-exact][data-remote-back-fallback][hidden][href]" ? link : null,
+    querySelectorAll: selector => selector.includes("remote-return-exact") ? [link] : []
+  };
+  const event = { preventDefault: () => calls.push("prevent"), repeat: false };
+  const active = { closest: () => null };
+  vm.runInNewContext(script + "\nremoteBack(event, active)", {
+    document, navigator: {}, event, active, HTMLElement: class {},
+    history: { back: () => calls.push("history") },
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {}, navigation: { canGoBack: true } },
+    progressStamps: () => () => 0
+  });
+  assert.deepEqual(calls, ["prevent", "saga"]);
+});
