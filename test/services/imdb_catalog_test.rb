@@ -181,6 +181,60 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_equal 0, ImdbTitleMatch.count
   end
 
+  test "dry run reports ambiguous candidates and missing identifiers without deciding" do
+    catalog = ImdbCatalog.new(@source)
+    catalog.refresh(directory: @folder, dry_run: true)
+    pending = catalog.pending.find { |entry| entry.fetch(:local_id) == @ambiguous.id && entry.fetch(:kind) == "movie" }
+
+    assert_equal "ambiguous", pending.fetch(:reason)
+    assert_equal %w[tt1000004 tt1000005], pending.fetch(:candidates).map { |row| row.fetch(:imdb_id) }
+    assert_equal "Ambigua", pending.fetch(:candidates).first.fetch(:title)
+    assert_equal 2021, pending.fetch(:candidates).first.fetch(:year)
+    assert_equal 0, ImdbMatchDecision.count
+    assert_equal 0, ImdbTitleMatch.count
+  end
+
+  test "rejecting a candidate does not turn a remaining ambiguous title into an automatic match" do
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_nil @ambiguous.reload.official_imdb_match
+    assert @ambiguous.imdb_candidate_rejected?("tt1000004")
+    assert_equal 1, ImdbMatchDecision.count
+  end
+
+  test "manual confirmation is verified against the dataset and survives future imports" do
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000005", action: "confirm")
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    assert_equal "tt1000005", @ambiguous.imdb_history_id
+    assert_equal ["Drama"], @ambiguous.catalog_genres
+    assert_equal "tt1000005", @ambiguous.manually_confirmed_imdb_id
+    assert_equal 4, ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    assert_equal 1, ImdbMatchDecision.count
+    assert_equal 1, ImdbTitleMatch.where(media_item: @ambiguous).count
+
+    assert_raises(ArgumentError) do
+      review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000002", action: "confirm")
+    end
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    @ambiguous.update!(title: "Otra identidad")
+    assert_nil @ambiguous.manually_confirmed_imdb_id
+    assert_nil @ambiguous.official_imdb_match
+  end
+
+  test "manual series confirmation enables reliable episode binding without writing the NFO" do
+    @series.update!(title: "Alias indistinto")
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "series", local_id: @series.id, imdb_id: "tt1000002", action: "confirm")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000002", @series.reload.official_imdb_match.imdb_id
+    assert_equal "tt1000003", @episode.reload.official_imdb_match.imdb_id
+    assert_equal "Alias indistinto", @series.title
+    assert_nil @series.imdb_id
+  end
+
   private
 
   def imdb_data(entry)

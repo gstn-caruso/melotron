@@ -23,14 +23,14 @@ class ImdbCatalog
   MAX_READ_SECONDS = ImdbDataset::MAX_READ_SECONDS
   Match = Data.define(:imdb_id, :rating, :metadata)
 
-  attr_reader :coverage
+  attr_reader :coverage, :pending
 
   def initialize(source = MediaSource.new, http: Net::HTTP)
     @dataset = ImdbDataset.new(headers: HEADERS, http: http, max_dataset_bytes: MAX_DATASET_BYTES,
       max_uncompressed_bytes: MAX_UNCOMPRESSED_BYTES, max_line_bytes: MAX_LINE_BYTES,
       max_download_seconds: MAX_DOWNLOAD_SECONDS, max_read_seconds: MAX_READ_SECONDS)
-    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS)
-    @series = MediaCollection.in_source(source).where(kind: "series")
+    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_match_decisions, :imdb_title_match)
+    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
   end
 
   def refresh(directory: nil, dry_run: false, limit: nil)
@@ -40,6 +40,7 @@ class ImdbCatalog
       @items.where(kind: "episode").includes(:media_collection).order(:id).to_a
     titles = titles.first(limit) if limit
     @coverage = coverage_for(titles, {})
+    @pending = []
     return 0 if titles.empty?
     return sync(directory, titles, dry_run: dry_run) if directory.present?
 
@@ -51,6 +52,27 @@ class ImdbCatalog
     end
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, Zlib::Error => error
     raise Unavailable, "No se pudo actualizar el catálogo de IMDb (#{error.class})."
+  end
+
+  def verified_match(directory:, kind:, imdb_id:)
+    raise ArgumentError, "Se requiere el directorio del dataset IMDb." if directory.blank?
+    raise ArgumentError, "Identificación inválida." unless %w[movie series].include?(kind) && ImdbItems::ID.match?(imdb_id.to_s)
+
+    candidates = []
+    @dataset.each_row(directory, BASICS) do |fields|
+      candidates << fields if fields.first == imdb_id
+    end
+    unless candidates.one? && TITLE_KINDS[candidates.first[1]] == kind
+      raise ArgumentError, "El ID no identifica un título único del tipo indicado en el dataset."
+    end
+
+    rating, votes = read_ratings(directory, Set[imdb_id]).fetch(imdb_id, [nil, nil])
+    Match.new(imdb_id, rating, basic_metadata(candidates.first).merge("num_votes" => votes).compact)
+  end
+
+  def publish_verified_match(entry, match)
+    key = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
+    publish_entry(entry, match, entry.imdb_title_match, key)
   end
 
   private
@@ -83,7 +105,7 @@ class ImdbCatalog
     explicit = Hash.new { |index, id| index[id] = [] }
     indexed = Hash.new { |index, key| index[key] = [] }
     titles.each do |title|
-      id = title.local_imdb_id
+      id = title.manually_confirmed_imdb_id || title.local_imdb_id
       if ImdbItems::ID.match?(id.to_s)
         explicit[id] << title
       elsif title.year || title.kind == "series"
@@ -122,7 +144,29 @@ class ImdbCatalog
       Array(candidates).uniq.each { |title| matches[title].add(id) }
       metadata[id] = basic_metadata(fields) if candidates.any? || episode_metadata
     end
-    [unique_matches(matches), metadata]
+    resolved = unique_matches(matches).reject { |title, id| title.imdb_candidate_rejected?(id) }
+    @pending = titles.filter_map do |title|
+      next if resolved.key?(title) || title.official_imdb_match
+
+      candidates = matches[title].sort.map do |id|
+        data = metadata.fetch(id)
+        { imdb_id: id, title: data["primary_title"], year: data["start_year"], kind: title.kind,
+          rejected: title.imdb_candidate_rejected?(id) }
+      end
+      reason = if candidates.many?
+        "ambiguous"
+      elsif candidates.one?
+        "rejected"
+      elsif title.local_imdb_id.present? || title.manually_confirmed_imdb_id.present?
+        "identifier_not_found_or_incompatible"
+      elsif title.year.nil? && title.kind == "movie"
+        "missing_year"
+      else
+        "not_found"
+      end
+      { kind: title.kind, local_id: title.id, title: title.title, year: title.year, reason: reason, candidates: candidates }
+    end
+    [resolved, metadata]
   end
 
   def resolve_episodes(episodes, title_ids, directory)
@@ -244,6 +288,9 @@ class ImdbCatalog
           next false unless entry && entry.imdb_match_identity == title.imdb_match_identity && entry.catalog_identity == title.catalog_identity
 
           match = matches[title]
+          next false if match && (entry.imdb_candidate_rejected?(match.imdb_id) ||
+            (entry.manually_confirmed_imdb_id.present? && entry.manually_confirmed_imdb_id != match.imdb_id))
+
           publish_entry(entry, match, stored[title.id], key)
           match.present?
         end

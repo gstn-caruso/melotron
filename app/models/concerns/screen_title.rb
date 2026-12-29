@@ -6,6 +6,7 @@ module ScreenTitle
     has_many :media_ratings, dependent: :delete_all
     has_many :film_sources, dependent: :delete_all
     has_one :imdb_title_match, dependent: :delete
+    has_many :imdb_match_decisions, dependent: :delete_all
   end
 
   def rate_by(profile, value)
@@ -42,6 +43,18 @@ module ScreenTitle
   def official_imdb_match
     match = imdb_title_match
     match if match && imdb_identity_matches?(match.media_identity)
+  end
+
+  def current_imdb_decisions
+    imdb_match_decisions.select { |decision| decision.media_identity == imdb_match_identity }
+  end
+
+  def manually_confirmed_imdb_id
+    current_imdb_decisions.find(&:confirmed?)&.imdb_id
+  end
+
+  def imdb_candidate_rejected?(id)
+    current_imdb_decisions.any? { |decision| decision.imdb_id == id && !decision.confirmed? }
   end
 
   def imdb_history_id

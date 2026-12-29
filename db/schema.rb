@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_140100) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -52,6 +52,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
     t.index ["media_item_id", "provider", "origin"], name: "index_film_sources_on_media_item_id_and_provider_and_origin", unique: true
     t.index ["media_item_id"], name: "index_film_sources_on_media_item_id"
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "film_sources_one_title"
+  end
+
+  create_table "imdb_match_decisions", force: :cascade do |t|
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.string "media_identity", null: false
+    t.string "imdb_id", null: false
+    t.string "status", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_collection", unique: true
+    t.index ["media_collection_id", "media_identity"], name: "imdb_match_decisions_confirmed_collection", unique: true, where: "status = 'confirmed' AND media_collection_id IS NOT NULL"
+    t.index ["media_collection_id"], name: "index_imdb_match_decisions_on_media_collection_id"
+    t.index ["media_item_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_item", unique: true
+    t.index ["media_item_id", "media_identity"], name: "imdb_match_decisions_confirmed_item", unique: true, where: "status = 'confirmed' AND media_item_id IS NOT NULL"
+    t.index ["media_item_id"], name: "index_imdb_match_decisions_on_media_item_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "imdb_match_decisions_one_title"
+    t.check_constraint "status IN ('confirmed', 'rejected')", name: "imdb_match_decisions_status"
   end
 
   create_table "imdb_rating_observations", force: :cascade do |t|
@@ -288,6 +306,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
   add_foreign_key "concert_favorites", "profiles"
   add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
+  add_foreign_key "imdb_match_decisions", "media_collections"
+  add_foreign_key "imdb_match_decisions", "media_items"
   add_foreign_key "imdb_title_matches", "media_collections"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
