@@ -37,7 +37,7 @@ class CatalogCoverRenderer
     raise Invalid unless title.is_a?(String) && title.valid_encoding? && title.bytesize.between?(1, MAX_TITLE_BYTES)
     @title = title.encode(Encoding::UTF_8).gsub(/[\p{Cc}\p{Cf}]/, " ").gsub(/\s+/, " ").strip.freeze
     raise Invalid if @title.empty? || !(year.nil? || (year.is_a?(Integer) && year.between?(1, 9999)))
-    raise Invalid unless reference.is_a?(String) && reference.match?(/\A[a-zA-Z0-9:_-]{1,100}\z/)
+    raise Invalid unless reference.is_a?(String) && reference.valid_encoding? && reference.ascii_only? && reference.match?(/\A[a-zA-Z0-9:_-]{1,100}\z/)
     raise Invalid unless DIMENSIONS.key?(kind) && spec.is_a?(Hash) && spec.keys.sort_by(&:to_s) == %w[motif palette typography]
     raise Invalid unless PALETTES.key?(spec["palette"]) && MOTIFS.include?(spec["motif"]) && TYPOGRAPHY.key?(spec["typography"])
 
@@ -203,9 +203,29 @@ class CatalogCoverRenderer
       _, status = Timeout.timeout(@timeout) { @process.wait2(pid) }
       raise Unavailable unless status.success?
     rescue Timeout::Error
-      @process.kill("KILL", pid) rescue Errno::ESRCH
-      @process.waitpid(pid) rescue Errno::ECHILD
+      terminate(pid)
       raise Unavailable
+    end
+
+    def terminate(pid)
+      @process.kill("KILL", pid)
+      # Even after a successful signal, an uninterruptible child need not exit
+      # promptly. Do not turn the rendering deadline into an unbounded wait.
+      Timeout.timeout(1) { @process.waitpid(pid) }
+    rescue Errno::ECHILD
+      nil
+    rescue Errno::ESRCH, Timeout::Error
+      reap_without_waiting(pid)
+    rescue SystemCallError
+      # An unexpected signal failure must not block this request. Keep a reaper
+      # for a child that is still alive, and fail the render closed.
+      reap_without_waiting(pid)
+    end
+
+    def reap_without_waiting(pid)
+      @process.detach(pid) unless @process.waitpid(pid, Process::WNOHANG)
+    rescue Errno::ECHILD
+      nil
     end
   end
 end

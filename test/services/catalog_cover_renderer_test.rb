@@ -47,7 +47,7 @@ class CatalogCoverRendererTest < ActiveSupport::TestCase
   end
 
   test "rejects arbitrary specs, paths, invalid identifiers, formats and excessive text" do
-    invalid = [ {kind: "../../movie"}, {reference: "../item"}, {reference: "https://example.test"}, {year: "2024"}, {year: 0},
+    invalid = [ {kind: "../../movie"}, {reference: "../item"}, {reference: "https://example.test"}, {reference: "\xff".b.force_encoding("UTF-8")}, {year: "2024"}, {year: 0},
       {title: "\n\t"}, {title: "x" * 1201}, {title: "\xff".b.force_encoding("UTF-8")},
       {spec: {"palette" => "url(https://example.test)", "motif" => "orbit", "typography" => "classic"}},
       {spec: {"palette" => "dusk", "motif" => "orbit", "typography" => "classic", "svg" => "<svg/>"}},
@@ -89,6 +89,28 @@ class CatalogCoverRendererTest < ActiveSupport::TestCase
     assert_raises(CatalogCoverRenderer::Unavailable) { renderer(rasterizer: rasterizer).render }
     assert_equal [:spawn, ["KILL", 42], [:wait, 42]], process.events
     assert_not File.exist?(process.directory)
+  end
+
+  test "unexpected kill failure never waits indefinitely for the child" do
+    process = Class.new do
+      attr_reader :events
+      def initialize = @events = []
+      def spawn(*) = 42
+      def wait2(pid) = raise(Timeout::Error)
+      def kill(signal, pid)
+        @events << [signal, pid]
+        raise Errno::EPERM
+      end
+      def waitpid(pid, flags)
+        raise "would wait indefinitely" unless flags == Process::WNOHANG
+        @events << [:wait_nonblocking, pid]
+        nil
+      end
+      def detach(pid) = @events << [:detach, pid]
+    end.new
+    rasterizer = CatalogCoverRenderer::Rasterizer.new(process: process)
+    assert_raises(CatalogCoverRenderer::Unavailable) { renderer(rasterizer: rasterizer).render }
+    assert_equal [["KILL", 42], [:wait_nonblocking, 42], [:detach, 42]], process.events
   end
 
   private
