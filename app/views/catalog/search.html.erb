@@ -3,21 +3,32 @@
 <h1 class="sr-only"><%= t("catalog.search") %></h1>
 <% content_for :catalog_filters do %>
 <div class="browse-search">
-  <%= form_with url: catalog_search_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
+  <%= form_with url: catalog_search_path, method: :get, class: "global-search-form", html: { role: "search" }, local: true do |form| %>
     <%= form.hidden_field :orden, value: @browse_filter.sort if @browse_filter.sort %>
-    <%= form.hidden_field :tipo, value: @browse_filter.tab if @browse_filter.tab %>
-    <%= form.hidden_field :carpeta, value: @browse_filter.folder if @browse_filter.folder %>
-    <%= form.hidden_field :categoria, value: @browse_filter.category if @browse_filter.category %>
-    <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
-    <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off", data: { remote_focus: (!@listing || @listing.sections.none? { |_, entries| entries.present? }) } %>
-    <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
-      <%= icon(:search, size: 22) %>
-    <% end %>
+    <div class="catalog-search">
+      <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
+      <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("catalog.global_search_hint"), maxlength: 120, autocomplete: "off", data: { remote_focus: (!@listing || @listing.sections.none? { |_, entries| entries.present? }) } %>
+      <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
+        <%= icon(:search, size: 22) %>
+      <% end %>
+    </div>
+    <div class="catalog-native-filter">
+      <%= form.label :tipo, t("catalog.search_type"), for: "browse-search-type" %>
+      <%= form.select :tipo, options_for_select([[t("catalog.search_all_types"), ""]] + CatalogBrowseFilter::TABS.map { |tab, label| [t(label), tab] }, @browse_filter.tab.to_s), {}, id: "browse-search-type", data: { catalog_filter: true } %>
+    </div>
   <% end %>
 </div>
 <%= render "catalog/browse_filters", filter: @browse_filter, listing: @listing if @listing %>
 <% end %>
 <% if @browse_filter.searching? %><p class="muted"><%= t("catalog.search_results", query: @browse_filter.query) %></p><% end %>
+  <% if @browse_filter.folder || @browse_filter.category || @browse_filter.tab %>
+    <div class="search-context">
+      <% if @browse_filter.folder || @browse_filter.category %>
+        <span class="muted"><%= t("catalog.search_scope", context: [@browse_filter.folder, @browse_filter.category].compact.uniq.join(" · ")) %></span>
+      <% end %>
+      <%= link_to t("catalog.search_entire_library"), catalog_search_path(q: @browse_filter.query.presence), class: "subtle-link" %>
+    </div>
+  <% end %>
 <% if @listing %>
   <%= render "browse_results" %>
 <% end %>

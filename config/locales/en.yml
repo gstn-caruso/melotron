@@ -176,6 +176,11 @@ en:
     played: Played
     empty_source: Set up a media source on the server to start browsing.
     search: Search
+    global_search_hint: "Search titles, artists or credits"
+    search_type: "Content type"
+    search_all_types: "All types"
+    search_scope: "Limited to: %{context}"
+    search_entire_library: "Entire library"
     titles: Titles
     collections: Collections
     tracks_and_episodes: Tracks and episodes

@@ -156,6 +156,9 @@ img { display: block; width: 100%; }
   padding: 0; border: 0; border-radius: 50%; background: var(--surface-hover);
 }
 .catalog-search button:is(:hover, :focus-visible) { background: var(--text); color: var(--background); }
+.global-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; max-width: 100%; }
+.global-search-form .catalog-search { flex: 1 1 280px; max-width: 420px; }
+.search-context { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
 .source-status span { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 100%; background: var(--green); }
 .hero {
   --hero-top-overlap: 0px;
