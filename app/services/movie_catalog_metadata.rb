@@ -46,14 +46,7 @@ class MovieCatalogMetadata
     id = imdb_id(film) || search_cinemeta(film)
     return {} unless id
 
-    details = cinemeta_by_id(id)
-    return details if details.dig("credits", "director").present? && details.dig("credits", "cast").present?
-
-    alternative = search_cinemeta(film)
-    return details if alternative.nil? || alternative == id
-
-    alternative_details = cinemeta_by_id(alternative)
-    alternative_details.presence || details
+    cinemeta_by_id(id)
   end
 
   def cinemeta_series(id)
@@ -73,15 +66,17 @@ class MovieCatalogMetadata
     end
     return {} unless meta && meta["id"] == id
 
+    runtime = meta["runtime"].to_s[/\A(\d+)\s*min\.?\z/i, 1]&.to_i
     { "imdb_id" => id, "url" => "https://www.imdb.com/title/#{id}/", "genres" => Array(meta["genres"] || meta["genre"]),
-      "credits" => { "director" => named_credits(meta["director"]), "cast" => named_credits(meta["cast"]) } }
+      "primary_title" => (meta["name"].presence if meta["name"].is_a?(String)), "start_year" => MediaText.year(meta["releaseInfo"]),
+      "runtime_minutes" => (runtime if runtime&.positive?),
+      "credits" => { "director" => named_credits(meta["director"]), "cast" => named_credits(meta["cast"]) } }.compact
   end
 
   def imdb_id(film)
     sources = film.imported_metadata
-    id = sources.dig("cinemeta", "imdb_id") || sources.dig("wikidata", "imdb_id") ||
-      film.official_imdb_match&.imdb_id || film.local_imdb_id
-    ImdbItems.id_from(id)
+    [film.official_imdb_match&.imdb_id, film.local_imdb_id,
+      sources.dig("cinemeta", "imdb_id"), sources.dig("wikidata", "imdb_id")].filter_map { |id| ImdbItems.id_from(id) }.first
   end
 
   def wikipedia_entities(films)

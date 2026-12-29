@@ -1,5 +1,6 @@
 class CatalogMetadataImport
   KINDS = %w[films series music].freeze
+  CURSOR_KINDS = { "films" => %w[movie], "series" => %w[series], "music" => %w[album track] }.freeze
 
   def initialize(source = MediaSource.new, movies: MovieCatalogMetadata.new, music: MusicBrainzCatalogMetadata.new)
     @source = source
@@ -7,8 +8,15 @@ class CatalogMetadataImport
     @music = music
   end
 
-  def refresh(kind, force: false)
+  def refresh(kind, force: false, limit: nil, after: nil)
     raise ArgumentError, "Usá films, series o music." unless KINDS.include?(kind)
+    raise ArgumentError, "El límite debe ser un entero positivo." if limit && (!limit.is_a?(Integer) || !limit.positive?)
+    raise ArgumentError, "No combines force con un límite: los lotes normales avanzan sobre pendientes." if limit && force
+    raise ArgumentError, "La continuación requiere un límite." if after && !limit
+    @cursor_kinds = CURSOR_KINDS.fetch(kind)
+    @after = parse_cursor(after) if after
+    @after = nil unless after
+    @next_cursor = nil
     return { updated: 0, errors: [] } unless @source.configured?
 
     path = Rails.root.join("storage", "catalog-metadata-#{@source.key}-#{kind}.lock")
@@ -16,12 +24,13 @@ class CatalogMetadataImport
       lock.flock(File::LOCK_EX)
       @errors = []
       @force = force
+      @remaining = limit
       updated = case kind
       when "films" then refresh_films
       when "series" then refresh_series
       when "music" then refresh_music
       end
-      { updated: updated, errors: @errors.uniq }
+      { updated: updated, errors: @errors.uniq }.tap { |result| result[:next_cursor] = @next_cursor if limit }
     end
   end
 
@@ -30,9 +39,15 @@ class CatalogMetadataImport
   def refresh_music
     tracks = MediaItem.in_source(@source).where(kind: "track")
     albums = MediaCollection.in_source(@source).where(kind: "album")
-    entries = albums.to_a + tracks.where(media_collection_id: nil).to_a
+    entries = albums.order(:id).to_a + tracks.where(media_collection_id: nil).order(:id).to_a
     embedded = EmbeddedAudioMetadata.new(tracks)
     tags = entries.to_h { |entry| [entry, embedded.for(entry)] }
+    candidates = entries.reject do |entry|
+      data = tags.fetch(entry)
+      data == entry.catalog_metadata_snapshot.content("embedded") &&
+        fresh?(entry, "musicbrainz") && entry.catalog_metadata_snapshot.input_id("musicbrainz") == data["musicbrainz_id"]
+    end
+    tags = tags.slice(*take_pending(candidates))
 
     updated = Set.new
     tags.each do |entry, data|
@@ -40,7 +55,7 @@ class CatalogMetadataImport
       updated << entry if data != saved && entry.record_catalog_metadata("embedded", data)
     end
 
-    pending = entries.reject do |entry|
+    pending = tags.keys.reject do |entry|
       data = tags.fetch(entry)
       fresh?(entry, "musicbrainz") && entry.catalog_metadata_snapshot.input_id("musicbrainz") == data["musicbrainz_id"]
     end
@@ -63,6 +78,9 @@ class CatalogMetadataImport
   def refresh_films
     scope = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match)
     scope.find_in_batches(batch_size: 20).sum do |batch|
+      batch = take_pending(batch.reject { |film| fresh?(film, "wikidata") && fresh?(film, "cinemeta") })
+      next 0 if batch.empty?
+
       updated = Set.new
       lookup = batch.reject { |film| fresh?(film, "wikidata") }
       batch.reject { |film| fresh?(film, "cinemeta") }.each do |film|
@@ -86,10 +104,12 @@ class CatalogMetadataImport
   def refresh_series
     series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match)
     series.find_each.count do |show|
-      id = ImdbItems.id_from(show.local_imdb_id) || ImdbItems.id_from(show.official_imdb_match&.imdb_id)
+      next false if @remaining == 0
+      id = ImdbItems.id_from(show.official_imdb_match&.imdb_id) || ImdbItems.id_from(show.local_imdb_id)
       next false unless id
       next false if fresh?(show, "cinemeta") && show.catalog_metadata_snapshot.input_id("cinemeta") == id
 
+      next false if take_pending([show]).empty?
       details = fetch { @movies.cinemeta_series(id) }
       next false unless details
 
@@ -97,8 +117,31 @@ class CatalogMetadataImport
     end
   end
 
+  def take_pending(entries)
+    return entries unless @remaining
+
+    candidates = @after ? entries.select { |entry| (cursor_key(entry.kind, entry.id) <=> @after).positive? } : entries
+    selected = candidates.first(@remaining)
+    @remaining -= selected.size
+    @next_cursor = "#{selected.last.kind}:#{selected.last.id}" if selected.any?
+    selected
+  end
+
+  def parse_cursor(after)
+    match = /\A([a-z]+):([1-9]\d*)\z/.match(after)
+    unless match && @cursor_kinds.include?(match[1])
+      raise ArgumentError, "Continuación inválida para este tipo de catálogo."
+    end
+
+    cursor_key(match[1], match[2].to_i)
+  end
+
+  def cursor_key(kind, id)
+    [@cursor_kinds.index(kind), id]
+  end
+
   def fresh?(entry, source)
-    !@force && entry.catalog_metadata_snapshot.fresh?(source, at: Time.current)
+    !@force && entry.catalog_provider_identity_matches?(source) && entry.catalog_metadata_snapshot.fresh?(source, at: Time.current)
   end
 
   def fetch

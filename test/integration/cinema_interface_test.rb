@@ -33,7 +33,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
         assert_select "[data-site-page].cinema-page"
         assert_select ".hero, #featured-title, #browse-feature-title", count: 0
         assert_select "img[src*='fondo=1']", count: 0
-        assert_select "[data-shelf] .media-card"
+        assert_select ".media-grid[data-remote-grid] .media-card"
+        assert_select "[data-shelf], [data-shelf-row], [data-scroll], .shelf-row, .shelf-arrow", count: 0
       end
       get browse_path(tipo: "movies")
       assert_select ".media-movie img[src=?]", media_art_path(@film, poster: 1)
@@ -55,7 +56,7 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select '#nav-browse', count: 0
     assert_select '.topbar a[href=?] svg', catalog_search_path(anchor: "catalog-search"), count: 1
     assert_select '#continue-title', text: "Seguí viendo"
-    assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film, reproducir: 1)
+    assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film)
 
     get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
     assert_select "h1.sr-only", text: "Películas"
@@ -108,8 +109,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".hero", count: 0
     assert_select "#browse-genre-shelf-0-title", text: "Drama"
-    assert_select "section[aria-labelledby=browse-genre-shelf-0-title] .shelf-row .media-card", count: 12
-    assert_select "section[aria-labelledby=browse-result-0-title] .shelf-row .media-card", count: 12
+    assert_select "section[aria-labelledby=browse-genre-shelf-0-title] .media-grid[data-remote-grid] .media-card", count: 12
+    assert_select "section[aria-labelledby=browse-result-0-title] .media-grid[data-remote-grid] .media-card", count: 12
     assert_select "#browse-result-0-all[href=?]", browse_path(tipo: "movies", vista: "all")
     get browse_path(tipo: "movies", vista: "all")
     assert_select ".catalog-section .media-grid .media-card", count: 14

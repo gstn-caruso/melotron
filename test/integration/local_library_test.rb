@@ -293,7 +293,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
-      assert_select '.catalog-section[data-shelf] .shelf-row a[id][href=?]', media_item_path(aurora)
+      assert_select '.catalog-section .media-grid[data-remote-grid] a[id][href=?]', media_item_path(aurora)
       assert_select ".hero", count: 0
       assert_select ".media-poster .card-description", count: 0
       assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), text: "2021"

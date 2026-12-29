@@ -20,9 +20,9 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "music"), headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select '#browse-music-artist[aria-current="true"]', text: "Por artista"
-      assert_select ".cinema-filter summary[data-remote-focus]", text: "Por artista"
-      headings = css_select(".catalog-section[data-shelf] > .section-head > h2").map { |heading| heading.text.downcase }
+      assert_select 'select#browse-music-view option[selected][value="artist"]', text: "Por artista"
+      assert_select "select#browse-music-view[data-remote-focus]"
+      headings = css_select(".catalog-section > .section-head > h2").map { |heading| heading.text.downcase }
       assert_equal ["álvaro", "zeta", "artista desconocido"], headings
       assert_equal ["Salida", "Amanecer", "Bandas", "Antología", "Apunte", "Sola"],
         css_select(".catalog-section").first.css(".card-title").map(&:text)
@@ -30,19 +30,21 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "music", vista: "year"), headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select '#browse-music-year[aria-current="true"]', text: "Por año"
-      assert_equal ["2020", "2008", "2003", "Año desconocido"], css_select(".catalog-section[data-shelf] > .section-head > h2").map(&:text)
+      assert_select 'select#browse-music-view option[selected][value="year"]', text: "Por año"
+      assert_equal ["2020", "2008", "2003", "Año desconocido"], css_select(".catalog-section > .section-head > h2").map(&:text)
       assert_equal ["Amanecer", "Bandas", "Noche"], css_select(".catalog-section").first.css(".card-title").map(&:text)
       assert_equal "Sola", css_select(".catalog-section")[2].at_css(".card-title").text
 
-      assert_select 'nav[aria-label="Género"] a', text: "Todos los géneros"
-      assert_select 'nav[aria-label="Género"] a', text: "Jazz y blues"
-      assert_select 'nav[aria-label="Género"] a', text: "Archivo", count: 0
+      assert_select 'select#browse-genre option', text: "Todos los géneros"
+      assert_select 'select#browse-genre option', text: "Jazz y blues"
+      assert_select 'select#browse-genre option', text: "Archivo", count: 0
 
       get browse_path(tipo: "music", vista: "year", categoria: "Jazz y blues")
-      assert_select ".catalog-section[data-shelf] > .section-head > h2", text: "2008"
+      assert_select ".catalog-section > .section-head > h2", text: "2008"
       assert_select ".media-card", count: 1
-      assert_select "#browse-music-recent[href=?]", browse_path(tipo: "music", vista: "recent", categoria: "Jazz y blues")
+      view_form = css_select("form.catalog-native-filter").find { |form| form.at_css("select#browse-music-view") }
+      assert_equal "Jazz y blues", view_form.at_css("input[name=categoria]")["value"]
+      assert view_form.at_css("option[value=recent]")
 
       get music_artist_path(nombre: "álvaro", decada: "sin-fecha"), headers: { "Accept-Language" => "es" }
       assert_select '.artist-discography [aria-current="true"]', text: "Año desconocido"
@@ -196,17 +198,17 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "music", vista: "recent"), headers: { "Accept-Language" => "en" }
       assert_response :success
-      assert_select '#browse-music-recent[aria-current="true"]', text: "Recently played"
+      assert_select 'select#browse-music-view option[selected][value="recent"]', text: "Recently played"
       assert_select "[data-browse-favorites], [data-browse-recommendations]", count: 0
-      assert_select ".catalog-section[data-shelf] .shelf-row[data-shelf-row]"
+      assert_select ".catalog-section .media-grid[data-remote-grid]"
       assert_equal ["Otra", "Disco", "Suelta"], css_select(".catalog-section .media-card .card-title").map(&:text)
       assert_select ".media-album[href=?] time[datetime=?]", media_collection_path(items.fetch("Final").media_collection),
         Time.utc(2026, 1, 10, 12, 2).iso8601
 
-      assert_select 'nav[aria-label="Genre"] a', text: "Rock and metal", count: 1
-      assert_select 'nav[aria-label="Genre"] a', text: "Metal", count: 0
-      assert_select 'nav[aria-label="Genre"] a', text: "Other", count: 1
-      assert_select 'nav[aria-label="Genre"] a', text: /Alternative Rock|Hard Rock|Argenflac/, count: 0
+      assert_select 'select#browse-genre option', text: "Rock and metal", count: 1
+      assert_select 'select#browse-genre option', text: "Metal", count: 0
+      assert_select 'select#browse-genre option', text: "Other", count: 1
+      assert_select 'select#browse-genre option', text: /Alternative Rock|Hard Rock|Argenflac/, count: 0
       get browse_path(tipo: "music", vista: "recent", categoria: "Rock and metal"), headers: { "Accept-Language" => "en" }
       assert_equal ["Disco", "Suelta"], css_select(".catalog-section .media-card .card-title").map(&:text)
 

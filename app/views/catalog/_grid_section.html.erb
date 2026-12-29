@@ -1,21 +1,20 @@
 <% if entries.present? %>
-  <section class="<%= class_names("shelf", "catalog-section": local_assigns[:results]) %>" aria-labelledby="<%= id %>-title" data-shelf>
+  <section class="<%= class_names("shelf", "catalog-section": local_assigns[:results]) %>" aria-labelledby="<%= id %>-title">
     <div class="section-head">
       <%= content_tag local_assigns.fetch(:heading, :h2), local_assigns.fetch(:heading_content, title), id: "#{id}-title" %>
-      <div class="section-actions">
-        <% if (url = local_assigns[:url]) %>
+      <% if (url = local_assigns[:url]) %>
+        <div class="section-actions">
           <%= link_to t("ui.see_all"), url, id: "#{id}-all", class: "subtle-link shelf-all",
-            aria: { label: t("home.see_all_category", title: title) }, data: { shelf_all: true } %>
-        <% end %>
-        <%= render "catalog/shelf_arrows", title: title %>
-      </div>
+            aria: { label: t("home.see_all_category", title: title) } %>
+        </div>
+      <% end %>
     </div>
-    <div class="<%= class_names("shelf-row", "media-grid": local_assigns[:results], "concert-grid": local_assigns[:concert_view]) %>" data-shelf-row>
+    <div class="<%= class_names("media-grid", "concert-grid": local_assigns[:concert_view]) %>" data-remote-grid>
       <% entries.each do |entry| %>
         <% if local_assigns[:concert_view] %>
           <%= render "catalog/concert_card", concert: entry, view: concert_view, category: local_assigns[:concert_category] %>
         <% elsif entry.is_a?(MediaActivity) %>
-          <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, focus_prefix: id, compact_movie: true %>
+          <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, destination: media_item_path(entry.media_item), action_icon: :info, dismiss_continue: true, focus_prefix: id, compact_movie: true %>
         <% else %>
           <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, **local_assigns.fetch(:card_options, {}) %>
         <% end %>

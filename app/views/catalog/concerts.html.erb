@@ -2,17 +2,11 @@
 <% content_for :cinema_page, "true" %>
 <% heading = @folder || t("ui.concerts") %>
 <h1 class="<%= catalog_navigation.active_folder_named?(heading) ? "sr-only" : "cinema-browse-title" %>"><%= heading %></h1>
-<details class="cinema-filter">
-  <summary data-remote-focus><%= t("catalog.music_views.#{@concert_view}") %></summary>
-<nav class="chips" aria-label="<%= t("catalog.concert_view") %>">
-  <% ConcertCatalog::VIEWS.each do |view| %>
-    <% selected = @concert_view == view %>
-    <%= link_to t("catalog.music_views.#{view}"), browse_path(tipo: "concerts", vista: view, carpeta: @folder, categoria: @category),
-      id: "browse-concerts-#{view}", class: class_names("chip", selected: selected),
-      aria: { current: ("true" if selected) } %>
-  <% end %>
-</nav>
-</details>
+<% content_for :catalog_filters do %>
+  <%= render "catalog/native_filter", id: "browse-concert-view", name: :vista, label: t("catalog.concert_view"),
+    choices: ConcertCatalog::VIEWS.map { |view| [t("catalog.music_views.#{view}"), view] }, selected: @concert_view,
+    action: browse_path, context: { tipo: "concerts", carpeta: @folder, categoria: @category }, remote_focus: true %>
+<% end %>
 <% if @concert_sections.empty? %>
   <section class="empty-state">
     <%= icon(:videos, size: 30) %>
@@ -21,7 +15,7 @@
   </section>
 <% else %>
   <% @concert_sections.each_with_index do |(label, concerts), index| %>
-    <%= render "shelf", id: "concert-shelf-#{index}", title: label, entries: concerts, results: true,
+    <%= render "grid_section", id: "concert-shelf-#{index}", title: label, entries: concerts, results: true,
       concert_view: @concert_view, concert_category: @category %>
   <% end %>
 <% end %>

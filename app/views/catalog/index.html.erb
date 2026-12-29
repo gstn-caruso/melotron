@@ -15,14 +15,14 @@
   </section>
 <% end %>
 <% if @cinema_home || @featured %>
-  <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
+  <%= render "continue_watching", entries: @continue %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">
         <h2 id="home-catalog-title"><%= t("home.browse_categories") %></h2>
       </div>
       <% @home_categories.each do |category| %>
-        <%= render "shelf", id: "category-#{category.key}", title: category.title, entries: category.preview_entries,
+        <%= render "grid_section", id: "category-#{category.key}", title: category.title, entries: category.preview_entries,
           heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries?) %>
       <% end %>
     </section>

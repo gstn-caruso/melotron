@@ -1,4 +1,3 @@
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function csrfToken() {
   return document.querySelector('meta[name="csrf-token"]')?.content || "";
 }
@@ -47,55 +46,10 @@ function focusControl(element) {
   element.focus({ preventScroll: true });
   const nav = element.closest(".main-nav");
   if (nav) {
-    const area = nav.getBoundingClientRect();
-    const link = element.getBoundingClientRect();
-    if (link.left < area.left || link.right > area.right) {
-      element.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    revealNavigationLink(element, nav);
   } else {
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-}
-
-function shelfTarget(active, row, direction) {
-  const shelf = row.closest("[data-shelf]");
-  const all = shelf.querySelector("[data-shelf-all]");
-  const [horizontal, vertical] = direction;
-  if (horizontal) {
-    const cards = Array.from(row.querySelectorAll(".media-card"));
-    const adjacent = cards[cards.indexOf(active) + horizontal];
-    if (adjacent) return adjacent;
-    if (horizontal > 0) return all || active;
-    return;
-  }
-
-  const start = active.getBoundingClientRect();
-  if (vertical < 0 && all) {
-    const button = all.getBoundingClientRect();
-    if (button.left < start.right && button.right > start.left) return all;
-  }
-
-  const shelves = Array.from(document.querySelectorAll("[data-shelf]"));
-  const nextShelf = shelves[shelves.indexOf(shelf) + vertical];
-  const nextRow = nextShelf?.querySelector("[data-shelf-row]");
-  if (!nextRow) return;
-
-  const bounds = nextRow.getBoundingClientRect();
-  const column = start.left + start.width / 2;
-  let closest;
-  let closestDistance = Infinity;
-  nextRow.querySelectorAll(".media-card").forEach((card) => {
-    const rectangle = card.getBoundingClientRect();
-    const center = rectangle.left + rectangle.width / 2;
-    if (center < bounds.left || center > bounds.right) return;
-
-    const distance = Math.abs(center - column);
-    if (distance < closestDistance) {
-      closest = card;
-      closestDistance = distance;
-    }
-  });
-  return closest;
 }
 
 function directionalTarget(active, direction) {
@@ -107,18 +61,32 @@ function directionalTarget(active, direction) {
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
   const card = active.closest(".media-card-shell")?.querySelector(".media-card");
-  if (card && active.matches(".favorite-button") && direction[0] < 0) return card;
-
-  const row = active.closest("[data-shelf-row]");
-  const inShelf = row && shelfTarget(card || active, row, direction);
-  if (inShelf) return inShelf;
+  if (card && active.matches(".favorite-button, [data-continue-dismiss]") && direction[0] < 0) return card;
 
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
+    // Card actions remain reachable by the remote before advancing to the next card.
+    if (card === active && direction[0] > 0) {
+      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss]");
+      if (visibleControl(action)) return action;
+    }
     const cards = Array.from(grid.querySelectorAll(".media-card"));
     const adjacent = cards[cards.indexOf(card || active) + direction[0]];
     if (adjacent && adjacent.getBoundingClientRect().top === (card || active).getBoundingClientRect().top) return adjacent;
-    if (direction[0] > 0) return active;
+    return active;
+  }
+
+  if (grid && card && direction[1]) {
+    const start = card.getBoundingClientRect();
+    const candidates = Array.from(grid.querySelectorAll(".media-card")).filter(visibleControl)
+      .map(element => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ rect }) => (rect.top - start.top) * direction[1] > 1);
+    if (candidates.length) {
+      const rowTop = direction[1] > 0 ? Math.min(...candidates.map(({ rect }) => rect.top)) : Math.max(...candidates.map(({ rect }) => rect.top));
+      const center = start.left + start.width / 2;
+      return candidates.filter(({ rect }) => Math.abs(rect.top - rowTop) < 1)
+        .sort((a, b) => Math.abs(a.rect.left + a.rect.width / 2 - center) - Math.abs(b.rect.left + b.rect.width / 2 - center))[0].element;
+    }
   }
 
   const start = active.getBoundingClientRect();
@@ -131,14 +99,9 @@ function directionalTarget(active, direction) {
   const scope = active.closest("dialog[open], .video-options[open]") || document;
   scope.querySelectorAll(focusable).forEach((element) => {
     if (element === active || element.getAttribute("tabindex") === "-1" || element.classList.contains("skip-link") || !visibleControl(element)) return;
-    if (direction[0] && grid?.contains(element)) return;
+    if (grid?.contains(element)) return;
     const rectangle = element.getBoundingClientRect();
     if (navigationBottom && rectangle.bottom <= navigationBottom) return;
-    const shelf = element.closest("[data-shelf-row]");
-    if (shelf) {
-      const bounds = shelf.getBoundingClientRect();
-      if (rectangle.right < bounds.left || rectangle.left > bounds.right) return;
-    }
 
     const primary = direction[0] ? rectangle.x + rectangle.width / 2 : rectangle.y + rectangle.height / 2;
     const cross = direction[0] ? rectangle.y + rectangle.height / 2 : rectangle.x + rectangle.width / 2;
@@ -193,16 +156,26 @@ function remoteBack(event, active) {
   }
 }
 
+let catalogFilterFocusId;
+document.addEventListener("change", (event) => {
+  const select = event.target;
+  if (!select.matches?.("select[data-catalog-filter]") || !select.form) return;
+  catalogFilterFocusId = select.id;
+  select.form.requestSubmit();
+});
+
 function restorePageFocus() {
   const nav = document.querySelector(".flat-catalog-navigation .main-nav");
   const current = nav?.querySelector('[aria-current="page"], [aria-current="location"]');
   if (current) revealNavigationLink(current, nav);
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
-  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-shelf]:not([hidden]) .media-card");
-  const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
+  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-remote-grid] .media-card");
+  const filterControl = catalogFilterFocusId && document.getElementById(catalogFilterFocusId);
+  catalogFilterFocusId = undefined;
+  const target = [previous, anchor, filterControl, initial].find((element) => visibleControl(element) &&
     (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
-  if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
+  if (target && (document.activeElement === document.body || target === previous || target === anchor || target === filterControl)) focusControl(target);
 }
 
 window.addEventListener("pageshow", restorePageFocus);
@@ -239,6 +212,19 @@ document.addEventListener("keydown", (event) => {
   const direction = directions[event.key];
   const onVideoTimeline = active?.matches("[data-video-timeline]");
   const leaveVideoTimeline = onVideoTimeline && (direction?.[1] || remoteBackKeys.includes(event.key));
+  if (active?.matches("select[data-catalog-filter]")) {
+    // Native pickers keep their own arrows, selection and Escape while open.
+    const pickerOpen = window.CSS?.supports("selector(select:open)") && active.matches("select:open");
+    if (!remoteBackKeys.includes(event.key) || pickerOpen) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const result = Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
+    const navigation = document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
+    const target = result || navigation;
+    if (visibleControl(target)) focusControl(target);
+    else active.blur();
+    return;
+  }
   if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
@@ -291,10 +277,16 @@ document.addEventListener("submit", ({ target: form }) => {
 });
 
 const favoriteFocus = new WeakSet();
+let continueFocusIndex;
 
 document.addEventListener("submit", (event) => {
   if (event.target.matches("[data-favorite-form]") && event.submitter === document.activeElement) favoriteFocus.add(event.target);
+  if (event.submitter?.matches("[data-continue-dismiss]")) {
+    const cards = Array.from(document.querySelectorAll("#continue-watching .media-card-shell"));
+    continueFocusIndex = event.submitter === document.activeElement ? cards.findIndex((card) => card.contains(event.submitter)) : undefined;
+  }
 }, true);
+document.addEventListener("turbo:before-render", () => { continueFocusIndex = undefined; });
 
 document.addEventListener("turbo:submit-start", (event) => {
   if (!event.target.matches("[data-favorite-form]")) return;
@@ -305,6 +297,7 @@ document.addEventListener("turbo:submit-start", (event) => {
 
 document.addEventListener("turbo:submit-end", (event) => {
   const form = event.target;
+  if (form.matches(".continue-dismiss-form") && !event.detail.success) continueFocusIndex = undefined;
   if (!form.matches("[data-favorite-form]")) return;
 
   if (favoriteFocus.delete(form)) {
@@ -320,6 +313,24 @@ document.addEventListener("turbo:submit-end", (event) => {
 
 document.addEventListener("turbo:before-stream-render", (event) => {
   const target = event.target.getAttribute("target");
+  if (target === "continue-watching") {
+    const section = document.getElementById(target);
+    const focused = document.activeElement;
+    const focusedIndex = Array.from(section?.querySelectorAll(".media-card-shell") || []).findIndex((card) => card.contains(focused));
+    const index = continueFocusIndex ?? focusedIndex;
+    continueFocusIndex = undefined;
+    const render = event.detail.render;
+    event.detail.render = async (stream) => {
+      await render(stream);
+      if (index >= 0 && (!focused.isConnected || document.activeElement === document.body)) {
+        const cards = document.getElementById(target)?.querySelectorAll(".media-card") || [];
+        const next = cards[Math.min(index, cards.length - 1)] || document.querySelector("main [data-remote-grid] .media-card") ||
+          document.querySelector(".main-nav [aria-current=page]");
+        next?.focus({ preventScroll: true });
+      }
+    };
+    return;
+  }
   if (!target?.startsWith("browse-favorites-")) return;
 
   const section = document.getElementById(target);
@@ -329,10 +340,9 @@ document.addEventListener("turbo:before-stream-render", (event) => {
   const render = event.detail.render;
   event.detail.render = async (stream) => {
     await render(stream);
-    activePage?.refreshShelf(document.getElementById(target));
     if (focusedInside && (!focused.isConnected || focused.closest("[hidden]"))) {
       const next = document.querySelector("[data-browse-favorites]:not([hidden]) #browse-favorites-title") ||
-        document.querySelector("main .catalog-section .media-card, main [data-shelf] .media-card") ||
+        document.querySelector("main [data-remote-grid] .media-card") ||
         document.querySelector(".main-nav [aria-current=page]");
       next?.focus({ preventScroll: true });
     }
@@ -390,7 +400,8 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
 
     return delivery.save({
       url, csrf: csrfToken(),
-      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
+      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId,
+      progress_revision: player.dataset.progressRevision === undefined ? undefined : Number(player.dataset.progressRevision)
     }, { force, immediate });
   }
 
@@ -444,6 +455,7 @@ document.addEventListener("turbo:before-render", (event) => {
 
 document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
   restoringVisit = action === "restore";
+  if (restoringVisit) catalogFilterFocusId = undefined;
   cardVisitUrl = undefined;
   if (action !== "advance" || url === location.href) return;
 

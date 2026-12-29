@@ -109,11 +109,15 @@ class MediaController < ApplicationController
     stamp = PlaybackProgressStamp.parse(params[:progress_session], params[:progress_sequence])
     return head :unprocessable_content if !stamp && (params.key?(:progress_session) || params.key?(:progress_sequence))
 
+    revision = params.fetch(:progress_revision, 0).to_s
+    return head :unprocessable_content unless revision.match?(/\A\d+\z/)
+    revision = Integer(revision, 10)
+
     result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp)
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision)
 
     if result.listen_count
       count = result.listen_count

@@ -47,6 +47,33 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "bounded import advances through pending films without altering local metadata" do
+    with_source do |root, source|
+      %w[Faro Costa Puerto].each { |name| root.join("#{name} (2020).mp4").write("video") }
+      root.join("Faro (2020).nfo").write("<movie><genre>Drama</genre><plot>Sinopsis local</plot></movie>")
+      LibraryScan.new(source).call
+      registry = Object.new
+      registry.define_singleton_method(:wikidata) do |batch|
+        batch.to_h { |film| [film.id, { "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Aventura"] }] }
+      end
+      registry.define_singleton_method(:cinemeta) { |_| {} }
+      import = CatalogMetadataImport.new(source, movies: registry)
+      coverage = CatalogMetadataCoverage.new(source)
+      before = coverage.report.fetch("movie")
+
+      assert_equal 1, import.refresh("films", limit: 1).fetch(:updated)
+      assert_equal 1, coverage.report.fetch("movie").dig(:sources, "wikidata")
+      assert_equal 2, import.refresh("films", limit: 2).fetch(:updated)
+      assert_equal 0, import.refresh("films", limit: 2).fetch(:updated)
+      assert_equal 3, coverage.report.fetch("movie").dig(:fields, :genres, :covered)
+      assert_equal 1, before.dig(:fields, :genres, :covered)
+      film = MediaItem.in_source(source).find_by!(title: "Faro")
+      assert_equal ["Drama"], film.genres
+      assert_equal "Sinopsis local", film.description
+      assert_equal ["Drama", "Aventura"], film.catalog_genres
+    end
+  end
+
   test "shows MusicBrainz credits and album recommendations below the player" do
     with_source do |root, source|
       %w[Bruma Oleaje].each do |title|
@@ -79,6 +106,91 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
       get media_collection_path(first.media_collection), headers: { "Accept-Language" => "en" }
       assert_response :success
       assert_select "#related-media-title", text: "Related music"
+    end
+  end
+
+  test "continuation can pass a failing first title without clearing its error or pretending it is fresh" do
+    with_source do |root, source|
+      %w[Faro Costa Puerto].each { |name| root.join("#{name} (2020).mp4").write("video") }
+      LibraryScan.new(source).call
+      first = MediaItem.in_source(source).order(:id).first
+      provider = Object.new
+      provider.define_singleton_method(:cinemeta) do |film|
+        raise CatalogMetadataClient::Unavailable, "unavailable" if film.id == first.id
+
+        { "url" => "https://www.imdb.com/title/tt1234567/" }
+      end
+      provider.define_singleton_method(:wikidata) { |_| {} }
+      importer = CatalogMetadataImport.new(source, movies: provider)
+
+      result = importer.refresh("films", limit: 1)
+      assert_equal ["unavailable"], result.fetch(:errors)
+      assert_equal "movie:#{first.id}", result.fetch(:next_cursor)
+      assert_not first.reload.catalog_metadata_snapshot.fresh?("cinemeta", at: Time.current)
+      result = importer.refresh("films", limit: 2, after: result.fetch(:next_cursor))
+      assert_equal 2, result.fetch(:updated)
+      assert_empty result.fetch(:errors)
+      assert_equal ["unavailable"], importer.refresh("films", limit: 1).fetch(:errors)
+    end
+  end
+
+  test "provider credits tied to another IMDb identity are hidden and reimported despite their freshness" do
+    with_source do |root, source|
+      root.join("Faro (2020).mp4").write("video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).first
+      old = { "imdb_id" => "tt1234567", "url" => "https://www.imdb.com/title/tt1234567/",
+        "credits" => { "director" => [{ "name" => "Wrong director" }] } }
+      %w[cinemeta wikidata].each { |provider| film.record_catalog_metadata(provider, old) }
+      assert_equal 1, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:fields, :credits, :covered)
+      film.create_imdb_title_match!(imdb_id: "tt7654321", media_identity: film.imdb_match_identity)
+      film.reload
+
+      assert_empty film.imported_metadata
+      assert_equal 0, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:fields, :credits, :covered)
+      assert_equal 0, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:sources, "cinemeta")
+
+      provider = Object.new
+      verified = { "imdb_id" => "tt7654321", "url" => "https://www.imdb.com/title/tt7654321/",
+        "credits" => { "director" => [{ "name" => "Right director" }] } }
+      provider.define_singleton_method(:cinemeta) { |_| verified }
+      provider.define_singleton_method(:wikidata) { |batch| batch.to_h { |entry| [entry.id, verified] } }
+      assert_equal 1, CatalogMetadataImport.new(source, movies: provider).refresh("films", limit: 1).fetch(:updated)
+      assert_equal [{ "name" => "Right director" }], film.reload.catalog_details.dig(:credits, "director")
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Right director"
+      assert_select ".catalog-credits dd", text: "Wrong director", count: 0
+    end
+  end
+
+  test "music and series also advance over pending entries under a limit" do
+    with_source do |root, source|
+      %w[Bruma Oleaje].each do |title|
+        folder = root.join("Música", "Artista", title)
+        folder.mkpath
+        folder.join("01 Tema.flac").write("audio")
+      end
+      %w[Faro Costa].each_with_index do |title, index|
+        folder = root.join("Series", title)
+        folder.mkpath
+        folder.join("S01E01.mp4").write("video")
+        folder.join("tvshow.nfo").write("<tvshow><uniqueid type='imdb'>tt123456#{index}</uniqueid></tvshow>")
+      end
+      LibraryScan.new(source).call
+      provider = Object.new
+      provider.define_singleton_method(:album_groups) { |_, _| {} }
+      provider.define_singleton_method(:details) { |_, _, group:| { "url" => "https://musicbrainz.org/" } }
+      provider.define_singleton_method(:cinemeta_series) { |id| { "url" => "https://www.imdb.com/title/#{id}/", "imdb_id" => id } }
+      importer = CatalogMetadataImport.new(source, music: provider, movies: provider)
+
+      %w[music series].each do |kind|
+        assert_equal 1, importer.refresh(kind, limit: 1).fetch(:updated)
+        assert_equal 1, importer.refresh(kind, limit: 1).fetch(:updated)
+        assert_equal 0, importer.refresh(kind, limit: 1).fetch(:updated)
+      end
+      assert_raises(ArgumentError) { importer.refresh("music", limit: 0) }
+      assert_raises(ArgumentError) { importer.refresh("music", limit: 1, force: true) }
     end
   end
 

@@ -38,8 +38,6 @@ en:
     see_all: See all
     profile_label: My profile, %{name}
     brand_label: Melotron · Home
-    shelf_previous: Go back in %{title}
-    shelf_next: Go forward in %{title}
   profiles:
     listened_tracks: Listening history
     empty_listened_tracks: No songs listened to yet
@@ -127,6 +125,13 @@ en:
       other: "%{count} titles imported."
   catalog:
     featured: Featured from your library
+    dismiss_continue: "Remove from Continue watching"
+    dismiss_continue_title: "Remove %{title} from Continue watching"
+    watch_status: "Watch status"
+    watched: "Watched"
+    unwatched: "Not watched"
+    mark_watched: "Mark as watched"
+    mark_unwatched: "Mark as not watched"
     keep_playing: Continue watching
     artist: Artist
     artist_page:
@@ -199,6 +204,8 @@ en:
       romance: Romance
       family: Family
       other: Other
+    filters: Catalog filters
+    apply_filter: Apply
     sort_by: Sort by
     no_scores_for_order: No scores are available for this sort in the results yet.
     sort:
@@ -367,6 +374,18 @@ en:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_episodes:
+      title: "IMDb scores by episode"
+      caption: "Comparison of local episodes with scores and numbering confirmed by IMDb. Averages include only episodes with data."
+      scale: "IMDb rating scale"
+      no_data: "No data"
+      unknown_season: "Unconfirmed season"
+      unknown_number: "Episode #?"
+      number: "E%{number}"
+      average: "Average: %{rating}/10"
+      coverage:
+        one: "%{rated} of %{count} episode with data"
+        other: "%{rated} of %{count} episodes with data"
     imdb_history:
       title: "IMDb rating over time"
       chart: "IMDb community rating time series by observation date"

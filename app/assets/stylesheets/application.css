@@ -218,17 +218,8 @@ img { display: block; width: 100%; }
 .icon-button { display: grid; place-items: center; width: 38px; height: 38px; background: var(--surface); border: 1px solid var(--border); border-radius: 50%; }
 .icon-button:hover { background: var(--surface-hover); }
 .icon-button:disabled { opacity: .36; cursor: default; }
-.shelf-row {
-  --card-gap: clamp(13px, 1.6vw, 26px);
-  --shelf-inset: 16px;
-  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 4 * var(--card-gap)) / 4.35); gap: var(--card-gap);
-  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-  padding: var(--shelf-inset); margin: calc(-1 * var(--shelf-inset)); scroll-padding-inline: var(--shelf-inset);
-}
-.shelf-row:has(.media-poster) { grid-auto-columns: calc((100% - 5 * var(--card-gap)) / 5.45); }
-.shelf-row::-webkit-scrollbar { display: none; }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(clamp(150px, 14vw, 230px), 100%), 1fr)); gap: 26px 20px; }
-.media-card-shell { position: relative; min-width: 0; align-self: start; scroll-snap-align: start; }
+.media-card-shell { position: relative; min-width: 0; align-self: start; }
 .media-card-shell:focus-within { z-index: 1; }
 .media-card {
   display: block; min-width: 0; padding: 5px 5px 9px;
@@ -565,8 +556,6 @@ img { display: block; width: 100%; }
 @media (max-width: 810px) {
   :root { --gutter: 20px; }
   .hero-content { width: min(80%, 650px); }
-  .shelf-row { grid-auto-columns: calc((100% - 3 * var(--card-gap)) / 3.25); }
-  .shelf-row:has(.media-poster) { grid-auto-columns: calc((100% - 3 * var(--card-gap)) / 3.7); }
   .integration-grid { grid-template-columns: 1fr; }
   .auth-image { inset-inline-start: 29%; opacity: .65; }
   .auth-page::after { background: linear-gradient(90deg, #111216 10%, #111216e5 48%, #11121635); }
@@ -586,8 +575,6 @@ img { display: block; width: 100%; }
   .hero-actions { gap: 8px; margin-top: 17px; }
   .hero .button { min-height: 44px; padding-inline: 14px; font-size: 13px; }
   .section-head { gap: 6px; }
-  .shelf-row { grid-auto-columns: 74%; }
-  .shelf-row:has(.media-poster) { grid-auto-columns: 43%; }
   .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 11px; }
   .detail-heading { align-items: flex-start; }
   .detail-cover { flex-basis: 26%; }
@@ -672,9 +659,6 @@ img { display: block; width: 100%; }
 }
 .home-screen .hero .button-glass:focus { background: #211b27; color: var(--text); }
 
-@media (min-width: 900px) and (min-aspect-ratio: 4/3) {
-  .home-screen .shelf-arrow { width: 44px; height: 44px; }
-}
 
 
 .playback-page { min-height: 100svh; background: #0c0d10; }
@@ -747,6 +731,30 @@ img { display: block; width: 100%; }
 .film-score-link:hover strong { text-decoration: underline; text-underline-offset: 2px; }
 .film-score small { color: var(--muted); }
 .film-score { flex-wrap: wrap; }
+
+/* IMDb episode ratings are a cross-section, not a timeline or carousel. */
+.imdb-episode-caption { max-width: 70ch; }
+.imdb-episode-scale { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px 18px; }
+.imdb-episode-scale > span { padding: 4px 8px; border-radius: 4px; font-size: .8rem; }
+.imdb-episode-season + .imdb-episode-season { margin-top: 18px; }
+.imdb-episode-season h3 { font-size: 1rem; }
+.imdb-episode-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .86rem; margin-block: 3px 8px; }
+.imdb-episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.imdb-episode-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; min-height: 48px; border-radius: 6px; font-size: .82rem; text-align: center; }
+.imdb-episode-rating { font-size: .88rem; font-variant-numeric: tabular-nums; }
+.imdb-episode-score--low { background: #6f2635; color: #fff; }
+.imdb-episode-score--fair { background: #73531c; color: #fff; }
+.imdb-episode-score--good { background: #2d5445; color: #fff; }
+.imdb-episode-score--excellent { background: #4c7549; color: #fff; }
+.imdb-episode-score--missing { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+
 .imdb-rating-history { max-width: 440px; margin-block: 14px; }
 .imdb-rating-history h3 { font-size: .95rem; margin-bottom: 4px; }
 .imdb-rating-history figure { margin: 0; }

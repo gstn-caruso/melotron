@@ -15,15 +15,15 @@ function pageFocus({ detail = false, explicit = false, previous = false, anchor 
     getClientRects: () => [{}],
     matches: () => true
   });
-  const shelfCard = control("shelf"), play = control("play"), restored = control("restored"), fragment = control("anchor");
+  const gridCard = control("grid"), play = control("play"), restored = control("restored"), fragment = control("anchor");
   const body = {};
   const document = {
     body, activeElement: body, addEventListener() {},
     querySelector(selector) {
       if (selector === "[data-remote-focus]") return explicit ? play : null;
-      // The detail includes a secondary shelf, but it must not match the landing-only query.
-      if (selector.includes("[data-shelf]") &&
-        (!detail || !selector.includes(":not(.catalog-detail-page)"))) return shelfCard;
+      // The detail includes a secondary grid, but it must not match the landing-only query.
+      if (selector.includes("[data-remote-grid]") &&
+        (!detail || !selector.includes(":not(.catalog-detail-page)"))) return gridCard;
       return null;
     },
     getElementById(id) { return id === "previous" ? restored : id === "anchor" ? fragment : null; }
@@ -37,7 +37,7 @@ function pageFocus({ detail = false, explicit = false, previous = false, anchor 
   return calls;
 }
 
-test("an empty album detail does not autofocus its related shelf", () => {
+test("an empty album detail does not autofocus its related grid", () => {
   assert.deepEqual(pageFocus({ detail: true }), []);
 });
 
@@ -46,7 +46,7 @@ test("the explicit play button wins over related media on a new album", () => {
 });
 
 test("landing cards and navigation restoration retain their previous behavior", () => {
-  assert.deepEqual(pageFocus(), [["shelf", "focus", true], ["shelf", "scroll"]]);
+  assert.deepEqual(pageFocus(), [["grid", "focus", true], ["grid", "scroll"]]);
   assert.deepEqual(pageFocus({ detail: true, explicit: true, previous: true }), [["restored", "focus", true], ["restored", "scroll"]]);
   assert.deepEqual(pageFocus({ detail: true, explicit: true, anchor: true }), [["anchor", "focus", true], ["anchor", "scroll"]]);
 });
@@ -72,4 +72,84 @@ test("remote back on an independently opened album still returns to Música with
   navigation.canGoBack = true;
   vm.runInContext("remoteBack(event, active)", context);
   assert.deepEqual(calls, ["prevent", "history"]);
+});
+
+test("native catalog filter submits its GET form and receives focus after navigation", () => {
+  const calls = [], listeners = {};
+  const filter = {
+    id: "browse-sort", form: { requestSubmit: () => calls.push("submit") },
+    matches: (selector) => selector === "select[data-catalog-filter]" || selector.includes("select"),
+    focus: ({ preventScroll }) => calls.push(["focus", preventScroll]),
+    scrollIntoView: () => calls.push("scroll"),
+    closest: () => null, getClientRects: () => [{}]
+  };
+  const body = {};
+  const document = {
+    body, activeElement: body,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null,
+    getElementById: (id) => id === filter.id ? filter : null
+  };
+  const context = {
+    document, navigator: {}, location: { hash: "" }, history: { state: {} },
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  };
+  vm.runInNewContext(script, context);
+  listeners.change({ target: { matches: () => false } });
+  assert.deepEqual(calls, []);
+  listeners.change({ target: filter });
+  vm.runInContext("restorePageFocus()", context);
+  assert.deepEqual(calls, ["submit", ["focus", true], "scroll"]);
+  vm.runInContext("restorePageFocus()", context);
+  assert.equal(calls.length, 3);
+});
+
+test("remote Escape releases a closed native filter without stealing native picker keys", () => {
+  const listeners = {}, calls = [];
+  let open = false;
+  const filter = { matches: selector => selector === "select[data-catalog-filter]" || (selector === "select:open" && open) };
+  const card = {
+    getClientRects: () => [{}], closest: () => null,
+    focus: ({ preventScroll }) => calls.push(["focus", preventScroll]),
+    scrollIntoView: () => calls.push("scroll")
+  };
+  const document = {
+    activeElement: filter,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null, querySelectorAll: () => [card], getElementById: () => null
+  };
+  vm.runInNewContext(script, {
+    document, navigator: {}, history: { state: {} }, location: { hash: "" },
+    window: { CSS: { supports: () => true }, matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  });
+  const key = (key, repeat = false) => listeners.keydown({ key, repeat, preventDefault: () => calls.push("prevent") });
+  open = true;
+  key("Escape"); key("ArrowDown"); key("Enter");
+  assert.deepEqual(calls, []);
+  open = false;
+  key("ArrowDown");
+  assert.deepEqual(calls, []);
+  key("Escape");
+  assert.deepEqual(calls, ["prevent", ["focus", true], "scroll"]);
+  calls.length = 0;
+  key("BrowserBack", true);
+  assert.deepEqual(calls, ["prevent"]);
+});
+
+test("the remote moves from a continue card to dismiss, back to its card, then to the next grid card", () => {
+  const rectangle = { top: 10 };
+  const dismiss = { getClientRects: () => [rectangle], matches: (selector) => selector.includes("data-continue-dismiss") };
+  const following = { getBoundingClientRect: () => rectangle };
+  const card = { getBoundingClientRect: () => rectangle, matches: () => false };
+  const shell = { querySelector: (selector) => selector === ".media-card" ? card : dismiss };
+  const grid = { querySelectorAll: () => [card, following] };
+  card.closest = dismiss.closest = (selector) => selector === ".media-card-shell" ? shell : selector === "[data-remote-grid]" ? grid : null;
+  const context = { document: { addEventListener() {} }, navigator: {}, window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0, card, dismiss };
+  vm.runInNewContext(script, context);
+  assert.equal(vm.runInContext("directionalTarget(card, [1, 0])", context), dismiss);
+  assert.equal(vm.runInContext("directionalTarget(dismiss, [-1, 0])", context), card);
+  assert.equal(vm.runInContext("directionalTarget(dismiss, [1, 0])", context), following);
 });

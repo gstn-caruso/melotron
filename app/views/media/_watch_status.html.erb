@@ -1,0 +1,13 @@
+<section id="watch-status" class="catalog-section watch-status" aria-labelledby="watch-status-heading" tabindex="-1" data-watched="<%= !!entry&.watched? %>">
+  <h2 id="watch-status-heading"><%= t("catalog.watch_status") %></h2>
+  <p class="muted" role="status"><%= t(entry&.watched? ? "catalog.watched" : "catalog.unwatched") %></p>
+  <div class="detail-actions">
+    <%= button_to t(entry&.watched? ? "catalog.mark_unwatched" : "catalog.mark_watched"), media_watch_activity_path(item), method: :patch,
+      params: { operation: (entry&.watched? ? "unwatched" : "watched") }, class: "button button-secondary",
+      data: { watch_toggle: true } %>
+    <% if entry&.continuing? %>
+      <%= button_to t("catalog.dismiss_continue"), media_watch_activity_path(item), method: :patch,
+        params: { operation: "dismiss" }, class: "button button-secondary" %>
+    <% end %>
+  </div>
+</section>
