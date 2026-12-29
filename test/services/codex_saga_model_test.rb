@@ -9,7 +9,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
   class FakeChannel
     attr_reader :requests, :closed
 
-    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
+    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], omit_rate_limit_reached: false, windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
       @requests = []
       @messages = []
       @credits = credits
@@ -20,6 +20,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       @stall = stall
       @environments = environments
       @windows = windows
+      @omit_rate_limit_reached = omit_rate_limit_reached
     end
 
     def send_message(message)
@@ -33,9 +34,9 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       when "account/read" then { "account" => { "type" => "chatgpt" } }
       when "account/rateLimits/read"
         { "accountId" => "fictional-account", "ordinaryUsageAllowed" => true, "rateLimits" => {
-          "spendControlReached" => false, "rateLimitReachedType" => nil,
+          "spendControlReached" => false,
           "credits" => { "hasCredits" => @credits, "unlimited" => false, "balance" => "0" }
-        }.merge(@windows) }
+        }.merge(@windows).merge(@omit_rate_limit_reached ? {} : { "rateLimitReachedType" => nil }) }
       when "thread/start"
         { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" }, "environments" => @environments,
           "model" => MelotronCodexSaga::AppServer::MODEL, "modelProvider" => "openai", "approvalPolicy" => "never",
@@ -214,6 +215,10 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       assert_not channel.requests.any? { |message| %w[thread/start turn/start].include?(message[:method]) }
       assert channel.closed
     end
+    incomplete = FakeChannel.new(omit_rate_limit_reached: true)
+    assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { incomplete }).generate(inventory) }
+    assert_not incomplete.requests.any? { |message| %w[thread/start turn/start].include?(message[:method]) }
+    assert incomplete.closed
     channel = FakeChannel.new(windows: { "primary" => valid, "secondary" => valid })
     assert_equal self.class.result, AppServer.new(quota: quota, channel_factory: -> { channel }).generate(inventory)
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }

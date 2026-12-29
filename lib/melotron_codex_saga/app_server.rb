@@ -162,7 +162,7 @@ module MelotronCodexSaga
       result = client.request("account/rateLimits/read")
       limits = result["rateLimits"]
       raise Unavailable unless result["accountId"] == @account && result["ordinaryUsageAllowed"] == true &&
-        limits.is_a?(Hash) && limits["spendControlReached"] == false && limits["rateLimitReachedType"].nil? &&
+        limits.is_a?(Hash) && limits["spendControlReached"] == false && limits.key?("rateLimitReachedType") && limits["rateLimitReachedType"].nil? &&
         zero_credits?(limits["credits"])
       # Codex reports both windows as nullable; absence is not a percentage
       # and cannot prove the user's conservative included-usage cap.
