@@ -153,6 +153,7 @@ es:
       one: "%{count} título importado."
       other: "%{count} títulos importados."
   sagas:
+    series_films: "Películas de la saga"
     open_series: Ver serie
     sections: Secciones de la saga
     title: Sagas

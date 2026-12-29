@@ -62,6 +62,63 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the series detail lists available visible saga films once and keeps episodes and saga links" do
+    series = @saga.members.find_by!(role: "series").entry
+    film = @saga.members.find_by!(role: "movie").entry
+    other = MediaItem.in_source(@source).find_by!(relative_path: "Películas/Otra.mp4")
+    @saga.members.create!(media_item: other, role: "movie", evidence: "manual", decision: "included")
+    second_saga = CatalogSaga.create!(source_key: @source.key, root_path: "Anime/Other saga", title: "Otra saga")
+    second_saga.members.create!(media_collection: series, role: "series", evidence: "manual")
+    second_saga.members.create!(media_item: film, role: "movie", evidence: "manual")
+    excluded = other.dup
+    excluded.update!(title: "Excluida", relative_path: "Anime/Orbit/Películas/Excluida.mp4")
+    @saga.members.create!(media_item: excluded, role: "movie", evidence: "manual", decision: "excluded")
+    missing = other.dup
+    missing.update!(title: "No disponible", relative_path: "Anime/Orbit/Películas/No disponible.mp4", available: false)
+    @saga.members.create!(media_item: missing, role: "movie", evidence: "manual")
+    hidden_saga = CatalogSaga.create!(source_key: @source.key, root_path: "Anime/Hidden", title: "Oculta")
+    hidden_saga.members.create!(media_collection: series, role: "series", evidence: "manual", decision: "excluded")
+    hidden_film = other.dup
+    hidden_film.update!(title: "Oculta", relative_path: "Anime/Hidden/Oculta.mp4")
+    hidden_saga.members.create!(media_item: hidden_film, role: "movie", evidence: "manual")
+    foreign = other.dup
+    foreign.update!(title: "Otro origen", relative_path: "Anime/Orbit/Películas/Foreign.mp4")
+    @saga.members.create!(media_item: foreign, role: "movie", evidence: "manual")
+    foreign.update_columns(source_key: "other")
+    # No NAS access or automatic inference is needed to render a persisted saga.
+    FileUtils.rm_rf(@root)
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
+      get media_collection_path(series, temporada: 1)
+      assert_response :success
+      assert_select "a[href='#series-saga-films-title']", text: "Películas de la saga"
+      assert_select "section[aria-labelledby=series-saga-films-title] .media-grid" do
+        assert_select ".media-card.media-movie", count: 2
+        assert_select ".media-card[href=?]", media_item_path(film), count: 1
+        assert_select ".media-card[href=?]", media_item_path(other), count: 1
+        assert_select ".media-card img[src=?]", media_art_path(film, poster: 1)
+      end
+      assert_select ".season-episode-list .episode-card", count: 1
+      assert_select ".detail-actions a[href=?]", catalog_saga_path(@saga)
+      assert_select ".imdb-episode-disclosure"
+      assert_select "a[href=?]", media_item_path(excluded), count: 0
+      assert_select "a[href=?]", media_item_path(missing), count: 0
+      assert_select "a[href=?]", media_item_path(hidden_film), count: 0
+      assert_select "a[href=?]", media_item_path(foreign), count: 0
+      get media_collection_path(series, temporada: 2)
+      assert_select "section[aria-labelledby=series-saga-films-title] .media-card", count: 2
+    end
+  end
+
+  test "series without visible saga films has no empty section or shortcut" do
+    series = @saga.members.find_by!(role: "series").entry
+    @saga.members.find_by!(role: "movie").update!(decision: "excluded")
+    get media_collection_path(series)
+    assert_response :success
+    assert_select "#series-saga-films-title", count: 0
+    assert_select "a[href='#series-saga-films-title']", count: 0
+    assert_select ".season-episode-list .episode-card", count: 1
+  end
+
   test "only protected administration can correct members and add an explicit work from the same source" do
     get edit_catalog_saga_path(@saga)
     assert_response :forbidden
