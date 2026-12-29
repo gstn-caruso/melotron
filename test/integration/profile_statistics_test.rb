@@ -99,6 +99,36 @@ class ProfileStatisticsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "progress without consumption still rejects an explicitly stale playback profile" do
+    login(@a, "password-alpha")
+    payload = { position: 37, duration: 100, playback_profile_id: @a.id }
+    post media_activity_path(@film), params: payload, as: :json
+    assert_response :no_content
+    assert_equal 37, @a.media_activities.find_by!(media_item: @film).position
+
+    login(@b, "password-beta")
+    assert_no_difference -> { @b.media_activities.count } do
+      post media_activity_path(@film), params: payload, as: :json
+      assert_response :forbidden
+    end
+
+    existing = @b.media_activities.create!(media_item: @film, position: 12, duration: 100)
+    post media_activity_path(@film), params: payload.merge(position: 100, completed: true), as: :json
+    assert_response :forbidden
+    assert_equal 12, existing.reload.position
+    refute existing.completed?
+    assert_equal 37, @a.media_activities.find_by!(media_item: @film).position
+
+    post media_activity_path(@film), params: payload.merge(playback_profile_id: nil), as: :json
+    assert_response :forbidden
+    post media_activity_path(@film), params: payload.except(:playback_profile_id), as: :json
+    assert_response :no_content
+    assert_equal 37, existing.reload.position
+    post media_activity_path(@film), params: payload.merge(playback_profile_id: @b.id, position: 42), as: :json
+    assert_response :no_content
+    assert_equal 42, existing.reload.position
+  end
+
   test "invalid measurements and stale video progress cannot fabricate or alter time" do
     travel_to @now do
       login(@a, "password-alpha")
