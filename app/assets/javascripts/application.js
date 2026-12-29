@@ -212,6 +212,19 @@ document.addEventListener("keydown", (event) => {
   const direction = directions[event.key];
   const onVideoTimeline = active?.matches("[data-video-timeline]");
   const leaveVideoTimeline = onVideoTimeline && (direction?.[1] || remoteBackKeys.includes(event.key));
+  if (active?.matches("select[data-catalog-filter]")) {
+    // Native pickers keep their own arrows, selection and Escape while open.
+    const pickerOpen = window.CSS?.supports("selector(select:open)") && active.matches("select:open");
+    if (!remoteBackKeys.includes(event.key) || pickerOpen) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const result = Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
+    const navigation = document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
+    const target = result || navigation;
+    if (visibleControl(target)) focusControl(target);
+    else active.blur();
+    return;
+  }
   if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
