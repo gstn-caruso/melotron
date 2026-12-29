@@ -55,10 +55,10 @@
     <div class="series-episode-heading">
       <h2 id="saga-episodes-title"><%= t("catalog.episodes") %></h2>
       <%= render "catalog/native_filter", id: "saga-episode-section", name: :seccion, label: t("series_episodes.section_label"),
-        choices: @episode_sections.sections.map { |section| [section.title, section.key] }, selected: selected.key,
+        choices: @episode_sections.sections.map { |section| [section.title, section.key] }, selected: selected.key, results_id: "saga-episode-results",
         action: catalog_saga_path(@saga, anchor: "saga-episode-section"), context: {} %>
     </div>
-    <ol class="season-episode-list episode-list">
+    <ol id="saga-episode-results" class="season-episode-list episode-list">
       <% selected.cards.each do |card| %>
         <%= render "catalog/episode_row", card: card %>
       <% end %>

@@ -55,7 +55,8 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
       ova = @saga.members.find_by!(role: "ova").entry
       extra = @saga.members.find_by!(role: "extra").entry
       film = @saga.members.find_by!(role: "movie").entry
-      assert_select 'select[name=seccion] option[selected]', text: "Temporada 1"
+      assert_select 'select[name=seccion][aria-controls=saga-episode-results] option[selected]', text: "Temporada 1"
+      assert_select 'ol#saga-episode-results.episode-list', count: 1
       assert_select 'select[name=seccion] option', count: 4
       assert_select 'select[name=seccion] option[value=ova]', text: "OVA / OAD"
       assert_select 'select[name=seccion] option[value=extra]', text: "Extras"
