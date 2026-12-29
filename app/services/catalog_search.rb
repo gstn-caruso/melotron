@@ -9,8 +9,8 @@ class CatalogSearch
   def sections
     return [] if @query.blank?
 
-    items = matching(@items.where(kind: item_kinds).includes(:imdb_title_match, media_collection: :imdb_title_match))
-    collections = matching(@collections.where(kind: collection_kinds).includes(:imdb_title_match))
+    items = matching(@items.where(kind: item_kinds).with_catalog_metadata_identities)
+    collections = matching(@collections.where(kind: collection_kinds).with_catalog_metadata_identities)
     recordings, videos = items.select { |item| item.kind == "video" }.partition { |item| ConcertCatalog.category?(item.category) }
     recordings = [] if @filter.tab == "videos"
     videos = [] if @filter.tab == "concerts"

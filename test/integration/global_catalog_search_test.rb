@@ -85,7 +85,9 @@ class GlobalCatalogSearchTest < ActionDispatch::IntegrationTest
       { source_key: @source.key, title: title, kind: "movie", category: "Películas",
         search_text: title.downcase, relative_path: "Películas/#{title}.mp4",
         byte_size: 1, file_modified_at: Time.current, scan_token: "search",
-        nfo_metadata: { credits: { director: [{ name: index < 105 ? "Other" : "Batch person" }] } } }
+        catalog_metadata: { identity: ["movie", title, nil, nil, nil, nil], sources: {
+          wikidata: { imdb_id: "tt1234567", credits: { director: [{ name: index < 105 ? "Other" : "Batch person" }] } }
+        } } }
     end)
     filter = CatalogBrowseFilter.new(tab: "movies", query: "batch person", folder: nil, category: nil,
       order: nil, view: nil, folders: [])
@@ -97,6 +99,28 @@ class GlobalCatalogSearchTest < ActionDispatch::IntegrationTest
     assert_equal 100, result.flat_map(&:second).size
     assert_equal 3, queries.count { |sql| sql.include?("json_each") }
     assert_operator queries.size, :<, 15, queries.inspect
+  end
+
+  test "episode credit search preloads parent decisions and excludes rejected provider data" do
+    12.times do |index|
+      show = collection("Parent #{index}", "series", "Series")
+      episode = item("Episode #{index}", "episode", "Series", media_collection: show)
+      episode.record_catalog_metadata("wikidata", { "imdb_id" => "tt1234567", "credits" => {
+        "cast" => [{ "name" => "Batch performer" }] } })
+      episode.record_catalog_metadata("imdb", { "match_identity" => episode.imdb_match_identity })
+      if index.zero?
+        episode.imdb_match_decisions.create!(imdb_id: "tt1234567", status: "rejected", media_identity: episode.imdb_match_identity)
+      end
+    end
+    filter = CatalogBrowseFilter.new(tab: "series", query: "batch performer", folder: nil, category: nil,
+      order: nil, view: nil, folders: [])
+    queries = []
+    listener = ->(*args) { payload = args.last; queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+    result = ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+      CatalogSearch.new(filter, items: MediaItem.in_source(@source), collections: MediaCollection.in_source(@source)).sections
+    end
+    assert_equal 11, result.flat_map(&:second).size
+    assert_operator queries.count { |sql| sql.include?("imdb_match_decisions") }, :<, 6, queries.inspect
   end
 
   private
