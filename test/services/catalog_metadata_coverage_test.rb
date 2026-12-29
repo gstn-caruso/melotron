@@ -28,9 +28,11 @@ class CatalogMetadataCoverageTest < ActiveSupport::TestCase
     metadata = MediaFileMetadata.create!(media_item: film, byte_size: film.byte_size, file_modified_at: film.file_modified_at,
       data: { "format" => { "duration" => "120" } })
     coverage = CatalogMetadataCoverage.new(source)
-    assert_equal 1, coverage.report.fetch("movie").dig(:fields, :duration, :covered)
+    assert_equal 1, coverage.report.fetch("movie").dig(:fields, :file_duration, :covered)
+    film.record_catalog_metadata("imdb", { "runtime_minutes" => 90, "match_identity" => film.imdb_match_identity }, input_id: "tt1234567")
     film.update!(byte_size: metadata.byte_size + 1)
-    assert_equal 0, coverage.report.fetch("movie").dig(:fields, :duration, :covered)
+    assert_equal 0, coverage.report.fetch("movie").dig(:fields, :file_duration, :covered)
+    assert_equal 1, coverage.report.fetch("movie").dig(:fields, :provider_runtime, :covered)
   end
 
   test "counts imported IMDb facts and Wikipedia only for the current identity" do
@@ -43,12 +45,12 @@ class CatalogMetadataCoverageTest < ActiveSupport::TestCase
     } })
     report = CatalogMetadataCoverage.new(source).report.fetch("movie")
 
-    %i[original_title year duration genres synopsis].each { |field| assert_equal 1, report.dig(:fields, field, :covered) }
+    %i[original_title year provider_runtime genres synopsis].each { |field| assert_equal 1, report.dig(:fields, field, :covered) }
     assert_equal 1, report.dig(:sources, "imdb")
     assert_equal 1, report.dig(:sources, "wikipedia")
     film.update!(title: "Otra identidad")
     report = CatalogMetadataCoverage.new(source).report.fetch("movie")
-    %i[original_title year duration genres synopsis].each { |field| assert_equal 0, report.dig(:fields, field, :covered) }
+    %i[original_title year provider_runtime genres synopsis].each { |field| assert_equal 0, report.dig(:fields, field, :covered) }
   end
 
   private

@@ -109,6 +109,61 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "continuation can pass a failing first title without clearing its error or pretending it is fresh" do
+    with_source do |root, source|
+      %w[Faro Costa Puerto].each { |name| root.join("#{name} (2020).mp4").write("video") }
+      LibraryScan.new(source).call
+      first = MediaItem.in_source(source).order(:id).first
+      provider = Object.new
+      provider.define_singleton_method(:cinemeta) do |film|
+        raise CatalogMetadataClient::Unavailable, "unavailable" if film.id == first.id
+
+        { "url" => "https://www.imdb.com/title/tt1234567/" }
+      end
+      provider.define_singleton_method(:wikidata) { |_| {} }
+      importer = CatalogMetadataImport.new(source, movies: provider)
+
+      result = importer.refresh("films", limit: 1)
+      assert_equal ["unavailable"], result.fetch(:errors)
+      assert_equal "movie:#{first.id}", result.fetch(:next_cursor)
+      assert_not first.reload.catalog_metadata_snapshot.fresh?("cinemeta", at: Time.current)
+      result = importer.refresh("films", limit: 2, after: result.fetch(:next_cursor))
+      assert_equal 2, result.fetch(:updated)
+      assert_empty result.fetch(:errors)
+      assert_equal ["unavailable"], importer.refresh("films", limit: 1).fetch(:errors)
+    end
+  end
+
+  test "provider credits tied to another IMDb identity are hidden and reimported despite their freshness" do
+    with_source do |root, source|
+      root.join("Faro (2020).mp4").write("video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).first
+      old = { "imdb_id" => "tt1234567", "url" => "https://www.imdb.com/title/tt1234567/",
+        "credits" => { "director" => [{ "name" => "Wrong director" }] } }
+      %w[cinemeta wikidata].each { |provider| film.record_catalog_metadata(provider, old) }
+      assert_equal 1, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:fields, :credits, :covered)
+      film.create_imdb_title_match!(imdb_id: "tt7654321", media_identity: film.imdb_match_identity)
+      film.reload
+
+      assert_empty film.imported_metadata
+      assert_equal 0, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:fields, :credits, :covered)
+      assert_equal 0, CatalogMetadataCoverage.new(source).report.fetch("movie").dig(:sources, "cinemeta")
+
+      provider = Object.new
+      verified = { "imdb_id" => "tt7654321", "url" => "https://www.imdb.com/title/tt7654321/",
+        "credits" => { "director" => [{ "name" => "Right director" }] } }
+      provider.define_singleton_method(:cinemeta) { |_| verified }
+      provider.define_singleton_method(:wikidata) { |batch| batch.to_h { |entry| [entry.id, verified] } }
+      assert_equal 1, CatalogMetadataImport.new(source, movies: provider).refresh("films", limit: 1).fetch(:updated)
+      assert_equal [{ "name" => "Right director" }], film.reload.catalog_details.dig(:credits, "director")
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Right director"
+      assert_select ".catalog-credits dd", text: "Wrong director", count: 0
+    end
+  end
+
   test "music and series also advance over pending entries under a limit" do
     with_source do |root, source|
       %w[Bruma Oleaje].each do |title|

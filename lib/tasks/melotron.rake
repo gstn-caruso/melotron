@@ -24,17 +24,21 @@ namespace :melotron do
   end
 
   desc "Importa etiquetas y créditos (films, series o music; force opcional; límite de pendientes por tipo)"
-  task :metadata, [:kind, :force, :limit] => :environment do |_task, arguments|
+  task :metadata, [:kind, :force, :limit, :after] => :environment do |_task, arguments|
     kinds = arguments[:kind] ? [arguments[:kind]] : CatalogMetadataImport::KINDS
     abort "Usá films, series o music." unless (kinds - CatalogMetadataImport::KINDS).empty?
     abort "El segundo argumento debe ser force o estar vacío." unless [nil, "", "force"].include?(arguments[:force])
     limit = Integer(arguments[:limit], 10) if arguments[:limit].present?
+    abort "Indicá un tipo cuando usás una continuación." if arguments[:after].present? && arguments[:kind].blank?
     coverage = CatalogMetadataCoverage.new
     puts "Cobertura antes:"
     coverage.print_to($stdout)
     errors = kinds.flat_map do |kind|
-      result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force", limit: limit)
+      result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force", limit: limit, after: arguments[:after].presence)
       puts "#{result.fetch(:updated)} fichas de #{kind} con etiquetas o créditos actualizados."
+      if (cursor = result[:next_cursor])
+        puts "Continuar: bin/rails 'melotron:metadata[#{kind},,#{limit},#{cursor}]'"
+      end
       result.fetch(:errors)
     end
     puts "Cobertura después:"

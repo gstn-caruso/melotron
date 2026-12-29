@@ -54,11 +54,13 @@ class CatalogMetadataCoverage
         year: positive?(@entry.year) || supplied?("start_year") { |year| positive?(year) },
         synopsis: synopsis?,
         genres: @entry.catalog_genres.any?,
-        duration: duration?,
+        file_duration: current_duration?,
+        provider_runtime: supplied?("runtime_minutes") { |duration| positive?(duration) },
         credits: @entry.catalog_details.fetch(:credits).values.any?(&:present?)
       }
       result.except! :original_title, :synopsis if @entry.kind == "track"
-      result.except! :duration if @entry.kind == "album"
+      result.except! :file_duration unless @entry.is_a?(MediaItem)
+      result.except! :provider_runtime if @entry.kind.in?(%w[album video])
       result
     end
 
@@ -90,12 +92,11 @@ class CatalogMetadataCoverage
         @entry.wikipedia_synopses.fetch("translations", {}).values.any? { |data| data["text"].present? }
     end
 
-    def duration?
-      if @entry.is_a?(MediaItem)
-        metadata = @entry.file_metadata
-        return true if metadata&.current_for?(@entry) && positive?(metadata.data.dig("format", "duration"))
-      end
-      supplied?("runtime_minutes") { |duration| positive?(duration) }
+    def current_duration?
+      return false unless @entry.is_a?(MediaItem)
+
+      metadata = @entry.file_metadata
+      metadata&.current_for?(@entry) && positive?(metadata.data.dig("format", "duration"))
     end
 
     def positive?(value)
