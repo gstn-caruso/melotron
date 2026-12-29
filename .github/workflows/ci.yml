@@ -32,12 +32,29 @@ jobs:
           expected=$(sed 's/^ruby-//' .ruby-version)
           test "$(ruby -e 'print RUBY_VERSION')" = "$expected"
           test "$(awk '$1 == "ruby" { print $2 }' .tool-versions)" = "$expected"
-      - name: Instalar FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y ffmpeg
+      - name: Resolver paquetes oficiales de FFmpeg
+        id: ffmpeg_plan
+        run: ruby script/ffmpeg_ci.rb prepare
+      - name: Restaurar paquetes FFmpeg
+        id: ffmpeg_cache
+        if: steps.ffmpeg_plan.outputs.cache_key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: ${{ runner.temp }}/melotron-ffmpeg-debs
+          key: ${{ steps.ffmpeg_plan.outputs.cache_key }}
+      - name: Instalar y verificar FFmpeg
+        id: ffmpeg_install
+        run: ruby script/ffmpeg_ci.rb install
       - run: node --test test/javascript/*_test.js
       - run: bin/ci
+      - name: Guardar paquetes FFmpeg verificados
+        if: steps.ffmpeg_plan.outputs.cache_key != '' && steps.ffmpeg_cache.outputs.cache-hit != 'true' && steps.ffmpeg_install.outputs.cache_valid == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: ${{ runner.temp }}/melotron-ffmpeg-debs
+          key: ${{ steps.ffmpeg_plan.outputs.cache_key }}
 
   docker:
     name: Construcción y arranque de Docker
