@@ -15,11 +15,13 @@ class ImdbMatchReview
         raise ArgumentError, "El título local cambió durante la verificación."
       end
 
-      if action == "confirm"
+      decision = if action == "confirm"
         confirm(entry, identity, match)
       else
         reject(entry, identity, match.imdb_id)
       end
+      CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([entry.reload])
+      decision
     end
   end
 

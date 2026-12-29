@@ -42,10 +42,12 @@ class NfoMetadataReader
       role = actor.at_xpath("./role")&.text&.squish&.presence
       { "name" => name, "role" => role, "person" => screen_person(actor)&.attributes }.compact if name
     end
+    sets = node.name == "movie" ? node.xpath("./set/name").map { |name| name.text.squish }.uniq : []
+    set = sets.first if sets.one? && CatalogSagaRelationship.valid_title?(sets.first)
     countries = node.xpath("./country").map { |country| country.text.squish }.reject(&:empty?)
     { "tags" => node.xpath("./tag").map { |tag| tag.text.squish }.reject(&:empty?),
       "genres" => node.xpath("./genre").map { |genre| genre.text.squish }.reject(&:empty?),
-      "countries" => countries.presence,
+      "countries" => countries.presence, "movie_set" => set,
       "credits" => credits.reject { |_, people| people.empty? } }.compact
   end
 
