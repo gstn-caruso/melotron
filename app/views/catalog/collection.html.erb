@@ -5,7 +5,7 @@
   <%= render layout: "shared/detail_overview", locals: {
     back_path: (@saga_navigation&.return_path(self) || browse_path(tipo: "series")), back_label: (@saga_navigation&.saga&.display_title || t("ui.series")),
     return_exact: @saga_navigation.present?,
-    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true
+    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true, work: @collection
   } do %>
     <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @episodes.total), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
     <%= render "media/screen_score", item: @collection %>

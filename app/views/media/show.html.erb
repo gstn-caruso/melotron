@@ -16,7 +16,7 @@
     back_label: (@saga_navigation&.saga&.display_title || @item.media_collection&.display_title || t("ui.home")),
     heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
     cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
-    title: @item.display_title, screen: !@item.audio?
+    title: @item.display_title, screen: !@item.audio?, work: (@item if %w[movie video].include?(@item.kind))
   } do %>
     <p class="detail-meta">
       <% if @item.audio? && @item.media_collection_id.nil? %>

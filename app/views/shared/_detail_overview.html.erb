@@ -1,6 +1,8 @@
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
-<header class="<%= class_names("detail-overview", "screen-overview": local_assigns[:screen]) %>">
+<% presentation = CatalogWorkHeader.new(work: local_assigns[:work], cover_url: cover_url, routes: self,
+  original_entry: local_assigns.fetch(:original_entry, local_assigns[:work])) %>
+<%= tag.header class: class_names("detail-overview", local_assigns[:overview_class], "screen-overview": local_assigns[:screen]), data: { work_design: presentation.variant } do %>
   <% if local_assigns[:back_path] %>
     <%= link_to back_path, class: "back-link", data: { remote_return: true, remote_return_exact: (true if local_assigns[:return_exact]) } do %>
       <%= icon(:left, size: 19) %> <%= back_label %>
@@ -9,11 +11,17 @@
   <div class="detail-heading" <%= tag.attributes(data: heading_data) if local_assigns[:heading_data] %>>
     <div class="<%= class_names('detail-cover', 'detail-poster': local_assigns[:poster], 'detail-landscape': local_assigns[:landscape]) %>">
       <%= icon(cover_icon, size: 40) %>
-      <%= image_tag cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true } if cover_url.present? %>
+      <%= image_tag presentation.cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true,
+        designed_cover: (true if presentation.generated?), cover_fallback: presentation.fallback_url } if presentation.cover_url.present? %>
     </div>
     <div class="detail-copy">
       <%= tag.h1 title, id: local_assigns[:title_id] %>
       <%= yield %>
+      <% if presentation.original_url %>
+        <%= button_tag t("ui.view_original_cover"), type: "button", class: "detail-original-cover subtle-link", hidden: true,
+          data: { cover_original: presentation.original_url, original_label: t("ui.view_original_cover"), designed_label: t("ui.view_designed_cover"), unavailable_label: t("ui.original_cover_unavailable") },
+          aria: { pressed: false } %>
+      <% end %>
     </div>
   </div>
-</header>
+<% end %>

@@ -14,7 +14,7 @@ end %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
   <%= link_to t("ui.music"), browse_path(tipo: "music"), hidden: true, data: { remote_back_fallback: true } %>
   <%= render layout: "shared/detail_overview", locals: {
-    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.display_title, title_id: "album-title"
+    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.display_title, title_id: "album-title", work: (album unless @playing)
   } do %>
     <p class="detail-meta album-meta">
       <strong><%= music_artist_link(album.display_artist, fallback: album.category, id: "album-artist") %></strong>

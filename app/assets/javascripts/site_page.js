@@ -7,6 +7,10 @@ class SitePage {
     const { signal } = this.#lifecycle;
 
     element.querySelectorAll("[data-hide-on-error]").forEach((image) => {
+      if (image.dataset?.designedCover) {
+        this.#connectDesignedCover(image, signal);
+        return;
+      }
       const hide = () => { image.hidden = true; };
       image.addEventListener("error", hide, { once: true, signal });
       if (image.complete && image.naturalWidth === 0) hide();
@@ -17,6 +21,52 @@ class SitePage {
     const video = element.querySelector("[data-video-view]");
     music?.showPage(element.querySelector("[data-album-player]"), { video: Boolean(video), autoplay, signal });
     if (video) this.#leaveVideo = this.#connectVideo(video, autoplay, signal);
+  }
+
+  #connectDesignedCover(image, signal) {
+    const button = image.closest("[data-work-design]")?.querySelector("[data-cover-original]");
+    const designed = image.src;
+    const fallback = image.dataset.coverFallback;
+    let showingOriginal = false;
+    let originalUnavailable = false;
+    let fallbackAttempted = false;
+
+    const showDesigned = () => {
+      showingOriginal = false;
+      image.src = designed;
+      button.textContent = originalUnavailable ? button.dataset.unavailableLabel : button.dataset.originalLabel;
+      button.setAttribute("aria-pressed", "false");
+    };
+    const recover = () => {
+      if (showingOriginal) {
+        originalUnavailable = true;
+        button.setAttribute("aria-disabled", "true");
+        showDesigned();
+      } else if (fallback && !fallbackAttempted) {
+        fallbackAttempted = true;
+        if (button) button.hidden = true;
+        image.src = fallback;
+      } else {
+        image.hidden = true;
+        if (button) button.hidden = true;
+      }
+    };
+    image.addEventListener("error", recover, { signal });
+    if (button) {
+      button.hidden = false;
+      button.addEventListener("click", () => {
+        if (originalUnavailable || fallbackAttempted) return;
+        if (showingOriginal) {
+          showDesigned();
+        } else {
+          showingOriginal = true;
+          image.src = button.dataset.coverOriginal;
+          button.textContent = button.dataset.designedLabel;
+          button.setAttribute("aria-pressed", "true");
+        }
+      }, { signal });
+    }
+    if (image.complete && image.naturalWidth === 0) recover();
   }
 
   #connectVideo(video, autoplay, signal) {
