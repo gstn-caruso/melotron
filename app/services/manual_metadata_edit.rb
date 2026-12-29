@@ -38,7 +38,7 @@ class ManualMetadataEdit
 
   def save
     previous = verifier.verified(baseline, purpose: "manual-metadata") if baseline.is_a?(String)
-    return conflict unless previous && previous["identity"] == identity && previous["revision"] == revision
+    return conflict unless current_baseline?(previous)
 
     document = entry.manual_metadata.deep_dup
     fields.each do |field|
@@ -58,7 +58,7 @@ class ManualMetadataEdit
     end
 
     entry.with_lock do
-      return conflict unless entry.available? && previous["revision"] == revision
+      return conflict unless entry.available? && current_baseline?(previous)
 
       entry.store_manual_metadata!(document) if document != entry.manual_metadata
     end
@@ -145,8 +145,24 @@ class ManualMetadataEdit
     digest(entry.manual_metadata.to_json)
   end
 
+  # A path-stable index row can represent a replacement file. Do not let
+  # a form captured for its previous source identity annotate the replacement.
+  # Provider refreshes are deliberately not included: untouched fields can
+  # continue to adopt newer provider values without losing human edits.
+  def source_revision
+    source = [entry.catalog_identity]
+    source << MediaFileRevision.of(entry).artifact_key if entry.is_a?(MediaItem)
+    digest(source.to_json)
+  end
+
+  def current_baseline?(previous)
+    previous && previous["identity"] == identity && previous["revision"] == revision &&
+      previous["source_revision"] == source_revision
+  end
+
   def snapshot
-    { "identity" => identity, "revision" => revision, "fields" => values.transform_values { |value| digest(value) } }
+    { "identity" => identity, "revision" => revision, "source_revision" => source_revision,
+      "fields" => values.transform_values { |value| digest(value) } }
   end
 
   def verifier

@@ -134,6 +134,34 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
     assert_equal "Updated source synopsis", @item.display_synopsis.fetch("text")
   end
 
+  test "a stale edit cannot annotate a different work reindexed at the same path" do
+    token = edit_token(@item)
+    original_id = @item.id
+    File.binwrite(File.join(@root, "Original (1984).nfo"), '<movie><title>Replacement</title><year>2004</year><uniqueid type="imdb">tt2345678</uniqueid></movie>')
+    LibraryScan.new(@source).call
+    assert_equal original_id, @item.reload.id
+    assert_equal "Replacement", @item.title
+    patch edit_item_metadata_path(@item), params: { metadata: { baseline: token, title: "Old work's title", director: "Old director" } }
+    assert_response :unprocessable_content
+    assert_empty @item.reload.manual_metadata
+    assert_equal "Replacement", @item.display_title
+
+    update_entry(@item, title: "Verified replacement")
+    assert_redirected_to media_item_path(@item)
+    assert_equal "Verified replacement", @item.reload.display_title
+  end
+
+  test "a replaced file revision invalidates an open edit even if local title and IMDb identity remain unchanged" do
+    token = edit_token(@item)
+    original_identity = @item.catalog_identity
+    File.binwrite(File.join(@root, "Original (1984).mkv"), "replacement synthetic media with different bytes")
+    LibraryScan.new(@source).call
+    assert_equal original_identity, @item.reload.catalog_identity
+    patch edit_item_metadata_path(@item), params: { metadata: { baseline: token, synopsis: "Notes for old file" } }
+    assert_response :unprocessable_content
+    assert_empty @item.reload.manual_metadata
+  end
+
   test "cover upload is sanitized into app storage and restoring preserves original files" do
     png = File.join(@root, "test-image.png")
     assert system("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=red:s=32x48", "-frames:v", "1",
