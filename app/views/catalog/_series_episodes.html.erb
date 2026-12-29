@@ -1,26 +1,16 @@
 <%# locals: (episodes:, collection:, films_present: false) %>
-<% if episodes.seasons.any? %>
+<% if episodes.sections.any? %>
   <section class="track-section series-episodes" id="series-episodes" aria-labelledby="series-episodes-heading">
     <div class="series-episode-heading">
       <h2 id="series-episodes-heading"><%= t("catalog.episodes") %></h2>
-      <%= render "catalog/native_filter", id: "episode-season", name: :temporada, label: t("series_episodes.season_label"),
-        choices: episodes.seasons.keys.map { |key| [key == SeriesEpisodes::UNKNOWN ? t("sagas.unknown_season") : t("catalog.season", number: key), key] },
-        selected: episodes.selected, action: media_collection_path(collection, anchor: "episode-season"), context: {} %>
+      <%= render "catalog/native_filter", id: "episode-season", name: :temporada, label: t("series_episodes.section_label"),
+        choices: episodes.sections.keys.map { |key| [SeriesEpisodes.section_label(key), key] },
+        selected: episodes.selected, results_id: "series-episode-results", action: media_collection_path(collection, anchor: "episode-season"), context: {} %>
       <%= link_to t("sagas.series_films"), "#series-saga-films-title", class: "button button-secondary" if films_present %>
     </div>
-    <ol class="season-episode-list episode-list">
+    <ol id="series-episode-results" class="season-episode-list episode-list">
       <% episodes.rows.each do |card| %>
-        <%= render "catalog/episode_row", card: card %>
-      <% end %>
-    </ol>
-  </section>
-<% end %>
-<% episodes.extras.group_by(&:first).each do |role, rows| %>
-  <section class="track-section episode-extras">
-    <h2><%= t("sagas.roles.#{role}") %></h2>
-    <ol class="episode-list">
-      <% rows.each do |_, card| %>
-        <%= render "catalog/episode_row", card: card %>
+        <%= render "catalog/episode_row", card: card, section: episodes.selected %>
       <% end %>
     </ol>
   </section>

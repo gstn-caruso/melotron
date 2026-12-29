@@ -153,3 +153,45 @@ test("the remote moves from a continue card to dismiss, back to its card, then t
   assert.equal(vm.runInContext("directionalTarget(dismiss, [-1, 0])", context), card);
   assert.equal(vm.runInContext("directionalTarget(dismiss, [1, 0])", context), following);
 });
+
+test("remote back from a closed episode section selector focuses its own list before related films", () => {
+  const listeners = {}, calls = [];
+  let open = false, controlled = true;
+  const filter = {
+    matches: selector => selector === "select[data-catalog-filter]" || (selector === "select:open" && open),
+    getAttribute: name => name === "aria-controls" && controlled ? "episodes" : null
+  };
+  const card = (name, hidden = false) => ({
+    getClientRects: () => hidden ? [] : [{}],
+    closest: () => null,
+    focus: () => calls.push(name),
+    scrollIntoView: () => calls.push("scroll")
+  });
+  const episode = card("episode"), film = card("film");
+  const document = {
+    activeElement: filter,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null,
+    querySelectorAll: () => [film],
+    getElementById: id => id === "episodes" ? { querySelectorAll: () => [card("hidden", true), episode] } : null
+  };
+  vm.runInNewContext(script, {
+    document, navigator: {}, history: { state: {} }, location: { hash: "" },
+    window: { CSS: { supports: () => true }, matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  });
+  const key = key => listeners.keydown({ key, preventDefault: () => calls.push("prevent") });
+  open = true;
+  key("Escape"); key("ArrowDown");
+  assert.deepEqual(calls, []);
+  open = false;
+  key("Escape");
+  assert.deepEqual(calls, ["prevent", "episode", "scroll"]);
+  calls.length = 0;
+  key("BrowserBack");
+  assert.deepEqual(calls, ["prevent", "episode", "scroll"]);
+  controlled = false;
+  calls.length = 0;
+  key("Escape");
+  assert.deepEqual(calls, ["prevent", "film", "scroll"]);
+});

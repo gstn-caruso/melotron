@@ -2,19 +2,6 @@
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
 <% grouped = @members.group_by(&:role) %>
-<% episodes = Array(grouped["episode"]).sort_by do |member|
-     entry = member.entry
-     [entry.media_collection_id || 0, entry.season || Float::INFINITY, entry.episode || Float::INFINITY, entry.id]
-   end %>
-<% seasons = episodes.group_by { |member| [member.entry.media_collection_id, member.entry.season] }.map.with_index do |((collection_id, season), members), index|
-     label = season ? t("catalog.season", number: season) : t("sagas.unknown_season")
-     if grouped.fetch("series", []).size > 1
-       series = grouped.fetch("series", []).find { |member| member.media_collection_id == collection_id }
-       label = "#{series.entry.display_title} · #{label}" if series
-     end
-     ["saga-season-#{index}", label, members]
-   end %>
-<% sections = seasons + %w[movie ova extra].filter_map { |role| ["saga-#{role}", t("sagas.roles.#{role}"), grouped[role]] if grouped[role].present? } %>
 <header class="detail-overview saga-overview">
   <%= link_to catalog_sagas_path, class: "back-link", data: { remote_return: true } do %>
     <%= icon(:left, size: 19) %> <%= t("sagas.title") %>
@@ -47,11 +34,10 @@
           <% end %>
         </div>
       <% end %>
-      <% if sections.any? %>
+      <% if @episode_sections.selected || grouped["movie"].present? %>
         <nav class="saga-jump-links" aria-label="<%= t("sagas.sections") %>">
-          <% sections.each do |id, label, _entries| %>
-            <%= link_to label, "##{id}-title", class: "subtle-link" %>
-          <% end %>
+          <%= link_to t("catalog.episodes"), "#saga-episodes-title", class: "subtle-link" if @episode_sections.selected %>
+          <%= link_to t("sagas.roles.movie"), "#saga-movie-title", class: "subtle-link" if grouped["movie"].present? %>
         </nav>
       <% end %>
       <% if administration_allowed? %>
@@ -64,7 +50,20 @@
     </div>
   </div>
 </header>
-<% sections.each do |id, label, members| %>
-  <%= render "work_section", id: id, title: label, members: members %>
+<% if (selected = @episode_sections.selected) %>
+  <section class="track-section series-episodes" id="saga-episodes" aria-labelledby="saga-episodes-title">
+    <div class="series-episode-heading">
+      <h2 id="saga-episodes-title"><%= t("catalog.episodes") %></h2>
+      <%= render "catalog/native_filter", id: "saga-episode-section", name: :seccion, label: t("series_episodes.section_label"),
+        choices: @episode_sections.sections.map { |section| [section.title, section.key] }, selected: selected.key, results_id: "saga-episode-results",
+        action: catalog_saga_path(@saga, anchor: "saga-episode-section"), context: {} %>
+    </div>
+    <ol id="saga-episode-results" class="season-episode-list episode-list">
+      <% selected.cards.each do |card| %>
+        <%= render "catalog/episode_row", card: card %>
+      <% end %>
+    </ol>
+  </section>
 <% end %>
+<%= render "work_section", id: "saga-movie", title: t("sagas.roles.movie"), members: grouped.fetch("movie", []) %>
 <% if @members.empty? %><p class="empty-state"><%= t("sagas.empty_members") %></p><% end %>

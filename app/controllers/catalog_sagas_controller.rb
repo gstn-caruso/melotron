@@ -19,6 +19,11 @@ class CatalogSagasController < ApplicationController
     @members = @saga.visible_members
     preload_for_presentation(@members.map(&:entry))
     @cover = @saga.cover_member(@members)
+    ids = @members.select { |member| SagaEpisodeSections::ROLES.include?(member.role) }.map(&:media_item_id)
+    progress = current_profile.media_activities.where(media_item_id: ids).index_by(&:media_item_id)
+    entries = @members.select { |member| SagaEpisodeSections::ROLES.include?(member.role) }.map(&:entry)
+    ActiveRecord::Associations::Preloader.new(records: entries, associations: [:file_metadata, { media_collection: :imdb_match_decisions }]).call
+    @episode_sections = SagaEpisodeSections.new(members: @members, progress: progress, requested: params[:seccion].to_s)
   end
 
   def edit

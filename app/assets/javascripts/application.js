@@ -218,7 +218,10 @@ document.addEventListener("keydown", (event) => {
     if (!remoteBackKeys.includes(event.key) || pickerOpen) return;
     event.preventDefault();
     if (event.repeat) return;
-    const result = Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
+    const resultsId = active.getAttribute?.("aria-controls");
+    const controlledResults = resultsId && document.getElementById(resultsId);
+    const controlledTarget = controlledResults && Array.from(controlledResults.querySelectorAll("a[href]")).find(visibleControl);
+    const result = controlledTarget || Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
     const navigation = document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
     const target = result || navigation;
     if (visibleControl(target)) focusControl(target);

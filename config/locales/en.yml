@@ -1,6 +1,8 @@
 ---
 en:
   series_episodes:
+    specials: "Specials"
+    section_label: "Season or section"
     season_label: Season
     number: "Episode %{number}"
     progress: "%{percent}% played"

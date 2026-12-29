@@ -49,17 +49,74 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "h1", text: "Orbit"
       assert_select ".saga-overview .detail-cover img", count: 0
-      assert_select "#saga-season-0-title", text: "Temporada 1"
-      assert_select "#saga-season-1-title", text: "Temporada 2"
-      assert_select "#saga-ova-title", text: "OVA / OAD"
-      assert_select "#saga-extra-title", text: "Extras"
-      assert_select ".media-grid[data-remote-grid] .media-card", count: 5
+      series = @saga.members.find_by!(role: "series").entry
+      first = @saga.members.find_by!(role: "episode", media_item: series.available_items.find_by!(season: 1)).entry
+      second = @saga.members.find_by!(role: "episode", media_item: series.available_items.find_by!(season: 2)).entry
+      ova = @saga.members.find_by!(role: "ova").entry
+      extra = @saga.members.find_by!(role: "extra").entry
+      film = @saga.members.find_by!(role: "movie").entry
+      assert_select 'select[name=seccion][aria-controls=saga-episode-results] option[selected]', text: "Temporada 1"
+      assert_select 'ol#saga-episode-results.episode-list', count: 1
+      assert_select 'select[name=seccion] option', count: 4
+      assert_select 'select[name=seccion] option[value=ova]', text: "OVA / OAD"
+      assert_select 'select[name=seccion] option[value=extra]', text: "Extras"
+      assert_select ".episode-list", count: 1
+      assert_select ".episode-card[href=?]", media_item_path(first)
+      assert_select ".episode-card[href=?]", media_item_path(second), count: 0
+      assert_select ".episode-card[href=?]", media_item_path(ova), count: 0
+      assert_select ".episode-card[href=?]", media_item_path(extra), count: 0
+      assert_select ".media-grid[data-remote-grid] .media-card[href=?]", media_item_path(film)
       assert_select ".saga-series-link", count: 1
-      links = css_select(".media-grid .media-card, .saga-series-link").map { |card| card["href"] }
-      assert_equal links.uniq, links
       assert_select ".media-grid .media-card img", count: 0
+      assert_select ".episode-card img", count: 0
+
+      { "series-#{series.id}-season-2" => second, "ova" => ova, "extra" => extra }.each do |key, entry|
+        get catalog_saga_path(@saga, seccion: key)
+        assert_response :success
+        assert_select "select[name=seccion] option[selected][value=?]", key
+        assert_select ".episode-list", count: 1
+        assert_select ".episode-card", count: 1
+        assert_select ".episode-card[href=?]", media_item_path(entry)
+        assert_select ".media-grid .media-card[href=?]", media_item_path(film)
+      end
       assert_select "a[href=?]", edit_catalog_saga_path(@saga), count: 0
     end
+  end
+
+  test "saga section keys distinguish series with the same season and retain specials and invalid fallback" do
+    series = @saga.members.find_by!(role: "series").entry
+    original = series.available_items.find_by!(season: 1)
+    other = series.dup
+    other.update!(title: "Otra serie", relative_path: "Anime/Other")
+    other_episode = original.dup
+    other_episode.update!(title: "Otra serie episodio", media_collection: other, relative_path: "Anime/Other/S01E01.mp4")
+    special = original.dup
+    special.update!(title: "Especial", season: 0, episode: 1, relative_path: "Anime/Orbit/S00E01.mp4")
+    @saga.members.create!(role: "series", media_collection: other, evidence: "manual")
+    @saga.members.create!(role: "episode", media_item: other_episode, evidence: "manual")
+    @saga.members.create!(role: "episode", media_item: special, evidence: "manual")
+    get catalog_saga_path(@saga, seccion: "series-#{other.id}-season-1")
+    assert_response :success
+    assert_select "select[name=seccion] option[selected]", text: "Otra serie · Temporada 1"
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card[href=?]", media_item_path(other_episode)
+    assert_select ".episode-card[href=?]", media_item_path(original), count: 0
+    get catalog_saga_path(@saga, seccion: "series-#{series.id}-season-0")
+    assert_select "select[name=seccion] option[selected]", text: "Orbit · Especiales"
+    assert_select ".episode-card[href=?]", media_item_path(special)
+    get catalog_saga_path(@saga, seccion: "bad")
+    assert_select "select[name=seccion] option[selected][value=?]", "series-#{series.id}-season-1"
+    assert_select ".episode-card[href=?]", media_item_path(original)
+  end
+
+  test "movie-only sagas remain a film grid without episode selector" do
+    films = CatalogSaga.create!(source_key: @source.key, root_path: "Películas/Puros", title: "Sólo películas")
+    films.members.create!(role: "movie", media_item: @saga.members.find_by!(role: "movie").entry, evidence: "manual")
+    get catalog_saga_path(films)
+    assert_response :success
+    assert_select "select[name=seccion]", count: 0
+    assert_select ".episode-list", count: 0
+    assert_select ".media-grid .media-card", count: 1
   end
 
   test "the series detail lists available visible saga films once and keeps episodes and saga links" do
