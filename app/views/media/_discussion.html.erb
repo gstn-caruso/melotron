@@ -1,4 +1,4 @@
-<% route = { tipo: (entry.kind == "series" ? "serie" : "titulo"), id: entry.id } %>
+<% route = { tipo: (entry.kind == "series" ? "serie" : "titulo"), id: entry.id }.merge(@saga_navigation&.item_params || {}) %>
 <section id="comunidad" class="catalog-section film-opinion discussion" aria-labelledby="discussion-heading" tabindex="-1">
   <h2 id="discussion-heading"><%= t("community.title") %></h2>
   <%= render "shared/flash", messages: flash[:community] if flash[:community] %>
@@ -62,10 +62,10 @@
     <% if discussion.before || discussion.next_before %>
       <div class="discussion-pages">
         <% if discussion.before %>
-          <%= link_to t("community.latest_comments"), entry_url(entry, anchor: "comunidad"), class: "button button-secondary" %>
+          <%= link_to t("community.latest_comments"), entry_url(entry, **(@saga_navigation&.item_params || {}), anchor: "comunidad"), class: "button button-secondary" %>
         <% end %>
         <% if discussion.next_before %>
-          <%= link_to t("community.older_comments"), entry_url(entry, comentarios_antes: discussion.next_before, anchor: "comunidad"), class: "button button-secondary" %>
+          <%= link_to t("community.older_comments"), entry_url(entry, **(@saga_navigation&.item_params || {}), comentarios_antes: discussion.next_before, anchor: "comunidad"), class: "button button-secondary" %>
         <% end %>
       </div>
     <% end %>

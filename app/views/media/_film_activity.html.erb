@@ -1,7 +1,7 @@
 <section id="resena" class="catalog-section film-opinion">
   <h2><%= t("reviews.private_review") %></h2>
   <% if @entry && (@entry.completed? || @entry.completed_at.present?) %>
-    <%= form_with url: save_film_review_path(@item), method: :patch, scope: :review, class: "settings-form" do |form| %>
+    <%= form_with url: save_film_review_path(@item, **(@saga_navigation&.item_params || {})), method: :patch, scope: :review, class: "settings-form" do |form| %>
       <%= form.label :rating, t("reviews.rating") %>
       <%= form.select :rating, MediaActivity::RATINGS.reverse.map { |rating| ["#{number_with_precision(rating, precision: 1, strip_insignificant_zeros: true)} / 5", rating] },
         { include_blank: t("reviews.no_rating"), selected: @entry.rating } %>
@@ -11,7 +11,7 @@
       <%= form.submit t("reviews.save"), class: "button button-primary" %>
     <% end %>
     <% if LetterboxdApi.connected?(current_profile) && (@entry.rating || @entry.review.present?) %>
-      <%= button_to t("reviews.send"), film_letterboxd_path(@item), class: "button button-secondary" %>
+      <%= button_to t("reviews.send"), film_letterboxd_path(@item, **(@saga_navigation&.item_params || {})), class: "button button-secondary" %>
     <% end %>
   <% else %>
     <p class="muted"><%= t("reviews.wait") %></p>

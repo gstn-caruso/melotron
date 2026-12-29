@@ -1,6 +1,6 @@
 <% cover = saga.cover_member(members) %>
 <div class="media-card-shell">
-  <%= link_to catalog_saga_path(saga), class: "media-card media-poster", id: dom_id(saga),
+  <%= link_to catalog_saga_path(saga, return_url: local_assigns[:return_url]), class: "media-card media-poster", id: dom_id(saga),
     data: { remote_focus: (true if local_assigns[:initial_focus]) } do %>
     <div class="card-image">
       <span class="card-fallback"><%= icon(:film, size: 28) %></span>

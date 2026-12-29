@@ -4,7 +4,7 @@
     <h2 id="<%= id %>-title"><%= t("sagas.title") %></h2>
     <div class="media-grid saga-grid" data-remote-grid>
       <% cards.each_with_index do |card, index| %>
-        <%= render "catalog_sagas/card", saga: card.saga, members: card.members, initial_focus: initial_focus && index.zero? %>
+        <%= render "catalog_sagas/card", saga: card.saga, members: card.members, initial_focus: initial_focus && index.zero?, return_url: SagaNavigation.safe_origin("#{request.fullpath}##{dom_id(card.saga)}") %>
       <% end %>
     </div>
   </section>

@@ -134,6 +134,11 @@ en:
       one: "%{count} title imported."
       other: "%{count} titles imported."
   sagas:
+    back: "Back"
+    series_detail: "Series details"
+    series_details:
+      one: "Series information"
+      other: "Series details"
     series_films: "Films in the saga"
     open_series: View series
     sections: Saga sections

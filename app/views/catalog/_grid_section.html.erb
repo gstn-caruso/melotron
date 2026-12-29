@@ -16,7 +16,10 @@
         <% elsif entry.is_a?(MediaActivity) %>
           <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, destination: media_item_path(entry.media_item), action_icon: :info, dismiss_continue: true, focus_prefix: id, compact_movie: true %>
         <% else %>
-          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, **local_assigns.fetch(:card_options, {}) %>
+          <% context = local_assigns[:saga_navigation]&.for_destination(entry)&.item_params %>
+          <% options = local_assigns.fetch(:card_options, {}) %>
+          <% options = options.merge(destination: media_item_path(entry, **context)) if context %>
+          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, **options %>
         <% end %>
       <% end %>
     </div>

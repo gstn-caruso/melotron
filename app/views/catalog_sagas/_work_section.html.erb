@@ -1,4 +1,4 @@
-<%# locals: (id:, title:, members:) %>
+<%# locals: (id:, title:, members:, navigation:, progress:) %>
 <% if members.present? %>
   <section class="catalog-section" aria-labelledby="<%= id %>-title">
     <div class="section-head"><h2 id="<%= id %>-title"><%= title %></h2></div>
@@ -6,7 +6,8 @@
       <% members.each do |member| %>
         <% options = member.role == "episode" ? { metadata: (format("E%02d", member.entry.episode) if member.entry.episode) } : {} %>
         <%= render "catalog/card", entry: member.entry, show_posters: true, image_url: saga_artwork_url(member.entry),
-          focus_prefix: id, action_icon: :info, compact_movie: true, **options %>
+          focus_prefix: id, action_icon: :info, compact_movie: true, activity: progress[member.entry.id],
+          destination: media_item_path(member.entry, **navigation.item_params), playback_url: media_item_path(member.entry, reproducir: 1, **navigation.item_params), **options %>
       <% end %>
     </div>
   </section>

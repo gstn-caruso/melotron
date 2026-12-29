@@ -9,13 +9,13 @@ class FilmReviewsController < ApplicationController
       @entries_error = error.message
       render :entries, layout: false, status: :bad_gateway
     else
-      redirect_to media_item_path(@item, anchor: "resena"), status: :see_other, alert: error.message
+      redirect_to review_path, status: :see_other, alert: error.message
     end
   end
 
   def save
     unless finished?
-      return redirect_to(media_item_path(@item), status: :see_other, alert: I18n.t("messages.review_watch_first"))
+      return redirect_to(media_item_path(@item, **(@saga_navigation&.item_params || {})), status: :see_other, alert: I18n.t("messages.review_watch_first"))
     end
 
     fields = params.expect(review: [:rating, :body, :spoilers])
@@ -52,7 +52,7 @@ class FilmReviewsController < ApplicationController
 
   def publish
     unless finished?
-      return redirect_to(media_item_path(@item), status: :see_other, alert: I18n.t("messages.review_watch_before_publishing"))
+      return redirect_to(media_item_path(@item, **(@saga_navigation&.item_params || {})), status: :see_other, alert: I18n.t("messages.review_watch_before_publishing"))
     end
 
     @entry.with_lock { api.publish(@item, @entry) }
@@ -64,6 +64,7 @@ class FilmReviewsController < ApplicationController
   def load_film
     @item = items.where(kind: "movie").find(params[:id])
     @entry = current_profile.media_activities.find_by(media_item: @item)
+    @saga_navigation = SagaNavigation.for_item(@item, params)
   end
 
   def load_entries
@@ -95,7 +96,7 @@ class FilmReviewsController < ApplicationController
   end
 
   def review_path
-    media_item_path(@item, anchor: "resena")
+    media_item_path(@item, **(@saga_navigation&.item_params || {}), anchor: "resena")
   end
 
   def api

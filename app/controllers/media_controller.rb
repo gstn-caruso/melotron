@@ -6,6 +6,7 @@ class MediaController < ApplicationController
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
+    @saga_navigation = SagaNavigation.for_item(@item, params)
     @tab = catalog_section
     @playing ? prepare_playback_screen : prepare_detail_screen
     load_personal_collection_options unless @playing && !@item.audio?

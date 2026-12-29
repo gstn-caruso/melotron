@@ -60,14 +60,21 @@ function directionalTarget(active, direction) {
     if (direction[1] < 0) return active;
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
+  const episodeRow = active.closest(".episode-row");
+  const episodePlay = episodeRow?.querySelector(".saga-episode-play");
+  if (episodePlay && direction[0]) {
+    const controls = [episodeRow.querySelector(".episode-card"), episodePlay, episodeRow.querySelector(".favorite-button")].filter(visibleControl);
+    const index = controls.indexOf(active);
+    if (index >= 0) return controls[index + direction[0]] || active;
+  }
   const card = active.closest(".media-card-shell")?.querySelector(".media-card");
-  if (card && active.matches(".favorite-button, [data-continue-dismiss]") && direction[0] < 0) return card;
+  if (card && active.matches(".favorite-button, [data-continue-dismiss], [data-card-play]") && direction[0] < 0) return card;
 
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
     // Card actions remain reachable by the remote before advancing to the next card.
     if (card === active && direction[0] > 0) {
-      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss]");
+      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss], [data-card-play]");
       if (visibleControl(action)) return action;
     }
     const cards = Array.from(grid.querySelectorAll(".media-card"));
@@ -477,7 +484,7 @@ document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
   if (action !== "advance" || url === location.href) return;
 
   const sourceLink = document.getElementById(history.state?.remoteFocus || "");
-  if (sourceLink?.matches(".media-card") && sourceLink.href === url) cardVisitUrl = url;
+  if (sourceLink?.matches(".media-card, .episode-card, .saga-series-link, .saga-play, .saga-episode-play, [data-card-play]") && sourceLink.href === url) cardVisitUrl = url;
 });
 
 document.addEventListener("turbo:render", () => {

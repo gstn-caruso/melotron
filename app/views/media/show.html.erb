@@ -7,12 +7,12 @@
   <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
-  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen %>
+  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation %>
 <% else %>
   <% movie = @item.kind == "movie" %>
   <%= render layout: "shared/detail_overview", locals: {
-    back_path: (@item.media_collection ? media_collection_path(@item.media_collection, **(@item.kind == "episode" ? { temporada: (params[:temporada] if SeriesEpisodes.valid_section_key?(params[:temporada])) || @item.season&.to_s || SeriesEpisodes::UNKNOWN, anchor: "series-episodes" } : {})) : catalog_home_path),
-    back_label: (@item.media_collection&.display_title || t("ui.home")),
+    back_path: (@saga_navigation&.return_path(self) || (@item.media_collection ? media_collection_path(@item.media_collection, **(@item.kind == "episode" ? { temporada: (params[:temporada] if SeriesEpisodes.valid_section_key?(params[:temporada])) || @item.season&.to_s || SeriesEpisodes::UNKNOWN, anchor: "series-episodes" } : {})) : catalog_home_path)),
+    back_label: (@saga_navigation&.saga&.display_title || @item.media_collection&.display_title || t("ui.home")),
     heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
     cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
     title: @item.display_title, screen: !@item.audio?
@@ -38,7 +38,7 @@
       <%= render "screen_score", item: @item if @discussion %>
     <% end %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
-      <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
+      <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
         <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
       <% end %>
       <% if @item.audio? %>
@@ -50,7 +50,8 @@
       <%= render "media/rating_link", discussion: @discussion if @discussion %>
       <% unless @item.audio? %>
         <% entry_sagas(@item).each do |saga| %>
-          <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
+          <% next if @saga_navigation&.saga == saga %>
+          <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga, return_url: media_item_path(@item)), class: "button button-secondary" %>
         <% end %>
       <% end %>
       <%= render "shared/manual_metadata_link", entry: @item %>

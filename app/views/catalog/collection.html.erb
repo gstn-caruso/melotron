@@ -3,34 +3,35 @@
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render layout: "shared/detail_overview", locals: {
-    back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
+    back_path: (@saga_navigation&.return_path(self) || browse_path(tipo: "series")), back_label: (@saga_navigation&.saga&.display_title || t("ui.series")),
     cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true
   } do %>
     <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @episodes.total), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
     <%= render "media/screen_score", item: @collection %>
     <div class="detail-actions">
       <% if @episodes.play_entry %>
-        <%= link_to media_item_path(@episodes.play_entry.entry, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
-          <%= icon(:play, size: 18) %> <%= t(@episodes.play_entry.continuing? ? "ui.resume" : "ui.play") %>
+        <%= link_to media_item_path(@episodes.play_entry.entry, reproducir: 1, **(@saga_navigation&.for_destination(@episodes.play_entry.entry)&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
+          <%= icon(:play, size: 18) %> <%= t(@episodes.play_entry.resumable? ? "ui.resume" : "ui.play") %>
         <% end %>
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
       <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion %>
       <% @series_sagas.each do |saga| %>
-        <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
+        <% next if @saga_navigation&.saga == saga %>
+        <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga, return_url: media_collection_path(@collection, temporada: @episodes.selected)), class: "button button-secondary" %>
       <% end %>
       <%= render "shared/manual_metadata_link", entry: @collection %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>
   <% end %>
-  <%= render "catalog/series_episodes", episodes: @episodes, collection: @collection, films_present: @saga_films.any? %>
+  <%= render "catalog/series_episodes", episodes: @episodes, collection: @collection, films_present: @saga_films.any?, navigation: @saga_navigation %>
   <%= render "catalog/grid_section", id: "series-saga-films", entries: @saga_films, title: t("sagas.series_films"),
-    results: true, show_posters: true, card_options: { action_icon: :info } %>
+    results: true, show_posters: true, card_options: { action_icon: :info }, saga_navigation: @saga_navigation %>
   <% if @imdb_episode_ratings.seasons.any? %>
     <details class="imdb-episode-disclosure catalog-section">
       <summary><%= t("reviews.imdb_episodes.title") %></summary>
-      <%= render "catalog/imdb_episode_ratings", ratings: @imdb_episode_ratings %>
+      <%= render "catalog/imdb_episode_ratings", ratings: @imdb_episode_ratings, navigation: @saga_navigation %>
     </details>
   <% end %>
   <%= render "media/catalog_details", details: @catalog_details %>

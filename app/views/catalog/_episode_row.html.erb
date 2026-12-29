@@ -1,6 +1,6 @@
-<%# locals: (card:, section: nil) %>
+<%# locals: (card:, section: nil, navigation: nil) %>
 <% entry = card.entry %>
-<% context = section && section != (entry.season&.to_s || SeriesEpisodes::UNKNOWN) ? { temporada: section } : {} %>
+<% context = navigation ? navigation.item_params : section && section != (entry.season&.to_s || SeriesEpisodes::UNKNOWN) ? { temporada: section } : {} %>
 <li class="episode-row">
   <%= link_to media_item_path(entry, **context), class: "episode-card", id: "episode-#{entry.id}" do %>
     <div class="episode-thumb">
@@ -30,6 +30,13 @@
       <% end %>
     </div>
     <%= icon(:right, size: 15) %>
+  <% end %>
+  <% if navigation %>
+    <% label = "#{t(card.resumable? ? "ui.resume" : "ui.play")} · #{card.label}" %>
+    <%= link_to media_item_path(entry, reproducir: 1, **context), class: "button button-secondary saga-episode-play",
+      aria: { label: label }, title: label, id: "saga-play-#{entry.id}" do %>
+      <%= icon(:play, size: 17) %>
+    <% end %>
   <% end %>
   <%= render "shared/favorite_button", entry: entry, style: :compact %>
 </li>

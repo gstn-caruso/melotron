@@ -155,6 +155,11 @@ es:
       one: "%{count} título importado."
       other: "%{count} títulos importados."
   sagas:
+    back: "Volver"
+    series_detail: "Ficha de la serie"
+    series_details:
+      one: "Datos de la serie"
+      other: "Fichas de las series"
     series_films: "Películas de la saga"
     open_series: Ver serie
     sections: Secciones de la saga

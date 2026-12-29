@@ -35,7 +35,9 @@ class MediaDiscussionsController < ApplicationController
   end
 
   def back_to_discussion(**messages)
-    path = @series ? media_collection_path(@title, anchor: "comunidad") : media_item_path(@title, anchor: "comunidad")
+    navigation = @series ? SagaNavigation.for_series(@title, params) : SagaNavigation.for_item(@title, params)
+    context = navigation&.item_params || {}
+    path = @series ? media_collection_path(@title, **context, anchor: "comunidad") : media_item_path(@title, **context, anchor: "comunidad")
     redirect_to path, status: :see_other, flash: { community: messages.stringify_keys }
   end
 end
