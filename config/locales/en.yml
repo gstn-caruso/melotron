@@ -125,6 +125,13 @@ en:
       other: "%{count} titles imported."
   catalog:
     featured: Featured from your library
+    dismiss_continue: "Remove from Continue watching"
+    dismiss_continue_title: "Remove %{title} from Continue watching"
+    watch_status: "Watch status"
+    watched: "Watched"
+    unwatched: "Not watched"
+    mark_watched: "Mark as watched"
+    mark_unwatched: "Mark as not watched"
     keep_playing: Continue watching
     artist: Artist
     artist_page:

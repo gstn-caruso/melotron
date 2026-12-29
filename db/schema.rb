@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_140000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -131,6 +131,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
     t.string "subtitle_track"
     t.string "progress_session"
     t.bigint "progress_sequence"
+    t.boolean "continue_dismissed", default: false, null: false
+    t.boolean "manual_watched"
+    t.integer "progress_revision", default: 0, null: false
     t.index ["media_item_id"], name: "index_media_activities_on_media_item_id"
     t.index ["profile_id", "media_item_id"], name: "index_media_activities_on_profile_id_and_media_item_id", unique: true
     t.index ["profile_id"], name: "index_media_activities_on_profile_id"

@@ -14,8 +14,7 @@ class CatalogController < ApplicationController
     @home_categories = catalog.editorial_previews
     return unless @cinema_home
 
-    @continue = current_profile.media_activities.where(media_item_id: screen_items.select(:id), completed: false)
-      .where("position > 0").includes(media_item: :media_collection).order(played_at: :desc, id: :desc).limit(8)
+    @continue = ContinueWatching.new(profile: current_profile, items: items).entries
   end
 
   def browse
