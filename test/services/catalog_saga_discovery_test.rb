@@ -46,6 +46,16 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
     assert_equal original_signature, saga.reload.input_signature
     assert_equal original_token, saga.request_token
 
+    movie = saga.members.find_by(role: "movie").media_item
+    old_path = movie.relative_path
+    renamed_path = "Anime/Crimson/Películas/Film corregido.mp4"
+    FileUtils.mv(File.join(@root, old_path), File.join(@root, renamed_path))
+    movie.update!(relative_path: renamed_path)
+    add_file("Recitales/Banda/Concierto.mp4")
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { LibraryScan.new(@source).call }
+    assert_equal movie.id, MediaItem.find_by!(source_key: @source.key, relative_path: renamed_path).id
+    assert_equal original_token, saga.reload.request_token
+
     add_file("Anime/Crimson/Season 2/S02E02.mp4")
     assert_enqueued_jobs 1, only: GenerateCatalogSagaJob do
       LibraryScan.new(@source).call
