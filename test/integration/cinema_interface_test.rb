@@ -118,13 +118,13 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select ".catalog-section .media-grid .media-card", count: 14
   end
 
-  test "only film and series browse and details use cinema mode" do
-    [browse_path(tipo: "movies"), browse_path(tipo: "series"), media_item_path(@film), media_collection_path(@series)].each do |path|
+  test "all details share the catalog surface while music browse keeps its own content style" do
+    [browse_path(tipo: "movies"), browse_path(tipo: "series"), media_item_path(@film), media_collection_path(@series), media_item_path(@track)].each do |path|
       get path
       assert_response :success
       assert_select "[data-site-page].cinema-page", count: 1
     end
-    [browse_path(tipo: "music"), media_item_path(@track)].each do |path|
+    [browse_path(tipo: "music")].each do |path|
       get path
       assert_response :success
       assert_select "[data-site-page].cinema-page", count: 0
@@ -143,7 +143,7 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "[data-site-page].catalog-surface:not(.cinema-page) .media-track"
 
     get media_item_path(@track)
-    assert_select "[data-site-page].catalog-surface", count: 0
+    assert_select "[data-site-page].catalog-detail-page.catalog-surface", count: 1
   end
 
   private

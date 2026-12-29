@@ -6,6 +6,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     with_library do |root|
       add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
       add_file(root, "Películas/Faro (1972).mp4")
+      add_file(root, "Anime/Luna/S01E01 - Noche.mp4")
       add_file(root, "Música/Artista/Disco/01 Inicio.flac")
       add_file(root, "Música/Suelta.flac")
       add_file(root, "Documentales/Entrevista.mp4")
@@ -29,6 +30,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         [media_collection_path(episode.media_collection), "Series"],
         [media_item_path(episode), "Series"],
         [media_item_path(movie), "Películas"],
+        [media_collection_path(items.find_by!(title: "Noche").media_collection), "Anime"],
+        [media_item_path(items.find_by!(title: "Noche")), "Anime"],
         [media_collection_path(track.media_collection), "Música"],
         [media_item_path(loose_track), "Música"],
         [media_item_path(video), "Documentales"],
@@ -40,11 +43,16 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         get path
         assert_response :success
         assert_select '.main-nav a[aria-current="page"]', count: 1, text: folder
+        assert_select '[data-site-page].catalog-detail-page.cinema-page.catalog-surface.flat-catalog-navigation'
+        assert_select '.topbar .main-nav:not(.glass-surface)'
+        assert_select '.topbar a[href=?]', catalog_home_path, count: 1
+        assert_select '.page-backdrop', count: 0
+        assert_select '.detail-overview .detail-cover img', count: 1
       end
     end
   end
 
-  test "given catalog entries when opening their details then the page backdrop and header present the main information and play action" do
+  test "given catalog entries the compact shared header presents the main information and play action" do
     with_library do |root|
       add_file(root, "Series/Órbita/S01E01 - Caída.mp4")
       add_file(root, "Series/Órbita/S01E02 - Regreso.mp4")
@@ -78,7 +86,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       pages.each do |path, title, metadata, play_path|
         get path, headers: { "Accept-Language" => "es" }
         assert_response :success
-        assert_select ".page-backdrop img", count: 1
+        assert_select ".page-backdrop", count: 0
+        assert_select ".detail-overview .detail-cover img", count: 1
         assert_select "main header" do
           assert_select "h1", text: title
           assert_select "p", text: metadata

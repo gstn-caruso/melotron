@@ -13,7 +13,7 @@ end %>
 <% genres = tracks.flat_map(&:genres).uniq %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
   <%= render layout: "shared/detail_overview", locals: {
-    backdrop: cover, back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
+    back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
     cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.title, title_id: "album-title"
   } do %>
     <p class="detail-meta album-meta">

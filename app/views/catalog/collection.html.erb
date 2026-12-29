@@ -2,9 +2,8 @@
 <% if @collection.kind == "album" %>
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
-  <% content_for :cinema_page, "true" %>
   <%= render layout: "shared/detail_overview", locals: {
-    backdrop: artwork_url(@collection, backdrop: true), back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
+    back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
     cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.title
   } do %>
     <p class="detail-meta"><%= entry_meta(@collection) %> · <%= t("catalog.episode_count", count: @entries.size) %></p>

@@ -60,6 +60,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       get media_item_path(first, reproducir: 1, lista: "music")
       assert_response :success
       assert_select ".audio-view h1", text: "Inicio"
+      assert_select "[data-site-page].catalog-detail-page", count: 0
       assert_select ".playback-header [data-remote-return][href=?]", favorites_path
       assert_select "a[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "music")
       assert_select ".album-view", count: 0
@@ -69,6 +70,8 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select "video[data-resume='20.0'] track[default][src=?]", media_subtitle_path(episode, "file-0")
       assert_select ".video-episodes a[aria-current=true][href=?]", media_item_path(episode, reproducir: 1)
       assert_select ".video-episodes a[href=?]", media_item_path(next_episode, reproducir: 1)
+      assert_select "main.playback-page"
+      assert_select "[data-site-page].catalog-detail-page, .topbar", count: 0
       assert_select ".video-tools > a[href=?]", media_item_path(next_episode, reproducir: 1)
       assert_select ".playback-header [data-remote-return][href=?]", media_item_path(episode)
 
