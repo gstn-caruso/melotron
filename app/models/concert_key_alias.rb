@@ -73,7 +73,7 @@ class ConcertKeyAlias < ApplicationRecord
 
         updated = data["concerts"].map do |type, key|
           [type, type == "concert" ? @mapping.fetch(key, key) : key]
-        end
+        end.uniq
         recommendation.update!(selections: data.merge("concerts" => updated)) if updated != data["concerts"]
       end
     end

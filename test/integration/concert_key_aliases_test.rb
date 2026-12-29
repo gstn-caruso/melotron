@@ -154,6 +154,52 @@ class ConcertKeyAliasesTest < ActionDispatch::IntegrationTest
     assert_equal current.identity, favorite.reload.concert_key
   end
 
+  test "a recreated old filename cannot hijack the legacy URL and recommendation remap deduplicates" do
+    old_path = "Artist - Original - HD.mp4"
+    new_path = "Artist - Original.mp4"
+    write(old_path, "original synthetic file")
+    LibraryScan.new(@source).call
+    original_item = MediaItem.in_source(@source).sole
+    original = catalog.find(original_item.id)
+    File.rename(path(old_path), path(new_path))
+    original_item.update_columns(relative_path: "Recitales/#{new_path}")
+    LibraryScan.new(@source).call
+    current_catalog = catalog
+    current = current_catalog.find(original_item.id)
+    rec = @profile.catalog_recommendations.create!(source_key: @source.key, generated_at: Time.current,
+      selections: { "concerts" => [["concert", original.identity], ["concert", current.identity], ["concert", original.identity]] })
+    ConcertKeyAlias.record_verified_rename!(before: original, after: current, catalog: current_catalog)
+    assert_equal [["concert", current.identity]], rec.reload.selections["concerts"]
+
+    write(old_path, "unrelated replacement file")
+    LibraryScan.new(@source).call
+    replacement = MediaItem.in_source(@source).find_by!(relative_path: "Recitales/#{old_path}")
+    assert_not_equal original_item.id, replacement.id
+    refreshed = catalog
+    replacement_concert = refreshed.find(replacement.id)
+    assert_not_equal original.identity, replacement_concert.identity
+    assert_not_equal current.identity, replacement_concert.identity
+    assert_equal current.identity, refreshed.find(original.identity).identity
+    assert_equal [replacement.id], refreshed.find(replacement_concert.identity).known_video_ids
+
+    get browse_path(tipo: "concerts", recital: original.identity)
+    assert_response :success
+    assert_select "h1", text: current.title
+    get browse_path(tipo: "concerts", recital: replacement_concert.identity)
+    assert_response :success
+    assert_select "h1", text: replacement_concert.title
+    post favorite_concert_path(original.identity), params: { favorite: true }, as: :json
+    assert_response :success
+    post favorite_concert_path(replacement_concert.identity), params: { favorite: true }, as: :json
+    assert_response :success
+    assert_equal [original_item.id, replacement.id].sort, @profile.concert_favorites.pluck(:media_item_id).sort
+
+    original_item.update!(available: false)
+    get browse_path(tipo: "concerts", recital: original.identity)
+    assert_response :not_found
+    assert_equal replacement_concert.identity, catalog.find(replacement.id).identity
+  end
+
   private
 
   def path(name)
