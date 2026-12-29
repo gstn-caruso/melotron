@@ -3,6 +3,7 @@ require "timeout"
 require "thread"
 require_relative "protocol"
 require_relative "section_protocol"
+require_relative "work_protocol"
 
 module MelotronCodexSaga
   class BridgeServer
@@ -69,16 +70,25 @@ module MelotronCodexSaga
       contract = case envelope["kind"]
       when "saga_editorial" then Protocol
       when "section_design" then SectionProtocol
+      when "work_design" then WorkProtocol
       else raise Unavailable
       end
       data = contract.inventory(envelope)
       if contract == SectionProtocol
         raise Unavailable unless @provider.respond_to?(:section_allowed?) && @provider.section_allowed?(data["surface"])
+      elsif contract == WorkProtocol
+        raise Unavailable unless @provider.respond_to?(:work_allowed?) && @provider.work_allowed?(data["reference"])
       end
       raise Unavailable if @blocked || !admit_call?
 
       result = Timeout.timeout(CALL_TIMEOUT, Uncertain) do
-        contract == SectionProtocol ? @provider.generate_section(data) : @provider.generate(data)
+        if contract == SectionProtocol
+          @provider.generate_section(data)
+        elsif contract == WorkProtocol
+          @provider.generate_work(data)
+        else
+          @provider.generate(data)
+        end
       end
       result = contract.validate_result(data, result)
       write_response(connection, "result" => result)
