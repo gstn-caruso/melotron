@@ -60,9 +60,21 @@ class CatalogSearch
       SQL
       .find_each(batch_size: 100).select { |entry| credit_matches?(entry) }
 
-    (titles.to_a + credits).sort_by do |entry|
-      [(@filter.sort == "year" ? -entry.year.to_i : 0), entry.title, entry.id]
+    (titles.select { |entry| effective_index_match?(entry) } + credits).sort_by do |entry|
+      [(@filter.sort == "year" ? -entry.display_year.to_i : 0), entry.display_title, entry.id]
     end
+  end
+
+  # The index also retains the original scan text. When a local correction
+  # exists, validate matching against effective values so a replaced artist
+  # or credit cannot still appear as the reason for a search hit.
+  def effective_index_match?(entry)
+    return true if entry.manual_metadata.empty? || entry.manual_search_text.include?(@query)
+
+    collection_title = entry.media_collection&.display_title if entry.respond_to?(:media_collection)
+    fields = [entry.display_title, entry.original_title, collection_title, entry.display_artist,
+      entry.display_year, entry.category, *entry.catalog_genres]
+    MediaText.normalize(fields.join(" ")).include?(@query) || credit_matches?(entry)
   end
 
   def credit_matches?(entry)

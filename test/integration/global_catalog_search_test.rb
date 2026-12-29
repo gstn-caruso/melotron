@@ -123,6 +123,37 @@ class GlobalCatalogSearchTest < ActionDispatch::IntegrationTest
     assert_operator queries.count { |sql| sql.include?("imdb_match_decisions") }, :<, 6, queries.inspect
   end
 
+  test "manual credits and presentation override search and ordering until restored" do
+    @credit_film.store_manual_metadata!("credits" => { "director" => [{ "name" => "Nuevo Director" }] })
+    get catalog_search_path(q: "claudia nunez")
+    assert_select ".media-card[href=?]", media_item_path(@credit_film), count: 0
+    assert_select ".media-card[href=?]", media_collection_path(@credit_album), count: 1
+    get catalog_search_path(q: "nuevo director")
+    assert_select ".media-card[href=?]", media_item_path(@credit_film), count: 1
+    @credit_film.store_manual_metadata!({})
+    get catalog_search_path(q: "claudia nunez")
+    assert_select ".media-card[href=?]", media_item_path(@credit_film), count: 1
+
+    @album.update!(artist: "Old Performer", search_text: "shared album old performer")
+    @album.store_manual_metadata!("credits" => { "artist" => [{ "name" => "New Performer" }] })
+    get catalog_search_path(q: "old performer", tipo: "music")
+    assert_select ".media-card[href=?]", media_collection_path(@album), count: 0
+    get catalog_search_path(q: "new performer", tipo: "music")
+    assert_select ".media-card[href=?]", media_collection_path(@album), count: 1
+    @album.store_manual_metadata!({})
+    get catalog_search_path(q: "old performer", tipo: "music")
+    assert_select ".media-card[href=?]", media_collection_path(@album), count: 1
+
+    a = item("Shared A", "movie", "Películas", year: 2005)
+    @film.update!(year: 2000)
+    @film.store_manual_metadata!("title" => "A Shared film", "year" => 2025)
+    a.store_manual_metadata!("title" => "Z Shared A", "year" => 1998)
+    get catalog_search_path(q: "shared", tipo: "movies")
+    assert_equal ["A Shared film", "Z Shared A"], css_select(".media-card .card-title").map(&:text)
+    get catalog_search_path(q: "shared", tipo: "movies", orden: "year")
+    assert_equal ["A Shared film", "Z Shared A"], css_select(".media-card .card-title").map(&:text)
+  end
+
   private
 
   def item(title, kind, category, **attributes)
