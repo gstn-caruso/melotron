@@ -7,6 +7,7 @@ class CatalogSectionPlan < ApplicationRecord
   RECOVERY_INTERVAL = 15.minutes
   MAX_ENQUEUE_ATTEMPTS = 3
   DEBOUNCE = 30.seconds
+  PUBLICATION_PAGE_SIZE = 5
 
   validates :source_key, :locale, :period, presence: true
   validates :surface, inclusion: { in: SURFACES }
@@ -14,13 +15,20 @@ class CatalogSectionPlan < ApplicationRecord
   validates :state, inclusion: { in: STATES }
   validate :monthly_period
 
-  # One read-only lookup, the most recent valid edition even across a failed
-  # month; controller visits never create, refresh, or enqueue a plan.
+  # Bounded read-only lookup, the most recent valid edition even across a
+  # failed month; controller visits never create, refresh, or enqueue a plan.
   def self.published_for(source_key:, surface:, locale:)
     contract = MelotronCodexSaga::SectionProtocol
-    where(source_key: source_key, surface: surface, locale: locale.to_s, published_version: contract::VERSION, published_model: contract::MODEL)
-      .where.not(generated_at: nil).order(period: :desc, generated_at: :desc).pluck(:published_payload)
-      .find { |payload| contract.valid_plan_shape?(payload) }
+    scope = where(source_key: source_key, surface: surface, locale: locale.to_s, published_version: contract::VERSION,
+      published_model: contract::MODEL, period: ..Date.current.beginning_of_month).where.not(generated_at: nil).order(period: :desc)
+    loop do
+      page = scope.limit(PUBLICATION_PAGE_SIZE).pluck(:period, :published_payload)
+      page.each { |_, payload| return payload if contract.valid_plan_shape?(payload) }
+      return if page.size < PUBLICATION_PAGE_SIZE
+
+      # Scope/period is unique; seek older months without loading all history.
+      scope = scope.where("period < ?", page.last.first)
+    end
   end
 
   def request_generation!(signature)
