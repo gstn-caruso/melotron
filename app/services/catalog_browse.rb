@@ -1,13 +1,14 @@
 class CatalogBrowse
-  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves, :facets)
+  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves, :facets, :sagas)
 
   attr_reader :items, :collections
 
-  def initialize(filter, items:, collections:, activities:)
+  def initialize(filter, items:, collections:, activities:, source_key: nil)
     @filter = filter
     @items = filter.folder ? items.where(category: filter.folder).where("instr(relative_path, '/') > 0") : items
     @collections = filter.folder ? collections.where(category: filter.folder) : collections
     @activities = activities
+    @anime = AnimeSagaCatalog.new(source_key: source_key, folder: filter.folder, items: @items, collections: @collections) if source_key && filter.anime?
   end
 
   def listing
@@ -26,9 +27,14 @@ class CatalogBrowse
       music_plays = music.played_at
     else
       sections = title_sections(genres, category, facets)
+      saga_cards = @anime&.matching_cards(facets: facets, category: category) || []
       if CatalogScores::ORDERS.include?(@filter.sort)
-        scores = CatalogScores.for(sections.flat_map(&:second), @filter.sort)
+        scores = CatalogScores.for((sections.flat_map(&:second) + saga_cards.flat_map(&:matching_entries)).uniq, @filter.sort)
         sections = sort_by_score(sections, scores)
+      end
+      if @anime
+        sections = @anime.without_grouped(sections, saga_cards)
+        saga_cards = @anime.order(saga_cards, sort: @filter.sort, scores: scores)
       end
     end
     entries = sections.flat_map(&:second)
@@ -36,7 +42,7 @@ class CatalogBrowse
     genre_shelves = @filter.cinema_landing? && genres ? genres.shelves(entries) : []
     Listing.new(sections: sections, categories: categories, category: category,
       genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats,
-      genre_shelves: genre_shelves, facets: facets)
+      genre_shelves: genre_shelves, facets: facets, sagas: saga_cards || [])
   end
 
   def concerts
@@ -60,9 +66,14 @@ class CatalogBrowse
       section_scopes.map(&:last)
     end
     entries = Enumerator.new do |enumerator|
+      seen = Set.new if @anime
       scopes.each do |scope|
-        scope.with_catalog_metadata_identities.find_each { |entry| enumerator << entry }
+        scope.with_catalog_metadata_identities.find_each do |entry|
+          enumerator << entry
+          seen&.add(entry)
+        end
       end
+      @anime&.entries&.each { |entry| enumerator << entry unless seen.include?(entry) }
     end
     CatalogFacets.new(entries: entries, requested: @filter.advanced, music: @filter.music?)
   end
