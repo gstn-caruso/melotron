@@ -9,7 +9,7 @@ ENV RAILS_ENV=production \
     BUNDLE_WITHOUT=development:test
 
 RUN apt-get update && \
-    apt-get install --no-install-recommends -y ca-certificates ffmpeg libsqlite3-0 && \
+    apt-get install --no-install-recommends -y ca-certificates ffmpeg libsqlite3-0 fontconfig fonts-dejavu-core fonts-noto-cjk && \
     rm -rf /var/lib/apt/lists/*
 
 FROM base AS build
