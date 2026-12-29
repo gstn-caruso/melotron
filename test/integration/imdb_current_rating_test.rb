@@ -21,7 +21,7 @@ class ImdbCurrentRatingTest < ActionDispatch::IntegrationTest
       assert_select ".film-score strong", text: "7,9/10"
       assert_select ".film-score strong", text: "9,8/10", count: 0
       assert_select ".film-score .imdb-votes", text: "110 votos"
-      assert_select ".imdb-credit", text: /Information courtesy of IMDb/
+      assert_select ".catalog-footer-imdb", text: /Information courtesy of IMDb/, count: 1
       assert_equal 1, ImdbRatingObservation.count
       assert_equal 5.0, film.media_ratings.find_by!(profile: profile).rating
 
