@@ -14,6 +14,9 @@
           <% end %>
         <% end %>
       </div>
+      <% if rating && rating.to_i != rating %>
+        <span class="discussion-legacy-rating" aria-hidden="true"><%= number_with_precision(rating, precision: 1, strip_insignificant_zeros: true) %></span>
+      <% end %>
       <% if rating %>
         <span id="discussion-saved-rating" class="sr-only discussion-saved-rating"><%= t("community.saved_rating", value: number_with_precision(rating, precision: 1, strip_insignificant_zeros: true)) %></span>
       <% end %>

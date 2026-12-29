@@ -550,15 +550,11 @@ es:
     publish: Publicar
     title: Comentarios y puntajes
     your_rating: Tu puntaje
-    save_rating: Guardar puntaje
-    rating_saved: Se actualizó tu puntaje.
     no_ratings: Todavía no hay puntajes de los perfiles.
     rating_count:
       one: "%{count} puntaje"
       other: "%{count} puntajes"
     write_comment: Dejá tu comentario
-    post_comment: Publicar comentario
-    comment_saved: Se publicó tu comentario.
     comment_invalid: Escribí un comentario de hasta %{limit} caracteres.
     show_spoilers: Mostrar comentario con spoilers
     delete_comment: Eliminar comentario

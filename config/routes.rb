@@ -49,7 +49,6 @@ Rails.application.routes.draw do
   post "titulo/:id/letterboxd", to: "film_reviews#publish"
 
   scope "comunidad/:tipo/:id", constraints: { tipo: /titulo|serie/ } do
-    patch "puntaje", to: "media_discussions#rate", as: :rate_media_discussion
     post "comentarios", to: "media_discussions#create", as: :media_discussion_comments
     delete "comentarios/:comment_id", to: "media_discussions#destroy", as: :media_discussion_comment
   end

@@ -529,15 +529,11 @@ en:
     publish: Publish
     title: Comments and ratings
     your_rating: Your rating
-    save_rating: Save rating
-    rating_saved: Your rating was updated.
     no_ratings: No profile ratings yet.
     rating_count:
       one: "%{count} rating"
       other: "%{count} ratings"
     write_comment: Write a comment
-    post_comment: Post comment
-    comment_saved: Your comment was posted.
     comment_invalid: Write a comment of up to %{limit} characters.
     show_spoilers: Show comment with spoilers
     delete_comment: Delete comment

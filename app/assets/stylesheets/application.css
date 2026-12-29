@@ -809,7 +809,9 @@ img { display: block; width: 100%; }
 .discussion-star:has(input:checked) svg, .discussion-star:has(~ .discussion-star input:checked) svg,
 .discussion-stars:not(:has(input:checked)):not([data-rating-cleared]) .discussion-star[data-saved-star="true"] svg { fill: currentColor; }
 .discussion-star:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.discussion-saved-rating { color: var(--muted); font-size: 13px; }
+.discussion-legacy-rating { color: var(--muted); font-size: 13px; }
+.discussion-stars:has(input:checked) ~ .discussion-legacy-rating,
+.discussion-stars[data-rating-cleared] ~ .discussion-legacy-rating { display: none; }
 .discussion-composer input[type="checkbox"] { accent-color: var(--accent); }
 .discussion-comment-controls { justify-content: space-between; }
 .discussion :is(.discussion-rating-controls, .discussion-comment-controls, .discussion-pages) {
