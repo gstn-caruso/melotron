@@ -59,6 +59,23 @@ class GlobalCatalogSearchTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", catalog_search_path(q: "shared"), text: /Toda/
   end
 
+  test "search focuses its first result, but an empty query or no matches focuses the search field" do
+    get catalog_search_path
+    assert_response :success
+    assert_select "#catalog-search[data-remote-focus='true']"
+    assert_select ".media-card[data-remote-focus]", count: 0
+
+    get catalog_search_path(q: "shared")
+    assert_response :success
+    assert_select "#catalog-search[data-remote-focus]", count: 0
+    assert_select ".media-card[data-remote-focus='true']", count: 1
+
+    get catalog_search_path(q: "no matching title")
+    assert_response :success
+    assert_select "#catalog-search[data-remote-focus='true']"
+    assert_select ".media-card[data-remote-focus]", count: 0
+  end
+
   test "matches verified persisted credits with accents but excludes obsolete metadata and unavailable entries without touching source" do
     FileUtils.rm_rf(@root)
     get catalog_search_path(q: "claudia nunez")
