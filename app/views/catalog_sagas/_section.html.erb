@@ -1,0 +1,11 @@
+<%# locals: (cards:, id:, initial_focus: false) %>
+<% if cards.any? %>
+  <section class="catalog-section" aria-labelledby="<%= id %>-title">
+    <h2 id="<%= id %>-title"><%= t("sagas.title") %></h2>
+    <div class="media-grid saga-grid" data-remote-grid>
+      <% cards.each_with_index do |card, index| %>
+        <%= render "catalog_sagas/card", saga: card.saga, members: card.members, initial_focus: initial_focus && index.zero? %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

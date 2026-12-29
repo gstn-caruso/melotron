@@ -34,8 +34,9 @@ class CatalogBrowseFilter
     tab == "concerts" && !searching?
   end
 
-  def anime?
-    !searching? && tab.nil? && %w[anime animes].include?(MediaText.normalize(folder))
+  def saga_surface?
+    !searching? && !music? && !concerts? && MediaText.normalize(folder) != "recitales" &&
+      (cinema? || tab == "videos" || folder.present?)
   end
 
   def cinema?

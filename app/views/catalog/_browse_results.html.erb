@@ -1,15 +1,6 @@
 <%= render "music_playlists/library", playlists: @music_playlists if @music_playlists %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
-<% if @listing.sagas.any? %>
-  <section class="catalog-section" aria-labelledby="anime-sagas-title">
-    <h2 id="anime-sagas-title"><%= t("sagas.title") %></h2>
-    <div class="media-grid saga-grid" data-remote-grid>
-      <% @listing.sagas.each_with_index do |card, index| %>
-        <%= render "catalog_sagas/card", saga: card.saga, members: card.members, initial_focus: index.zero? && !@browse_filter.catalog_landing? %>
-      <% end %>
-    </div>
-  </section>
-<% end %>
+<%= render "catalog_sagas/section", cards: @listing.sagas, id: "browse-sagas", initial_focus: !@browse_filter.catalog_landing? %>
 <% if @listing.scores&.empty? && (visible_sections.any? || @listing.sagas.any?) %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
 <% end %>

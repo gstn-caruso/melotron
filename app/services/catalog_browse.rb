@@ -8,7 +8,7 @@ class CatalogBrowse
     @items = filter.folder ? items.where(category: filter.folder).where("instr(relative_path, '/') > 0") : items
     @collections = filter.folder ? collections.where(category: filter.folder) : collections
     @activities = activities
-    @anime = AnimeSagaCatalog.new(source_key: source_key, folder: filter.folder, items: @items, collections: @collections) if source_key && filter.anime?
+    @sagas = saga_projection(source_key) if source_key && filter.saga_surface?
   end
 
   def listing
@@ -27,14 +27,14 @@ class CatalogBrowse
       music_plays = music.played_at
     else
       sections = title_sections(genres, category, facets)
-      saga_cards = @anime&.matching_cards(facets: facets, category: category) || []
+      saga_cards = @sagas&.matching_cards(facets: facets, category: category, genres: genres) || []
       if CatalogScores::ORDERS.include?(@filter.sort)
         scores = CatalogScores.for((sections.flat_map(&:second) + saga_cards.flat_map(&:matching_entries)).uniq, @filter.sort)
         sections = sort_by_score(sections, scores)
       end
-      if @anime
-        sections = @anime.without_grouped(sections, saga_cards)
-        saga_cards = @anime.order(saga_cards, sort: @filter.sort, scores: scores)
+      if @sagas
+        sections = @sagas.without_grouped(sections, saga_cards)
+        saga_cards = @sagas.order(saga_cards, sort: @filter.sort, scores: scores)
       end
     end
     entries = sections.flat_map(&:second)
@@ -59,6 +59,17 @@ class CatalogBrowse
 
   private
 
+  def saga_projection(source_key)
+    kinds = case @filter.tab
+    when "movies" then @filter.folder ? %w[movie video] : %w[movie]
+    when "series" then @filter.folder ? %w[episode video] : %w[episode]
+    when "videos" then %w[video]
+    else %w[movie episode video]
+    end
+    series = @filter.tab.in?([nil, "series"]) ? collections.where(kind: "series") : collections.none
+    CatalogSagaProjection.new(source_key: source_key, items: items.where(kind: kinds), collections: series)
+  end
+
   def browse_facets
     scopes = if @filter.music?
       [collections.where(kind: "album"), items.where(kind: "track", media_collection_id: nil)]
@@ -66,14 +77,14 @@ class CatalogBrowse
       section_scopes.map(&:last)
     end
     entries = Enumerator.new do |enumerator|
-      seen = Set.new if @anime
+      seen = Set.new if @sagas
       scopes.each do |scope|
         scope.with_catalog_metadata_identities.find_each do |entry|
           enumerator << entry
           seen&.add(entry)
         end
       end
-      @anime&.entries&.each { |entry| enumerator << entry unless seen.include?(entry) }
+      @sagas&.entries&.each { |entry| enumerator << entry unless seen.include?(entry) }
     end
     CatalogFacets.new(entries: entries, requested: @filter.advanced, music: @filter.music?)
   end

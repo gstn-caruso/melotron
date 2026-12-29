@@ -16,6 +16,7 @@
 <% end %>
 <% if @cinema_home || @featured %>
   <%= render "continue_watching", entries: @continue %>
+  <%= render "catalog_sagas/section", cards: @home_sagas, id: "home-sagas" %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">
