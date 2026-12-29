@@ -19,52 +19,35 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_MEDIA_SOURCE"] = @previous_source
   end
 
-  test "the movie home is cinematic and remains text-only if no artwork is cached" do
-    get catalog_home_path
-    assert_response :success
-    assert_select "[data-site-page].cinema-page"
-    assert_select ".hero.cinema-hero.cinema-hero-text"
-    assert_select ".hero img", count: 0
-    assert_select "#home-feature-play[href=?]", media_item_path(@film, reproducir: 1)
-    assert_select "#home-feature-details[href=?]", media_item_path(@film)
-  end
-
-  test "the movie home uses an existing poster without generating a backdrop" do
-    path = CommercialPosters.destination(@film)
-    FileUtils.mkdir_p(path.dirname)
-    File.binwrite("#{path}.png", "synthetic poster")
-    get catalog_home_path
-    assert_select ".hero.cinema-hero.cinema-hero-poster"
-    assert_select ".hero img[src=?]", media_art_path(@film, poster: 1), count: 1
-    assert_select ".hero img", count: 1
-  end
-
-  test "cached backdrop is the fallback without a poster and its endpoint cannot extract new frames" do
+  test "cinema home and browse show real catalog rows without a forced individual feature" do
+    poster = CommercialPosters.destination(@film)
+    FileUtils.mkdir_p(poster.dirname)
+    File.binwrite("#{poster}.png", "synthetic poster")
     path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
+    FileUtils.mkdir_p(path.dirname)
+    File.binwrite(path, "RIFF" + "\x04\x00\x00\x00" + "WEBP")
     begin
-      get media_art_path(@film, fondo: 1, cache: 1)
-      assert_response :not_found
-      assert_not File.exist?(path)
-      assert_not File.exist?("#{path}.lock")
-      FileUtils.mkdir_p(path.dirname)
-      File.binwrite(path, "RIFF" + "\x04\x00\x00\x00" + "WEBP")
-      get catalog_home_path
-      assert_select ".hero.cinema-hero-backdrop img[src=?]", media_art_path(@film, fondo: 1, cache: 1), count: 1
-      get media_art_path(@film, fondo: 1, cache: 1)
-      assert_response :success
-      assert_equal "image/webp", response.media_type
-      assert_equal File.binread(path), response.body.b
-      poster = CommercialPosters.destination(@film)
-      FileUtils.mkdir_p(poster.dirname)
-      File.binwrite("#{poster}.png", "synthetic poster")
-      get catalog_home_path
-      assert_select ".hero.cinema-hero-poster img[src=?]", media_art_path(@film, poster: 1), count: 1
-      assert_select ".hero img", count: 1
+      [catalog_home_path, browse_path(tipo: "movies"), browse_path(tipo: "series")].each do |route|
+        get route
+        assert_response :success
+        assert_select "[data-site-page].cinema-page"
+        assert_select ".hero, #featured-title, #browse-feature-title", count: 0
+        assert_select "img[src*='fondo=1']", count: 0
+        assert_select "[data-shelf] .media-card"
+      end
       get browse_path(tipo: "movies")
-      assert_select ".hero.cinema-hero-poster img[src=?]", media_art_path(@film, poster: 1), count: 1
+      assert_select ".media-movie img[src=?]", media_art_path(@film, poster: 1)
     ensure
       FileUtils.rm_f(path)
     end
+  end
+
+  test "cache-only image endpoint remains safe for old clients" do
+    path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
+    get media_art_path(@film, fondo: 1, cache: 1)
+    assert_response :not_found
+    assert_not File.exist?(path)
+    assert_not File.exist?("#{path}.lock")
   end
 
   test "screen favorites are hidden until the current profile saves a title and Turbo hides them again" do
@@ -76,6 +59,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
       assert_select "section[data-browse-favorites=?][hidden]", tab
       assert_select "[data-browse-favorites] .media-card", count: 0
     end
+    get catalog_home_path
+    assert_select "#home-favorites-title", count: 0
     get favorites_path
     assert_select ".empty-state h2"
     headers = { "Accept" => Mime[:turbo_stream].to_s }
@@ -83,6 +68,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section:not([hidden]) .card-title", text: "Faro"
     get browse_path(tipo: "movies")
     assert_select "[data-browse-favorites]:not([hidden]) .card-title", text: "Faro", count: 1
+    get catalog_home_path
+    assert_select "[aria-labelledby=home-favorites-title] .card-title", text: "Faro", count: 1
     post favorite_media_path(@film), params: { favorite: false, tab: "movies" }, headers: headers
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section[hidden]"
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template .media-card", count: 0
@@ -93,7 +80,7 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     13.times { |index| item("movie", "Películas", "Faro #{index}").update!(genres: ["Drama"]) }
     get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
     assert_response :success
-    assert_select ".hero #browse-feature-title"
+    assert_select ".hero", count: 0
     assert_select "#browse-genre-shelf-0-title", text: "Drama"
     assert_select "section[aria-labelledby=browse-genre-shelf-0-title] .shelf-row .media-card", count: 12
     assert_select "section[aria-labelledby=browse-result-0-title] .shelf-row .media-card", count: 12
