@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_160100) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -85,6 +85,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160000) do
     t.datetime "updated_at", null: false
     t.index ["source_key", "surface", "locale", "period"], name: "index_section_plans_on_scope_and_period", unique: true
     t.index ["state", "requested_at"], name: "index_catalog_section_plans_on_state_and_requested_at"
+  end
+
+  create_table "catalog_work_designs", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "reference", null: false
+    t.string "locale", null: false
+    t.string "identity_digest", null: false
+    t.string "input_signature", null: false
+    t.string "request_token"
+    t.string "generation_state", default: "idle", null: false
+    t.string "generation_error"
+    t.datetime "requested_at"
+    t.datetime "started_at"
+    t.string "published_identity_digest"
+    t.string "published_signature"
+    t.json "published_payload"
+    t.string "published_model"
+    t.datetime "generated_at"
+    t.string "artifact_digest"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "reference", "locale"], name: "idx_on_source_key_reference_locale_4c257fbb9a", unique: true
   end
 
   create_table "collection_favorites", force: :cascade do |t|

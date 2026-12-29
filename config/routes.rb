@@ -9,6 +9,7 @@ Rails.application.routes.draw do
   get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
   patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
+  get "diseno-tapa/:id/portada", to: "catalog_work_design_covers#show", as: :catalog_work_design_cover
   resources :music_playlists, path: "listas-musicales" do
     collection { post :import, path: "importar" }
     member do
