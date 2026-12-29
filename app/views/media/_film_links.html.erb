@@ -3,7 +3,6 @@
   <% if @imdb&.fetch("rating", nil) %>
     <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
   <% end %>
-  <% observation = @imdb_rating_history&.latest %>
   <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
   <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
   <% if rotten_tomatoes&.rating %>
@@ -18,7 +17,6 @@
         </p>
     </div>
   <% end %>
-  <%= render "media/imdb_rating_history", history: @imdb_rating_history if @imdb_rating_history %>
   <% if letterboxd&.rating %>
     <p class="film-rating">
       <%= link_to t("reviews.letterboxd_score"), letterboxd.url, rel: "noreferrer" %>
@@ -47,7 +45,7 @@
     <% end %>
   </div>
   <%= render "media/imdb_metadata", metadata: @imdb_metadata if @imdb_metadata.present? %>
-  <% if @official_imdb || observation %>
+  <% if @official_imdb || @current_imdb_rating %>
     <p class="muted imdb-credit"><%= render "shared/imdb_credit" %></p>
   <% end %>
   <% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>

@@ -29,10 +29,14 @@ class ImdbRatingsDatasetTest < ActiveSupport::TestCase
   test "daily job is scheduled in production only at 05 UTC" do
     require "fugit"
     recurring = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml"))
-    assert_not recurring.fetch("development").key?("capture_imdb_ratings")
-    job = recurring.fetch("production").fetch("capture_imdb_ratings")
-    assert_equal "CaptureImdbRatingsJob", job.fetch("class")
+    assert_not recurring.fetch("development").key?("refresh_imdb_ratings")
+    assert_not recurring.fetch("production").key?("capture_imdb_ratings")
+    job = recurring.fetch("production").fetch("refresh_imdb_ratings")
+    assert_equal "RefreshImdbRatingsJob", job.fetch("class")
     cron = Fugit.parse(job.fetch("schedule"))
     assert_equal Time.utc(2026, 12, 29, 5), cron.next_time(Time.utc(2026, 12, 29, 4)).utc
+  end
+  test "obsolete queued capture is a safe no-op" do
+    assert_no_difference("ImdbRatingObservation.count") { CaptureImdbRatingsJob.perform_now }
   end
 end

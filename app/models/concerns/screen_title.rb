@@ -98,9 +98,23 @@ module ScreenTitle
     id if ImdbItems::ID.match?(id.to_s)
   end
 
+  # A current rating for an explicitly identified title does not establish
+  # a verified title match. Bind the cached score to the current identity.
+  def current_imdb_rating
+    metadata = catalog_metadata_snapshot.source("imdb")
+    return unless metadata.key?("current_rating") && metadata["match_identity"] == imdb_match_identity
+
+    id = catalog_imdb_id
+    return unless id && metadata["input_id"] == id
+
+    ImdbItems.community_rating(metadata["current_rating"])
+  end
+
   def imdb_score
     match = official_imdb_match
     score = ImdbItems.community_rating(match&.rating)
+    return score if score
+    score = current_imdb_rating
     return score if score
 
     local_id = local_imdb_id

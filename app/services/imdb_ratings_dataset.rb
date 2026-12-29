@@ -18,7 +18,7 @@ class ImdbRatingsDataset
       read(folder, ids)
     end
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, Zlib::Error => error
-    raise ImdbDataset::Unavailable, "No se pudo observar el puntaje de IMDb (#{error.class})."
+    raise ImdbDataset::Unavailable, "No se pudo actualizar el puntaje de IMDb (#{error.class})."
   end
 
   private

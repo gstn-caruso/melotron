@@ -20,6 +20,6 @@ development: &recurring
 
 production:
   <<: *recurring
-  capture_imdb_ratings:
-    class: CaptureImdbRatingsJob
+  refresh_imdb_ratings:
+    class: RefreshImdbRatingsJob
     schedule: every day at 05:00 UTC
