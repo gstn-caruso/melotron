@@ -3,6 +3,7 @@ require "timeout"
 require "websocket/driver"
 require_relative "protocol"
 require_relative "section_protocol"
+require_relative "work_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -186,10 +187,12 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
+      @work_enabled = work_enabled
+      @work_pilot = WorkProtocol.pilot_references(work_pilot)
       @channel_factory = channel_factory
       @client_factory = client_factory
     end
@@ -206,6 +209,17 @@ module MelotronCodexSaga
       SectionProtocol.request(data)
       raise Unavailable unless section_allowed?(data["surface"])
       generate_request(data, model: SectionProtocol::MODEL, effort: SectionProtocol::EFFORT, contract: SectionProtocol)
+    end
+
+    def work_allowed?(reference)
+      @work_enabled && @work_pilot.include?(reference)
+    end
+
+    def generate_work(data)
+      raise Unavailable unless WorkProtocol.valid_data?(data) && work_allowed?(data["reference"])
+
+      WorkProtocol.request(reference: data["reference"], locale: data["locale"], inventory: data["inventory"])
+      generate_request(data, model: WorkProtocol::MODEL, effort: WorkProtocol::EFFORT, contract: WorkProtocol)
     end
 
     private

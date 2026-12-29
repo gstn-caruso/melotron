@@ -7,8 +7,9 @@ require_relative "../lib/melotron_codex_saga/app_server"
 quota = MelotronCodexSaga::IncludedQuota.new(account: ENV["MELOTRON_CODEX_ACCOUNT"],
   verified: ENV["MELOTRON_CODEX_INCLUDED_VERIFIED"] == "1")
 surfaces = ENV.fetch("MELOTRON_CODEX_SECTION_DESIGN_SURFACES", "").split(",").map(&:strip).reject(&:empty?)
+work_refs = ENV.fetch("MELOTRON_CODEX_WORK_DESIGN_PILOT", "").split(",").map(&:strip).reject(&:empty?)
 provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: ENV["MELOTRON_CODEX_SECTION_DESIGN_VERIFIED"] == "1",
-  section_surfaces: surfaces)
+  section_surfaces: surfaces, work_enabled: ENV["MELOTRON_CODEX_WORK_DESIGN_VERIFIED"] == "1", work_pilot: work_refs)
 begin
   MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider).run
 rescue StandardError

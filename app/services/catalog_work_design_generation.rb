@@ -12,7 +12,7 @@ class CatalogWorkDesignGeneration
     unless @model.enabled? && @pilot.size <= CatalogWorkDesign::MAX_PILOT && @pilot.include?(input.reference)
       return @design.finish(token, generation_state: "disabled", generation_error: nil)
     end
-    response = @model.generate(locale: input.locale, inventory: input.inventory)
+    response = @model.generate(reference: input.reference, locale: input.locale, inventory: input.inventory)
     result = CatalogWorkDesignInput.normalize(response)
     return fail_with(token, "invalid_response") unless result
 
