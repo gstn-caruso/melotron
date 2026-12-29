@@ -7,7 +7,7 @@
     <%= form.hidden_field :orden, value: @browse_filter.sort if @browse_filter.sort %>
     <div class="catalog-search">
       <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
-      <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("catalog.global_search_hint"), maxlength: 120, autocomplete: "off", data: { remote_focus: (!@listing || @listing.sections.none? { |_, entries| entries.present? }) } %>
+      <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("catalog.global_search_hint"), maxlength: 120, autocomplete: "off", data: { remote_focus: (true if !@listing || @listing.sections.none? { |_, entries| entries.present? }) } %>
       <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
         <%= icon(:search, size: 22) %>
       <% end %>
