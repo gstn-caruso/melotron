@@ -391,6 +391,18 @@ es:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_episodes:
+      title: "Puntajes IMDb por episodio"
+      caption: "Comparación de los episodios locales con puntajes y numeración confirmados por IMDb. Los promedios incluyen sólo los episodios con datos."
+      scale: "Escala de puntajes de IMDb"
+      no_data: "Sin datos"
+      unknown_season: "Temporada sin confirmar"
+      unknown_number: "Episodio s/n"
+      number: "E%{number}"
+      average: "Promedio: %{rating}/10"
+      coverage:
+        one: "%{rated} de %{count} episodio con datos"
+        other: "%{rated} de %{count} episodios con datos"
     imdb_history:
       title: "Evolución del puntaje IMDb"
       chart: "Serie temporal del puntaje público de IMDb por fecha de observación"
