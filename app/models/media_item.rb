@@ -10,6 +10,7 @@ class MediaItem < ApplicationRecord
   has_many :media_activities, dependent: :destroy
   has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
+  has_one :library_audit_observation, dependent: :delete
 
   scope :in_playback_order, -> {
     order(:season, :episode).order(Arel.sql("COALESCE(disc, 1)"), :track, :relative_path)
@@ -42,7 +43,7 @@ class MediaItem < ApplicationRecord
   end
 
   def film_synopsis
-    wikipedia = wikipedia_synopses["identity"] == imdb_identity ? wikipedia_synopses.fetch("translations") : {}
+    wikipedia = wikipedia_synopsis_current? ? wikipedia_synopses.fetch("translations") : {}
 
     [I18n.locale.to_s, "en"].uniq.each do |language|
       local_text = localized_descriptions[language].presence
@@ -51,6 +52,14 @@ class MediaItem < ApplicationRecord
     end
 
     { "text" => description } if description.present?
+  end
+
+  def wikipedia_synopsis_current?
+    return false unless wikipedia_synopses["identity"] == imdb_identity
+
+    manual_id = manually_confirmed_imdb_id
+    stored_id = wikipedia_synopses["imdb_id"]
+    !imdb_candidate_rejected?(stored_id) && (manual_id.nil? || stored_id == manual_id)
   end
 
   def extension
