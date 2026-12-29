@@ -38,11 +38,15 @@ Para abrirlo desde otro dispositivo de la red, ejecutá Rails con `-b 0.0.0.0`. 
 
 GitHub Actions ejecuta `bin/ci` y verifica el arranque del contenedor para los pull requests a `main` y sus merges. Usá [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en el título del PR y en los commits que lleguen a `main`.
 
-Cada merge a `main` que pase CI genera un tag `vMAJOR.MINOR.PATCH` y una release de GitHub con `Dockerfile.yml` adjunto. El cálculo toma el cambio de mayor impacto entre el título del PR y los commits incorporados. La versión de partida es `0.0.0`.
+Cada PR tiene su CI completa e independiente. Si llegan varios merges seguidos, un push nuevo a `main` cancela la CI obsoleta (no una publicación en curso ni la CI de un PR). El último push vuelve a ejecutar todas las pruebas, auditoría y arranque Docker. Los reruns son independientes.
+
+Cuando esa CI termina verde, **Publicación de releases** valida el origen del evento y el SHA exacto de `main` antes de publicar un tag `vMAJOR.MINOR.PATCH` y una release de GitHub con `Dockerfile.yml` de ese commit. Una publicación ya iniciada termina sin ser cancelada. El cálculo toma el cambio de mayor impacto entre **todos** los commits y los títulos de los PR incorporados desde el último tag SemVer alcanzable, incluso si hubo pushes intermedios cuya CI fue cancelada. La versión de partida es `0.0.0`.
 
 - **Major** para un cambio incompatible marcado con `!` en el título o `BREAKING CHANGE:` en el pie de un commit.
 - **Minor** para una funcionalidad con `feat:`.
 - **Patch** para correcciones con `fix:` y para el resto de los cambios.
+
+Antes de desplegar, verificá que la CI del SHA de `main` esté verde **y** que la segunda acción haya publicado, sin draft, la release cuyo tag apunta a ese mismo SHA. Una CI verde por sí sola no implica que el tag/asset ya exista. Si la publicación falla, un rerun sobre el mismo SHA retoma su tag y draft sin cambiarlos ni reemplazar un asset incorrecto; si `main` ya avanzó, se omite el run obsoleto y el siguiente usa el historial desde el tag reservado. Un tag fuera de la historia, una colisión o un draft que apunte a otro commit nunca se reasignan automáticamente.
 
 Para construir la imagen localmente, usá el código del tag correspondiente a la release:
 
