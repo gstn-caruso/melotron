@@ -84,3 +84,12 @@ test("move edits the restored order, snapshots cannot mutate the queue, and clea
   assert.equal(queue.length, 0);
   assert.equal(queue.repeatMode, "all");
 });
+
+test("two occurrences of the same track in a saved playlist can be selected independently", () => {
+  const queue = new PlaybackQueue();
+  const first = { ...a, playlistEntryId: "1" };
+  const last = { ...a, playlistEntryId: "3" };
+  const tracks = [first, b, last];
+  queue.select(queue.startPlaylist("playlist-1", tracks, first));
+  assert.equal(queue.startPlaylist("playlist-1", tracks, { ...last }), last);
+});

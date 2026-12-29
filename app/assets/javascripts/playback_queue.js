@@ -41,7 +41,8 @@ class PlaybackQueue {
   startPlaylist(id, tracks, track, { includeExtras = false, shuffle = false } = {}) {
     if (shuffle) this.#shuffleEnabled = true;
     if (id === this.#playlistId && track) {
-      const existing = this.#order.find((entry) => !entry.added && entry.streamUrl === track.streamUrl);
+      const existing = this.#order.find((entry) => !entry.added && (track.playlistEntryId
+        ? entry.playlistEntryId === track.playlistEntryId : entry.streamUrl === track.streamUrl));
       if (existing) return existing;
 
       this.#replaceUpcoming([track, ...this.upcoming()]);

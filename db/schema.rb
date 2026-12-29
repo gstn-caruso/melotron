@@ -295,6 +295,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_ratings_one_title"
   end
 
+  create_table "music_playlist_entries", force: :cascade do |t|
+    t.integer "music_playlist_id", null: false
+    t.integer "media_item_id", null: false
+    t.integer "position", null: false
+    t.index ["media_item_id"], name: "index_music_playlist_entries_on_media_item_id"
+    t.index ["music_playlist_id", "position"], name: "index_music_playlist_entries_on_music_playlist_id_and_position", unique: true
+    t.index ["music_playlist_id"], name: "index_music_playlist_entries_on_music_playlist_id"
+    t.check_constraint "position > 0", name: "music_playlist_entries_positive_position"
+  end
+
+  create_table "music_playlists", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "source_key", null: false
+    t.string "title", null: false
+    t.binary "cover_data"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id", "source_key"], name: "index_music_playlists_on_profile_id_and_source_key"
+    t.index ["profile_id"], name: "index_music_playlists_on_profile_id"
+  end
+
   create_table "playback_consumptions", force: :cascade do |t|
     t.integer "media_activity_id", null: false
     t.string "playback_id", null: false
@@ -371,6 +392,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
   add_foreign_key "media_ratings", "media_collections"
   add_foreign_key "media_ratings", "media_items"
   add_foreign_key "media_ratings", "profiles"
+  add_foreign_key "music_playlist_entries", "media_items", on_delete: :cascade
+  add_foreign_key "music_playlist_entries", "music_playlists", on_delete: :cascade
+  add_foreign_key "music_playlists", "profiles", on_delete: :cascade
   add_foreign_key "playback_consumptions", "media_activities"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"

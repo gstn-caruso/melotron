@@ -8,6 +8,14 @@ Rails.application.routes.draw do
   get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
   patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
+  resources :music_playlists, path: "listas-musicales" do
+    collection { post :import, path: "importar" }
+    member do
+      get :cover, path: "portada"
+      get :export, path: "exportar"
+    end
+    resources :entries, controller: "music_playlist_entries", path: "pistas", only: [:create, :update, :destroy]
+  end
   get "mi-lista", to: "catalog#favorites", as: :favorites
   get "historial", to: "catalog#history", as: :history
   get "titulo/:id", to: "media#show", as: :media_item

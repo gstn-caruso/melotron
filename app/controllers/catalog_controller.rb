@@ -31,6 +31,9 @@ class CatalogController < ApplicationController
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
     @listing = catalog.listing
+    if @browse_filter.music? && @listing.category.blank?
+      @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
+    end
   end
 
   def search

@@ -1,0 +1,53 @@
+<% content_for :title, @playlist.title %>
+<% cover = cover_music_playlist_path(@playlist) %>
+<% playable = @entries.select { |entry| entry.track.available? && entry.track.audio? && entry.track.source_key == @playlist.source_key } %>
+<% playable_ids = playable.map(&:id).to_set %>
+<article class="album-view playlist-view" data-album-player data-playlist-id="<%= @playlist.playback_id %>" data-release-id="<%= @playlist.playback_id %>"
+  data-release-title="<%= @playlist.title %>" data-release-cover="<%= cover if @playlist.cover_data.present? %>" aria-labelledby="playlist-title">
+  <%= render layout: "shared/detail_overview", locals: {
+    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: @playlist.title, title_id: "playlist-title",
+    back_path: music_playlists_path, back_label: t("playlists.title")
+  } do %>
+    <p class="detail-meta album-meta"><strong><%= t("playlists.playlist") %></strong><span><%= t("catalog.track_count", count: @entries.size) %></span></p>
+    <div class="detail-actions album-actions">
+      <% if playable.any? %>
+        <%= link_to media_item_path(playable.first.track, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
+          <%= icon(:play, size: 19) %> <%= t("playlists.play") %>
+        <% end %>
+        <%= render "media/album_play", label: t("playlists.play"), remote_focus: true, additional_classes: "button button-primary" %>
+        <% enqueue_label = t("player.enqueue_at_end") %>
+        <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
+            aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
+            data-added-label="<%= t("player.playlist_added_to_queue", title: @playlist.title) %>" hidden>
+          <%= icon(:queue, size: 21) %>
+        </button>
+      <% end %>
+      <%= link_to t("playlists.edit"), edit_music_playlist_path(@playlist), class: "button button-secondary" %>
+      <%= link_to t("playlists.export"), export_music_playlist_path(@playlist), class: "button button-secondary", data: { turbo: false }, download: true %>
+    </div>
+    <p class="muted"><%= t("playlists.export_help") %></p>
+  <% end %>
+  <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
+    <% if @entries.any? %>
+      <div class="album-track-columns" aria-hidden="true">
+        <span>#</span><span><%= t("player.track_title") %></span>
+        <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
+      </div>
+      <ol class="album-track-list">
+        <% @entries.each_with_index do |entry, index| %>
+          <% track = entry.track %>
+          <% if playable_ids.include?(entry.id) %>
+            <%= render "media/audio_track_row", track: track, artist: track.display_artist.presence || track.media_collection&.display_artist || track.category,
+              progress: @progress[track.id], duration: @durations[track.id], number: index + 1, row_id: "playlist-entry-#{entry.id}", playlist_entry_id: entry.id %>
+          <% else %>
+            <li class="album-track playlist-unavailable">
+              <span><%= index + 1 %></span><span><%= track.display_title %></span><small><%= t("playlists.track_unavailable") %></small>
+            </li>
+          <% end %>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="album-empty"><%= t("playlists.no_tracks") %></p>
+    <% end %>
+  </section>
+</article>
