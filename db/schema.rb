@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_193500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_013000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -52,6 +52,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_193500) do
     t.index ["media_item_id", "provider", "origin"], name: "index_film_sources_on_media_item_id_and_provider_and_origin", unique: true
     t.index ["media_item_id"], name: "index_film_sources_on_media_item_id"
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "film_sources_one_title"
+  end
+
+  create_table "imdb_rating_observations", force: :cascade do |t|
+    t.string "imdb_id", null: false
+    t.date "observed_on", null: false
+    t.datetime "observed_at", null: false
+    t.decimal "rating", precision: 3, scale: 1, null: false
+    t.integer "votes", null: false
+    t.index ["imdb_id", "observed_on"], name: "index_imdb_rating_observations_on_imdb_id_and_observed_on", unique: true
+    t.check_constraint "rating >= 1 AND rating <= 10", name: "imdb_rating_observations_valid_rating"
+    t.check_constraint "votes > 0", name: "imdb_rating_observations_positive_votes"
   end
 
   create_table "imdb_title_matches", force: :cascade do |t|

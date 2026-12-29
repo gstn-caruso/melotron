@@ -393,6 +393,17 @@ es:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_history:
+      title: "Evolución del puntaje IMDb"
+      chart: "Serie temporal del puntaje público de IMDb por fecha de observación"
+      caption: "Media ponderada observada (UTC). Hasta las últimas 365 observaciones reales."
+      observations: "Ver fechas, puntajes y votos"
+      date: "Fecha (UTC)"
+      rating: "Puntaje"
+      votes: "Votos"
+      observed_on: "Observado el"
+      first_observation: "Primera observación; todavía no hay evolución para graficar."
+      empty: "Todavía no hay observaciones de IMDb."
     imdb_votes:
       one: "%{votes} voto"
       other: "%{votes} votos"

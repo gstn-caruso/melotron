@@ -44,6 +44,13 @@ module ScreenTitle
     match if match && imdb_identity_matches?(match.media_identity)
   end
 
+  def imdb_history_id
+    return unless kind.in?(%w[movie series])
+
+    id = official_imdb_match&.imdb_id || local_imdb_id
+    id if ImdbItems::ID.match?(id.to_s)
+  end
+
   def imdb_score
     ImdbItems.community_rating(official_imdb_match&.rating) || ImdbItems.community_rating(imdb_rating)
   end
