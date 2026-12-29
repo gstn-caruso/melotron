@@ -45,7 +45,7 @@
     <% end %>
   </div>
   <%= render "media/imdb_metadata", metadata: @imdb_metadata if @imdb_metadata.present? %>
-  <% if @official_imdb %>
+  <% if @official_imdb || @current_imdb_rating %>
     <p class="muted imdb-credit"><%= render "shared/imdb_credit" %></p>
   <% end %>
   <% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>

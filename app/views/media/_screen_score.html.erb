@@ -5,7 +5,7 @@
       <span class="imdb-mark" aria-hidden="true">IMDb</span>
       <span class="sr-only"><%= t("reviews.imdb_score") %></span>
       <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong>
-      <% if @official_imdb&.rating && @imdb_metadata&.key?("num_votes") %>
+      <% if (@official_imdb&.rating || @current_imdb_rating) && @imdb_metadata&.key?("num_votes") %>
         <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(@imdb_metadata.fetch("num_votes")), count: @imdb_metadata.fetch("num_votes")) %></small>
       <% end %>
     </p>

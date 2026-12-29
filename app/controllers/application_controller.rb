@@ -107,8 +107,9 @@ class ApplicationController < ActionController::Base
   def load_external_scores(title)
     @official_imdb = title.official_imdb_match
     @imdb_id = title.catalog_imdb_id
+    @current_imdb_rating = title.current_imdb_rating
     metadata = title.imported_metadata.fetch("imdb", {})
-    @imdb_metadata = metadata if @official_imdb && metadata["input_id"] == @official_imdb.imdb_id
+    @imdb_metadata = metadata if @imdb_id && metadata["input_id"] == @imdb_id && (@official_imdb || @current_imdb_rating)
     @imdb = ImdbItems.match(title, current_profile.imdb_import, imdb_id: @imdb_id) if @imdb_id || title.imdb_name_match_allowed?
     @imdb_id ||= @imdb&.fetch("id")
     @film_sources = title.external_film_sources

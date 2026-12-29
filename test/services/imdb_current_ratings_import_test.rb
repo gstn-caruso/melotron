@@ -36,7 +36,9 @@ class ImdbCurrentRatingsImportTest < ActiveSupport::TestCase
     assert_equal 7.2, @matched.reload.imdb_score
     assert_equal ["Drama"], @matched.imported_metadata.dig("imdb", "genres")
     assert_equal initial_check, @matched.imported_metadata.dig("imdb", "checked_at")
-    assert_equal 3, ImdbTitleMatch.count
+    assert_equal 1, ImdbTitleMatch.count
+    assert_nil @film.reload.official_imdb_match
+    assert_nil @series.reload.official_imdb_match
     write_rows(["tt1000001\t7.9\t110", "tt1000006\t7.2\t30"])
     travel_to(Time.utc(2026, 12, 30, 5)) { assert_equal 1, importer.refresh(directory: @folder) }
     assert_equal 8.2, @series.reload.imdb_score
@@ -44,6 +46,16 @@ class ImdbCurrentRatingsImportTest < ActiveSupport::TestCase
     assert_equal 110, @film.imported_metadata.dig("imdb", "num_votes")
     assert_equal [prior.id], ImdbRatingObservation.pluck(:id)
     assert_equal 5.5, prior.reload.rating.to_f
+  end
+
+  test "rejected local identity cannot reuse cached current public score" do
+    write_rows(["tt1000001\t7.8\t100"])
+    assert_equal 1, ImdbCurrentRatingsImport.new(@source).refresh(directory: @folder)
+    assert_equal 7.8, @film.reload.imdb_score
+    @film.imdb_match_decisions.create!(status: "rejected", imdb_id: "tt1000001", media_identity: @film.imdb_match_identity)
+    assert_nil @film.reload.imdb_score
+    assert_equal 0, ImdbCurrentRatingsImport.new(@source).refresh(directory: @folder)
+    assert_empty ImdbRatingObservation.all
   end
 
   test "invalid or truncated dataset never publishes partial current ratings" do

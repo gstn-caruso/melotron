@@ -41,17 +41,23 @@ class ImdbCurrentRatingsImport
   end
 
   def refresh_rating(entry, id, rating, votes)
-    match = entry.imdb_title_match || entry.build_imdb_title_match
-    values = { media_identity: entry.imdb_match_identity, imdb_id: id, rating: rating }
-    match.assign_attributes(values)
-    rating_changed = match.changed?
-    match.save! if rating_changed
+    # The ratings dataset confirms a score, not the candidate's title or
+    # type. Never create or rebind an official match based only on its row.
+    match = entry.official_imdb_match
+    confirmed = match&.imdb_id == id
+    rating_changed = confirmed && match.rating != rating
+    match.update!(rating: rating) if rating_changed
 
     snapshot = entry.catalog_metadata_snapshot
     previous = entry.imported_metadata.fetch("imdb", {})
     previous = {} unless previous["input_id"] == id
     data = previous.merge("input_id" => id, "match_identity" => entry.imdb_match_identity,
       "url" => "https://www.imdb.com/title/#{id}/", "num_votes" => votes)
+    if confirmed
+      data.delete("current_rating")
+    else
+      data["current_rating"] = rating
+    end
     metadata_changed = snapshot.source("imdb") != data
     entry.update_columns(catalog_metadata: snapshot.amending("imdb", data)) if metadata_changed
     rating_changed || metadata_changed
