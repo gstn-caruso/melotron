@@ -56,7 +56,7 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select '#nav-browse', count: 0
     assert_select '.topbar a[href=?] svg', catalog_search_path(anchor: "catalog-search"), count: 1
     assert_select '#continue-title', text: "Seguí viendo"
-    assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film, reproducir: 1)
+    assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film)
 
     get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
     assert_select "h1.sr-only", text: "Películas"

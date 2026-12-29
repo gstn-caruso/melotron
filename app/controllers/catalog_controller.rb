@@ -14,8 +14,7 @@ class CatalogController < ApplicationController
     @home_categories = catalog.editorial_previews
     return unless @cinema_home
 
-    @continue = current_profile.media_activities.where(media_item_id: screen_items.select(:id), completed: false)
-      .where("position > 0").includes(media_item: :media_collection).order(played_at: :desc, id: :desc).limit(8)
+    @continue = ContinueWatching.new(profile: current_profile, items: items).entries
   end
 
   def browse
@@ -75,7 +74,8 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
-      @entries = @collection.available_items
+      @entries = @collection.available_items.includes(:imdb_title_match, :media_collection).load
+      @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @first = @entries.first
       load_discussion(@collection)

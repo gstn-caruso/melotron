@@ -53,6 +53,14 @@ end %>
       <%= tag.span description_preview(description.fetch("text")), class: "card-description", lang: description["language"] %>
     <% end %>
   <% end %>
+  <% if local_assigns[:dismiss_continue] %>
+    <%= button_to media_watch_activity_path(entry), method: :patch,
+      params: { operation: "dismiss", from: "home" }, class: "button button-secondary continue-dismiss",
+      form: { class: "continue-dismiss-form" }, data: { continue_dismiss: true }, title: t("catalog.dismiss_continue"),
+      aria: { label: t("catalog.dismiss_continue_title", title: entry.title) } do %>
+      <%= icon(:close, size: 20) %>
+    <% end %>
+  <% end %>
   <% if local_assigns[:manage_favorites] %>
     <%= render "shared/favorite_button", entry: favorite_presentation.entry, presentation: favorite_presentation, style: :compact,
       form_class: "card-favorite", refresh: true %>

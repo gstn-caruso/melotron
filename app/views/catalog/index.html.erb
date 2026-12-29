@@ -15,7 +15,7 @@
   </section>
 <% end %>
 <% if @cinema_home || @featured %>
-  <%= render "grid_section", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
+  <%= render "continue_watching", entries: @continue %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">

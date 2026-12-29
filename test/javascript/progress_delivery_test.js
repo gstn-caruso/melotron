@@ -35,6 +35,14 @@ test("only confirms a successful capture and retries unchanged failed data with 
   assert.equal(Object.isFrozen(sent[0]), true);
 });
 
+test("the same position from a new player revision is not mistaken for an older acknowledgement", async () => {
+  const { delivery, sent } = harness();
+  await delivery.save({ ...sample, progress_revision: 1 }, { force: true });
+  await delivery.save({ ...sample, progress_revision: 2 }, { force: true });
+  assert.deepEqual(sent.map((record) => record.progress_revision), [1, 2]);
+  assert.deepEqual(sent.map((record) => record.progress_sequence), [1, 2]);
+});
+
 test("periodic captures throttle, but a forced seek uses a new monotonic stamp even when position decreases", async () => {
   const { delivery, sent, advance } = harness();
   await delivery.save(sample);
