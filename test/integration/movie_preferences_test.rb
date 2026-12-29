@@ -128,7 +128,7 @@ class MoviePreferencesTest < ActionDispatch::IntegrationTest
 
   test "browser submits hide, profile restoration and explicit hidden movie link with no history change" do
     patch movie_preference_path(@movie), params: { operation: "hide", profile_id: @ana.id }
-    assert_redirected_to catalog_home_path
+    assert_redirected_to browse_path(tipo: "movies", carpeta: "Películas")
     get profiles_path
     assert_select "a[href=?]", hidden_movies_profiles_path
     get hidden_movies_profiles_path
@@ -140,6 +140,28 @@ class MoviePreferencesTest < ActionDispatch::IntegrationTest
     assert_redirected_to hidden_movies_profiles_path
     assert_not @ana.media_activities.find_by!(media_item: @movie).movie_hidden?
     assert_nil @ana.media_activities.find_by!(media_item: @movie).played_at
+  end
+
+  test "hide redirects to the actual indexed category and thumbs stay on the detail" do
+    %w[Anime Documentales].each do |folder|
+      file = Pathname(@root).join(folder, "Standalone film.mp4")
+      file.dirname.mkpath
+      file.write("synthetic")
+    end
+    LibraryScan.new(@source).call
+    %w[Anime Documentales].each do |folder|
+      # Some folder scanners classify a standalone video separately; the
+      # preference endpoint applies only to indexed movie works.
+      movie = MediaItem.in_source(@source).find_by!(category: folder)
+      movie.update!(kind: "movie")
+      patch movie_preference_path(movie), params: { operation: "like", profile_id: @ana.id }
+      assert_redirected_to media_item_path(movie)
+      patch movie_preference_path(movie), params: { operation: "hide", profile_id: @ana.id, return_url: "https://example.invalid" }
+      assert_redirected_to browse_path(carpeta: folder)
+      follow_redirect!
+      assert_response :success
+      assert_select ".media-card[href=?]", media_item_path(movie), count: 0
+    end
   end
 
   test "invalid target, operation, stale submitted profile and revoked session cannot write" do

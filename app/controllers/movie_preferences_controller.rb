@@ -14,7 +14,7 @@ class MoviePreferencesController < ApplicationController
       format.json { render json: { reaction: activity.movie_reaction, hidden: activity.movie_hidden? } }
       format.html do
         destination = if operation == "hide"
-          catalog_home_path
+          movie_category_path(movie)
         elsif operation == "restore" && params[:from] == "profile"
           hidden_movies_profiles_path
         else
@@ -24,5 +24,14 @@ class MoviePreferencesController < ApplicationController
         redirect_to destination, status: :see_other
       end
     end
+  end
+
+  private
+
+  def movie_category_path(movie)
+    folder = catalog_navigation.folder_links.find { |link| link.name == movie.category }
+    return browse_path(tipo: "movies") unless folder
+
+    browse_path(**{ tipo: folder.tab, carpeta: folder.name }.compact)
   end
 end
