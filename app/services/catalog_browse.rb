@@ -45,6 +45,9 @@ class CatalogBrowse
   end
 
   def concert_facets(catalog)
+    recordings = catalog.concerts.flat_map { |concert| concert.recordings.map(&:video) }
+    ActiveRecord::Associations::Preloader.new(records: recordings,
+      associations: MediaItem.catalog_metadata_identity_associations).call
     CatalogFacets.new(entries: catalog.concerts, requested: @filter.advanced, music: true)
   end
 
@@ -56,7 +59,11 @@ class CatalogBrowse
     else
       section_scopes.map(&:last)
     end
-    entries = scopes.flat_map { |scope| scope.to_a }
+    entries = Enumerator.new do |enumerator|
+      scopes.each do |scope|
+        scope.with_catalog_metadata_identities.find_each { |entry| enumerator << entry }
+      end
+    end
     CatalogFacets.new(entries: entries, requested: @filter.advanced, music: @filter.music?)
   end
 
@@ -66,7 +73,7 @@ class CatalogBrowse
       scope = facets.filter(scope) if facets
       scope = scope.matching(@filter.query) if @filter.searching?
       scope = scope.order(year: :desc) if @filter.sort == "year"
-      [I18n.t(label), scope.order(:title, :id).to_a]
+      [I18n.t(label), scope.with_catalog_metadata_identities.order(:title, :id).to_a]
     end
   end
 

@@ -3,6 +3,20 @@ module CatalogMetadata
 
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
+  included do
+    scope :with_catalog_metadata_identities, -> { preload(*model.catalog_metadata_identity_associations) }
+  end
+
+  class_methods do
+    def catalog_metadata_identity_associations
+      identity = [:imdb_title_match]
+      identity << :imdb_match_decisions if reflect_on_association(:imdb_match_decisions)
+      return identity unless reflect_on_association(:media_collection)
+
+      [*identity, { media_collection: identity }]
+    end
+  end
+
   def catalog_identity
     [kind, title, original_title, artist, year, imdb_id]
   end
