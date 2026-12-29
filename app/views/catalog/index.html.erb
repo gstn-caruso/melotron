@@ -2,9 +2,7 @@
 <div class="home-screen">
 <% if @cinema_home %>
   <% content_for :cinema_page, "true" %>
-  <header class="cinema-library-heading">
-    <h1><%= t("ui.home") %></h1>
-  </header>
+  <h1 class="sr-only"><%= t("ui.home") %></h1>
 <% elsif @featured %>
   <%= render "hero", entry: @featured, id: "home-feature", title_id: "featured-title" %>
 <% else %>

@@ -42,6 +42,21 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the cinematic home keeps its accessible title and continue shelf without a visible heading block" do
+    Profile.find_by!(name: "Cine").media_activities.create!(media_item: @film, position: 24, duration: 120, played_at: Time.current)
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "title", text: "Inicio · Melotron"
+    assert_select "main h1.sr-only", text: "Inicio", count: 1
+    assert_select ".cinema-library-heading", count: 0
+    assert_select '.main-nav a[aria-current="page"]', text: "Inicio", count: 1
+    assert_select '#continue-title', text: "Seguí viendo"
+    assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film, reproducir: 1)
+
+    get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
+    assert_select "h1.cinema-browse-title:not(.sr-only)", text: "Películas"
+  end
+
   test "cache-only image endpoint remains safe for old clients" do
     path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
     get media_art_path(@film, fondo: 1, cache: 1)
