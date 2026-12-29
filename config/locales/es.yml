@@ -1,5 +1,10 @@
 ---
 es:
+  series_episodes:
+    season_label: Temporada
+    number: "Episodio %{number}"
+    progress: "%{percent}% reproducido"
+    in_progress: En progreso
   screen_details:
     technical: "Detalles del archivo"
     format: "Formato"

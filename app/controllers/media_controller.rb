@@ -13,6 +13,13 @@ class MediaController < ApplicationController
   end
 
   def art
+    if params[:thumbnail] == "1"
+      return head :not_found unless @item.kind == "episode"
+
+      thumbnail = @files.cached_thumbnail
+      return thumbnail ? serve_file(thumbnail, type: "image/webp") : head(:not_found)
+    end
+
     manual = ManualArtwork.path(@item)
     return serve_file(manual, type: "image/webp") if manual
 

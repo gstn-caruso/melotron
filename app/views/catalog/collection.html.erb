@@ -6,11 +6,13 @@
     back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
     cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true
   } do %>
-    <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @entries.size), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
+    <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @episodes.total), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
     <%= render "media/screen_score", item: @collection %>
     <div class="detail-actions">
-      <% if @first %>
-        <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
+      <% if @episodes.play_entry %>
+        <%= link_to media_item_path(@episodes.play_entry.entry, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
+          <%= icon(:play, size: 18) %> <%= t(@episodes.play_entry.continuing? ? "ui.resume" : "ui.play") %>
+        <% end %>
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
       <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
@@ -22,25 +24,13 @@
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>
   <% end %>
-  <% @entries.group_by(&:season).each do |season, entries| %>
-    <section class="track-section">
-      <h2><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></h2>
-      <ol class="track-list">
-        <% entries.each do |entry| %>
-          <li class="favorite-row">
-            <%= link_to media_item_path(entry), id: "episode-#{entry.id}", class: "track-link" do %>
-              <span><%= (entry.track || entry.episode).presence || icon(entry_icon(entry), size: 18) %></span>
-              <strong><%= entry.title %></strong>
-              <% if @progress[entry.id]&.completed %><small><%= t("catalog.played") %></small><% end %>
-              <%= icon(:right, size: 17) %>
-            <% end %>
-            <%= render "shared/favorite_button", entry: entry, style: :compact %>
-          </li>
-        <% end %>
-      </ol>
-    </section>
+  <%= render "catalog/series_episodes", episodes: @episodes, collection: @collection %>
+  <% if @imdb_episode_ratings.seasons.any? %>
+    <details class="imdb-episode-disclosure catalog-section">
+      <summary><%= t("reviews.imdb_episodes.title") %></summary>
+      <%= render "catalog/imdb_episode_ratings", ratings: @imdb_episode_ratings %>
+    </details>
   <% end %>
-  <%= render "catalog/imdb_episode_ratings", ratings: @imdb_episode_ratings %>
   <%= render "media/catalog_details", details: @catalog_details %>
   <%= render "media/film_links", item: @collection %>
   <%= render "media/discussion", entry: @collection, discussion: @discussion %>
