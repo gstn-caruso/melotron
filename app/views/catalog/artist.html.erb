@@ -1,4 +1,5 @@
 <% content_for :title, @artist.name %>
+<% content_for :catalog_surface, "true" %>
 <% artist_key = ArtistCredit.new(@artist.name).key %>
 <% cover = (@artist.albums + @artist.tracks).find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
 <% first_album_track = @artist.albums.filter_map { |album| @artist.album_tracks[album.id]&.first }.first %>
