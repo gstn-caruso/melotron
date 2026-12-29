@@ -61,8 +61,6 @@ class CatalogFacetsQueriesTest < ActionDispatch::IntegrationTest
     entry.create_imdb_title_match!(imdb_id: imdb_id, media_identity: entry.imdb_match_identity, rating: 7.0)
     entry.record_catalog_metadata("cinemeta", { "imdb_id" => imdb_id, "countries" => ["Argentina"], "genres" => ["Drama"],
       "credits" => { "director" => [{ "name" => "Directora A" }], "artist" => [{ "name" => "Artista" }] } })
-    if entry.respond_to?(:imdb_match_decisions)
-      entry.imdb_match_decisions.create!(imdb_id: imdb_id, media_identity: entry.imdb_match_identity, status: "confirmed")
-    end
+    entry.imdb_match_decisions.create!(imdb_id: imdb_id, media_identity: entry.imdb_match_identity, status: "confirmed")
   end
 end

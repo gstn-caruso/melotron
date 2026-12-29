@@ -9,8 +9,7 @@ module CatalogMetadata
 
   class_methods do
     def catalog_metadata_identity_associations
-      identity = [:imdb_title_match]
-      identity << :imdb_match_decisions if reflect_on_association(:imdb_match_decisions)
+      identity = [:imdb_title_match, :imdb_match_decisions]
       return identity unless reflect_on_association(:media_collection)
 
       [*identity, { media_collection: identity }]
