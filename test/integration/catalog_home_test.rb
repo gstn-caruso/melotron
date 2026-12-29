@@ -207,9 +207,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select "main h1.sr-only", text: "Anime"
       assert_select ".catalog-section .media-grid[data-remote-grid]"
       assert_select ".catalog-filter-row label[for=browse-sort]", text: "Ordenar por"
-      assert_select ".media-grid .media-series .card-title", text: "Luna"
-      assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
+      assert_select ".saga-grid .card-title", count: 1, text: "Luna"
+      assert_select ".media-grid .media-series .card-title", count: 0, text: "Luna"
+      assert_select ".media-grid .media-movie .card-title", count: 0, text: "Luna nueva"
       assert_select ".media-grid .card-title", text: /Órbita|Faro|Conversación/, count: 0
+      get css_select(".saga-grid a.media-card").first["href"]
+      assert_response :success
+      assert_select ".saga-series-link"
+      assert_select ".media-grid .card-title", text: "Luna nueva"
 
       get browse_path(tipo: "series", carpeta: "Series")
       assert_select ".media-grid .media-series .card-title", text: "Órbita"

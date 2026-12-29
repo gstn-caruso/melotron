@@ -1,9 +1,19 @@
 <%= render "music_playlists/library", playlists: @music_playlists if @music_playlists %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
-<% if @listing.scores&.empty? && visible_sections.any? %>
+<% if @listing.sagas.any? %>
+  <section class="catalog-section" aria-labelledby="anime-sagas-title">
+    <h2 id="anime-sagas-title"><%= t("sagas.title") %></h2>
+    <div class="media-grid saga-grid" data-remote-grid>
+      <% @listing.sagas.each_with_index do |card, index| %>
+        <%= render "catalog_sagas/card", saga: card.saga, members: card.members, initial_focus: index.zero? && !@browse_filter.catalog_landing? %>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+<% if @listing.scores&.empty? && (visible_sections.any? || @listing.sagas.any?) %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
 <% end %>
-<% if visible_sections.empty? %>
+<% if visible_sections.empty? && @listing.sagas.empty? %>
   <section class="empty-state">
     <% if @browse_filter.music_view == "recent" %>
       <%= icon(:history, size: 30) %>
@@ -42,7 +52,7 @@
       <% end %>
       <div class="media-grid" data-remote-grid>
         <%= render partial: "catalog/card", collection: entries, as: :entry,
-          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero?,
+          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero? && @listing.sagas.empty?,
             played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats,
             scores: @listing.scores, score_order: @browse_filter.sort } %>
       </div>

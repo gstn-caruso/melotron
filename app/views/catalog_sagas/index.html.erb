@@ -6,18 +6,7 @@
 <% else %>
   <div class="media-grid saga-grid" data-remote-grid>
     <% @sagas.each do |saga, members| %>
-      <% cover = saga.cover_member(members) %>
-      <div class="media-card-shell">
-        <%= link_to catalog_saga_path(saga), class: "media-card media-poster", id: dom_id(saga) do %>
-          <div class="card-image">
-            <span class="card-fallback"><%= icon(:film, size: 28) %></span>
-            <% image = saga_artwork_url(cover.entry) if cover %>
-            <%= image_tag image, alt: "", loading: "lazy", data: { hide_on_error: true } if image %>
-          </div>
-          <strong class="card-title"><%= saga.display_title %></strong>
-          <span class="card-meta"><%= t("sagas.members", count: members.size) %></span>
-        <% end %>
-      </div>
+      <%= render "catalog_sagas/card", saga: saga, members: members %>
     <% end %>
   </div>
 <% end %>
