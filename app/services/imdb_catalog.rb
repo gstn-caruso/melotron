@@ -1,35 +1,34 @@
-require "net/http"
 require "tmpdir"
-require "timeout"
-require "zlib"
 
 class ImdbCatalog
-  class Unavailable < StandardError; end
+  Unavailable = ImdbDataset::Unavailable
 
-  DATA_HOST = "https://datasets.imdbws.com/".freeze
+  DATA_HOST = ImdbDataset::DATA_HOST
   BASICS = "title.basics.tsv.gz".freeze
-  RATINGS = "title.ratings.tsv.gz".freeze
+  RATINGS = ImdbDataset::RATINGS
   EPISODES = "title.episode.tsv.gz".freeze
   HEADERS = {
     BASICS => %w[tconst titleType primaryTitle originalTitle isAdult startYear endYear runtimeMinutes genres],
-    RATINGS => %w[tconst averageRating numVotes],
+    RATINGS => ImdbDataset::RATINGS_HEADER,
     EPISODES => %w[tconst parentTconst seasonNumber episodeNumber]
   }.freeze
   TITLE_KINDS = {
     "movie" => "movie", "tvMovie" => "movie", "short" => "movie", "tvSpecial" => "movie", "video" => "movie",
     "tvSeries" => "series", "tvMiniSeries" => "series", "tvEpisode" => "episode"
   }.freeze
-  MAX_DATASET_BYTES = 500.megabytes
-  MAX_UNCOMPRESSED_BYTES = 4.gigabytes
-  MAX_LINE_BYTES = 64.kilobytes
-  MAX_DOWNLOAD_SECONDS = 600
-  MAX_READ_SECONDS = 600
+  MAX_DATASET_BYTES = ImdbDataset::MAX_DATASET_BYTES
+  MAX_UNCOMPRESSED_BYTES = ImdbDataset::MAX_UNCOMPRESSED_BYTES
+  MAX_LINE_BYTES = ImdbDataset::MAX_LINE_BYTES
+  MAX_DOWNLOAD_SECONDS = ImdbDataset::MAX_DOWNLOAD_SECONDS
+  MAX_READ_SECONDS = ImdbDataset::MAX_READ_SECONDS
   Match = Data.define(:imdb_id, :rating, :metadata)
 
   attr_reader :coverage
 
   def initialize(source = MediaSource.new, http: Net::HTTP)
-    @http = http
+    @dataset = ImdbDataset.new(headers: HEADERS, http: http, max_dataset_bytes: MAX_DATASET_BYTES,
+      max_uncompressed_bytes: MAX_UNCOMPRESSED_BYTES, max_line_bytes: MAX_LINE_BYTES,
+      max_download_seconds: MAX_DOWNLOAD_SECONDS, max_read_seconds: MAX_READ_SECONDS)
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS)
     @series = MediaCollection.in_source(source).where(kind: "series")
   end
@@ -47,10 +46,10 @@ class ImdbCatalog
     Dir.mktmpdir("melotron-imdb") do |folder|
       files = [BASICS, RATINGS]
       files << EPISODES if titles.any? { |title| title.kind == "episode" }
-      files.each { |filename| download(filename, folder) }
+      files.each { |filename| @dataset.download(filename, folder) }
       sync(folder, titles, dry_run: dry_run)
     end
-  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, Zlib::GzipFile::Error => error
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, Zlib::Error => error
     raise Unavailable, "No se pudo actualizar el catálogo de IMDb (#{error.class})."
   end
 
@@ -98,7 +97,7 @@ class ImdbCatalog
     episode_ids = episodes.filter_map(&:local_imdb_id).to_set
     matches = Hash.new { |index, title| index[title] = Set.new }
     metadata = {}
-    each_row(directory, BASICS) do |fields|
+    @dataset.each_row(directory, BASICS) do |fields|
       id, type, primary, original, _, year, = fields
       next unless ImdbItems::ID.match?(id.to_s)
 
@@ -145,7 +144,7 @@ class ImdbCatalog
     candidates = Hash.new { |index, title| index[title] = Set.new }
     relations = {}
     incompatible = Set.new
-    each_row(directory, EPISODES) do |id, parent, season, episode|
+    @dataset.each_row(directory, EPISODES) do |id, parent, season, episode|
       next unless parents.include?(parent) || direct.key?(id)
       next unless ImdbItems::ID.match?(id.to_s) && ImdbItems::ID.match?(parent.to_s)
 
@@ -175,7 +174,7 @@ class ImdbCatalog
 
     metadata = {}
     incompatible = Set.new
-    each_row(directory, BASICS) do |fields|
+    @dataset.each_row(directory, BASICS) do |fields|
       id, type = fields
       next unless ids.include?(id)
 
@@ -203,7 +202,7 @@ class ImdbCatalog
 
   def read_ratings(directory, ids)
     ratings = {}
-    each_row(directory, RATINGS) do |id, score, votes|
+    @dataset.each_row(directory, RATINGS) do |id, score, votes|
       next unless ids.include?(id)
 
       rating = ImdbItems.community_rating(score)
@@ -281,56 +280,4 @@ class ImdbCatalog
     end
   end
 
-  def each_row(directory, filename)
-    path = File.join(directory, filename)
-    raise Unavailable, "Dataset IMDb #{filename} excede el límite." if File.size(path) > MAX_DATASET_BYTES
-
-    Timeout.timeout(MAX_READ_SECONDS, Unavailable, "Lectura de IMDb #{filename} excedió el plazo.") do
-      Zlib::GzipReader.open(path, encoding: "UTF-8") do |file|
-        read_bytes = 0
-        header = nil
-        while (line = file.gets(MAX_LINE_BYTES + 1))
-          read_bytes += line.bytesize
-          if line.bytesize > MAX_LINE_BYTES || read_bytes > MAX_UNCOMPRESSED_BYTES
-            raise Unavailable, "Dataset IMDb #{filename} excede el límite descomprimido."
-          end
-
-          fields = line.chomp.split("\t", -1)
-          unless header
-            header = fields
-            raise Unavailable, "Cabecera inválida del dataset IMDb #{filename}." unless header == HEADERS.fetch(filename)
-            next
-          end
-          raise Unavailable, "Fila inválida del dataset IMDb #{filename}." unless fields.size == header.size
-
-          yield fields
-        end
-        raise Unavailable, "Dataset IMDb #{filename} vacío." unless header
-      end
-    end
-  end
-
-  def download(filename, directory)
-    uri = URI.join(DATA_HOST, filename)
-    Timeout.timeout(MAX_DOWNLOAD_SECONDS, Unavailable, "Descarga de IMDb #{filename} excedió el plazo.") do
-      File.open(File.join(directory, filename), "wb") do |file|
-        @http.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30) do |http|
-          http.request(Net::HTTP::Get.new(uri, "Accept-Encoding" => "identity")) do |response|
-            raise Unavailable, "IMDb devolvió HTTP #{response.code} al descargar #{filename}." unless response.is_a?(Net::HTTPSuccess)
-            declared = response.content_length
-            raise Unavailable, "Dataset IMDb #{filename} excede el límite." if declared && declared > MAX_DATASET_BYTES
-
-            received = 0
-            response.read_body do |chunk|
-              received += chunk.bytesize
-              raise Unavailable, "Dataset IMDb #{filename} excede el límite." if received > MAX_DATASET_BYTES
-
-              file.write(chunk)
-            end
-            raise Unavailable, "Descarga incompleta de IMDb #{filename}." if declared && declared != received
-          end
-        end
-      end
-    end
-  end
 end

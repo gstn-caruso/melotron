@@ -9,4 +9,8 @@ development: &recurring
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
 
-production: *recurring
+production:
+  <<: *recurring
+  capture_imdb_ratings:
+    class: CaptureImdbRatingsJob
+    schedule: every day at 05:00 UTC
