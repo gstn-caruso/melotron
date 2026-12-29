@@ -10,8 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  queue: max
+  # A new push replaces only obsolete main CI, never a PR or a rerun.
+  group: ${{ github.event_name == 'push' && github.run_attempt == 1 && 'ci-main-latest' || format('ci-exact-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == 1 }}
 
 jobs:
   rails:
@@ -83,24 +84,3 @@ jobs:
             docker logs "$container"
             exit 1
           fi
-
-  release:
-    name: Publicación de la release y el tag
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [rails, docker]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
-      - name: Publicar Dockerfile.yml
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIOUS_COMMIT: ${{ github.event.before }}
-        run: ruby script/release.rb "$PREVIOUS_COMMIT"
