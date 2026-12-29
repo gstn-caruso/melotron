@@ -14,11 +14,16 @@ module CatalogMetadata
   def imported_metadata
     sources = catalog_metadata_snapshot.sources
     imdb = sources["imdb"]
-    if imdb && imdb["match_identity"] != imdb_match_identity
-      sources.except("imdb")
-    else
-      sources
-    end
+    sources = sources.except("imdb") if imdb && imdb["match_identity"] != imdb_match_identity
+    sources.select { |provider, data| catalog_provider_identity_matches?(provider, data) }
+  end
+
+  def catalog_provider_identity_matches?(provider, data = catalog_metadata_snapshot.source(provider))
+    return true unless %w[cinemeta wikidata].include?(provider)
+
+    canonical_id = ImdbItems.id_from(official_imdb_match&.imdb_id) || ImdbItems.id_from(local_imdb_id)
+    provider_id = ImdbItems.id_from(data["imdb_id"])
+    canonical_id.nil? || provider_id.nil? || canonical_id == provider_id
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)

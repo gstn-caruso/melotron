@@ -34,6 +34,19 @@ class CinemetaIdentityTest < ActiveSupport::TestCase
     assert_equal ["#{MovieCatalogMetadata::CINEMETA}/meta/movie/tt1234567.json"], catalog.requests
   end
 
+  test "incomplete credits do not replace a known IMDb identity" do
+    catalog = Object.new
+    def catalog.get(url)
+      raise "Do not search another identity" unless url.end_with?("/meta/movie/tt1234567.json")
+
+      { "meta" => { "id" => "tt1234567", "director" => ["Directora"] } }
+    end
+
+    metadata = MovieCatalogMetadata.new(catalog).cinemeta(Film.new("Faro", nil, 2020, "tt1234567"))
+    assert_equal "tt1234567", metadata.fetch("imdb_id")
+    assert_equal [{ "name" => "Directora" }], metadata.dig("credits", "director")
+  end
+
   test "movie matching checks aliases and the uniquely exact adjacent year" do
     catalog = Catalog.new("La isla" => [candidate("tt1234567", "Isla", "2021")])
     result = MovieCatalogMetadata.new(catalog).cinemeta(Film.new("Una isla", "La isla", 2020, nil))

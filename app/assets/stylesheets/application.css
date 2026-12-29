@@ -731,6 +731,30 @@ img { display: block; width: 100%; }
 .film-score-link:hover strong { text-decoration: underline; text-underline-offset: 2px; }
 .film-score small { color: var(--muted); }
 .film-score { flex-wrap: wrap; }
+
+/* IMDb episode ratings are a cross-section, not a timeline or carousel. */
+.imdb-episode-caption { max-width: 70ch; }
+.imdb-episode-scale { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px 18px; }
+.imdb-episode-scale > span { padding: 4px 8px; border-radius: 4px; font-size: .8rem; }
+.imdb-episode-season + .imdb-episode-season { margin-top: 18px; }
+.imdb-episode-season h3 { font-size: 1rem; }
+.imdb-episode-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .86rem; margin-block: 3px 8px; }
+.imdb-episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.imdb-episode-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; min-height: 48px; border-radius: 6px; font-size: .82rem; text-align: center; }
+.imdb-episode-rating { font-size: .88rem; font-variant-numeric: tabular-nums; }
+.imdb-episode-score--low { background: #6f2635; color: #fff; }
+.imdb-episode-score--fair { background: #73531c; color: #fff; }
+.imdb-episode-score--good { background: #2d5445; color: #fff; }
+.imdb-episode-score--excellent { background: #4c7549; color: #fff; }
+.imdb-episode-score--missing { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+
 .imdb-rating-history { max-width: 440px; margin-block: 14px; }
 .imdb-rating-history h3 { font-size: .95rem; margin-bottom: 4px; }
 .imdb-rating-history figure { margin: 0; }

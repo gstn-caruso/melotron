@@ -70,6 +70,24 @@ class MetadataProviderErrorsTest < ActiveSupport::TestCase
     assert_equal 1, transport.urls.size
   end
 
+  test "Cinemeta keeps factual fields supplied by the verified identifier" do
+    transport = Transport.new({ "meta" => { "id" => "tt1234567", "name" => "Faro", "releaseInfo" => "2020–2023", "runtime" => "45 min" } })
+    metadata = MovieCatalogMetadata.new(transport).cinemeta_series("tt1234567")
+
+    assert_equal "Faro", metadata["primary_title"]
+    assert_equal 2020, metadata["start_year"]
+    assert_equal 45, metadata["runtime_minutes"]
+  end
+
+  test "MusicBrainz keeps known recording title date and length with the provider identity" do
+    transport = Transport.new(recording.merge("id" => RECORDING_ID, "title" => "Tema", "first-release-date" => "2021-04-03", "length" => 152000))
+    metadata = musicbrainz(transport).details(Track.new("track"), { "musicbrainz_id" => RECORDING_ID })
+
+    assert_equal "Tema", metadata["primary_title"]
+    assert_equal 2021, metadata["start_year"]
+    assert_in_delta 152.0 / 60, metadata["runtime_minutes"], 0.001
+  end
+
   private
 
   def recording

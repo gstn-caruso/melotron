@@ -357,7 +357,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-series-title"] .media-series.media-poster .card-title', text: "Órbita"
       assert_select '[aria-labelledby="category-sci_fi_fantasy-title"] .card-title', text: "Órbita", count: 1
       assert_select '#category-romance-title', count: 0
-      assert_select '[aria-labelledby="continue-title"] a[href=?]', media_item_path(episode, reproducir: 1), text: /Caída/
+      assert_select '[aria-labelledby="continue-title"] a[href=?]', media_item_path(episode), text: /Caída/
       assert_select "#home-favorites-title, #picks-title, .weekly-catalog", count: 0
       assert profile.weekly_editions.exists?
       assert_select '#category-live_music-title', text: "Desde la primera fila"

@@ -144,6 +144,13 @@ es:
       other: "%{count} títulos importados."
   catalog:
     featured: Destacado de tu biblioteca
+    dismiss_continue: "Quitar de Seguí viendo"
+    dismiss_continue_title: "Quitar %{title} de Seguí viendo"
+    watch_status: "Estado de visualización"
+    watched: "Visto"
+    unwatched: "No visto"
+    mark_watched: "Marcar como visto"
+    mark_unwatched: "Marcar como no visto"
     keep_playing: Seguí viendo
     artist: Artista
     artist_page:
@@ -386,6 +393,18 @@ es:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_episodes:
+      title: "Puntajes IMDb por episodio"
+      caption: "Comparación de los episodios locales con puntajes y numeración confirmados por IMDb. Los promedios incluyen sólo los episodios con datos."
+      scale: "Escala de puntajes de IMDb"
+      no_data: "Sin datos"
+      unknown_season: "Temporada sin confirmar"
+      unknown_number: "Episodio s/n"
+      number: "E%{number}"
+      average: "Promedio: %{rating}/10"
+      coverage:
+        one: "%{rated} de %{count} episodio con datos"
+        other: "%{rated} de %{count} episodios con datos"
     imdb_history:
       title: "Evolución del puntaje IMDb"
       chart: "Serie temporal del puntaje público de IMDb por fecha de observación"

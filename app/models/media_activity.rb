@@ -3,6 +3,8 @@ class MediaActivity < ApplicationRecord
   belongs_to :media_item
   has_many :track_listens, dependent: :delete_all
 
+  scope :continue_watching, -> { where(completed: false, continue_dismissed: false, manual_watched: [nil, false]).where("position > 0") }
+
   attribute :listen_count, :integer, default: 0
   attribute :last_listened_at, :datetime
 
@@ -19,7 +21,7 @@ class MediaActivity < ApplicationRecord
 
   ProgressResult = Data.define(:status, :listen_count)
 
-  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil, stamp: nil)
+  def self.record_progress(profile:, media_item:, position:, duration:, completed:, playback_id: nil, stamp: nil, revision: 0)
     position = bounded_time(position)
     duration = bounded_time(duration)
     completed ||= duration.positive? && position.fdiv(duration) >= 0.96
@@ -31,7 +33,7 @@ class MediaActivity < ApplicationRecord
     end
 
     activity ||= activities.create_or_find_by!(media_item: media_item)
-    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id, stamp: stamp)
+    activity.record_progress!(position: position, duration: duration, completed: completed, playback_id: playback_id, stamp: stamp, revision: revision)
   end
 
   def self.bounded_time(value)
@@ -39,8 +41,12 @@ class MediaActivity < ApplicationRecord
   end
   private_class_method :bounded_time
 
-  def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil)
+  def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil, revision: 0)
     with_lock do
+      screen = MediaItem::SCREEN_KINDS.include?(media_item.kind)
+      return ProgressResult.new(:ignored, nil) if screen && revision != progress_revision
+      return ProgressResult.new(:ignored, nil) if screen && position.zero? && !completed && (continue_dismissed? || !manual_watched.nil?)
+
       now = Time.current
       listened = media_item.audio? && completed
       record_listen(playback_id) if listened
@@ -59,10 +65,41 @@ class MediaActivity < ApplicationRecord
         return ProgressResult.new(:ignored, nil)
       end
 
+      if screen && position.positive?
+        self.continue_dismissed = false
+        self.manual_watched = nil if completed || manual_watched?
+      end
       update!(position: duration.positive? ? position.clamp(0, duration) : position,
         duration: duration, completed: completed, played_at: now)
 
       ProgressResult.new(listened ? :listen : :progress, (track_listens.count if listened && playback_id))
+    end
+  end
+
+  def watched?
+    manual_watched.nil? ? (completed? || completed_at.present?) : manual_watched
+  end
+
+  def resume_position
+    position unless completed? || manual_watched?
+  end
+
+  def continuing?
+    position.positive? && !completed? && !continue_dismissed? && !manual_watched?
+  end
+
+  def change_watch_state!(operation)
+    with_lock do
+      case operation
+      when "dismiss" then self.continue_dismissed = true
+      when "watched" then self.manual_watched = true
+      when "unwatched" then self.manual_watched = false
+      else raise ArgumentError, "Unknown watch operation"
+      end
+      if changed?
+        self.progress_revision += 1
+        save!
+      end
     end
   end
 
