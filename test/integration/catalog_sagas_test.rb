@@ -131,6 +131,42 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     assert_select ".saga-overview .back-link[href=?]", catalog_sagas_path
   end
 
+  test "series details retain saga origin through season selection and actual member playback" do
+    series = @saga.members.find_by!(role: "series").entry
+    first = series.available_items.find_by!(season: 1)
+    second = series.available_items.find_by!(season: 2)
+    origin = browse_path(carpeta: "Anime", orden: "year", anchor: "catalog_saga_#{@saga.id}")
+    context = { saga: @saga.id, seccion: "series-#{series.id}-season-2", return_url: origin }
+    first_context = context.merge(seccion: "series-#{series.id}-season-1")
+    movie = @saga.members.find_by!(role: "movie").entry
+    get media_collection_path(series, **context)
+    assert_response :success
+    assert_select "select[name=temporada] option[selected][value='2']"
+    assert_select "input[name=saga][value=?]", @saga.id.to_s
+    assert_select "input[name=return_url][value=?]", origin
+    assert_select ".episode-card[href=?]", media_item_path(second, **context)
+
+    get media_collection_path(series, temporada: "1", **context)
+    assert_response :success
+    assert_select ".episode-card[href=?]", media_item_path(first, **first_context)
+    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, **first_context)
+    assert_select ".media-card[href=?]", media_item_path(movie, **first_context)
+    assert_select ".imdb-episode-cell[href=?]", media_item_path(second, **context)
+    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "saga-episode-section")
+    get media_item_path(first, **context)
+    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
+    get media_item_path(first, reproducir: 1, **context)
+    assert_select ".video-back[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
+    assert_select ".video-episodes a[href=?]", media_item_path(second, reproducir: 1, **context)
+    assert_select ".video-tools > a[href=?]", media_item_path(second, reproducir: 1, **context)
+
+    @saga.members.find_by!(media_item: first).update!(decision: "excluded")
+    get media_collection_path(series, temporada: "1", **context)
+    assert_select ".episode-card[href=?]", media_item_path(first)
+    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1)
+    assert_select ".saga-episode-play", count: 0
+  end
+
   test "saga section keys distinguish series with the same season and retain specials and invalid fallback" do
     series = @saga.members.find_by!(role: "series").entry
     original = series.available_items.find_by!(season: 1)

@@ -1,4 +1,4 @@
-<%# locals: (ratings:) %>
+<%# locals: (ratings:, navigation: nil) %>
 <% if ratings.seasons.any? %>
   <section class="catalog-section imdb-episode-ratings" aria-labelledby="imdb-episode-ratings-title">
     <h2 id="imdb-episode-ratings-title"><%= t("reviews.imdb_episodes.title") %></h2>
@@ -25,7 +25,7 @@
             <% number = episode.number ? t("reviews.imdb_episodes.number", number: episode.number) : t("reviews.imdb_episodes.unknown_number") %>
             <% label = "#{season_label} · #{number}: #{episode.entry.title} · IMDb #{score}" %>
             <li>
-              <%= link_to media_item_path(episode.entry), class: "imdb-episode-cell imdb-episode-score--#{episode.score_band}",
+              <%= link_to media_item_path(episode.entry, **(navigation&.for_destination(episode.entry)&.item_params || {})), class: "imdb-episode-cell imdb-episode-score--#{episode.score_band}",
                 aria: { label: label }, title: label do %>
                 <span><%= number %></span>
                 <strong class="imdb-episode-rating"><%= score %></strong>

@@ -1,16 +1,16 @@
-<%# locals: (episodes:, collection:, films_present: false) %>
+<%# locals: (episodes:, collection:, films_present: false, navigation: nil) %>
 <% if episodes.sections.any? %>
   <section class="track-section series-episodes" id="series-episodes" aria-labelledby="series-episodes-heading">
     <div class="series-episode-heading">
       <h2 id="series-episodes-heading"><%= t("catalog.episodes") %></h2>
       <%= render "catalog/native_filter", id: "episode-season", name: :temporada, label: t("series_episodes.section_label"),
         choices: episodes.sections.keys.map { |key| [SeriesEpisodes.section_label(key), key] },
-        selected: episodes.selected, results_id: "series-episode-results", action: media_collection_path(collection, anchor: "episode-season"), context: {} %>
+        selected: episodes.selected, results_id: "series-episode-results", action: media_collection_path(collection, anchor: "episode-season"), context: navigation&.item_params || {} %>
       <%= link_to t("sagas.series_films"), "#series-saga-films-title", class: "button button-secondary" if films_present %>
     </div>
     <ol id="series-episode-results" class="season-episode-list episode-list">
       <% episodes.rows.each do |card| %>
-        <%= render "catalog/episode_row", card: card, section: episodes.selected %>
+        <%= render "catalog/episode_row", card: card, section: episodes.selected, navigation: navigation&.for_destination(card.entry) %>
       <% end %>
     </ol>
   </section>
