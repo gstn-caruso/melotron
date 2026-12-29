@@ -75,7 +75,8 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
-      @entries = @collection.available_items
+      @entries = @collection.available_items.includes(:imdb_title_match, :media_collection).load
+      @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @first = @entries.first
       load_discussion(@collection)
