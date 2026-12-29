@@ -28,9 +28,9 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
   test "ordinary detail is read only and authorized editing is explicit" do
     get media_item_path(@item)
     assert_response :success
-    assert_select ".screen-overview .detail-actions a[href=?]", "/titulo/#{@item.id}/editar", text: "Editar"
+    assert_select ".screen-overview .detail-actions a[href=?]", "/titulo/#{@item.id}/editar", count: 0
     assert_select ".screen-overview .detail-actions .button-primary"
-    assert_select ".screen-overview .detail-actions a[href='#comunidad']", count: 1
+    assert_select ".movie-detail #comunidad", count: 1
     assert_select "form[data-manual-metadata]", count: 0
     get "/titulo/#{@item.id}/editar"
     assert_response :success
@@ -72,7 +72,8 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Manual synopsis"
     assert_includes response.body, "Manual Director"
     assert_includes response.body, "Argentina"
-    assert_includes response.body, "Correcciones manuales"
+    assert_equal ["Comedy"], item.reload.catalog_genres
+    assert_select ".movie-overview .manual-metadata-source", count: 0
     get catalog_search_path(q: "Edited Faro")
     assert_select "a[href=?] .card-title", media_item_path(item), text: "Edited Faro"
     get browse_path(tipo: "movies", categoria: "Comedia")

@@ -338,7 +338,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     post sign_in_path, params: { profile_id: @reader.id }
     get media_item_path(new_entry)
     assert_response :success
-    assert_select "a[href=?]", catalog_saga_path(@saga, return_url: media_item_path(new_entry)), text: /Orbit confirmado/
+    assert_select "a[href=?]", catalog_saga_path(@saga, return_url: media_item_path(new_entry)), count: 0
     assert_equal "included", @saga.members.find_by!(media_item_id: new_entry.id).decision
   end
 
