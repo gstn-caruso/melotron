@@ -286,6 +286,22 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_equal ["Drama"], @ambiguous.reload.catalog_genres
   end
 
+  test "rejecting an ID changes the remote poster cache key and prevents heuristic requests" do
+    @ambiguous.update!(imdb_id: "tt1000004")
+    previous_cache = CommercialPosters.destination(@ambiguous)
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    assert_not_equal previous_cache, CommercialPosters.destination(@ambiguous.reload)
+    assert_nil @ambiguous.catalog_imdb_id
+    importer = CommercialPosters.new(@source)
+    def importer.get(*)
+      raise "Rejected or heuristic identity requested"
+    end
+    MediaItem.in_source(@source).where.not(id: @ambiguous.id).update_all(available: false)
+    @series.update!(available: false)
+    assert_equal 0, importer.import
+  end
+
   private
 
   def imdb_data(entry)
