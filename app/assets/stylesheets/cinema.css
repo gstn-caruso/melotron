@@ -331,3 +331,37 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .catalog-grid--featured_grid > .media-card-shell:first-child { grid-column: 1 / -1; }
   .catalog-grid--featured_grid > .media-card-shell:first-child .card-image { max-block-size: 144px; }
 }
+
+/* Sol's stored cover treatment varies only the shared detail heading. */
+.detail-overview[data-work-design="compact"] .detail-heading {
+  grid-template-columns: clamp(112px, 14vw, 174px) minmax(0, 760px);
+  gap: clamp(12px, 2vw, 24px);
+}
+.detail-overview[data-work-design="compact"] .detail-heading:has(.detail-landscape) {
+  grid-template-columns: clamp(136px, 18vw, 236px) minmax(0, 760px);
+}
+.detail-overview[data-work-design="compact"] h1 { font-size: clamp(24px, 2.7vw, 38px); }
+.detail-overview[data-work-design="editorial"] .detail-heading {
+  grid-template-columns: clamp(156px, 21vw, 278px) minmax(0, 780px);
+  gap: clamp(16px, 3vw, 42px);
+}
+.detail-overview[data-work-design="editorial"] .detail-heading:has(.detail-landscape) {
+  grid-template-columns: clamp(180px, 28vw, 380px) minmax(0, 780px);
+}
+.detail-overview[data-work-design="editorial"] h1 { font-size: clamp(28px, 3.9vw, 52px); }
+.detail-original-cover {
+  display: inline-flex; align-items: center; min-height: 44px; width: fit-content;
+  padding: 0; margin-top: 8px; border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+}
+.detail-original-cover:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.detail-original-cover[hidden] { display: none; }
+@media (max-width: 640px) {
+  .detail-overview[data-work-design="compact"] .detail-heading { grid-template-columns: clamp(72px, 23vw, 106px) minmax(0, 1fr); gap: 8px 12px; }
+  .detail-overview[data-work-design="compact"] .detail-heading:has(.detail-landscape) { grid-template-columns: clamp(92px, 31vw, 148px) minmax(0, 1fr); }
+  .detail-overview[data-work-design="compact"] h1 { font-size: clamp(21px, 5vw, 30px); }
+  .detail-overview[data-work-design="editorial"] .detail-heading { grid-template-columns: clamp(92px, 29vw, 148px) minmax(0, 1fr); gap: 10px 14px; }
+  .detail-overview[data-work-design="editorial"] .detail-heading:has(.detail-landscape) { grid-template-columns: clamp(110px, 36vw, 186px) minmax(0, 1fr); }
+  .detail-overview[data-work-design="editorial"] h1 { font-size: clamp(23px, 5.5vw, 34px); }
+  .detail-original-cover { grid-column: 1 / -1; margin-top: 0; }
+}

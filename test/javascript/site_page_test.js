@@ -47,3 +47,44 @@ test("disconnect saves and frees the video and removes its end listener", () => 
   player.dispatchEvent(new Event("ended"));
   assert.deepEqual(calls, [12, "next", "save", "pause", "dispose", "abort"]);
 });
+
+test("a designed cover can show the original and return without changing the page", () => {
+  const button = Object.assign(new EventTarget(), { hidden: true, dataset: { coverOriginal: "/original", originalLabel: "Original", designedLabel: "Diseñada", unavailableLabel: "No disponible" }, setAttribute: () => {} });
+  const image = Object.assign(new EventTarget(), { complete: false, hidden: false, src: "/design", dataset: { designedCover: "/design", coverFallback: "/previous" }, closest: () => ({ querySelector: () => button }) });
+  image.getAttribute = () => image.src;
+  const element = { querySelectorAll: () => [image], querySelector: () => null };
+  const SitePage = vm.runInNewContext(script + "\nSitePage", { AbortController, window: {} });
+  const page = new SitePage(element, {});
+  assert.equal(button.hidden, false);
+  button.dispatchEvent(new Event("click"));
+  assert.equal(image.src, "/original");
+  assert.equal(button.textContent, "Diseñada");
+  button.dispatchEvent(new Event("click"));
+  assert.equal(image.src, "/design");
+  assert.equal(button.textContent, "Original");
+  button.dispatchEvent(new Event("click"));
+  image.dispatchEvent(new Event("error"));
+  assert.equal(image.src, "/design");
+  assert.equal(button.textContent, "No disponible");
+  button.dispatchEvent(new Event("click"));
+  assert.equal(image.src, "/design");
+  image.dispatchEvent(new Event("error"));
+  assert.equal(image.src, "/previous");
+  assert.equal(image.hidden, false);
+  image.dispatchEvent(new Event("error"));
+  assert.equal(image.hidden, true);
+  page.disconnect();
+});
+
+
+test("restoring a cached detail after showing the original starts at the persisted designed cover", () => {
+  const button = Object.assign(new EventTarget(), { hidden: false, textContent: "Diseñada", dataset: { coverOriginal: "/original", originalLabel: "Original", designedLabel: "Diseñada" }, setAttribute: () => {} });
+  const image = Object.assign(new EventTarget(), { complete: false, hidden: false, src: "/original", dataset: { designedCover: "/design" }, closest: () => ({ querySelector: () => button }) });
+  image.getAttribute = () => image.src;
+  const element = { querySelectorAll: () => [image], querySelector: () => null };
+  const SitePage = vm.runInNewContext(script + "\nSitePage", { AbortController, window: {} });
+  const page = new SitePage(element, {});
+  assert.equal(image.src, "/design");
+  assert.equal(button.textContent, "Original");
+  page.disconnect();
+});

@@ -32,6 +32,9 @@ es:
     formats:
       catalog_footer: "%d/%m/%Y %H:%M ART"
   ui:
+    view_original_cover: "Ver carátula original"
+    view_designed_cover: "Ver tapa diseñada"
+    original_cover_unavailable: "Carátula original no disponible"
     catalog_status: Estado del catálogo
     version_unavailable: Sin versión
     last_catalog_addition: Última incorporación al catálogo

@@ -42,11 +42,15 @@ class MediaFiles
     path if webp?(path)
   end
 
+  def cached_artwork
+    path = artifact_path("art.webp")
+    path if webp?(path)
+  rescue SystemCallError
+    nil
+  end
+
   def cached_thumbnail
-    cached_backdrop || begin
-      path = artifact_path("art.webp")
-      path if webp?(path)
-    end
+    cached_backdrop || cached_artwork
   rescue SystemCallError
     nil
   end

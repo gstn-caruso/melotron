@@ -14,6 +14,9 @@ en:
     formats:
       catalog_footer: "%Y-%m-%d %H:%M ART"
   ui:
+    view_original_cover: "View original artwork"
+    view_designed_cover: "View designed cover"
+    original_cover_unavailable: "Original artwork unavailable"
     catalog_status: Catalog status
     version_unavailable: Unknown version
     last_catalog_addition: Last addition to the catalog
