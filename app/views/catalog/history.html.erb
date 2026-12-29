@@ -12,7 +12,7 @@
       <% details = capture do %>
         <span class="history-icon"><%= icon(entry_icon(entry), size: 21) %></span>
         <span class="history-title">
-          <strong><%= entry.title %></strong>
+          <strong><%= entry.display_title %></strong>
           <small><%= entry_meta(entry) %></small>
           <% if entry.kind == "movie" && (synopsis = entry.film_synopsis) %>
             <%= tag.small description_preview(synopsis.fetch("text")), class: "history-description", lang: synopsis["language"] %>

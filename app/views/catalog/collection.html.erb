@@ -1,10 +1,10 @@
-<% content_for :title, @collection.title %>
+<% content_for :title, @collection.display_title %>
 <% if @collection.kind == "album" %>
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render layout: "shared/detail_overview", locals: {
     back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
-    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.title
+    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title
   } do %>
     <p class="detail-meta"><%= entry_meta(@collection) %> · <%= t("catalog.episode_count", count: @entries.size) %></p>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>
@@ -13,6 +13,7 @@
         <%= link_to media_item_path(@first, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
+      <%= render "shared/manual_metadata_link", entry: @collection %>
       <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" %>
     </div>
   <% end %>
@@ -35,6 +36,7 @@
       </ol>
     </section>
   <% end %>
+  <%= render "media/catalog_details", details: @collection.catalog_details %>
   <%= render "media/film_links", item: @collection %>
   <%= render "media/discussion", entry: @collection, discussion: @discussion %>
 <% end %>

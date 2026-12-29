@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -188,6 +188,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
     t.string "artist_key"
+    t.json "manual_metadata", default: {}, null: false
+    t.text "manual_search_text", default: "", null: false
+    t.string "manual_artist_key"
     t.index ["source_key", "artist_key"], name: "index_media_collections_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
@@ -250,6 +253,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
     t.string "artist_key"
+    t.json "manual_metadata", default: {}, null: false
+    t.text "manual_search_text", default: "", null: false
+    t.string "manual_artist_key"
     t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
     t.index ["source_key", "artist_key"], name: "index_media_items_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"

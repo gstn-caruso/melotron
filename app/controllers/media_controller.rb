@@ -12,6 +12,9 @@ class MediaController < ApplicationController
   end
 
   def art
+    manual = ManualArtwork.path(@item)
+    return serve_file(manual, type: "image/webp") if manual
+
     return serve_poster(@item) if params[:poster] == "1"
 
     file = params[:cache] == "1" && params[:fondo] == "1" ? @files.cached_backdrop : @files.artwork(backdrop: params[:fondo] == "1")
@@ -20,6 +23,9 @@ class MediaController < ApplicationController
 
   def collection_art
     collection = collections.find(params[:id])
+    manual = ManualArtwork.path(collection)
+    return serve_file(manual, type: "image/webp", entry: collection) if manual
+
     return serve_poster(collection) if params[:poster] == "1"
 
     if collection.artwork_path.present? && params[:fondo] != "1"

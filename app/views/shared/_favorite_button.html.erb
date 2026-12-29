@@ -3,15 +3,15 @@
 <% style = local_assigns.fetch(:style, :standard) %>
 <% compact = style != :standard %>
 <% live = !local_assigns[:refresh] %>
-<% add_label = t("ui.favorite_add", title: entry.title) %>
-<% remove_label = t("ui.favorite_remove", title: entry.title) %>
+<% add_label = t("ui.favorite_add", title: presentation.title) %>
+<% remove_label = t("ui.favorite_remove", title: presentation.title) %>
 <% fields = { favorite: (!favorite).to_s } %>
 <% fields.merge!(tab: @tab, folder: @folder) if @browse_favorites %>
 <%= button_to presentation.favorite_path, params: fields,
   form: { class: class_names("favorite-form", local_assigns[:form_class]),
     data: { favorite_form: (true if live), favorite_key: (favorite_form_key(entry) if live), favorite_style: (style if live) } },
   class: class_names("favorite-button", FavoritesHelper::BUTTON_STYLES.fetch(style)),
-  aria: { label: t("ui.favorite_label", title: entry.title), pressed: favorite }, title: (favorite ? remove_label : add_label) do %>
+  aria: { label: t("ui.favorite_label", title: presentation.title), pressed: favorite }, title: (favorite ? remove_label : add_label) do %>
   <%= icon(:star, size: 19) %>
   <%= t("ui.favorite") unless compact %>
 <% end %>

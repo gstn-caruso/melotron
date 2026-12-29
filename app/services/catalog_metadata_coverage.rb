@@ -1,5 +1,5 @@
 class CatalogMetadataCoverage
-  PROVIDERS = %w[nfo embedded imdb cinemeta wikidata wikipedia musicbrainz].freeze
+  PROVIDERS = %w[nfo embedded imdb cinemeta wikidata wikipedia musicbrainz manual].freeze
 
   def initialize(source = MediaSource.new)
     @source = source
@@ -49,9 +49,9 @@ class CatalogMetadataCoverage
 
     def fields
       result = {
-        title: @entry.title.present? || supplied?("primary_title"),
+        title: @entry.display_title.present? || supplied?("primary_title"),
         original_title: @entry.original_title.present? || supplied?("original_title"),
-        year: positive?(@entry.year) || supplied?("start_year") { |year| positive?(year) },
+        year: positive?(@entry.display_year) || supplied?("start_year") { |year| positive?(year) },
         synopsis: synopsis?,
         genres: @entry.catalog_genres.any?,
         file_duration: current_duration?,
@@ -71,6 +71,7 @@ class CatalogMetadataCoverage
       found << "nfo" if meaningful?(@entry.nfo_metadata)
       found << "wikipedia" if wikipedia?
       found << "imdb" if @entry.official_imdb_match
+      found << "manual" if @entry.manual_fields.any?
       found.uniq
     end
 
@@ -84,6 +85,8 @@ class CatalogMetadataCoverage
     end
 
     def synopsis?
+      return @entry.display_synopsis.present? if @entry.manual_metadata.key?("synopsis")
+
       @entry.description.present? || (@entry.is_a?(MediaItem) && @entry.localized_descriptions.values.any?(&:present?)) || wikipedia?
     end
 

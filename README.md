@@ -81,6 +81,12 @@ Al ejecutar el contenedor, configurá `SECRET_KEY_BASE` con un valor estable, mo
 
 SQLite, las miniaturas y los subtítulos preparados se guardan en `storage/`. La adaptación durante la reproducción se transmite sin crear copias en disco. Si usás un proxy inverso, permití que entregue esas respuestas por partes desactivando el almacenamiento en búfer para `/titulo/*/compatible/*`. Al mover la base de datos, conservá el mismo `secret_key_base` de Rails para que las credenciales guardadas se puedan descifrar.
 
+## Edición manual del catálogo
+
+Los perfiles autorizados de Administración pueden abrir **Editar** desde las fichas de películas, series y álbumes. Las fichas normales son de consulta; Guardar aplica sólo los campos modificados y Cancelar vuelve a la ficha sin guardar. Se pueden corregir el título visible, año, sinopsis, géneros, países, créditos pertinentes y carátula. Cada campo manual muestra su procedencia y su valor original puede restaurarse por separado; las correcciones manuales sobreviven al indexado y al enriquecimiento. No alteran las identidades, datos importados, puntajes IMDb, archivos ni historial de los perfiles.
+
+Las imágenes elegidas se validan y convierten a WebP rasterizado en `storage/manual-artwork/` (JPEG/PNG/WebP, máximo 8 MB y 4096 px por dimensión). No se aceptan URLs ni SVG; no se escribe en el NAS. El valor original se recupera al restablecer la carátula. El almacenamiento persistente de Melotron conserva estas imágenes junto a la base de datos.
+
 ## Administración de la biblioteca
 
 El panel **Administración** es independiente de Biblioteca local y está deshabilitado de forma predeterminada. Configurá `MELOTRON_ADMIN_PROFILE_IDS` con los identificadores numéricos de los perfiles locales explícitamente autorizados (separados por comas). El operador debe configurar la contraseña de cada perfil antes de incluir su ID; la inscripción de contraseña por autoservicio se bloquea para un perfil autorizado sin contraseña. Cada administrador debe volver a iniciar sesión con su contraseña; una sesión anterior sin contraseña no habilita el panel. No se asignan permisos automáticamente. El acceso se comprueba tanto al consultar el panel como al solicitar una comprobación.

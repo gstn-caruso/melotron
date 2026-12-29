@@ -49,8 +49,8 @@ class CatalogBrowse
     section_scopes.map do |label, scope|
       scope = genres ? genres.filter(scope, category) : scope.where(category: category) if category
       scope = scope.matching(@filter.query) if @filter.searching?
-      scope = scope.order(year: :desc) if @filter.sort == "year"
-      [I18n.t(label), scope.order(:title, :id).to_a]
+      scope = scope.order_display_year if @filter.sort == "year"
+      [I18n.t(label), scope.order_display_title.to_a]
     end
   end
 

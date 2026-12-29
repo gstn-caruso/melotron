@@ -2,6 +2,7 @@ class MediaItem < ApplicationRecord
   include ScreenTitle
   include CatalogMetadata
   include CatalogEntry
+  include ManualCatalogMetadata
   include ArtistCredited
 
   SCREEN_KINDS = %w[movie episode].freeze

@@ -10,7 +10,7 @@
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
     <div class="video-heading">
-      <h1><%= item.title %></h1>
+      <h1><%= item.display_title %></h1>
       <% if item.kind == "episode" && item.season && item.episode %>
         <p><%= t("player.episode_position", season: item.season, episode: item.episode) %></p>
       <% end %>

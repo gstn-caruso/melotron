@@ -5,10 +5,14 @@ Rails.application.routes.draw do
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
   get "coleccion/:id", to: "catalog#collection", as: :media_collection
+  get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
+  patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
   get "mi-lista", to: "catalog#favorites", as: :favorites
   get "historial", to: "catalog#history", as: :history
   get "titulo/:id", to: "media#show", as: :media_item
+  get "titulo/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "item" }, as: :edit_item_metadata
+  patch "titulo/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "item" }
   get "titulo/:id/portada", to: "media#art", as: :media_art
   get "titulo/:id/stream", to: "media#stream", as: :media_stream
   get "titulo/:id/reproduccion", to: "media#playback", as: :media_playback

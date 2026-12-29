@@ -10,15 +10,15 @@
 end %>
 <% total_duration = durations.values.sum if tracks.any? && durations.values.all? %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
-<% genres = tracks.flat_map(&:genres).uniq %>
+<% genres = album.manual_genres? ? album.catalog_genres : tracks.flat_map(&:genres).uniq %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
   <%= link_to t("ui.music"), browse_path(tipo: "music"), hidden: true, data: { remote_back_fallback: true } %>
   <%= render layout: "shared/detail_overview", locals: {
-    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.title, title_id: "album-title"
+    cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.display_title, title_id: "album-title"
   } do %>
     <p class="detail-meta album-meta">
-      <strong><%= music_artist_link(album.artist, fallback: album.category, id: "album-artist") %></strong>
-      <% if album.year %><span><%= album.year %></span><% end %>
+      <strong><%= music_artist_link(album.display_artist, fallback: album.category, id: "album-artist") %></strong>
+      <% if album.display_year %><span><%= album.display_year %></span><% end %>
       <span><%= t("catalog.track_count", count: tracks.size) %></span>
       <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
       <% if genres.present? %><span><%= genres.join(" · ") %></span><% end %>
@@ -32,11 +32,12 @@ end %>
         <% enqueue_label = t("player.enqueue_at_end") %>
         <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
             aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
-            data-added-label="<%= t("player.playlist_added_to_queue", title: album.title) %>" hidden>
+            data-added-label="<%= t("player.playlist_added_to_queue", title: album.display_title) %>" hidden>
           <%= icon(:queue, size: 21) %>
         </button>
       <% end %>
       <%= render "shared/favorite_button", entry: album, style: :album %>
+      <%= render "shared/manual_metadata_link", entry: album unless @playing %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(album) %>
   <% end %>
@@ -55,7 +56,7 @@ end %>
             <% progress = activity[track.id] %>
             <% listen_count = progress&.listen_count.to_i %>
             <% listen_label = t("player.listen_count", count: listen_count) if listen_count.positive? %>
-            <% artist = track.artist.presence || album.artist.presence || track.category %>
+            <% artist = track.artist.presence || album.display_artist || track.category %>
             <li class="album-track-row" data-queue-source>
               <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
                 aria: { current: ("true" if track == selected_track) },

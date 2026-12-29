@@ -1,4 +1,4 @@
-<% content_for :title, @item.title %>
+<% content_for :title, @item.display_title %>
 <% if @audio_screen&.album_playback %>
   <%= render "album_player", playback: @audio_screen.album_playback, details: @catalog_details, related: @related_entries %>
 <% elsif @playing && @item.audio? %>
@@ -12,20 +12,20 @@
   <% movie = @item.kind == "movie" %>
   <%= render layout: "shared/detail_overview", locals: {
     back_path: (@item.media_collection ? media_collection_path(@item.media_collection) : catalog_home_path),
-    back_label: (@item.media_collection&.title || t("ui.home")),
+    back_label: (@item.media_collection&.display_title || t("ui.home")),
     heading_data: (audio_release_data(@item) if @item.audio?), poster: movie, landscape: !movie && !@item.audio?,
     cover_icon: entry_icon(@item), cover_url: (movie ? poster_url(@item) : artwork_url(@item)),
-    title: @item.title
+    title: @item.display_title
   } do %>
     <p class="detail-meta">
       <% if @item.audio? && @item.media_collection_id.nil? %>
         <%= music_artist_link(@item.artist, fallback: @item.category, id: "track-artist") %>
-        <% if @item.year %> · <%= @item.year %><% end %>
+        <% if @item.display_year %> · <%= @item.display_year %><% end %>
       <% else %>
         <%= entry_meta(@item) %>
       <% end %>
       <span class="format"><%= @item.extension.delete_prefix(".").upcase %></span>
-      <% if @item.genres.present? %> · <%= @item.genres.join(" · ") %><% end %>
+      <% if @item.catalog_genres.present? %> · <%= @item.catalog_genres.join(" · ") %><% end %>
     </p>
     <%= render "shared/detail_synopsis", description: entry_description(@item) %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
@@ -37,6 +37,7 @@
         <%= render "media/queue_add", track: @item, compact: false %>
       <% end %>
       <%= render "shared/favorite_button", entry: @item %>
+      <%= render "shared/manual_metadata_link", entry: @item %>
       <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
     </div>
   <% end %>

@@ -21,7 +21,7 @@
           </span>
           <span class="artist-track-name">
             <strong><%= track.title %></strong>
-            <small><%= album&.title || t("catalog.artist_page.standalone_track") %></small>
+            <small><%= album&.display_title || t("catalog.artist_page.standalone_track") %></small>
           </span>
           <span class="artist-track-info">
             <% if ranked %>

@@ -31,19 +31,22 @@ class CatalogEntryPresentation
     ICONS.fetch(entry.kind, :videos)
   end
 
+  def title = entry.title
+  def year = entry.year
+
   def metadata
-    [entry.category, entry.year].compact.join(" · ")
+    [entry.category, year].compact.join(" · ")
   end
 
   def poster_metadata
     genres = entry.catalog_genres.flat_map { |genre| genre.split(/[\/|;,]/) }
       .filter_map { |genre| genre.squish.presence }
       .uniq { |genre| MediaText.normalize(genre) }
-    [entry.year, *genres.first(2)].compact.join(" · ")
+    [year, *genres.first(2)].compact.join(" · ")
   end
 
   def description
-    { "text" => entry.description } if entry.description.present?
+    entry.display_synopsis
   end
 
   def movie? = false
@@ -57,6 +60,8 @@ class CatalogEntryPresentation
   def activity(_progress) = nil
 
   class Item < CatalogEntryPresentation
+    def title = entry.display_title
+    def year = entry.display_year
     def url(**options) = @routes.media_item_path(entry, **options)
     def image_path(**options) = @routes.media_art_path(entry, **options)
     def favorite_path = @routes.favorite_media_path(entry)
@@ -70,21 +75,20 @@ class CatalogEntryPresentation
 
     def metadata
       if music?
-        [entry.artist.presence || entry.category, entry.year].compact.join(" · ")
+        [entry.display_artist || entry.category, year].compact.join(" · ")
       elsif entry.kind == "episode"
         episode = "T#{entry.season} · E#{entry.episode}" if entry.season && entry.episode
-        [entry.media_collection&.title || entry.category, episode].compact.join(" · ")
+        [entry.media_collection&.display_title || entry.category, episode].compact.join(" · ")
       else
         super
       end
     end
 
-    def description
-      movie? ? entry.film_synopsis : super
-    end
   end
 
   class Collection < CatalogEntryPresentation
+    def title = entry.display_title
+    def year = entry.display_year
     def url(**options) = @routes.media_collection_path(entry, **options)
     def image_path(**options) = @routes.collection_art_path(entry, **options)
     def favorite_path = @routes.favorite_collection_path(entry)
@@ -94,7 +98,7 @@ class CatalogEntryPresentation
     def audio_album = entry
 
     def metadata
-      music? ? [entry.artist.presence || entry.category, entry.year].compact.join(" · ") : super
+      music? ? [entry.display_artist || entry.category, year].compact.join(" · ") : super
     end
   end
 

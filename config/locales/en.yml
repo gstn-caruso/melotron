@@ -634,3 +634,36 @@ en:
       one: 1 group of movies with the same IMDb identity
       other: "%{count} groups of movies with the same IMDb identity"
     identity_help: The same identity can represent different editions; it does not mean that the files are identical.
+  manual_metadata:
+    edit: Edit
+    edit_title: "Edit · %{title}"
+    edit_help: Change the fields you want and save. Other values are preserved; Cancel discards changes.
+    manual_source: Manual correction
+    original_source: Local or provider source
+    original_value: View original value
+    reset_field: Restore original value
+    list_help: One value per line.
+    credits_help: One person per line; optional Name | Role.
+    artwork_help: Choose a JPEG, PNG or WebP up to 8 MB. Stored in Melotron, not on the NAS.
+    save: Save
+    cancel: Cancel
+    saved: Corrections saved.
+    invalid_field: "Invalid value: %{field}."
+    invalid_artwork: Invalid, oversized or unsupported image.
+    conflict: The record changed or the edit expired. Reopen Edit before saving.
+    manual_fields: "Manual corrections: %{fields}."
+    fields:
+      title: Display title
+      year: Year
+      synopsis: Synopsis
+      genres: Genres
+      countries: Countries
+      director: Director
+      cast: Cast
+      artist: Artist
+      performer: Performer
+      composer: Composer
+      conductor: Conductor
+      arranger: Arranger
+      producer: Producer
+      artwork: Cover

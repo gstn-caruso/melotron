@@ -1,6 +1,7 @@
 <% credits = details.fetch(:credits).select { |_, people| people.present? } %>
 <% tags = (details.fetch(:tags) + details.fetch(:genres)).uniq { |name| MediaText.normalize(name) }.first(12) %>
-<% if credits.present? || tags.present? %>
+<% countries = details.fetch(:countries, []) %>
+<% if credits.present? || tags.present? || countries.present? %>
   <section class="catalog-details" aria-labelledby="catalog-details-title">
     <h2 id="catalog-details-title"><%= local_assigns[:heading] || t("metadata.credits") %></h2>
     <dl class="catalog-credits">
@@ -18,6 +19,9 @@
             <% end %>
           </dd>
         </div>
+      <% end %>
+      <% if countries.present? %>
+        <div><dt><%= t("manual_metadata.fields.countries") %></dt><dd><%= countries.join(" · ") %></dd></div>
       <% end %>
       <% if tags.present? %>
         <div>

@@ -105,7 +105,7 @@
           <div class="media-grid artist-album-grid" data-remote-grid>
             <% albums.each do |album| %>
               <% track_count = @artist.album_tracks.fetch(album.id, []).size %>
-              <% metadata = [album.year, t("catalog.track_count", count: track_count)].compact.join(" · ") %>
+              <% metadata = [album.display_year, t("catalog.track_count", count: track_count)].compact.join(" · ") %>
               <%= render "catalog/card", entry: album, metadata: metadata, show_description: true,
                 focus_prefix: "artist", audio_formats_by_entry: @audio_formats, action_icon: :arrow %>
             <% end %>
