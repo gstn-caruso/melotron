@@ -2,7 +2,9 @@
 <% content_for :cinema_page, "true" %>
 <% shelf_id = "category-#{@home_category.key}" %>
 <% return_anchor = unless @home_category.key == HomeCatalog::ALL_KEY || @home_category.key.to_s.start_with?("carpeta-")
-  if @entries.empty? && @home_sagas.any?
+  if params[:desde_portada] == "1"
+    "#{shelf_id}-all"
+  elsif @entries.empty? && @home_sagas.any?
     "home-sagas-title"
   elsif @entries.size > HomeCatalog::SHELF_SIZE
     "#{shelf_id}-all"

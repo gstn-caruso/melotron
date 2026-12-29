@@ -18,7 +18,7 @@
   <%= render "continue_watching", entries: @continue %>
   <% if @section_composition&.active? %>
     <% options = @home_categories.to_h do |category|
-      [CatalogSectionShelves.home_key(category.key), { id: "category-#{category.key}", url: catalog_home_path(categoria: category.key) }]
+      [CatalogSectionShelves.home_key(category.key), { id: "category-#{category.key}", url: catalog_home_path(categoria: category.key, desde_portada: 1) }]
     end %>
     <% options["sagas"] = { id: "home-sagas", url: catalog_sagas_path } %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
