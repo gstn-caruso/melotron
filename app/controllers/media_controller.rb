@@ -164,7 +164,7 @@ class MediaController < ApplicationController
     end
 
     coverage = if params.key?(:playback_coverage)
-      parsed = PlaybackCoverage.parse(params[:playback_coverage])
+      parsed = PlaybackCoverageObservation.parse(params[:playback_coverage])
       return head :unprocessable_content unless parsed&.consistent_with?(consumption)
 
       parsed

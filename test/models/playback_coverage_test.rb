@@ -7,6 +7,19 @@ class PlaybackCoverageTest < ActiveSupport::TestCase
     @track = media("track")
   end
 
+  test "combining playback coverage returns a new value without mutating either observation" do
+    first = PlaybackCoverageObservation.parse({ id: "a" * 32, ranges: [[0, 50_000]] }).verified_for(@movie, 100)
+    next_part = PlaybackCoverageObservation.parse({ id: "b" * 32, ranges: [[50_000, 75_000]] }).verified_for(@movie, 100)
+    saved = first.to_h
+    combined = next_part.continuing_from(saved, previous_position: 50, position: 75, completed: false)
+    assert combined.complete?
+    refute first.complete?
+    refute next_part.complete?
+    assert_equal [[0, 50_000]], saved.fetch("ranges")
+    assert_equal [[50_000, 75_000]], next_part.ranges
+    assert_equal [[0, 75_000]], combined.ranges
+  end
+
   test "seeking or ended alone cannot mark viewed and real distinct coverage reaches exactly three quarters" do
     report(@movie, "a", position: 100, ranges: [], ended: true)
     activity = @profile.media_activities.find_by!(media_item: @movie)
@@ -50,15 +63,15 @@ class PlaybackCoverageTest < ActiveSupport::TestCase
   end
 
   test "2x coverage accepts accumulated clock rounding but cannot claim playback without measured time" do
-    coverage = PlaybackCoverage.parse({ id: "a" * 32, ranges: [[0, 75_000]] })
+    coverage = PlaybackCoverageObservation.parse({ id: "a" * 32, ranges: [[0, 75_000]] })
     month = Time.current.utc.to_date.beginning_of_month
     assert coverage.consistent_with?(ConsumptionObservation.new("a" * 32, { month => 37_400 }))
     refute coverage.consistent_with?(ConsumptionObservation.new("a" * 32, { month => 1_000 }))
     refute coverage.consistent_with?(ConsumptionObservation.new("a" * 32, {}))
     refute coverage.consistent_with?(ConsumptionObservation.new("b" * 32, { month => 40_000 }))
-    short = PlaybackCoverage.parse({ id: "a" * 32, ranges: [[0, 502]] })
+    short = PlaybackCoverageObservation.parse({ id: "a" * 32, ranges: [[0, 502]] })
     refute short.consistent_with?(ConsumptionObservation.new("a" * 32, { month => 1 }))
-    edge = PlaybackCoverage.parse({ id: "a" * 32, ranges: [[0, 250]] })
+    edge = PlaybackCoverageObservation.parse({ id: "a" * 32, ranges: [[0, 250]] })
     assert edge.consistent_with?(ConsumptionObservation.new("a" * 32, { month => 100 }))
     refute edge.consistent_with?(ConsumptionObservation.new("a" * 32, { month => 99 }))
   end
@@ -108,7 +121,7 @@ class PlaybackCoverageTest < ActiveSupport::TestCase
   end
 
   def report(item, session, position:, ranges:, ended: false, revision: 0, duration: 100, playback_id: session * 32, sequence: nil)
-    coverage = PlaybackCoverage.parse({ id: session * 32, ranges: ranges })
+    coverage = PlaybackCoverageObservation.parse({ id: session * 32, ranges: ranges })
     MediaActivity.record_progress(profile: @profile, media_item: item, position: position, duration: duration, completed: ended,
       playback_id: playback_id, coverage: coverage, revision: revision,
       stamp: (PlaybackProgressStamp.new("e" * 32, sequence) if sequence))

@@ -65,7 +65,7 @@ class MediaActivity < ApplicationRecord
 
       # A seek/end flag does not prove viewing. Only actual covered intervals
       # tied to the current file duration may mark a playback complete.
-      completed = proof ? proof.record(self, position: position) : false
+      completed = capture_coverage(proof, position)
       listened = media_item.audio? && completed
       record_listen(proof.id) if listened
       self.completed_at ||= now if completed
@@ -124,6 +124,15 @@ class MediaActivity < ApplicationRecord
   end
 
   private
+
+  def capture_coverage(proof, position)
+    return false unless proof
+
+    coverage = proof.continuing_from(playback_coverage, previous_position: self.position,
+      position: position, completed: completed?)
+    self.playback_coverage = coverage.to_h
+    coverage.complete?
+  end
 
   def progress_stamp
     PlaybackProgressStamp.new(progress_session, progress_sequence) if progress_session && progress_sequence
