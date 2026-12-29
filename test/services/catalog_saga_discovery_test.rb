@@ -58,6 +58,32 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { LibraryScan.new(@source).call }
   end
 
+  test "generic movie folders need confirmation, while explicitly named franchise folders are discovered" do
+    ENV["MELOTRON_SAGA_MODEL"] = ""
+    add_file("Películas/Comedia/Uno.mp4")
+    add_file("Películas/Comedia/Dos.mp4")
+    add_file("Anime/Películas/Mercurio/Uno.mp4")
+    add_file("Anime/Películas/Mercurio/Dos.mp4")
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { LibraryScan.new(@source).call }
+    assert_equal ["Anime/Crimson", "Anime/Películas/Mercurio"], CatalogSaga.in_source_key(@source.key).order(:root_path).pluck(:root_path)
+    manual = CatalogSagaDiscovery.new(@source.key).confirm_folder("Películas/Comedia")
+    assert_equal 2, manual.members.count
+    assert_equal "disabled", manual.generation_state
+    assert_raises(ArgumentError) { CatalogSagaDiscovery.new(@source.key).confirm_folder("Anime/Películas") }
+  end
+
+  test "outer index rollback leaves neither persisted saga nor queued agent" do
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
+      ActiveRecord::Base.transaction do
+        LibraryScan.new(@source).call
+        assert_equal 1, CatalogSaga.in_source_key(@source.key).count
+        raise ActiveRecord::Rollback
+      end
+    end
+    assert_empty CatalogSaga.in_source_key(@source.key)
+    assert_empty MediaItem.in_source(@source)
+  end
+
   private
 
   def add_file(relative)

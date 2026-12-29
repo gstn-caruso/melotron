@@ -67,7 +67,7 @@ class CatalogSaga < ApplicationRecord
       true
     end
     GenerateCatalogSagaJob.set(wait: DEBOUNCE).perform_later(id, token) if enqueue
-  rescue SolidQueue::Job::EnqueueError => error
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError => error
     Rails.logger.warn("Saga #{id}: enqueue #{error.class}")
     false
   end

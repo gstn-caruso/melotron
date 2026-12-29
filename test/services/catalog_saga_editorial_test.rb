@@ -106,6 +106,23 @@ class CatalogSagaEditorialTest < ActiveSupport::TestCase
     assert_equal 0, fake.calls
   end
 
+  test "queue recovery is bounded and a fabricated cover or markup never becomes a valid entry" do
+    fake = FakeModel.new(response: proposal("<b>Texto inyectado</b>"), enabled: true, calls: 0)
+    CatalogSagaEditorial.new(@saga, model: fake).generate(@saga.request_token)
+    assert_equal "invalid_response", @saga.reload.generation_error
+    assert_nil @saga.summary
+
+    fake.response = proposal("Texto plano.").merge("cover" => @saga.members.find_by!(role: "series").reference)
+    CatalogSagaEditorial.new(@saga, model: fake).generate(@saga.request_generation!(force: true))
+    assert_equal "invalid_response", @saga.reload.generation_error
+    assert_nil @saga.cover_reference
+
+    @saga.update!(generation_state: "pending", requested_at: 20.minutes.ago, enqueued_at: 20.minutes.ago, enqueue_attempts: 3)
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { RecoverCatalogSagasJob.perform_now }
+    assert_equal "failed", @saga.reload.generation_state
+    assert_equal "enqueue", @saga.generation_error
+  end
+
   private
 
   def proposal(summary)

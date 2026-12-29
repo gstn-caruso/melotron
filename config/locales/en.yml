@@ -127,6 +127,8 @@ en:
       one: "%{count} title imported."
       other: "%{count} titles imported."
   sagas:
+    open_series: View series
+    sections: Saga sections
     title: Sagas
     members:
       one: "%{count} available work"

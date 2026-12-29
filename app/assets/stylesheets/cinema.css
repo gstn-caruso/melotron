@@ -237,6 +237,8 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .saga-overview .detail-copy { max-width: 74ch; }
 .saga-counts { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 12px 0; }
 .saga-counts div { display: flex; align-items: baseline; gap: 6px; color: var(--muted); }
+.saga-jump-links { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
+.saga-jump-links a { min-height: 44px; display: inline-flex; align-items: center; }
 .saga-counts dd { margin: 0; color: var(--text); font-weight: 750; font-variant-numeric: tabular-nums; }
 .saga-edit { display: grid; gap: 20px; max-width: 860px; }
 .saga-edit fieldset { min-width: 0; border: 1px solid var(--border); display: grid; gap: 12px; padding: 16px; }

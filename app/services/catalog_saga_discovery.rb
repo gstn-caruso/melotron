@@ -35,7 +35,7 @@ class CatalogSagaDiscovery
   # Explicit confirmation is the only path for generic movie directories
   # without an existing series or a franchise-labelled folder.
   def confirm_folder(root)
-    raise ArgumentError, "Invalid catalog root" unless valid_root?(root)
+    raise ArgumentError, "Invalid catalog root" unless valid_root?(root) && !container_root?(root)
     discover(root, confirmed: true) || raise(ArgumentError, "No supported works in this catalog root")
   end
 
@@ -62,6 +62,11 @@ class CatalogSagaDiscovery
   def valid_root?(root)
     root.is_a?(String) && root.bytesize <= 1024 && root.split("/").size >= 2 &&
       root.split("/").none? { |part| part.blank? || part.in?(%w[. ..]) } && !root.start_with?("/")
+  end
+
+  def container_root?(root)
+    parts = root.split("/").map { |part| MediaText.normalize(part) }
+    parts.size == 2 && (MOVIE_FOLDERS.include?(parts.last) || SAGA_FOLDERS.include?(parts.last))
   end
 
   def discover(root, confirmed: false)

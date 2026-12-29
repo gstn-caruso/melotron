@@ -53,8 +53,9 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
       assert_select "#saga-season-1-title", text: "Temporada 2"
       assert_select "#saga-ova-title", text: "OVA / OAD"
       assert_select "#saga-extra-title", text: "Extras"
-      assert_select ".media-grid[data-remote-grid] .media-card", count: 6
-      links = css_select(".media-grid .media-card").map { |card| card["href"] }
+      assert_select ".media-grid[data-remote-grid] .media-card", count: 5
+      assert_select ".saga-series-link", count: 1
+      links = css_select(".media-grid .media-card, .saga-series-link").map { |card| card["href"] }
       assert_equal links.uniq, links
       assert_select ".media-grid .media-card img", count: 0
       assert_select "a[href=?]", edit_catalog_saga_path(@saga), count: 0

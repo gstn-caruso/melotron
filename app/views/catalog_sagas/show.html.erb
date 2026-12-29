@@ -1,6 +1,20 @@
 <% content_for :title, @saga.display_title %>
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
+<% grouped = @members.group_by(&:role) %>
+<% episodes = Array(grouped["episode"]).sort_by do |member|
+     entry = member.entry
+     [entry.media_collection_id || 0, entry.season || Float::INFINITY, entry.episode || Float::INFINITY, entry.id]
+   end %>
+<% seasons = episodes.group_by { |member| [member.entry.media_collection_id, member.entry.season] }.map.with_index do |((collection_id, season), members), index|
+     label = season ? t("catalog.season", number: season) : t("sagas.unknown_season")
+     if grouped.fetch("series", []).size > 1
+       series = grouped.fetch("series", []).find { |member| member.media_collection_id == collection_id }
+       label = "#{series.entry.display_title} · #{label}" if series
+     end
+     ["saga-season-#{index}", label, members]
+   end %>
+<% sections = seasons + %w[movie ova extra].filter_map { |role| ["saga-#{role}", t("sagas.roles.#{role}"), grouped[role]] if grouped[role].present? } %>
 <header class="detail-overview saga-overview">
   <%= link_to catalog_sagas_path, class: "back-link", data: { remote_return: true } do %>
     <%= icon(:left, size: 19) %> <%= t("sagas.title") %>
@@ -24,6 +38,22 @@
       <% if @saga.display_summary.present? %>
         <p class="detail-description"><%= @saga.display_summary %></p>
       <% end %>
+      <% if grouped["series"].present? %>
+        <div class="detail-actions saga-series-actions">
+          <% grouped.fetch("series").each_with_index do |member, index| %>
+            <%= link_to(grouped["series"].one? ? t("sagas.open_series") : member.entry.display_title,
+              media_collection_path(member.entry), class: "button button-primary saga-series-link",
+              data: { remote_focus: (true if index.zero?) }) %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if sections.any? %>
+        <nav class="saga-jump-links" aria-label="<%= t("sagas.sections") %>">
+          <% sections.each do |id, label, _entries| %>
+            <%= link_to label, "##{id}-title", class: "subtle-link" %>
+          <% end %>
+        </nav>
+      <% end %>
       <% if administration_allowed? %>
         <div class="detail-actions">
           <%= link_to t("sagas.edit"), edit_catalog_saga_path(@saga), class: "button button-secondary" %>
@@ -34,21 +64,7 @@
     </div>
   </div>
 </header>
-<% grouped = @members.group_by(&:role) %>
-<%= render "work_section", id: "saga-series", title: t("sagas.roles.series"), members: grouped["series"] %>
-<% episodes = Array(grouped["episode"]).sort_by do |member|
-     entry = member.entry
-     [entry.media_collection_id || 0, entry.season || Float::INFINITY, entry.episode || Float::INFINITY, entry.id]
-   end %>
-<% episodes.group_by { |member| [member.entry.media_collection_id, member.entry.season] }.each_with_index do |((collection_id, season), members), index| %>
-  <% label = season ? t("catalog.season", number: season) : t("sagas.unknown_season") %>
-  <% if grouped.fetch("series", []).size > 1 %>
-    <% series = grouped.fetch("series", []).find { |member| member.media_collection_id == collection_id } %>
-    <% label = "#{series.entry.display_title} · #{label}" if series %>
-  <% end %>
-  <%= render "work_section", id: "saga-season-#{index}", title: label, members: members %>
-<% end %>
-<% %w[movie ova extra].each do |role| %>
-  <%= render "work_section", id: "saga-#{role}", title: t("sagas.roles.#{role}"), members: grouped[role] %>
+<% sections.each do |id, label, members| %>
+  <%= render "work_section", id: id, title: label, members: members %>
 <% end %>
 <% if @members.empty? %><p class="empty-state"><%= t("sagas.empty_members") %></p><% end %>
