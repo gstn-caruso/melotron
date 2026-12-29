@@ -120,9 +120,12 @@ class MovieCatalogMetadata
   end
 
   def imdb_id(film)
+    canonical = ImdbItems.id_from(film.catalog_imdb_id)
+    return canonical if canonical
+
     sources = film.imported_metadata
-    [film.official_imdb_match&.imdb_id, film.local_imdb_id,
-      sources.dig("cinemeta", "imdb_id"), sources.dig("wikidata", "imdb_id")].filter_map { |id| ImdbItems.id_from(id) }.find { |id| !film.imdb_candidate_rejected?(id) }
+    [sources.dig("cinemeta", "imdb_id"), sources.dig("wikidata", "imdb_id")]
+      .filter_map { |id| ImdbItems.id_from(id) }.find { |id| !film.imdb_candidate_rejected?(id) }
   end
 
   def wikipedia_entities(films)

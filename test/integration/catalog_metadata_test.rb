@@ -164,6 +164,47 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "series detail hides provider credits from a previous official input until a bounded refresh" do
+    with_source do |root, source|
+      folder = root.join("Series", "Faro")
+      folder.mkpath
+      folder.join("S01E01.mp4").write("video")
+      LibraryScan.new(source).call
+      series = MediaCollection.in_source(source).sole
+      catalog = ImdbCatalog.new(source)
+      catalog.publish_verified_match(series, ImdbCatalog::Match.new("tt1234567", 7.1, {}))
+      provider = Object.new
+      fetched = []
+      provider.define_singleton_method(:cinemeta_series) { |id| { "imdb_id" => id, "url" => "https://www.imdb.com/title/#{id}/" } }
+      provider.define_singleton_method(:wikidata) do |batch|
+        batch.to_h do |entry|
+          fetched << entry.catalog_imdb_id
+          director = entry.catalog_imdb_id == "tt1234567" ? "Previous director" : "Current director"
+          [entry.id, { "url" => "https://www.wikidata.org/wiki/Q42", "credits" => { "director" => [{ "name" => director }] } }]
+        end
+      end
+      importer = CatalogMetadataImport.new(source, movies: provider)
+      assert_equal 1, importer.refresh("series", limit: 1).fetch(:updated)
+      assert_equal ["tt1234567"], fetched
+      get media_collection_path(series)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Previous director"
+
+      catalog.publish_verified_match(series.reload, ImdbCatalog::Match.new("tt7654321", 8.2, {}))
+      get media_collection_path(series)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Previous director", count: 0
+      assert_equal ["tt1234567"], fetched, "Reading must not cause a provider refresh"
+      assert_equal 1, importer.refresh("series", limit: 1).fetch(:updated)
+      get media_collection_path(series)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Current director"
+      assert_select ".catalog-credits dd", text: "Previous director", count: 0
+      assert_equal ["tt1234567", "tt7654321"], fetched
+      assert_equal 0, importer.refresh("series", limit: 1).fetch(:updated)
+    end
+  end
+
   test "music and series also advance over pending entries under a limit" do
     with_source do |root, source|
       %w[Bruma Oleaje].each do |title|
