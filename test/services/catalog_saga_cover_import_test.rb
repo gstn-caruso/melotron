@@ -28,6 +28,7 @@ class CatalogSagaCoverImportTest < ActiveSupport::TestCase
 
   teardown do
     ENV["MELOTRON_MEDIA_SOURCE"] = @previous_source
+    Array(@backdrops).each { |path| FileUtils.rm_f(path) }
     FileUtils.rm_rf(Rails.root.join("storage", "posters", @source.key))
     FileUtils.remove_entry(@root)
   end
@@ -48,6 +49,58 @@ class CatalogSagaCoverImportTest < ActiveSupport::TestCase
     assert_equal 0, import([@saga.id])
     assert_equal 1, @calls.length
     assert_equal @secondary_member.reference, @saga.reload.cover_reference
+  end
+
+  test "a verified identifying work with only a cached backdrop still gets a real poster" do
+    backdrop(@main)
+    assert_equal({ fondo: 1, cache: 1 }, CatalogSagaArtwork.new(@main).route_params)
+    assert_equal 1, import([@saga.id])
+    assert_equal [["images.metahub.space", "/poster/medium/tt1000002/img"]], @calls
+    assert_equal({ poster: 1, cache: 1 }, CatalogSagaArtwork.new(@main.reload).route_params)
+    assert_equal 0, import([@saga.id])
+  end
+
+  test "an unverified franchise representative with backdrop falls back to the earliest verified work" do
+    @saga.update!(title: "A franchise")
+    @main.imdb_title_match.destroy!
+    @main.update!(year: 2007)
+    @secondary.update!(year: 2012)
+    @secondary.imdb_title_match.update!(media_identity: @secondary.imdb_match_identity)
+    later = movie("A franchise finale", "tt1000009")
+    later.update!(year: 2021)
+    later.imdb_title_match.update!(media_identity: later.imdb_match_identity)
+    later_member = @saga.members.create!(media_item: later, role: "movie", evidence: "manual")
+    @saga.update!(editorial_order: [@main_member.reference, later_member.reference, @secondary_member.reference], cover_reference: @main_member.reference)
+    backdrop(@main)
+    assert_equal @main_member.reference, @saga.reload.cover_member.reference
+    assert_equal 1, import([@saga.id])
+    assert_equal [["images.metahub.space", "/poster/medium/tt1000001/img"]], @calls
+    assert_equal @secondary_member.reference, @saga.reload.cover_member.reference
+    assert_equal 0, import([@saga.id])
+    assert_nil CommercialPosters.path(later)
+  end
+
+  test "a provider miss keeps the existing backdrop and does not try a second work" do
+    @saga.update!(title: "A franchise", cover_reference: @main_member.reference)
+    @main.imdb_title_match.destroy!
+    backdrop(@main)
+    calls = @calls
+    @posters.define_singleton_method(:get) do |host, resource|
+      calls << [host, resource]
+      ["404", nil]
+    end
+    assert_equal 0, import([@saga.id])
+    assert_equal [["images.metahub.space", "/poster/medium/tt1000001/img"]], @calls
+    assert_equal @main_member.reference, @saga.reload.cover_member.reference
+  end
+
+  test "a manually chosen backdrop remains explicit and does not fetch another work" do
+    backdrop(@main)
+    @main.imdb_title_match.destroy!
+    @saga.update!(manual_cover_reference: @main_member.reference)
+    assert_equal 0, import([@saga.id])
+    assert_empty @calls
+    assert_equal @main_member.reference, @saga.reload.cover_member.reference
   end
 
   test "art already indexed, manual decisions and rejected or stale identity never trigger requests" do
@@ -115,6 +168,14 @@ class CatalogSagaCoverImportTest < ActiveSupport::TestCase
   end
 
   private
+
+  def backdrop(entry)
+    path = MediaFiles.new(entry, @source).send(:artifact_path, "backdrop.webp")
+    FileUtils.mkdir_p(path.dirname)
+    assert system("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=s=48x32",
+      "-frames:v", "1", "-c:v", "libwebp", "-threads", "1", path.to_s)
+    (@backdrops ||= []) << path
+  end
 
   def import(ids) = CatalogSagaCoverImport.new(@source, posters: @posters).call(ids)
 

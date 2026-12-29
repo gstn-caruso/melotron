@@ -75,7 +75,7 @@ class CommercialPosters
       entries.count do |entry|
         entry.reload
         next false unless eligible?(entry)
-        next false if CatalogSagaArtwork.new(entry).route_params
+        next false if CatalogSagaArtwork.new(entry).cover_route_params
 
         id = self.class.verified_imdb_id(entry)
         next false unless id

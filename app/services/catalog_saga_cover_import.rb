@@ -15,11 +15,11 @@ class CatalogSagaCoverImport
     return 0 unless sagas.size == saga_ids.size
 
     entries = saga_ids.filter_map do |id|
-      member = sagas.fetch(id).representative_member
+      member = sagas.fetch(id).poster_import_member
       next unless member && %w[movie series].include?(member.role) && member.visible?
 
       entry = member.entry
-      entry unless CatalogSagaArtwork.new(entry).route_params
+      entry unless CatalogSagaArtwork.new(entry).cover_route_params
     end.uniq
     @posters.import_verified(entries)
   end
