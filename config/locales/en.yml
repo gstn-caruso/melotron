@@ -374,6 +374,17 @@ en:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_history:
+      title: "IMDb rating over time"
+      chart: "IMDb community rating time series by observation date"
+      caption: "Observed weighted average (UTC). Up to the latest 365 actual observations."
+      observations: "View dates, ratings and votes"
+      date: "Date (UTC)"
+      rating: "Rating"
+      votes: "Votes"
+      observed_on: "Observed on"
+      first_observation: "First observation; not enough history to chart yet."
+      empty: "No IMDb observations yet."
     imdb_votes:
       one: "%{votes} vote"
       other: "%{votes} votes"

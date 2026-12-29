@@ -779,6 +779,19 @@ img { display: block; width: 100%; }
 .film-score-tomato { font-size: 19px; line-height: 1; }
 .film-score-link:hover strong { text-decoration: underline; text-underline-offset: 2px; }
 .film-score small { color: var(--muted); }
+.film-score { flex-wrap: wrap; }
+.imdb-rating-history { max-width: 440px; margin-block: 14px; }
+.imdb-rating-history h3 { font-size: .95rem; margin-bottom: 4px; }
+.imdb-rating-history figure { margin: 0; }
+.imdb-rating-history svg { display: block; width: 100%; }
+.imdb-rating-history svg text { fill: var(--muted); font-size: 10px; }
+.imdb-history-axis { stroke: var(--border); stroke-width: 1; }
+.imdb-history-line { stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.imdb-rating-history :is(figcaption, .imdb-history-state, summary, table) { font-size: .8rem; }
+.imdb-rating-history details { margin-top: 8px; }
+.imdb-rating-history summary { cursor: pointer; color: var(--muted); padding-block: 6px; }
+.imdb-rating-history table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: left; }
+.imdb-rating-history :is(th, td) { padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .film-rating a { text-decoration: underline; text-underline-offset: 2px; }
 .film-rating small { color: var(--muted); margin-inline-start: 6px; }
 .film-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

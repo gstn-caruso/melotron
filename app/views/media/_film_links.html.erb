@@ -3,7 +3,8 @@
   <% if @imdb&.fetch("rating", nil) %>
     <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
   <% end %>
-  <% community_rating = item.imdb_score || @imdb&.fetch("community_rating", nil) %>
+  <% observation = @imdb_rating_history&.latest %>
+  <% community_rating = observation&.rating || item.imdb_score || @imdb&.fetch("community_rating", nil) %>
   <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
   <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
   <% if community_rating || rotten_tomatoes&.rating %>
@@ -13,7 +14,10 @@
           <span class="imdb-mark" aria-hidden="true">IMDb</span>
           <span class="sr-only"><%= t("reviews.imdb_score") %></span>
           <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong>
-          <% if @official_imdb&.rating && @imdb_metadata&.key?("num_votes") %>
+          <% if observation %>
+            <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(observation.votes), count: observation.votes) %></small>
+            <small class="imdb-observed"><%= t("reviews.imdb_history.observed_on") %> <%= time_tag(observation.observed_on, format: t("catalog.date_format")) %></small>
+          <% elsif @official_imdb&.rating && @imdb_metadata&.key?("num_votes") %>
             <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(@imdb_metadata.fetch("num_votes")), count: @imdb_metadata.fetch("num_votes")) %></small>
           <% end %>
         </p>
@@ -30,6 +34,7 @@
       <% end %>
     </div>
   <% end %>
+  <%= render "media/imdb_rating_history", history: @imdb_rating_history if @imdb_rating_history %>
   <% if letterboxd&.rating %>
     <p class="film-rating">
       <%= link_to t("reviews.letterboxd_score"), letterboxd.url, rel: "noreferrer" %>
@@ -58,7 +63,7 @@
     <% end %>
   </div>
   <%= render "media/imdb_metadata", metadata: @imdb_metadata if @imdb_metadata.present? %>
-  <% if @official_imdb %>
+  <% if @official_imdb || observation %>
     <p class="muted imdb-credit"><%= render "shared/imdb_credit" %></p>
   <% end %>
   <% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>
