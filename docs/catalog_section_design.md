@@ -25,9 +25,8 @@ conservan su presentación normal y acceso al catálogo completo.
 
 ## Jobs y conservación
 
-- Cada día se comprueba si falta el diseño solicitado del mes actual; hay una
-  petición por superficie habilitada y mes, sin reintentar el mismo contenido
-  fallido. Las altas de películas, series, álbumes o videos relevantes
+- Cada día se comprueba la huella acotada del mes actual (también recupera
+  avisos de indexado perdidos); no reintenta el mismo contenido fallido. Las altas de películas, series, álbumes o videos relevantes
   producen una solicitud acotada a las superficies afectadas, tras commit del
   índice y al menos un minuto de debounce. Un nuevo episodio o pista dentro
   de una obra ya indexada no causa por sí solo una redacción.
@@ -48,7 +47,10 @@ conservan su presentación normal y acceso al catálogo completo.
 La función nueva no se habilita al desplegar. Requiere aprobar y actualizar
 el puente privado de host desde la release exacta (mismo directorio dedicado
 RO, sin credenciales ni socket Codex directamente en Docker), con un flag de
-opt-in separado `MELOTRON_CODEX_SECTION_DESIGN_VERIFIED=1`. El App Server
+opt-in separado `MELOTRON_CODEX_SECTION_DESIGN_VERIFIED=1` y lista host explícita
+`MELOTRON_CODEX_SECTION_DESIGN_SURFACES=home,movies` (máximo dos, las mismas
+autorizadas en Rails). El host rechaza las demás antes de consumir el
+presupuesto compartido de intentos. El App Server
 delega a Astra únicamente si el host lo autoriza y verifica cupo antes de
 abrir el hilo. La configuración normal de edición de sagas no habilita
 automáticamente diseño de secciones.

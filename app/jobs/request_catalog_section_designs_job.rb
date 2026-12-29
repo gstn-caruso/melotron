@@ -1,5 +1,6 @@
-# A daily check catches the first day of each month even if Bastion was off.
-# Fingerprints prevent repeated work; event-triggered checks use the same path.
+# A daily bounded fingerprint check catches the monthly rotation and lost
+# notifications even if Bastion was off. Identical failed requests are never
+# retried; event-triggered checks follow the same path.
 class RequestCatalogSectionDesignsJob < ApplicationJob
   limits_concurrency key: ->(source_key = nil, _surfaces = nil) { source_key || "monthly" }, duration: 10.minutes, on_conflict: :block
 
@@ -14,11 +15,6 @@ class RequestCatalogSectionDesignsJob < ApplicationJob
 
     period = Date.current.beginning_of_month
     selected.each do |surface|
-      if surfaces.nil? && CatalogSectionPlan.where(source_key: source.key, surface: surface, locale: locale, period: period)
-          .where.not(request_signature: nil).exists?
-        next
-      end
-
       inventory = CatalogSectionInventory.new(source_key: source.key, surface: surface, locale: locale, period: period)
       next if inventory.empty?
 

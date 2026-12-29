@@ -1,20 +1,20 @@
+require Rails.root.join("lib/melotron_codex_saga/section_protocol")
+
 # Opt-in only. The initial pilot may enable at most two independent surfaces;
 # future widening is an explicit release/operational decision, not a scan.
 class CatalogSectionDesignPolicy
-  MAX_PILOT_SURFACES = 2
+  MAX_PILOT_SURFACES = MelotronCodexSaga::SectionProtocol::MAX_PILOT_SURFACES
 
   def self.enabled_surfaces
     return [] unless ENV["MELOTRON_SECTION_DESIGN_ENABLED"] == "1" && CatalogSectionDesignModel.new.enabled?
 
     surfaces = ENV.fetch("MELOTRON_SECTION_DESIGN_SURFACES", "").split(",").map(&:strip).reject(&:blank?).uniq
-    return [] unless surfaces.size.between?(1, MAX_PILOT_SURFACES) && (surfaces - CatalogSectionPlan::SURFACES).empty?
-
-    surfaces
+    MelotronCodexSaga::SectionProtocol.pilot_surfaces(surfaces)
   end
 
   def self.locale
     requested = ENV.fetch("MELOTRON_SECTION_DESIGN_LOCALE", I18n.default_locale.to_s)
-    requested.presence_in(I18n.available_locales.map(&:to_s))
+    requested.presence_in(MelotronCodexSaga::SectionProtocol::LOCALES & I18n.available_locales.map(&:to_s))
   end
 
   def self.affected_surfaces(works)

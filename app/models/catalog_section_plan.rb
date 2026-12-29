@@ -10,14 +10,17 @@ class CatalogSectionPlan < ApplicationRecord
 
   validates :source_key, :locale, :period, presence: true
   validates :surface, inclusion: { in: SURFACES }
+  validates :locale, inclusion: { in: MelotronCodexSaga::SectionProtocol::LOCALES }
   validates :state, inclusion: { in: STATES }
   validate :monthly_period
 
   # One read-only lookup, the most recent valid edition even across a failed
   # month; controller visits never create, refresh, or enqueue a plan.
   def self.published_for(source_key:, surface:, locale:)
-    where(source_key: source_key, surface: surface, locale: locale.to_s, published_version: MelotronCodexSaga::SectionProtocol::VERSION)
-      .where.not(generated_at: nil).order(period: :desc, generated_at: :desc).pick(:published_payload)
+    contract = MelotronCodexSaga::SectionProtocol
+    where(source_key: source_key, surface: surface, locale: locale.to_s, published_version: contract::VERSION, published_model: contract::MODEL)
+      .where.not(generated_at: nil).order(period: :desc, generated_at: :desc).pluck(:published_payload)
+      .find { |payload| contract.valid_plan_shape?(payload) }
   end
 
   def request_generation!(signature)
@@ -65,6 +68,23 @@ class CatalogSectionPlan < ApplicationRecord
       next false unless state == "running" && request_token == token
 
       update!(attributes)
+      true
+    end
+  end
+
+  # The final shared inventory read occurs inside the same publication lock.
+  # No provider call happens here. A stale or superseded result never writes.
+  def publish(token, signature, payload)
+    with_lock do
+      next false unless state == "running" && request_token == token
+      if request_signature != signature || yield != signature
+        update!(state: "failed", failure: "stale")
+        next false
+      end
+
+      contract = MelotronCodexSaga::SectionProtocol
+      update!(state: "completed", failure: nil, published_payload: payload, published_version: contract::VERSION,
+        published_signature: signature, published_model: contract::MODEL, generated_at: Time.current)
       true
     end
   end

@@ -72,6 +72,9 @@ module MelotronCodexSaga
       else raise Unavailable
       end
       data = contract.inventory(envelope)
+      if contract == SectionProtocol
+        raise Unavailable unless @provider.respond_to?(:section_allowed?) && @provider.section_allowed?(data["surface"])
+      end
       raise Unavailable if @blocked || !admit_call?
 
       result = Timeout.timeout(CALL_TIMEOUT, Uncertain) do

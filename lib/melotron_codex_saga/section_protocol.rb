@@ -10,6 +10,8 @@ module MelotronCodexSaga
     EFFORT = "medium"
     SURFACES = %w[home movies series anime documentaries music concerts].freeze
     VARIANTS = %w[standard compact featured_grid].freeze
+    LOCALES = %w[es en].freeze
+    MAX_PILOT_SURFACES = 2
     MAX_SHELVES = 12
     MAX_CANDIDATES = 24
     MAX_SELECTED = 12
@@ -26,6 +28,13 @@ module MelotronCodexSaga
       }
     }.freeze
     module_function
+
+    def pilot_surfaces(values)
+      return [] unless values.is_a?(Array) && values.size.between?(1, MAX_PILOT_SURFACES) &&
+        values.uniq.size == values.size && (values - SURFACES).empty?
+
+      values.freeze
+    end
 
     def request(data)
       envelope = { "version" => VERSION, "kind" => "section_design", "inventory" => data }
@@ -80,23 +89,38 @@ module MelotronCodexSaga
     end
 
     def validate_result(data, result)
-      raise Unavailable unless Protocol.exact_keys?(result, ["sections"])
+      raise Unavailable unless valid_plan_shape?(result)
+
       choices = data.fetch("shelves").to_h { |shelf| [shelf.fetch("key"), shelf.fetch("entries").map { |entry| entry.fetch("ref") }] }
-      sections = result["sections"]
-      raise Unavailable unless sections.is_a?(Array) && sections.size.between?(1, MAX_SHELVES) &&
-        sections.all? { |section| valid_selection?(section, choices) }
-      keys = sections.map { |section| section.fetch("key") }
-      references = sections.flat_map { |section| section.fetch("entries") }
-      raise Unavailable unless keys.uniq.size == keys.size && references.uniq.size == references.size
+      valid = result.fetch("sections").all? do |section|
+        choices.key?(section["key"]) && section["entries"].all? { |ref| choices.fetch(section["key"]).include?(ref) }
+      end
+      raise Unavailable unless valid
 
       result
     end
 
-    def valid_selection?(section, choices)
-      Protocol.exact_keys?(section, %w[key variant entries]) && choices.key?(section["key"]) &&
+    # Cheap defensive read of a persisted publication (without rebuilding the
+    # catalogue or calling a model). UI additionally resolves current members.
+    def valid_plan_shape?(result)
+      return false unless Protocol.exact_keys?(result, ["sections"])
+
+      sections = result["sections"]
+      return false unless sections.is_a?(Array) && sections.size.between?(1, MAX_SHELVES) &&
+        sections.all? { |section| valid_selection_shape?(section) }
+
+      keys = sections.map { |section| section.fetch("key") }
+      references = sections.flat_map { |section| section.fetch("entries") }
+      keys.uniq.size == keys.size && references.uniq.size == references.size
+    rescue ArgumentError, TypeError
+      false
+    end
+
+    def valid_selection_shape?(section)
+      Protocol.exact_keys?(section, %w[key variant entries]) && section["key"].is_a?(String) && KEY.match?(section["key"]) &&
         VARIANTS.include?(section["variant"]) && section["entries"].is_a?(Array) &&
         section["entries"].size.between?(1, MAX_SELECTED) &&
-        section["entries"].all? { |ref| choices.fetch(section["key"]).include?(ref) }
+        section["entries"].all? { |ref| ref.is_a?(String) && REF.match?(ref) }
     end
   end
 end

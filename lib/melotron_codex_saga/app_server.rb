@@ -186,9 +186,10 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
+      @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
       @channel_factory = channel_factory
       @client_factory = client_factory
     end
@@ -197,10 +198,13 @@ module MelotronCodexSaga
       generate_request(data, model: MODEL, effort: EFFORT, contract: Protocol)
     end
 
-    def generate_section(data)
-      raise Unavailable unless @section_enabled
+    def section_allowed?(surface)
+      @section_enabled && @section_surfaces.include?(surface)
+    end
 
+    def generate_section(data)
       SectionProtocol.request(data)
+      raise Unavailable unless section_allowed?(data["surface"])
       generate_request(data, model: SectionProtocol::MODEL, effort: SectionProtocol::EFFORT, contract: SectionProtocol)
     end
 

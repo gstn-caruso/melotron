@@ -212,6 +212,98 @@ class CatalogSectionDesignTest < ActiveSupport::TestCase
     assert CatalogSectionPlan.where(source_key: @source.key).all? { |plan| plan.enqueue_attempts == 1 }
   end
 
+  class UnavailableEventQueue
+    def enqueue(_job) = raise(SolidQueue::Job::EnqueueError, "synthetic event failure")
+    def enqueue_at(_job, _timestamp) = raise(SolidQueue::Job::EnqueueError, "synthetic event failure")
+  end
+
+  test "daily fingerprint check repairs a lost index event without retrying identical requests" do
+    add = lambda do |relative|
+      path = Pathname(@root).join(relative)
+      path.dirname.mkpath
+      path.write("synthetic")
+    end
+    add.call("Movies/Initial/Film.mp4")
+    LibraryScan.new(@source).call
+    RequestCatalogSectionDesignsJob.perform_now
+    home = CatalogSectionPlan.find_by!(source_key: @source.key, surface: "home")
+    token = home.request_token
+    adapter = RequestCatalogSectionDesignsJob.queue_adapter
+    RequestCatalogSectionDesignsJob.queue_adapter = UnavailableEventQueue.new
+    add.call("Movies/New/Another.mp4")
+    LibraryScan.new(@source).call
+    assert_equal token, home.reload.request_token
+    RequestCatalogSectionDesignsJob.queue_adapter = adapter
+    assert_enqueued_jobs 2, only: GenerateCatalogSectionPlanJob do
+      RequestCatalogSectionDesignsJob.perform_now
+    end
+    refute_equal token, home.reload.request_token
+    assert_no_enqueued_jobs { RequestCatalogSectionDesignsJob.perform_now }
+  ensure
+    RequestCatalogSectionDesignsJob.queue_adapter = adapter if adapter
+  end
+
+  test "publication rechecks the fingerprint at the transaction boundary after out-of-lock reads" do
+    RequestCatalogSectionDesignsJob.perform_now
+    home = CatalogSectionPlan.find_by!(source_key: @source.key, surface: "home")
+    token = home.request_token
+    original = home.method(:with_lock)
+    locks = 0
+    mutate = -> { movie(9) }
+    home.define_singleton_method(:with_lock) do |*args, **kwargs, &block|
+      locks += 1
+      mutate.call if locks == 2
+      original.call(*args, **kwargs, &block)
+    end
+    CatalogSectionGeneration.new(home, model: FakeModel.new).generate(token)
+    assert_equal "failed", home.reload.state
+    assert_equal "stale", home.failure
+    assert_empty home.published_payload
+  end
+
+  test "published lookup ignores other model, version, malformed payload and source or locale" do
+    valid = { "sections" => [{ "key" => "home:movies", "variant" => "standard", "entries" => ["item:1"] }] }
+    attributes = { source_key: @source.key, surface: "home", locale: "es", generated_at: Time.current,
+      state: "completed", published_model: Contract::MODEL, published_version: Contract::VERSION, published_payload: valid }
+    CatalogSectionPlan.create!(attributes.merge(period: Date.new(2026, 8, 1)))
+    CatalogSectionPlan.create!(attributes.merge(period: Date.new(2026, 9, 1), published_model: "gpt-6-luna"))
+    CatalogSectionPlan.create!(attributes.merge(period: Date.new(2026, 10, 1), published_version: 99))
+    CatalogSectionPlan.create!(attributes.merge(period: Date.new(2026, 11, 1), published_payload: { "sections" => [valid.fetch("sections").first.merge("variant" => "unsafe")] }))
+    assert_equal valid, CatalogSectionPlan.published_for(source_key: @source.key, surface: "home", locale: "es")
+    assert_nil CatalogSectionPlan.published_for(source_key: @source.key, surface: "home", locale: "en")
+    refute CatalogSectionPlan.new(attributes.merge(period: Date.new(2026, 12, 1), locale: "other")).valid?
+  end
+
+  test "host allowlist rejects nonpilot surfaces before consuming shared saga attempt capacity" do
+    result = { "sections" => [{ "key" => "home:movies", "variant" => "standard", "entries" => ["item:1"] }] }
+    quota = MelotronCodexSaga::IncludedQuota.new(account: "fictional", verified: true)
+    channel = FakeChannel.new(result: result)
+    provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, section_surfaces: %w[home movies], channel_factory: -> { channel })
+    assert_raises(Unavailable) { provider.generate_section(sample_inventory.merge("surface" => "series")) }
+    assert_empty channel.requests
+    assert_raises(Unavailable) do
+      MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, section_surfaces: %w[home movies series], channel_factory: -> { channel }).generate_section(sample_inventory)
+    end
+    assert_empty channel.requests
+    fake = Object.new
+    calls = []
+    fake.define_singleton_method(:section_allowed?) { |_surface| false }
+    fake.define_singleton_method(:generate_section) { |_data| raise "must not dispatch" }
+    fake.define_singleton_method(:generate) do |data|
+      calls << data
+      { "summary" => "Test", "cover" => nil, "works" => data.fetch("works").map { |work| work.slice("ref", "role") } }
+    end
+    bridge = MelotronCodexSaga::BridgeServer.new(path: "/unused", provider: fake)
+    21.times do
+      assert_equal({ "error" => "unavailable" }, bridge_request(bridge, Contract.request(sample_inventory)))
+    end
+    saga_data = { "title" => "Saga", "episodes_by_season" => {}, "extra_count" => 0, "cover_candidates" => [],
+      "works" => [{ "ref" => "item:1", "role" => "movie", "evidence" => "manual", "title" => "Film" }] }
+    reply = bridge_request(bridge, { "version" => 1, "kind" => "saga_editorial", "inventory" => saga_data })
+    assert_equal "Test", reply.dig("result", "summary")
+    assert_equal 1, calls.size
+  end
+
   test "bridge rejects arbitrary keys, cross-shelf refs, duplicate refs across shelves and unapproved variants" do
     data = sample_inventory
     valid = { "sections" => [{ "key" => "home:movies", "variant" => "compact", "entries" => ["item:1"] }] }
@@ -242,7 +334,7 @@ class CatalogSectionDesignTest < ActiveSupport::TestCase
     assert_raises(Unavailable) do
       MelotronCodexSaga::AppServer.new(quota: quota, channel_factory: -> { raise "real provider must not open" }).generate_section(data)
     end
-    provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, channel_factory: -> { channel })
+    provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, section_surfaces: %w[home movies], channel_factory: -> { channel })
     assert_equal result, provider.generate_section(data)
     thread = channel.requests.find { |request| request[:method] == "thread/start" }.fetch(:params)
     assert_equal Contract::MODEL, thread.fetch(:model)
@@ -252,11 +344,11 @@ class CatalogSectionDesignTest < ActiveSupport::TestCase
     assert_equal Contract::SCHEMA, turn.fetch(:outputSchema)
     assert_equal "default", turn.fetch(:serviceTier)
     [FakeChannel.new(result: result, wrong_model: true), FakeChannel.new(result: result, secondary: nil)].each do |blocked|
-      assert_raises(Unavailable) { MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, channel_factory: -> { blocked }).generate_section(data) }
+      assert_raises(Unavailable) { MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, section_surfaces: %w[home movies], channel_factory: -> { blocked }).generate_section(data) }
       assert_not blocked.requests.any? { |request| request[:method] == "turn/start" }
     end
     bridge_channel = FakeChannel.new(result: result)
-    bridge_provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, channel_factory: -> { bridge_channel })
+    bridge_provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: true, section_surfaces: %w[home movies], channel_factory: -> { bridge_channel })
     server = MelotronCodexSaga::BridgeServer.new(path: "/unused", provider: bridge_provider)
     left, right = UNIXSocket.pair
     left.write(JSON.generate(Contract.request(data)) + "\n")
@@ -276,6 +368,16 @@ class CatalogSectionDesignTest < ActiveSupport::TestCase
   end
 
   private
+
+  def bridge_request(server, request)
+    left, right = UNIXSocket.pair
+    left.write(JSON.generate(request) + "\n")
+    server.handle(right)
+    MelotronCodexSaga::Protocol.read_line(left, 4096)
+  ensure
+    left&.close
+    right&.close
+  end
 
   def movie(index)
     MediaItem.create!(source_key: @source.key, kind: "movie", relative_path: "Movies/#{index}.mp4", category: "Movies", title: "Film #{index}",
