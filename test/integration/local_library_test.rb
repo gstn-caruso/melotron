@@ -248,7 +248,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       post sign_in_path, params: { name: profile.name, password: "verification-1234" }
       get catalog_home_path
-      assert_select '[aria-labelledby="picks-title"] .media-card', text: /Pendiente/
+      assert_select "#picks-title", count: 0
 
       other = open_session
       other.post sign_up_path, params: { profile: { name: "Cecilia", avatar: "planet", password: "verification-5678" } }

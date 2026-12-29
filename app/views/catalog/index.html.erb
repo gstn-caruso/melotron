@@ -16,7 +16,6 @@
 <% end %>
 <% if @cinema_home || @featured %>
   <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
-  <%= render "shelf", id: "home-favorites", title: t("ui.favorites"), entries: @home_favorites, show_posters: true %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">
@@ -27,15 +26,6 @@
           heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries?) %>
       <% end %>
     </section>
-  <% end %>
-  <%= render "shelf", id: "picks", title: t("catalog.picks"), entries: @picks, show_posters: true %>
-  <% if @weekly_shelves.present? %>
-    <div class="weekly-catalog" aria-labelledby="weekly-title">
-      <h2 id="weekly-title"><%= t("weekly.heading") %></h2>
-      <% @weekly_shelves.each_with_index do |(title, entries), index| %>
-        <%= render "shelf", id: "week-#{index}", title: title, entries: entries, heading: :h3, show_posters: true %>
-      <% end %>
-    </div>
   <% end %>
 <% end %>
 </div>

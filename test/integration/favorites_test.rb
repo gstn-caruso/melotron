@@ -2,7 +2,7 @@ require "test_helper"
 require "tmpdir"
 
 class FavoritesTest < ActionDispatch::IntegrationTest
-  test "shows profile favorites first in each catalog type and lets each category play its own items" do
+  test "saved favorites are available in the dedicated page and category playback remains intact" do
     with_library do |items|
       profile = sign_in("Ana")
       first_episode = items.fetch("Episodio 1")
@@ -26,12 +26,11 @@ class FavoritesTest < ActionDispatch::IntegrationTest
         get browse_path(tipo: tab)
         assert_response :success
         assert_select ".media-grid .favorite-button", count: 0
-        assert_select "main > section[data-browse-favorites=?]:not([hidden])", tab do
-          assert_select "h2", text: "Favoritos"
-          assert_select ".card-title", text: title, count: 1
-          assert_select ".card-heading > span.card-favorite-indicator > .sr-only", text: "Favorito", count: 1
-          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
-        end
+        assert_select "[data-browse-favorites], [data-browse-recommendations]", count: 0
+        get favorites_path
+        assert_select ".card-title", text: title, count: 1
+        assert_select "form[action] button[aria-pressed=true]"
+        assert_includes favorite_ids_for(profile, tab), first.id
       end
 
       get media_item_path(first_episode, reproducir: 1, lista: "series")
@@ -169,7 +168,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "concerts")
       assert_select ".concert-grid a[href=?] .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: group.identity)
-      assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: "concerts")
+      assert_equal first.id, favorite_ids_for(Profile.find_by!(name: "Ana"), "concerts").first
       get media_item_path(first, reproducir: 1, lista: "concerts")
       assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
       get media_item_path(last, reproducir: 1, lista: "concerts")
@@ -177,8 +176,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
 
       post favorite_concert_path(first), params: { favorite: false }, as: :json
       get browse_path(tipo: "concerts")
-      assert_select "[data-browse-favorites] #play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
-      assert_select "[data-browse-favorites] .card-title", count: 1
+      assert_equal [last.id], favorite_ids_for(Profile.find_by!(name: "Ana"), "concerts")
     end
   end
 
@@ -190,8 +188,8 @@ class FavoritesTest < ActionDispatch::IntegrationTest
 
       post favorite_concert_path(first), params: { favorite: true }, as: :json
       assert_response :success
-      get browse_path(tipo: "concerts")
-      detail = css_select("[data-browse-favorites] a.media-card").sole["href"]
+      get favorites_path
+      detail = css_select(".media-grid a.media-card").sole["href"]
       assert_match(/\Aconcert-[0-9a-f]{64}\z/, profile.concert_favorites.sole.concert_key)
 
       File.delete(source.file(first.relative_path))
@@ -200,17 +198,17 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select ".concert-recordings .track-link", count: 1
       assert_select ".concert-recordings a[href=?]", media_item_path(last, reproducir: 1, de_recital: 1, vista: "artist")
-      get browse_path(tipo: "concerts")
-      assert_equal detail, css_select("[data-browse-favorites] a.media-card").sole["href"]
-      assert_select "#play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
+      get favorites_path
+      assert_equal detail, css_select(".media-grid a.media-card").sole["href"]
+      assert_select "#play-favorites[href=?]", media_item_path(last, reproducir: 1, lista: 1)
 
       earlier_path = "Recitales/En el teatro/00 Preludio.mp4"
       Pathname(source.root).join(earlier_path).write("media")
       LibraryScan.new(source).call
       earlier = MediaItem.in_source(source).find_by!(relative_path: earlier_path)
-      get browse_path(tipo: "concerts")
-      assert_equal detail, css_select("[data-browse-favorites] a.media-card").sole["href"]
-      assert_select "#play-favorites[href=?]", media_item_path(earlier, reproducir: 1, lista: "concerts")
+      get favorites_path
+      assert_equal detail, css_select(".media-grid a.media-card").sole["href"]
+      assert_select "#play-favorites[href=?]", media_item_path(earlier, reproducir: 1, lista: 1)
       get media_item_path(earlier, reproducir: 1, lista: "concerts")
       assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")
 
@@ -259,27 +257,26 @@ class FavoritesTest < ActionDispatch::IntegrationTest
           [favorite_collection_path(episode.media_collection), "series", episode],
           [favorite_concert_path(concert), "concerts", concert]].each do |path, tab, first|
           Rails.cache = reader_cache
-          get browse_path(tipo: tab)
-          assert_select "#play-favorites", count: 0
-          assert_equal [true], favorite_cache_reads { get browse_path(tipo: tab) }
+          assert_empty favorite_ids_for(profile, tab)
+          assert_equal [true], favorite_cache_reads { favorite_ids_for(profile, tab) }
 
           Rails.cache = writer_cache
-          get browse_path(tipo: tab)
+          favorite_ids_for(profile, tab)
           old_playlist = ["favorites", profile.id, "playlist"]
           writer_cache.write(old_playlist, [])
           post path, params: { favorite: "unknown" }, as: :json
           assert_response :unprocessable_content
-          assert_equal [true], favorite_cache_reads { get browse_path(tipo: tab) }
+          assert_equal [true], favorite_cache_reads { favorite_ids_for(profile, tab) }
 
           post path, params: { favorite: true }, as: :json
           assert_equal({ "favorite" => true }, response.parsed_body)
           assert_nil writer_cache.read(old_playlist)
-          assert_equal [false], favorite_cache_reads { get browse_path(tipo: tab) }
-          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
+          assert_equal [false], favorite_cache_reads { favorite_ids_for(profile, tab) }
+          assert_equal first.id, favorite_ids_for(profile, tab).first
 
           Rails.cache = reader_cache
-          assert_equal [false], favorite_cache_reads { get browse_path(tipo: tab) }
-          assert_select "#play-favorites[href=?]", media_item_path(first, reproducir: 1, lista: tab)
+          assert_equal [false], favorite_cache_reads { favorite_ids_for(profile, tab) }
+          assert_equal first.id, favorite_ids_for(profile, tab).first
         end
 
         assert_equal [film.id], writer_cache.read(other_playlist)
@@ -343,6 +340,12 @@ class FavoritesTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def favorite_ids_for(profile, tab)
+    source = MediaSource.new
+    FavoriteCatalog.new(profile: profile.reload, source: source,
+      items: MediaItem.in_source(source), collections: MediaCollection.in_source(source)).playback_ids(tab)
+  end
 
   def with_memory_caches
     original_cache = Rails.cache
