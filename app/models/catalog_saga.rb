@@ -28,24 +28,11 @@ class CatalogSaga < ApplicationRecord
   end
 
   def cover_member(entries = visible_members)
-    artwork = Hash.new { |cache, member| cache[member] = CatalogSagaArtwork.new(member.entry).route_params.present? }
-    manual = entries.find { |member| member.reference == manual_cover_reference }
-    return manual if manual && artwork[manual]
+    CatalogSagaCoverSelection.new(self, entries).cover_member
+  end
 
-    works = entries.select { |member| %w[series movie].include?(member.role) }
-    # Match the displayed franchise name, never a title substring: a sequel
-    # or spin-off is not the eponymous work merely because it shares words.
-    name = cover_title(display_title)
-    exact, alternate = works.partition { |member| cover_title(member.entry.display_title) == name }
-    alternate = alternate.select do |member|
-      name.present? && name.sub(/\Athe /, "") == cover_title(member.entry.display_title).sub(/\Athe /, "")
-    end
-    matching = name.present? ? exact + alternate : []
-    editorial = works.find { |member| member.reference == cover_reference }
-    matching.find { |member| artwork[member] } ||
-      (editorial if editorial && artwork[editorial]) ||
-      works.find { |member| artwork[member] } || entries.find { |member| artwork[member] } ||
-      matching.first || editorial || works.find { |member| member.role == "series" } || works.first || entries.first
+  def representative_member(entries = visible_members)
+    CatalogSagaCoverSelection.new(self, entries).representative_member
   end
 
   # New discovery requests are staged with the index transaction, then dispatched
@@ -109,9 +96,4 @@ class CatalogSaga < ApplicationRecord
     update!(generation_state: "idle", request_token: nil, generation_error: nil)
   end
 
-  private
-
-  def cover_title(value)
-    value.to_s.unicode_normalize(:nfkc).downcase.gsub(/[^\p{L}\p{N}]+/, " ").strip
-  end
 end

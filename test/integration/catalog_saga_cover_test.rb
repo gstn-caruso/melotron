@@ -61,6 +61,17 @@ class CatalogSagaCoverTest < ActionDispatch::IntegrationTest
     assert_equal @secondary_member.reference, @saga.reload.cover_reference
   end
 
+  test "an exact indexed original title identifies the main work without fuzzy matches" do
+    @main.update!(title: "Estrella del norte", original_title: "North Star")
+    assert_cover @main
+    @main.update!(artwork_path: nil)
+    assert_equal @main_member.reference, @saga.representative_member.reference
+    assert_cover @spinoff
+    exact = collection("North Star", "Exact")
+    @saga.members.create!(media_collection: exact, role: "series", evidence: "manual")
+    assert_cover exact
+  end
+
   test "article differences are allowed but exact title has priority" do
     @main.update!(title: "The North Star")
     assert_cover @main
