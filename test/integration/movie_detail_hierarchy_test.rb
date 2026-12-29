@@ -25,7 +25,9 @@ class MovieDetailHierarchyTest < ActionDispatch::IntegrationTest
   test "the film detail has primary playback focus and a compact contextual header; useful details remain below" do
     get media_item_path(@movie),headers:{"Accept-Language"=>"es"}
     assert_response :success
-    assert_select ".movie-detail header.movie-overview.movie-theme--suspense h1",text:"Faro"
+    assert_select ".movie-detail > .movie-intro.movie-theme--suspense > header.movie-overview h1",text:"Faro"
+    assert_select ".movie-intro > .movie-information > .catalog-details",count:1
+    assert_select ".movie-detail > .movie-participation #comunidad",count:1
     assert_select ".movie-overview .detail-meta",text:/2001.*1 h 35 min.*Crime.*Drama/
     assert_select ".movie-overview .screen-score strong",text:/8[.,]1\/10/
     assert_select ".movie-overview .imdb-votes",text:/200 votos/
@@ -121,6 +123,17 @@ class MovieDetailHierarchyTest < ActionDispatch::IntegrationTest
     assert_select ".movie-overview a[data-remote-return-exact][data-remote-back-fallback][hidden][href=?]",
       catalog_saga_path(saga,return_url:origin,anchor:"saga-movie_media_item_#{@movie.id}")
     assert_select ".movie-primary-actions a[data-remote-focus][href=?]",media_item_path(@movie,reproducir:1,saga:saga.id,return_url:origin)
+  end
+
+  test "after playback the rating link opens the shared discussion, never a removed private review anchor" do
+    @profile.media_activities.find_by!(media_item:@movie).update!(completed:true,completed_at:Time.current)
+    get media_item_path(@movie,reproducir:1)
+    assert_response :success
+    assert_select "a[data-after-playback][href=?]:not([hidden])",media_item_path(@movie,anchor:"comunidad")
+    get media_item_path(@movie)
+    assert_response :success
+    assert_select "#comunidad .discussion-rating",count:1
+    assert_select "#resena",count:0
   end
 
   test "the deterministic theme follows effective genres; other detail types and playback are unchanged" do
