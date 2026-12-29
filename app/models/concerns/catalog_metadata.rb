@@ -85,9 +85,13 @@ module CatalogMetadata
   def original_catalog_details
     sources = imported_metadata
     data = metadata_entries(sources)
+    screen_people = %w[movie series].include?(kind)
     credits = CREDIT_GROUPS.to_h do |group|
       people = data.flat_map { |entry| entry.dig("credits", group) || [] }
-      people = people.group_by { |person| MediaText.normalize(person.fetch("name")) }.values.map do |variants|
+      people = people.group_by do |person|
+        identity = ScreenPersonIdentity.from_credit(person) if screen_people && ScreenPersonIdentity::ROLES.include?(group)
+        identity || MediaText.normalize(person.fetch("name"))
+      end.values.map do |variants|
         roles = variants.filter_map { |person| person["role"].presence }.uniq
         variants.first.merge("role" => roles.join(", ").presence).compact
       end
@@ -98,7 +102,7 @@ module CatalogMetadata
     {
       **topics_from(data),
       countries: countries_from(data),
-      credits: credits,
+      credits: credits, screen_people: screen_people,
       sources: sources.filter_map do |provider, entry|
         next if provider == "imdb" && entry["genres"].blank?
 

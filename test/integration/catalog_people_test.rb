@@ -1,0 +1,160 @@
+require "test_helper"
+require "tmpdir"
+
+class CatalogPeopleTest < ActionDispatch::IntegrationTest
+  setup do
+    @previous_source = ENV["MELOTRON_MEDIA_SOURCE"]
+    @root = Dir.mktmpdir("catalog-people")
+    ENV["MELOTRON_MEDIA_SOURCE"] = @root
+    @source = MediaSource.new
+    @film = film("Faro")
+    @series = MediaCollection.create!(source_key: @source.key, kind: "series", category: "Series",
+      relative_path: "Series/Horizonte", title: "Horizonte", search_text: "horizonte", scan_token: "test")
+    @other = film("Homónimo")
+    @names_only = film("Nombre sin ID")
+    @outside = film("Ajeno", source_key: "other-library")
+    @unavailable = film("Retirado", available: false)
+    @stale = film("Viejo")
+    register(@film, "director", "Q100", "Ana López")
+    register(@series, "cast", "Q100", "Ana Lopez", "Capitana")
+    register(@other, "director", "Q200", "Ana López")
+    register(@outside, "director", "Q100", "Ana López")
+    register(@unavailable, "director", "Q100", "Ana López")
+    register(@stale, "director", "Q100", "Ana López")
+    @stale.update!(title: "Nuevo título")
+    @names_only.record_catalog_metadata("cinemeta", { "credits" => { "director" => [{ "name" => "Ana López" }] } })
+    post sign_in_path, params: { profile_id: Profile.create!(name: "Person profile").id }
+  end
+
+  teardown do
+    FileUtils.rm_rf(@root)
+    ENV["MELOTRON_MEDIA_SOURCE"] = @previous_source
+  end
+
+  test "verified credits navigate to local film and series role grids but do not join homonyms by name" do
+    get media_item_path(@film)
+    assert_select ".catalog-credits a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), text: "Ana López"
+    get media_collection_path(@series)
+    assert_select ".catalog-credits a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), text: "Ana Lopez (Capitana)"
+    FileUtils.rm_rf(@root)
+    get catalog_person_path(provider: "wikidata", id: "Q100")
+    assert_response :success
+    assert_select "h1", text: /Ana L[oó]pez/
+    assert_select "#person-director-title"
+    assert_select "#person-cast-title"
+    assert_select ".media-card[href=?]", media_item_path(@film), count: 1
+    assert_select ".media-card[href=?]", media_collection_path(@series), count: 1
+    assert_equal 2, css_select(".media-card").size
+    get catalog_person_path(provider: "wikidata", id: "Q200")
+    assert_select ".media-card[href=?]", media_item_path(@other), count: 1
+    assert_equal 1, css_select(".media-card").size
+    get media_item_path(@names_only)
+    assert_select ".catalog-credits dd", text: "Ana López"
+    assert_select ".catalog-credits dd a", count: 0
+    get catalog_person_path(provider: "wikidata", id: "Q9999")
+    assert_response :not_found
+    get catalog_person_path(provider: "wikidata", id: "not-an-id")
+    assert_response :not_found
+  end
+
+  test "identified homonyms within one title stay separate and name-only credit is not assigned an ID" do
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      credit("Q100", "Ana López"), credit("Q200", "Ana López"), { "name" => "Ana López" }] } })
+    get media_item_path(@film)
+    assert_select ".catalog-credits dd a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), count: 1
+    assert_select ".catalog-credits dd a[href=?]", catalog_person_path(provider: "wikidata", id: "Q200"), count: 1
+    assert_equal 3, @film.reload.catalog_details.dig(:credits, "director").size
+  end
+
+  test "normal bounded series enrichment preserves verified identities and caches both providers" do
+    @series.update!(imdb_id: "tt1234567")
+    provider = Object.new
+    requests = []
+    provider.define_singleton_method(:cinemeta_series) do |id|
+      requests << [:cinemeta, id]
+      { "imdb_id" => id, "credits" => { "cast" => [{ "name" => "Cinemeta name" }] } }
+    end
+    provider.define_singleton_method(:wikidata) do |batch|
+      requests << [:wikidata, batch.map(&:id)]
+      batch.to_h do |show|
+        [show.id, { "imdb_id" => "tt1234567", "credits" => { "cast" => [
+          { "name" => "Verified actress", "person" => { "provider" => "wikidata", "id" => "Q4500" } }] } }]
+      end
+    end
+    importer = CatalogMetadataImport.new(@source, movies: provider)
+    assert_equal 1, importer.refresh("series", limit: 1).fetch(:updated)
+    assert_equal 0, importer.refresh("series", limit: 1).fetch(:updated)
+    assert_equal [[:cinemeta, "tt1234567"], [:wikidata, [@series.id]]], requests
+    assert_equal "Q4500", @series.reload.catalog_details.dig(:credits, "cast").find { |person| person["person"] }.dig("person", "id")
+  end
+
+  test "rejecting a work identity removes its provider person link from the work and person page" do
+    @film.record_catalog_metadata("wikidata", {
+      "imdb_id" => "tt1234567", "credits" => { "director" => [credit("Q100", "Ana López")] }
+    }, input_id: "tt1234567")
+    @film.imdb_match_decisions.create!(imdb_id: "tt1234567", status: "rejected", media_identity: @film.imdb_match_identity)
+    get media_item_path(@film)
+    assert_select ".catalog-credits a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), count: 0
+    get catalog_person_path(provider: "wikidata", id: "Q100")
+    assert_select ".media-card[href=?]", media_item_path(@film), count: 0
+    assert_select ".media-card[href=?]", media_collection_path(@series), count: 1
+  end
+
+  test "manual credit correction removes the verified link, restoring the original revives it and display ordering" do
+    @film.store_manual_metadata!("credits" => { "director" => [{ "name" => "Ana López" }] })
+    get media_item_path(@film)
+    assert_select ".catalog-credits dd", text: "Ana López"
+    assert_select ".catalog-credits a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), count: 0
+    get catalog_person_path(provider: "wikidata", id: "Q100")
+    assert_select ".media-card[href=?]", media_item_path(@film), count: 0
+    assert_select ".media-card[href=?]", media_collection_path(@series), count: 1
+
+    another = film("Original title", year: 2020)
+    register(another, "director", "Q100", "Ana López")
+    another.store_manual_metadata!("title" => "Edited later work", "year" => 1990)
+    @film.store_manual_metadata!("title" => "Edited Faro", "year" => 2025)
+    get media_item_path(@film)
+    assert_select ".catalog-credits a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100"), count: 1
+    get catalog_person_path(provider: "wikidata", id: "Q100")
+    assert_equal ["Edited Faro", "Edited later work"], css_select("section[aria-labelledby=person-director-title] .card-title").map(&:text)
+  end
+
+  test "person work candidates preload provider decisions by batches and omit manually replaced credits" do
+    MediaItem.insert_all!(205.times.map do |index|
+      title = "Film #{index}"
+      person = credit("Q777", "Test person")
+      { source_key: @source.key, title: title, kind: "movie", category: "Películas",
+        search_text: title.downcase, relative_path: "Películas/#{title}.mp4", byte_size: 1,
+        file_modified_at: Time.current, scan_token: "test",
+        catalog_metadata: { identity: ["movie", title, nil, nil, nil, nil], sources: {
+          wikidata: { imdb_id: "tt1234567", credits: { director: [person] } }
+        } },
+        manual_metadata: index < 105 ? { credits: { director: [{ name: "Different" }] } } : {} }
+    end)
+    queries = []
+    listener = ->(*args) { payload = args.last; queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+    result = ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+      CatalogPeople.new(items: MediaItem.in_source(@source), collections: MediaCollection.in_source(@source))
+        .find(ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q777"))
+    end
+    assert_equal 100, result.works.fetch("director").size
+    assert_equal 4, queries.count { |sql| sql.include?("json_tree") }
+    assert_operator queries.size, :<, 18, queries.inspect
+  end
+
+  private
+
+  def film(title, **attributes)
+    MediaItem.create!({ source_key: @source.key, kind: "movie", category: "Películas", title: title,
+      relative_path: "Películas/#{title}.mp4", search_text: MediaText.normalize(title),
+      byte_size: 1, file_modified_at: Time.current, scan_token: "test" }.merge(attributes))
+  end
+
+  def credit(qid, name, role = nil)
+    { "name" => name, "role" => role, "person" => { "provider" => "wikidata", "id" => qid } }.compact
+  end
+
+  def register(entry, group, qid, name, role = nil)
+    entry.record_catalog_metadata("wikidata", { "credits" => { group => [credit(qid, name, role)] } })
+  end
+end

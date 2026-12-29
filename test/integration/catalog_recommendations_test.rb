@@ -25,7 +25,8 @@ class CatalogRecommendationsTest < ActionDispatch::IntegrationTest
       watched_series.update!(imdb_id: "tt1234568")
       play(profile, add_item("Primer capítulo", kind: "episode", collection: watched_series))
       client = Object.new
-      client.define_singleton_method(:get) do |url|
+      client.define_singleton_method(:get) do |url, **|
+        next { "results" => { "bindings" => [] } } if url == MovieCatalogMetadata::WIKIDATA
         id = url[%r{/meta/series/(tt\d+)\.json\z}, 1]
         raise "Unexpected metadata request for #{url}" unless id
 

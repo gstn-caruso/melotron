@@ -68,6 +68,14 @@ class CatalogController < ApplicationController
     @artist_suggested_tracks = @artist.suggested_tracks if @artist_top_tracks.empty?
   end
 
+  def person
+    identity = ScreenPersonIdentity.parse("provider" => params[:provider], "id" => params[:id])
+    @person = CatalogPeople.new(items: items, collections: collections).find(identity)
+    return head :not_found unless @person
+
+    navigate_catalog
+  end
+
   def collection
     @collection = collections.find(params[:id])
     load_personal_collection_options
@@ -78,6 +86,7 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
+      @catalog_details = @collection.catalog_details
       @entries = @collection.available_items.includes(:imdb_title_match, media_collection: :imdb_match_decisions).load
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)

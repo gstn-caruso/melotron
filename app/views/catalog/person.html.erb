@@ -1,0 +1,11 @@
+<% content_for :title, @person.name %>
+<%= render layout: "shared/detail_overview", locals: {
+  back_path: catalog_home_path, back_label: t("ui.home"), cover_icon: :user, cover_url: nil,
+  title: @person.name, title_id: "person-name"
+} do %>
+  <p class="detail-meta"><%= t("catalog.person_local_works") %></p>
+<% end %>
+<% @person.works.each do |role, entries| %>
+  <%= render "catalog/grid_section", id: "person-#{role}", title: t("metadata.roles.#{role}"), entries: entries,
+    show_posters: true, results: true, card_options: { action_icon: :info } %>
+<% end %>

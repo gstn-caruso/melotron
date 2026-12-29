@@ -115,12 +115,17 @@ class MovieCatalogMetadata
     fields = rows.reject { |row| row["valueLabel"].to_s.match?(/\A(?:Q\d+)?\z/) }.group_by { |row| row.fetch("field") }
     cast = fields.fetch("cast", []).sort_by { |row| Integer(row["billing"], exception: false) || 999 }.map do |row|
       role = row["roleLabel"].presence unless row["roleLabel"].to_s.match?(/\AQ\d+\z/)
-      { "name" => row.fetch("valueLabel"), "role" => role || row["roleName"] }.compact
+      wikidata_person(row, role: role || row["roleName"])
     end
     { "url" => "https://www.wikidata.org/wiki/#{entity}", "imdb_id" => (imdb_ids.first if imdb_ids.one?),
       "tags" => fields.fetch("tag", []).pluck("valueLabel").uniq,
       "genres" => fields.fetch("genre", []).pluck("valueLabel").uniq,
-      "credits" => { "director" => named_credits(fields.fetch("director", []).pluck("valueLabel").uniq), "cast" => cast.uniq } }.compact
+      "credits" => { "director" => fields.fetch("director", []).map { |row| wikidata_person(row) }.uniq, "cast" => cast.uniq } }.compact
+  end
+
+  def wikidata_person(row, role: nil)
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => row.fetch("value").to_s[ENTITY, 1])
+    { "name" => row.fetch("valueLabel"), "role" => role, "person" => identity&.attributes }.compact
   end
 
   def resolve_labels(rows)

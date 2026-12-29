@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   get "explorar", to: "catalog#browse", as: :browse
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
+  get "persona/:provider/:id", to: "catalog#person", as: :catalog_person
   get "coleccion/:id", to: "catalog#collection", as: :media_collection
   get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
   patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }

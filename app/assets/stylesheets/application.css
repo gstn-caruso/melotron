@@ -325,6 +325,8 @@ img { display: block; width: 100%; }
 .catalog-credits dt { font-weight: 750; }
 .catalog-credits dd { margin: 0; max-width: 80ch; color: var(--muted); overflow-wrap: anywhere; }
 .catalog-credits summary { width: fit-content; cursor: pointer; color: var(--accent-text); }
+.person-credit-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: .15em; }
+.person-credit-link:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 .catalog-credit-sources { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; font-size: .85rem; }
 .catalog-credit-sources a { color: var(--accent-text); }
 .detail-description:has(+ .synopsis-source), .film-synopsis:has(+ .synopsis-source) { margin-bottom: 5px; }
