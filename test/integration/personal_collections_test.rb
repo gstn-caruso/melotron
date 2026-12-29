@@ -119,6 +119,26 @@ class PersonalCollectionsTest < ActionDispatch::IntegrationTest
     assert_select ".personal-collection-grid .card-title", text: "Faro"
   end
 
+  test "manual title overrides and music playlists stay independent of collection membership" do
+    @film.update!(manual_metadata: { "title" => "Faro curado" })
+    track = item("Canción", kind: "track")
+    playlist = @ana.music_playlists.create!(title: "Escuchar", source_key: @source.key)
+    playlist.append_tracks([track])
+    list = @ana.personal_collections.create!(name: "Mezcla")
+    add(list, "item", @film)
+    add(list, "item", track)
+
+    get personal_collection_path(list)
+    assert_response :success
+    assert_select ".card-title", text: "Faro curado"
+    assert_select ".personal-collection-controls[aria-label=?]", "Gestionar Faro curado"
+    assert_select ".personal-collection-controls[aria-label=?]", "Gestionar Faro", count: 0
+    delete personal_collection_path(list)
+    assert_equal [track.id], playlist.reload.entries.pluck(:media_item_id)
+    assert_equal "Faro curado", @film.reload.display_title
+    assert MediaItem.exists?(track.id)
+  end
+
   private
 
   def item(title, **attributes)
