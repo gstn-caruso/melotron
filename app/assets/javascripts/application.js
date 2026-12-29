@@ -198,7 +198,7 @@ function restorePageFocus() {
   if (current) revealNavigationLink(current, nav);
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
-  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page [data-shelf]:not([hidden]) .media-card");
+  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-shelf]:not([hidden]) .media-card");
   const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
     (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
   if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
