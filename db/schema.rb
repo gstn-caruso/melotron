@@ -54,6 +54,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "film_sources_one_title"
   end
 
+  create_table "imdb_match_decisions", force: :cascade do |t|
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.string "media_identity", null: false
+    t.string "imdb_id", null: false
+    t.string "status", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_collection", unique: true
+    t.index ["media_collection_id", "media_identity"], name: "imdb_match_decisions_confirmed_collection", unique: true, where: "status = 'confirmed' AND media_collection_id IS NOT NULL"
+    t.index ["media_collection_id"], name: "index_imdb_match_decisions_on_media_collection_id"
+    t.index ["media_item_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_item", unique: true
+    t.index ["media_item_id", "media_identity"], name: "imdb_match_decisions_confirmed_item", unique: true, where: "status = 'confirmed' AND media_item_id IS NOT NULL"
+    t.index ["media_item_id"], name: "index_imdb_match_decisions_on_media_item_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "imdb_match_decisions_one_title"
+    t.check_constraint "status IN ('confirmed', 'rejected')", name: "imdb_match_decisions_status"
+  end
+
   create_table "imdb_rating_observations", force: :cascade do |t|
     t.string "imdb_id", null: false
     t.date "observed_on", null: false
@@ -275,6 +293,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_ratings_one_title"
   end
 
+  create_table "playback_consumptions", force: :cascade do |t|
+    t.integer "media_activity_id", null: false
+    t.string "playback_id", null: false
+    t.date "month", null: false
+    t.bigint "milliseconds", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_activity_id", "playback_id", "month"], name: "idx_playback_consumptions_identity", unique: true
+  end
+
   create_table "profiles", force: :cascade do |t|
     t.string "name", null: false
     t.string "color", default: "amber", null: false
@@ -325,6 +353,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
   add_foreign_key "concert_favorites", "profiles"
   add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
+  add_foreign_key "imdb_match_decisions", "media_collections"
+  add_foreign_key "imdb_match_decisions", "media_items"
   add_foreign_key "imdb_title_matches", "media_collections"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
@@ -339,6 +369,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_144000) do
   add_foreign_key "media_ratings", "media_collections"
   add_foreign_key "media_ratings", "media_items"
   add_foreign_key "media_ratings", "profiles"
+  add_foreign_key "playback_consumptions", "media_activities"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"
 end

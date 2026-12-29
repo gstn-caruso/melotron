@@ -32,7 +32,7 @@ class ImdbEpisodeRatings
   attr_reader :seasons
 
   def initialize(series, entries)
-    @parent_id = series.official_imdb_match&.imdb_id || series.local_imdb_id
+    @parent_id = series.catalog_imdb_id
     episodes = entries.select { |entry| entry.kind == "episode" }.map { |entry| episode_for(entry) }
     @seasons = distinct_positions(episodes).group_by(&:season).sort_by { |season, _| season || Float::INFINITY }.map do |season, season_episodes|
       Season.new(season, season_episodes.sort_by { |episode| episode.number || Float::INFINITY })

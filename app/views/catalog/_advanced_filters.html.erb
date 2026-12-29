@@ -1,0 +1,17 @@
+<%# locals: (facets:, context:, action:, open:) %>
+<% if facets&.choices&.any? %>
+  <details class="catalog-advanced-filters" <%= "open" if open || facets.active? %>>
+    <summary><%= t("catalog.advanced_filters") %><%= " (#{facets.selected.size})" if facets.active? %></summary>
+    <div class="catalog-advanced-fields">
+      <% facets.choices.each do |field, options| %>
+        <%= render "catalog/native_filter", id: "browse-#{field}", name: field,
+          label: t("catalog.facets.#{field}"), choices: [[t("catalog.all_values"), ""]] + options,
+          selected: facets.selected[field], action: action, context: context.merge(facets.selected) %>
+      <% end %>
+      <% if facets.active? %>
+        <%= link_to t("catalog.clear_advanced_filters"), action + "?" + context.except(*CatalogFacets::PARAMETERS).compact_blank.to_query,
+          class: "catalog-clear-filters" %>
+      <% end %>
+    </div>
+  </details>
+<% end %>

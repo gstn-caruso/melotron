@@ -13,8 +13,8 @@ class WikidataFilmSources
   LETTERBOXD_ID = /\A[a-z0-9_:-]+\z/
 
   def initialize(source = MediaSource.new)
-    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :media_collection)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match)
+    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
+    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def refresh
@@ -40,12 +40,12 @@ class WikidataFilmSources
   end
 
   def lookup_identifier(film)
-    imdb_id = film.official_imdb_match&.imdb_id || film.local_imdb_id
+    imdb_id = film.catalog_imdb_id
     return %("#{imdb_id}") if ImdbItems::ID.match?(imdb_id.to_s)
     return unless film.kind == "movie"
 
     data = film.wikipedia_synopses
-    return unless data["identity"] == film.imdb_identity
+    return unless film.wikipedia_synopsis_current?
 
     synopsis = data.fetch("translations").values.first
     return unless synopsis && I18n.available_locales.map(&:to_s).include?(synopsis["language"])
@@ -119,7 +119,7 @@ class WikidataFilmSources
 
   def source_row(film, provider, url, entity, rating)
     score, date = rating
-    { media_identity: film.imdb_identity, provider: provider, origin: "wikidata",
+    { media_identity: film.wikidata_film_identity, provider: provider, origin: "wikidata",
       url: url, origin_url: "https://www.wikidata.org/wiki/#{entity}", rating: score, rating_date: date }
   end
 

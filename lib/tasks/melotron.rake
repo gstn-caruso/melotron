@@ -75,6 +75,29 @@ namespace :melotron do
     abort error.message
   end
 
+  desc "Informa películas y series pendientes, motivos y candidatos del dataset IMDb local (sin modificar datos)"
+  task :imdb_review, [:directory] => :environment do |_task, arguments|
+    abort "Indicá el directorio del dataset IMDb." if arguments[:directory].blank?
+
+    catalog = ImdbCatalog.new
+    catalog.refresh(directory: arguments[:directory], dry_run: true)
+    puts JSON.pretty_generate(catalog.pending)
+  rescue ImdbCatalog::Unavailable, ArgumentError, SystemCallError, Zlib::Error => error
+    abort error.message
+  end
+
+  desc "Confirma o descarta un ID IMDb verificado (directorio, movie/series, ID local, ID IMDb, confirm/reject)"
+  task :imdb_decide, [:directory, :kind, :local_id, :imdb_id, :action] => :environment do |_task, arguments|
+    id = Integer(arguments[:local_id].to_s, 10)
+    raise ArgumentError, "ID local inválido." unless id.positive?
+
+    choice = ImdbMatchReview.new.decide(directory: arguments[:directory], kind: arguments[:kind], local_id: id,
+      imdb_id: arguments[:imdb_id], action: arguments[:action])
+    puts "#{arguments[:kind]} #{id}: #{choice.imdb_id} #{choice.status}."
+  rescue ImdbCatalog::Unavailable, ArgumentError, ActiveRecord::RecordNotFound, SystemCallError, Zlib::Error => error
+    abort error.message
+  end
+
   desc "Importa sinopsis de Wikipedia en castellano e inglés para las películas locales"
   task synopses: :environment do
     coverage = CatalogMetadataCoverage.new

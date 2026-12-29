@@ -28,10 +28,11 @@ class MusicCatalog
     end
   end
 
-  def initialize(items:, collections:, activities:, genres: nil, genre: nil)
+  def initialize(items:, collections:, activities:, genres: nil, genre: nil, facets: nil)
     @tracks = items.where(kind: "track")
     @scopes = { album: collections.where(kind: "album"), track: @tracks.where(media_collection_id: nil) }
     @scopes.transform_values! { |scope| genres.filter(scope, genre) } if genre
+    @scopes.transform_values! { |scope| facets.filter(scope) } if facets
     @activities = activities
   end
 
@@ -68,7 +69,7 @@ class MusicCatalog
 
   def grouped_sections(view)
     by_year = view == "year"
-    entries = @scopes.values.flat_map { |scope| scope.order(:id).to_a }
+    entries = @scopes.values.flat_map { |scope| scope.with_catalog_metadata_identities.order(:id).to_a }
     groups = entries.group_by do |entry|
       by_year ? entry.display_year : entry.display_artist_key
     end
@@ -105,7 +106,7 @@ class MusicCatalog
     track_plays = listens.merge(@scopes.fetch(:track)).group(:media_item_id).maximum(:played_at)
 
     played_at = { album: album_plays, track: track_plays }.each_with_object({}) do |(kind, plays), timestamps|
-      @scopes.fetch(kind).where(id: plays.keys).each do |entry|
+      @scopes.fetch(kind).where(id: plays.keys).with_catalog_metadata_identities.each do |entry|
         timestamps[entry] = plays.fetch(entry.id)
       end
     end

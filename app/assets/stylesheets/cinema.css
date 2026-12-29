@@ -150,3 +150,18 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"])::after { background: currentColor; }
   .catalog-native-filter select:focus-visible { outline-color: Highlight; }
 }
+
+.catalog-advanced-filters { min-width: 0; max-width: 100%; align-self: end; }
+.catalog-advanced-filters summary {
+  cursor: pointer; min-height: 44px; padding: 10px 12px;
+  color: var(--muted); font-size: 14px; line-height: 24px;
+}
+.catalog-advanced-filters[open] { flex-basis: 100%; }
+.catalog-advanced-fields {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px;
+  padding: 0 0 10px;
+}
+.catalog-clear-filters { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; }
+@media (max-width: 640px) {
+  .catalog-advanced-filters { flex-basis: 100%; }
+}

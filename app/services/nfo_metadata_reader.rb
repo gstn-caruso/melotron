@@ -41,9 +41,11 @@ class NfoMetadataReader
       role = actor.at_xpath("./role")&.text&.squish&.presence
       { "name" => name, "role" => role }.compact if name
     end
+    countries = node.xpath("./country").map { |country| country.text.squish }.reject(&:empty?)
     { "tags" => node.xpath("./tag").map { |tag| tag.text.squish }.reject(&:empty?),
       "genres" => node.xpath("./genre").map { |genre| genre.text.squish }.reject(&:empty?),
-      "credits" => credits.reject { |_, people| people.empty? } }
+      "countries" => countries.presence,
+      "credits" => credits.reject { |_, people| people.empty? } }.compact
   end
 
   def description_languages(descriptions)

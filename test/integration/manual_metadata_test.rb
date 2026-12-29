@@ -76,6 +76,13 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
     get browse_path(tipo: "movies", categoria: "Comedia")
     assert_select "a[href=?] .card-title", media_item_path(item), text: "Edited Faro"
 
+    get browse_path(tipo: "movies", anio: "2001", decada: "2000", pais: "Argentina", director: "Manual Director")
+    assert_select "#browse-anio option[selected][value='2001']"
+    assert_select "#browse-pais option[selected]", text: "Argentina"
+    assert_select "a[href=?] .card-title", media_item_path(item), text: "Edited Faro"
+    assert_select "#browse-anio option[value='1984']", count: 0
+    assert_select "#browse-director option", text: "Original Director", count: 0
+
     # Same source identity is preserved; changed provider data never replaces a correction.
     LibraryScan.new(@source).call
     @item.reload.record_catalog_metadata("cinemeta", { "genres" => ["Action"], "credits" => { "director" => [{ "name" => "Provider Director" }] }, "imdb_id" => "tt1234567" })
@@ -91,6 +98,10 @@ class ManualMetadataTest < ActionDispatch::IntegrationTest
     assert_includes @item.catalog_genres, "Action"
     assert_includes @item.catalog_details.dig(:credits, "director").map { |person| person["name"] }, "Provider Director"
     assert_empty @item.catalog_countries
+    get browse_path(tipo: "movies", anio: "1984", director: "Provider Director")
+    assert_select "#browse-anio option[selected][value='1984']"
+    assert_select "a[href=?] .card-title", media_item_path(@item), text: "Original"
+    assert_select "#browse-pais option", text: "Argentina", count: 0
     assert_equal({ "text" => "Manual synopsis" }, @item.display_synopsis)
     get catalog_search_path(q: "Edited Faro")
     assert_select "a[href=?] .card-title", media_item_path(@item), count: 0

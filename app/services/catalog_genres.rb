@@ -4,7 +4,8 @@ class CatalogGenres
     @item_ids = Hash.new { |hash, key| hash[key] = Set.new }
     @collection_ids = Hash.new { |hash, key| hash[key] = Set.new }
 
-    items = items.includes(:media_collection) unless music
+    items = items.with_catalog_metadata_identities
+    collections = collections.with_catalog_metadata_identities
     collection_ids = Set.new
     manually_classified = Set.new
     collections.find_each do |entry|

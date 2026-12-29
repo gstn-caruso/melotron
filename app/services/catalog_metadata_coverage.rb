@@ -23,8 +23,8 @@ class CatalogMetadataCoverage
 
   def collect
     report = {}
-    items = MediaItem.in_source(@source).includes(:file_metadata, :imdb_title_match, :media_collection)
-    collections = MediaCollection.in_source(@source).includes(:imdb_title_match)
+    items = MediaItem.in_source(@source).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
+    collections = MediaCollection.in_source(@source).includes(:imdb_title_match, :imdb_match_decisions)
     [items, collections].each do |scope|
       scope.find_each do |entry|
         evidence = Evidence.new(entry)
@@ -91,7 +91,7 @@ class CatalogMetadataCoverage
     end
 
     def wikipedia?
-      @entry.is_a?(MediaItem) && @entry.wikipedia_synopses["identity"] == @entry.imdb_identity &&
+      @entry.is_a?(MediaItem) && @entry.wikipedia_synopsis_current? &&
         @entry.wikipedia_synopses.fetch("translations", {}).values.any? { |data| data["text"].present? }
     end
 

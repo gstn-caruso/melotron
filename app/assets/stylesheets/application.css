@@ -836,3 +836,15 @@ img { display: block; width: 100%; }
 .manual-metadata-field small { color: var(--muted); }
 .manual-metadata-source { flex-basis: 100%; }
 .manual-original-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.profile-statistics { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.statistics-totals, .statistics-rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+.statistics-totals dd { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.statistics-rankings ol, #completed-titles ul { padding-inline-start: 1.25rem; }
+.statistics-rankings li, #completed-titles li { margin-block: .5rem; overflow-wrap: anywhere; }
+.statistics-table { overflow-x: auto; max-width: 100%; }
+.statistics-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.statistics-table th, .statistics-table td { padding: .5rem; border-block-end: 1px solid currentColor; text-align: start; }
+.statistics-table td { min-width: 6rem; }
+.statistics-table meter { display: block; width: 100%; }
+.statistics-table:focus-visible { outline: 2px solid currentColor; }

@@ -48,6 +48,7 @@ Rails.application.routes.draw do
   post "registrarse", to: "registrations#create"
   resources :profiles, path: "perfiles", only: [:index] do
     collection do
+      get "estadisticas", action: :statistics, as: :statistics
       post :lastfm
       patch :lastfm_credentials
       patch :avatar

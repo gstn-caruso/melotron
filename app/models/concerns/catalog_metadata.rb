@@ -3,6 +3,19 @@ module CatalogMetadata
 
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
+  included do
+    scope :with_catalog_metadata_identities, -> { preload(*model.catalog_metadata_identity_associations) }
+  end
+
+  class_methods do
+    def catalog_metadata_identity_associations
+      identity = [:imdb_title_match, :imdb_match_decisions]
+      return identity unless reflect_on_association(:media_collection)
+
+      [*identity, { media_collection: identity }]
+    end
+  end
+
   def catalog_identity
     [kind, title, original_title, artist, year, imdb_id]
   end
@@ -23,7 +36,12 @@ module CatalogMetadata
 
     canonical_id = ImdbItems.id_from(official_imdb_match&.imdb_id) || ImdbItems.id_from(local_imdb_id)
     provider_id = ImdbItems.id_from(data["imdb_id"])
-    canonical_id.nil? || provider_id.nil? || canonical_id == provider_id
+    input_id = ImdbItems.id_from(data["input_id"])
+    return false if [provider_id, input_id].compact.any? { |id| imdb_candidate_rejected?(id) }
+    return canonical_id.nil? || canonical_id == provider_id if provider_id
+
+    manual_id = manually_confirmed_imdb_id
+    manual_id.nil? || ImdbItems.id_from(data["input_id"]) == manual_id
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)
@@ -96,8 +114,8 @@ module CatalogMetadata
   end
 
   def countries_from(data)
-    data.flat_map { |entry| Array(entry["countries"] || entry["country"]) }
-      .filter_map { |name| name.to_s.squish.presence }.uniq { |name| MediaText.normalize(name) }
+    data.flat_map { |entry| Array(entry["countries"]) }
+      .filter_map { |name| name.squish.presence if name.is_a?(String) }.uniq { |name| MediaText.normalize(name) }
   end
 
   def topics_from(data)

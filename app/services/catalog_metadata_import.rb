@@ -76,7 +76,7 @@ class CatalogMetadataImport
   end
 
   def refresh_films
-    scope = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match)
+    scope = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
     scope.find_in_batches(batch_size: 20).sum do |batch|
       batch = take_pending(batch.reject { |film| fresh?(film, "wikidata") && fresh?(film, "cinemeta") })
       next 0 if batch.empty?
@@ -85,16 +85,21 @@ class CatalogMetadataImport
       lookup = batch.reject { |film| fresh?(film, "wikidata") }
       batch.reject { |film| fresh?(film, "cinemeta") }.each do |film|
         previous_id = film.imported_metadata.dig("cinemeta", "imdb_id")
+        input_id = film.manually_confirmed_imdb_id
         cinemeta = fetch { @movies.cinemeta(film) }
         next unless cinemeta
 
-        updated << film if film.record_catalog_metadata("cinemeta", cinemeta)
+        saved = film.record_catalog_metadata("cinemeta", cinemeta, input_id: input_id)
+        updated << film if saved && cinemeta.present?
         lookup |= [film] if cinemeta["imdb_id"].present? && cinemeta["imdb_id"] != previous_id
       end
+      input_ids = lookup.to_h { |film| [film.id, film.manually_confirmed_imdb_id] }
       matches = fetch { @movies.wikidata(lookup) }
       if matches
         lookup.each do |film|
-          updated << film if film.record_catalog_metadata("wikidata", matches.fetch(film.id, {}))
+          data = matches.fetch(film.id, {})
+          saved = film.record_catalog_metadata("wikidata", data, input_id: input_ids.fetch(film.id))
+          updated << film if saved && data.present?
         end
       end
       updated.size
@@ -102,10 +107,10 @@ class CatalogMetadataImport
   end
 
   def refresh_series
-    series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match)
+    series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
     series.find_each.count do |show|
       next false if @remaining == 0
-      id = ImdbItems.id_from(show.official_imdb_match&.imdb_id) || ImdbItems.id_from(show.local_imdb_id)
+      id = ImdbItems.id_from(show.catalog_imdb_id)
       next false unless id
       next false if fresh?(show, "cinemeta") && show.catalog_metadata_snapshot.input_id("cinemeta") == id
 

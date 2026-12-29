@@ -143,6 +143,18 @@ es:
       one: "%{count} título importado."
       other: "%{count} títulos importados."
   catalog:
+    advanced_filters: Filtros avanzados
+    all_values: Todos
+    clear_advanced_filters: Limpiar filtros avanzados
+    facets:
+      decada: Década
+      anio: Año
+      pais: País
+      director: Dirección
+      elenco: Elenco
+      artista: Artista
+      compositor: Composición
+      interprete: Intérprete
     featured: Destacado de tu biblioteca
     dismiss_continue: "Quitar de Seguí viendo"
     dismiss_continue_title: "Quitar %{title} de Seguí viendo"
@@ -694,3 +706,27 @@ es:
       arranger: Arreglista
       producer: Productor
       artwork: Carátula
+
+
+  statistics:
+    title: "Mis estadísticas"
+    protect_profile: "Protegé tu perfil con una contraseña para ver tus estadísticas privadas."
+    verify_profile: "Volvé a ingresar con tu contraseña para ver tus estadísticas privadas."
+    all_time: "Actividad registrada (histórico disponible)"
+    completed_movies: "Películas completadas"
+    completed_episodes: "Episodios completados"
+    started_series: "Series con episodios completados"
+    recent_completed: "Últimos títulos completados"
+    top_tracks: "Canciones más escuchadas"
+    top_artists: "Artistas más escuchados"
+    measured_listening: "Tiempo de escucha medido"
+    measured_watching: "Tiempo de visualización medido"
+    history_help: "El historial registra la primera finalización de cada título y las escuchas completas. Las marcas de visto manuales no son reproducciones."
+    measurement_help: "El tiempo medido cuenta sólo avances observados durante la reproducción; excluye saltos, pausas y espera. Puede ser incompleto. No se calcula a partir de la duración de archivos ni se estima retrospectivamente."
+    coverage: "Primera medición guardada: %{date} (UTC)."
+    monthly: "Últimos 12 meses (UTC)"
+    monthly_help: "Primeras finalizaciones, escuchas completas y tiempo medido. Sin datos significa que no hay registros para esa métrica en el mes, no que el consumo haya sido cero."
+    month: "Mes"
+    listens: "Escuchas"
+    no_data: "Sin datos"
+    duration: "%{hours} h %{minutes} min %{seconds} s"
