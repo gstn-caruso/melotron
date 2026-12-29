@@ -22,13 +22,17 @@ module ScreenTitle
   end
 
   def imdb_identity
-    fields = [title, original_title, year, imdb_id]
-    fields.concat(episode_position_identity) if kind == "episode"
-    fields.to_json
+    [title, original_title, year, imdb_id].to_json
   end
 
-  def episode_position_identity
-    [media_collection_id, season, episode, media_collection&.imdb_identity]
+  def imdb_match_identity
+    return imdb_identity unless kind == "episode"
+
+    [imdb_identity, media_collection_id, season, episode, media_collection&.imdb_identity].to_json
+  end
+
+  def imdb_identity_matches?(identity)
+    identity == imdb_identity || identity == imdb_match_identity
   end
 
   def local_imdb_id
@@ -36,7 +40,8 @@ module ScreenTitle
   end
 
   def official_imdb_match
-    imdb_title_match if imdb_title_match&.media_identity == imdb_identity
+    match = imdb_title_match
+    match if match && imdb_identity_matches?(match.media_identity)
   end
 
   def imdb_score

@@ -99,7 +99,7 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_equal before, @film.reload.imported_metadata.slice("cinemeta", "wikidata")
     imdb_snapshot = @film.imported_metadata.fetch("imdb").deep_dup
     original_match = @film.official_imdb_match
-    write(ImdbCatalog::BASICS, ImdbCatalog::HEADERS.fetch(ImdbCatalog::BASICS).join("\t").then { |header| [header] })
+    write(ImdbCatalog::BASICS, [ImdbCatalog::HEADERS.fetch(ImdbCatalog::BASICS).join("\t")])
     assert_equal 0, ImdbCatalog.new(@source).refresh(directory: @folder)
     assert_equal original_match.id, @film.reload.official_imdb_match.id
     assert_equal imdb_snapshot, @film.imported_metadata.fetch("imdb")
@@ -119,13 +119,76 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_empty @episode.imported_metadata
   end
 
+  test "legacy episode ratings and provider snapshots remain valid, new IMDb bindings invalidate selectively" do
+    legacy_identity = [@episode.title, @episode.original_title, @episode.year, @episode.imdb_id].to_json
+    legacy_catalog = [@episode.kind, @episode.title, @episode.original_title, @episode.artist, @episode.year, @episode.imdb_id]
+    @episode.update_columns(catalog_metadata: { "identity" => legacy_catalog, "sources" => {
+      "cinemeta" => { "genres" => ["Legacy"], "url" => "https://example.test/legacy" }
+    } })
+    legacy = @episode.create_imdb_title_match!(media_identity: legacy_identity, imdb_id: "tt1000003", rating: 8)
+    @episode.film_sources.create!(media_identity: legacy_identity, provider: "rotten_tomatoes", origin: "wikidata",
+      url: "https://www.rottentomatoes.com/tv/test/s01/e02", rating: 80)
+    @episode.reload
+    assert_equal legacy.id, @episode.official_imdb_match.id
+    assert_equal 80, @episode.external_film_sources.fetch("rotten_tomatoes").rating
+    assert_includes @episode.catalog_genres, "Legacy"
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal legacy.id, @episode.reload.official_imdb_match.id
+    assert_equal "tt1000003", @episode.imported_metadata.fetch("imdb").fetch("input_id")
+    @episode.update!(episode: 3)
+    assert_nil @episode.official_imdb_match
+    assert_not @episode.imported_metadata.key?("imdb")
+    assert_includes @episode.catalog_genres, "Legacy"
+    assert_equal 80, @episode.external_film_sources.fetch("rotten_tomatoes").rating
+  end
+
+  test "oversized decompressed rows and files fail closed without changing existing matches" do
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    previous = ImdbTitleMatch.order(:id).pluck(:id, :rating)
+    header = ImdbCatalog::HEADERS.fetch(ImdbCatalog::BASICS).join("\t")
+    write(ImdbCatalog::BASICS, [header, "tt1000001\tmovie\t" + "x" * (ImdbCatalog::MAX_LINE_BYTES + 1)])
+    assert_raises(ImdbCatalog::Unavailable) { ImdbCatalog.new(@source).refresh(directory: @folder) }
+    assert_equal previous, ImdbTitleMatch.order(:id).pluck(:id, :rating)
+    write_datasets
+    stub_const(ImdbCatalog, :MAX_UNCOMPRESSED_BYTES, 100) do
+      assert_raises(ImdbCatalog::Unavailable) { ImdbCatalog.new(@source).refresh(directory: @folder) }
+    end
+    assert_equal previous, ImdbTitleMatch.order(:id).pluck(:id, :rating)
+  end
+
+  test "an absent ratings row does not erase a valid existing rating or vote count" do
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    write(ImdbCatalog::RATINGS, [ImdbCatalog::HEADERS.fetch(ImdbCatalog::RATINGS).join("\t")])
+    assert_equal 3, ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal 7.8, @film.reload.imdb_score
+    assert_equal 1234, @film.imported_metadata.fetch("imdb").fetch("num_votes")
+  end
+
+  test "a slow response still has a total deadline and no partial persistence" do
+    response = Net::HTTPOK.new("1.1", "200", "OK")
+    response.define_singleton_method(:read_body) do |&body|
+      body.call("a")
+      sleep 0.2
+      body.call("b")
+    end
+    connection = Object.new
+    connection.define_singleton_method(:request) { |_request, &block| block.call(response) }
+    transport = Object.new
+    transport.define_singleton_method(:start) { |*_args, **_options, &block| block.call(connection) }
+    stub_const(ImdbCatalog, :MAX_DOWNLOAD_SECONDS, 0.03) do
+      assert_raises(ImdbCatalog::Unavailable) { ImdbCatalog.new(@source, http: transport).refresh(limit: 1) }
+    end
+    assert_equal 0, ImdbTitleMatch.count
+  end
+
   private
 
   def imdb_data(entry)
     data = entry.reload.catalog_metadata_snapshot.content("imdb")
     assert_equal entry.official_imdb_match.imdb_id, data.fetch("input_id")
+    assert_equal entry.imdb_match_identity, data.fetch("match_identity")
     assert_equal "https://www.imdb.com/title/#{entry.official_imdb_match.imdb_id}/", data.fetch("url")
-    data.except("input_id", "url")
+    data.except("input_id", "url", "match_identity")
   end
 
   def item(title, **attrs)

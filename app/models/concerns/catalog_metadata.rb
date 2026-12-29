@@ -4,9 +4,7 @@ module CatalogMetadata
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
   def catalog_identity
-    fields = [kind, title, original_title, artist, year, imdb_id]
-    fields.concat(episode_position_identity) if kind == "episode"
-    fields
+    [kind, title, original_title, artist, year, imdb_id]
   end
 
   def catalog_metadata_snapshot
@@ -14,7 +12,13 @@ module CatalogMetadata
   end
 
   def imported_metadata
-    catalog_metadata_snapshot.sources
+    sources = catalog_metadata_snapshot.sources
+    imdb = sources["imdb"]
+    if imdb && imdb["match_identity"] != imdb_match_identity
+      sources.except("imdb")
+    else
+      sources
+    end
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)
