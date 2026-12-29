@@ -124,6 +124,18 @@ en:
       one: "%{count} title imported."
       other: "%{count} titles imported."
   catalog:
+    advanced_filters: Advanced filters
+    all_values: All
+    clear_advanced_filters: Clear advanced filters
+    facets:
+      decada: Decade
+      anio: Year
+      pais: Country
+      director: Director
+      elenco: Cast
+      artista: Artist
+      compositor: Composer
+      interprete: Performer
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"
     dismiss_continue_title: "Remove %{title} from Continue watching"

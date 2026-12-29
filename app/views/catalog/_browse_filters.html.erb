@@ -1,6 +1,6 @@
 <%# locals: (filter:, listing:) %>
 <% context = { tipo: filter.tab, carpeta: filter.folder, categoria: listing.category,
-    vista: filter.catalog_view, orden: filter.sort, q: filter.query.presence } %>
+    vista: filter.catalog_view, orden: filter.sort, q: filter.query.presence }.merge(listing.facets&.selected || {}) %>
 <% action = filter.searching? ? catalog_search_path : browse_path %>
 <% if !filter.searching? %>
   <% if filter.music_view %>
@@ -20,3 +20,5 @@
     label: t("catalog.sort_by"), choices: [[t("catalog.sort.title"), ""]] + filter.sort_orders.map { |order| [t("catalog.sort.#{order}"), order] },
     selected: filter.sort, action: action, context: context %>
 <% end %>
+<%= render "catalog/advanced_filters", facets: listing.facets, context: context,
+  action: action, open: filter.advanced.any? %>

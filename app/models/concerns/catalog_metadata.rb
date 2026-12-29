@@ -3,6 +3,19 @@ module CatalogMetadata
 
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
+  included do
+    scope :with_catalog_metadata_identities, -> { preload(*model.catalog_metadata_identity_associations) }
+  end
+
+  class_methods do
+    def catalog_metadata_identity_associations
+      identity = [:imdb_title_match, :imdb_match_decisions]
+      return identity unless reflect_on_association(:media_collection)
+
+      [*identity, { media_collection: identity }]
+    end
+  end
+
   def catalog_identity
     [kind, title, original_title, artist, year, imdb_id]
   end
@@ -44,6 +57,12 @@ module CatalogMetadata
 
   def catalog_genres
     genres_from(metadata_entries(imported_metadata))
+  end
+
+  def catalog_countries
+    metadata_entries(imported_metadata).flat_map { |entry| Array(entry["countries"]) }
+      .filter_map { |name| name.squish.presence if name.is_a?(String) }
+      .uniq { |name| MediaText.normalize(name) }
   end
 
   def catalog_topics
