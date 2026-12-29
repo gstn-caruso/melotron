@@ -20,15 +20,16 @@ class HomeCatalogTest < ActiveSupport::TestCase
       payload = args.last
       instantiated += payload.fetch(:record_count) if payload[:class_name] == "MediaItem"
     end
-    previews = ActiveSupport::Notifications.subscribed(counter, "instantiation.active_record") { catalog.previews }
+    previews = ActiveSupport::Notifications.subscribed(counter, "instantiation.active_record") { catalog.editorial_previews }
 
     expected = (1..12).map { |index| format("Movie %03d", index) }
     assert_equal 12, instantiated
-    assert_equal [:action_adventure, :drama, 1990], previews.editorial.map(&:key)
-    (previews.editorial + previews.folders).each do |shelf|
+    assert_equal [:action_adventure, :drama, 1990], previews.map(&:key)
+    previews.each do |shelf|
       assert_equal expected, shelf.preview_entries.map(&:title)
       assert shelf.more_entries?
     end
+    assert_equal 240, catalog.category(HomeCatalog.folder_key("Películas")).entries.size
     assert_equal 240, catalog.category("drama").entries.size
     assert_equal (1..240).map { |index| format("Movie %03d", index) }, catalog.category("1990").entries.map(&:title)
   end
@@ -42,7 +43,7 @@ class HomeCatalogTest < ActiveSupport::TestCase
     end
     catalog = HomeCatalog.new(items: items, collections: MediaCollection.in_source(source))
 
-    assert_equal 12, catalog.previews.editorial.sole.preview_entries.size
-    assert_not catalog.previews.editorial.sole.more_entries?
+    assert_equal 12, catalog.editorial_previews.sole.preview_entries.size
+    assert_not catalog.editorial_previews.sole.more_entries?
   end
 end

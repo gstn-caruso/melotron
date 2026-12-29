@@ -243,7 +243,6 @@ en:
     date_format: "%m/%d/%Y"
   home:
     browse_categories: Browse by category
-    original_folders: Your library folders
     all_catalog: Entire catalog
     entry_count:
       one: 1 entry

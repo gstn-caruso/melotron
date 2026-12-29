@@ -328,11 +328,11 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '[aria-labelledby="category-vintage_albums-title"] .media-album .card-title', text: "Álbum"
       assert_select '.home-catalog-links', count: 0
 
-      folder_shelf = css_select('section[aria-labelledby="home-folders-title"] .shelf').find do |shelf|
-        shelf.at_css("h3").text == "Música"
-      end
-      assert folder_shelf
-      get folder_shelf.at_css("a.shelf-all")["href"]
+      assert_select '#home-folders-title, [aria-labelledby="home-folders-title"], a[href="#home-folders-title"]', count: 0
+      assert_select '[aria-labelledby^="category-carpeta-"]', count: 0
+      assert_select '.main-nav a[href=?]', browse_path(tipo: "music", carpeta: "Música")
+      get catalog_home_path(categoria: HomeCatalog.folder_key("Música"))
+      assert_select 'a.back-link[href=?]', catalog_home_path
       assert_select "h1", text: "Música"
       assert_select ".media-grid .media-card", count: 1
       assert_select ".media-album .card-title", text: "Álbum"
@@ -369,8 +369,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get catalog_home_path, headers: { "Accept-Language" => "en" }
       assert_response :success
       assert_select "#featured-title", text: "Grabación"
-      assert_select 'section[aria-labelledby="home-folders-title"] h3', text: "Música"
-      assert_select '.media-album .card-title', text: "Álbum"
+      assert_select '#home-folders-title, a[href="#home-folders-title"]', count: 0
+      assert_select '.main-nav a[href=?]', browse_path(tipo: "music", carpeta: "Música")
       assert_select '#category-documentary-title', text: "The world up close"
       assert_empty profile.weekly_editions
 
@@ -526,11 +526,11 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         get catalog_home_path, headers: { "Accept-Language" => "es" }
       end
       assert_response :success
-      assert_operator instantiated, :<=, 30, "Inicio materializó #{instantiated} objetos de catálogo para dos avances de doce"
+      assert_operator instantiated, :<=, 20, "Inicio materializó #{instantiated} objetos de catálogo para un avance de doce"
       expected_preview = (1..12).map { |index| format("Álbum %02d", index) }
       assert_equal expected_preview, css_select('[aria-labelledby="category-vintage_albums-title"] .card-title').map(&:text)
       folder_key = HomeCatalog.folder_key("Música")
-      assert_equal expected_preview, css_select(%([aria-labelledby="category-#{folder_key}-title"] .card-title)).map(&:text)
+      assert_select %([aria-labelledby="category-#{folder_key}-title"]), count: 0
       assert_select 'a#category-vintage_albums-all[data-shelf-all]', count: 1
 
       get catalog_home_path(categoria: "vintage_albums")

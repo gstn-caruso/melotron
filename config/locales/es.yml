@@ -262,7 +262,6 @@ es:
     date_format: "%d/%m/%Y"
   home:
     browse_categories: Explorá por categoría
-    original_folders: Carpetas de tu biblioteca
     all_catalog: Todo el catálogo
     entry_count:
       one: 1 entrada

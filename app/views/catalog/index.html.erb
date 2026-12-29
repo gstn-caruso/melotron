@@ -4,7 +4,6 @@
   <% content_for :cinema_page, "true" %>
   <header class="cinema-library-heading">
     <h1><%= t("ui.home") %></h1>
-    <% if @home_folders.present? %><%= link_to t("home.original_folders"), "#home-folders-title", class: "subtle-link" %><% end %>
   </header>
 <% elsif @featured %>
   <%= render "hero", entry: @featured, id: "home-feature", title_id: "featured-title" %>
@@ -24,24 +23,10 @@
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">
         <h2 id="home-catalog-title"><%= t("home.browse_categories") %></h2>
-        <% if @home_folders.present? && !@cinema_home %>
-          <%= link_to t("home.original_folders"), "#home-folders-title", class: "chip" %>
-        <% end %>
       </div>
       <% @home_categories.each do |category| %>
         <%= render "shelf", id: "category-#{category.key}", title: category.title, entries: category.preview_entries,
           heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries?) %>
-      <% end %>
-    </section>
-  <% end %>
-  <% if @home_folders.present? %>
-    <section class="home-catalog" aria-labelledby="home-folders-title">
-      <div class="section-head home-catalog-heading">
-        <h2 id="home-folders-title" tabindex="-1"><%= t("home.original_folders") %></h2>
-      </div>
-      <% @home_folders.each do |folder| %>
-        <%= render "shelf", id: "category-#{folder.key}", title: folder.title, entries: folder.preview_entries,
-          heading: :h3, show_posters: true, url: catalog_home_path(categoria: folder.key) %>
       <% end %>
     </section>
   <% end %>
