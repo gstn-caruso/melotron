@@ -77,13 +77,17 @@ class SagaEligibilityTest < ActionDispatch::IntegrationTest
       get catalog_home_path
       assert_select ".media-card[href^=?]", "#{catalog_saga_path(legacy)}?", count: 0
       assert_select "#continue-watching .media-card[href=?]", media_item_path(first), count: 1
-      get catalog_saga_path(legacy, seccion: "ova")
+      get catalog_saga_path(legacy)
+      assert_redirected_to media_collection_path(series)
+      get catalog_saga_path(legacy, seccion: "ova", nav_section: "inicio", return_url: "//example.invalid")
       assert_redirected_to media_collection_path(series, temporada: "ova")
       follow_redirect!
       assert_select ".episode-list .episode-card", count: 1
+      assert_select ".main-nav [aria-current]", text: "Anime", count: 1
       assert_select "a[href^=?]", "#{catalog_saga_path(legacy)}?", count: 0
       get media_item_path(first, saga: legacy.id, seccion: "series-#{series.id}-season-1")
       assert_select ".detail-overview .back-link[href=?]", media_collection_path(series, temporada: "1", anchor: "series-episodes")
+      assert_select ".main-nav [aria-current]", text: "Anime", count: 1
       assert_nil legacy.request_generation!(force: true)
       assert_nil CatalogWorkDesignInput.resolve(@source.key, "saga:#{legacy.id}")
     end
