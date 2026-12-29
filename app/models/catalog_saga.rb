@@ -28,12 +28,11 @@ class CatalogSaga < ApplicationRecord
   end
 
   def cover_member(entries = visible_members)
-    [manual_cover_reference, cover_reference].each do |reference|
-      member = entries.find { |candidate| candidate.reference == reference }
-      return member if member
-    end
-    entries.find { |member| CatalogSagaArtwork.new(member.entry).route_params } ||
-      entries.find { |member| member.role == "series" } || entries.find { |member| member.role == "movie" } || entries.first
+    CatalogSagaCoverSelection.new(self, entries).cover_member
+  end
+
+  def representative_member(entries = visible_members)
+    CatalogSagaCoverSelection.new(self, entries).representative_member
   end
 
   # New discovery requests are staged with the index transaction, then dispatched
@@ -96,4 +95,5 @@ class CatalogSaga < ApplicationRecord
   def invalidate_generation!
     update!(generation_state: "idle", request_token: nil, generation_error: nil)
   end
+
 end
