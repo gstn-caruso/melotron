@@ -235,6 +235,24 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_nil @series.imdb_id
   end
 
+  test "manual replacement of series identity invalidates previously bound episodes until reimport" do
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert @episode.reload.official_imdb_match
+    # Add another verified series and its matching episode, keeping the previous dataset rows.
+    rows = Zlib::GzipReader.open(@folder.join(ImdbCatalog::BASICS), &:read).lines.map(&:chomp)
+    rows << ["tt1000006", "tvSeries", "Estación", "Station II", "0", "2020", "2022", "45", "Drama"].join("\t")
+    rows << ["tt1000007", "tvEpisode", "Arribo II", "Arribo II", "0", "2020", "\\N", "45", "Drama"].join("\t")
+    write(ImdbCatalog::BASICS, rows)
+    relations = Zlib::GzipReader.open(@folder.join(ImdbCatalog::EPISODES), &:read).lines.map(&:chomp)
+    relations << "tt1000007\ttt1000006\t1\t2"
+    write(ImdbCatalog::EPISODES, relations)
+    ImdbMatchReview.new(@source).decide(directory: @folder, kind: "series", local_id: @series.id, imdb_id: "tt1000006", action: "confirm")
+    assert_nil @episode.reload.official_imdb_match
+    assert_not @episode.imported_metadata.key?("imdb")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000007", @episode.reload.official_imdb_match.imdb_id
+  end
+
   private
 
   def imdb_data(entry)

@@ -29,10 +29,15 @@ module ScreenTitle
   def imdb_match_identity
     return imdb_identity unless kind == "episode"
 
-    [imdb_identity, media_collection_id, season, episode, media_collection&.imdb_identity].to_json
+    parent_identity = media_collection&.imdb_identity
+    confirmed = media_collection&.manually_confirmed_imdb_id
+    parent_identity = [parent_identity, confirmed] if confirmed
+    [imdb_identity, media_collection_id, season, episode, parent_identity].to_json
   end
 
   def imdb_identity_matches?(identity)
+    return identity == imdb_match_identity if kind == "episode" && media_collection&.manually_confirmed_imdb_id
+
     identity == imdb_identity || identity == imdb_match_identity
   end
 
@@ -68,9 +73,18 @@ module ScreenTitle
     ImdbItems.community_rating(official_imdb_match&.rating) || ImdbItems.community_rating(imdb_rating)
   end
 
+  def wikidata_film_identity
+    manual_id = kind == "episode" ? media_collection&.manually_confirmed_imdb_id : manually_confirmed_imdb_id
+    return imdb_identity unless manual_id
+
+    [imdb_match_identity, manual_id].to_json
+  end
+
   def external_film_sources
-    identity = imdb_identity
-    film_sources.select { |source| source.media_identity == identity }.sort_by(&:origin)
+    film_sources.select do |source|
+      identity = source.origin == "wikidata" ? wikidata_film_identity : imdb_identity
+      source.media_identity == identity
+    end.sort_by(&:origin)
       .group_by(&:provider).transform_values do |sources|
         sources.find { |source| source.rating.present? } || sources.first
       end

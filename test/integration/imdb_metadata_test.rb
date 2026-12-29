@@ -24,9 +24,24 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
       film.update!(wikipedia_synopses: { identity: film.imdb_identity, imdb_id: "tt1000001", translations: {
         es: { text: "Argumento de otra película", language: "es", article: "Faro A" }
       } })
+      film.record_catalog_metadata("wikidata", { "url" => "https://www.wikidata.org/wiki/Q1", "credits" => {
+        "director" => [{ "name" => "Director anterior" }]
+      } })
+      film.film_sources.create!(media_identity: film.imdb_identity, provider: "rotten_tomatoes", origin: "wikidata",
+        url: "https://www.rottentomatoes.com/m/old", rating: 90)
       assert_equal 0, ImdbCatalog.new.refresh(directory: root)
       ImdbMatchReview.new.decide(directory: root, kind: "movie", local_id: film.id, imdb_id: "tt1000002", action: "confirm")
       assert_not_equal old_poster, CommercialPosters.destination(film.reload)
+      assert_equal 1, film.film_sources.count
+      assert_empty film.external_film_sources
+      assert_not film.imported_metadata.key?("wikidata")
+      provider = Object.new
+      provider.define_singleton_method(:wikidata) { |batch| batch.to_h { |entry| [entry.id, { "url" => "https://www.wikidata.org/wiki/Q2", "genres" => ["Comedy"] }] } }
+      provider.define_singleton_method(:cinemeta) { |_| {} }
+      import = CatalogMetadataImport.new(MediaSource.new, movies: provider)
+      assert_equal 1, import.refresh("films").fetch(:updated)
+      assert_equal 0, import.refresh("films").fetch(:updated)
+      assert_equal "tt1000002", film.reload.imported_metadata.dig("wikidata", "input_id")
       assert_equal 1, ImdbRatingsHistoryImport.new.refresh(directory: root)
       assert_equal 0, ImdbRatingsHistoryImport.new.refresh(directory: root)
       assert_equal ["tt1000002"], ImdbRatingObservation.pluck(:imdb_id)

@@ -37,7 +37,7 @@ class ImdbCatalog
     raise ArgumentError, "El límite debe ser un entero positivo." if limit && (!limit.is_a?(Integer) || !limit.positive?)
 
     titles = @items.where(kind: "movie").order(:id).to_a + @series.order(:id).to_a +
-      @items.where(kind: "episode").includes(:media_collection).order(:id).to_a
+      @items.where(kind: "episode").includes(media_collection: :imdb_match_decisions).order(:id).to_a
     titles = titles.first(limit) if limit
     @coverage = coverage_for(titles, {})
     @pending = []
@@ -58,16 +58,19 @@ class ImdbCatalog
     raise ArgumentError, "Se requiere el directorio del dataset IMDb." if directory.blank?
     raise ArgumentError, "Identificación inválida." unless %w[movie series].include?(kind) && ImdbItems::ID.match?(imdb_id.to_s)
 
-    candidates = []
+    candidate = nil
     @dataset.each_row(directory, BASICS) do |fields|
-      candidates << fields if fields.first == imdb_id
+      next unless fields.first == imdb_id
+      raise ArgumentError, "El dataset contiene IDs duplicados." if candidate
+
+      candidate = fields
     end
-    unless candidates.one? && TITLE_KINDS[candidates.first[1]] == kind
+    unless candidate && TITLE_KINDS[candidate[1]] == kind
       raise ArgumentError, "El ID no identifica un título único del tipo indicado en el dataset."
     end
 
     rating, votes = read_ratings(directory, Set[imdb_id]).fetch(imdb_id, [nil, nil])
-    Match.new(imdb_id, rating, basic_metadata(candidates.first).merge("num_votes" => votes).compact)
+    Match.new(imdb_id, rating, basic_metadata(candidate).merge("num_votes" => votes).compact)
   end
 
   def publish_verified_match(entry, match)
@@ -280,7 +283,7 @@ class ImdbCatalog
         key = model == MediaCollection ? :media_collection_id : :media_item_id
         scope = model == MediaCollection ? @series : @items
         current = scope.where(id: entries.map(&:id))
-        current = current.includes(:media_collection) if model == MediaItem
+        current = current.includes(media_collection: :imdb_match_decisions) if model == MediaItem
         current = current.index_by(&:id)
         stored = ImdbTitleMatch.where(key => current.keys).index_by(&key)
         entries.count do |title|

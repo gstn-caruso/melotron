@@ -13,8 +13,8 @@ class WikidataFilmSources
   LETTERBOXD_ID = /\A[a-z0-9_:-]+\z/
 
   def initialize(source = MediaSource.new)
-    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :media_collection)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match)
+    @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
+    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def refresh
@@ -119,7 +119,7 @@ class WikidataFilmSources
 
   def source_row(film, provider, url, entity, rating)
     score, date = rating
-    { media_identity: film.imdb_identity, provider: provider, origin: "wikidata",
+    { media_identity: film.wikidata_film_identity, provider: provider, origin: "wikidata",
       url: url, origin_url: "https://www.wikidata.org/wiki/#{entity}", rating: score, rating_date: date }
   end
 
