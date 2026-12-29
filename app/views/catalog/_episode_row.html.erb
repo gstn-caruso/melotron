@@ -1,7 +1,8 @@
-<%# locals: (card:) %>
+<%# locals: (card:, section: nil) %>
 <% entry = card.entry %>
+<% context = section && section != (entry.season&.to_s || SeriesEpisodes::UNKNOWN) ? { temporada: section } : {} %>
 <li class="episode-row">
-  <%= link_to media_item_path(entry), class: "episode-card", id: "episode-#{entry.id}" do %>
+  <%= link_to media_item_path(entry, **context), class: "episode-card", id: "episode-#{entry.id}" do %>
     <div class="episode-thumb">
       <%= icon(:tv, size: 28) %>
       <% if entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail %>

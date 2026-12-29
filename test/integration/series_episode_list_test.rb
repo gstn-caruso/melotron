@@ -29,7 +29,14 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".episode-card[href=?] .episode-title", media_item_path(@second), text: "2. Un viaje distinto"
     assert_select ".episode-card[href=?] .episode-duration", media_item_path(@second), text: /24/
     assert_select ".episode-card[href=?] .episode-description", media_item_path(@second), text: /historia inventada/
-    assert_select ".episode-extras .episode-card[href=?]", media_item_path(@extra)
+    assert_select ".episode-extras", count: 0
+    assert_select 'select[name=temporada] option[value="extra"]'
+    get media_collection_path(@series, temporada: "extra")
+    assert_select 'select[name=temporada] option[selected][value="extra"]'
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card[href=?]", media_item_path(@extra, temporada: "extra")
+    assert_select ".episode-card[href=?]", media_item_path(@first), count: 0
+    get media_collection_path(@series, temporada: 1)
     assert_select ".episode-card img", count: 0
     assert_select ".imdb-episode-disclosure:not([open])"
     assert_select ".imdb-episode-ratings"
@@ -72,12 +79,44 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     oad = episode("OAD 01", nil, nil)
     regular = episode("Opening the door", 1, 3)
     get media_collection_path(@series, temporada: 1)
-    assert_select ".episode-extras .episode-card[href=?]", media_item_path(opening)
-    assert_select ".episode-extras .episode-card[href=?]", media_item_path(ending)
-    assert_select ".episode-extras .episode-card[href=?]", media_item_path(oad)
-    assert_select ".season-episode-list .episode-card[href=?]", media_item_path(regular)
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card[href=?]", media_item_path(regular)
+    assert_select ".episode-card[href=?]", media_item_path(opening, temporada: "extra"), count: 0
+    assert_select ".episode-card[href=?]", media_item_path(oad, temporada: "ova"), count: 0
+    assert_select 'select[name=temporada] option[value="extra"]', text: "Extras"
+    assert_select 'select[name=temporada] option[value="ova"]', text: "OVA / OAD"
+
+    get media_collection_path(@series, temporada: "extra")
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card", count: 3
+    assert_select ".episode-card[href=?]", media_item_path(opening, temporada: "extra")
+    assert_select ".episode-card[href=?]", media_item_path(ending, temporada: "extra")
+    assert_select ".episode-card[href=?]", media_item_path(oad, temporada: "ova"), count: 0
+    assert_select ".episode-card[href=?]", media_item_path(regular), count: 0
+    get media_collection_path(@series, temporada: "ova")
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card", count: 1
+    assert_select ".episode-card[href=?]", media_item_path(oad, temporada: "ova")
+    assert_select 'select[name=temporada] option[selected][value="ova"]'
+    get media_item_path(oad, temporada: "ova")
+    assert_select ".detail-overview a[href=?]", media_collection_path(@series, temporada: "ova", anchor: "series-episodes")
     get media_collection_path(@series, temporada: "unknown")
     assert_select ".season-episode-list .episode-card", count: 1
+  end
+
+  test "season zero is a selectable special and a series with only ancillary sections still has a selector" do
+    special = episode("Especial", 0, 1)
+    get media_collection_path(@series)
+    assert_select 'select[name=temporada] option[value="0"]', text: "Especiales"
+    assert_select ".episode-card[href=?]", media_item_path(special), count: 0
+    get media_collection_path(@series, temporada: 0)
+    assert_select ".episode-card[href=?]", media_item_path(special)
+    assert_select ".episode-list", count: 1
+    [@first, @second, @later, @unknown, special].each { |entry| entry.update!(available: false) }
+    get media_collection_path(@series)
+    assert_select 'select[name=temporada] option[selected][value="extra"]'
+    assert_select ".episode-list", count: 1
+    assert_select ".episode-card[href=?]", media_item_path(@extra, temporada: "extra")
   end
 
   test "cached thumbnail is local and missing thumbnails never probe the original" do

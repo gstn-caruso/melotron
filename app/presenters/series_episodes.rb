@@ -4,7 +4,7 @@ class SeriesEpisodes
   UNKNOWN = "unknown"
   EXTRA_ROLES = %w[ova extra].freeze
 
-  attr_reader :seasons, :selected, :rows, :extras, :play_entry, :total
+  attr_reader :seasons, :sections, :selected, :rows, :extras, :play_entry, :total
 
   def initialize(series, entries:, progress:, ratings:, requested:)
     @series = series
@@ -24,9 +24,27 @@ class SeriesEpisodes
     @seasons = @seasons.sort_by { |key, _| key == UNKNOWN ? Float::INFINITY : key.to_i }.to_h
     @seasons.transform_values! { |cards| cards.sort_by { |card| card.number || Float::INFINITY } }
     @total = @seasons.values.sum(&:size)
-    @selected = requested.presence_in(@seasons.keys) || default_season
-    @rows = @seasons.fetch(@selected, [])
-    @play_entry = next_card(@rows) || @extras.first&.last
+    @sections = @seasons.dup
+    EXTRA_ROLES.each do |role|
+      cards = @extras.filter_map { |kind, card| card if kind == role }
+      @sections[role] = cards if cards.any?
+    end
+    @selected = requested.presence_in(@sections.keys) || default_season || @sections.keys.first
+    @rows = @sections.fetch(@selected, [])
+    @play_entry = next_card(@rows)
+  end
+
+  def self.valid_section_key?(key)
+    key.is_a?(String) && (key == UNKNOWN || EXTRA_ROLES.include?(key) || key.match?(/\A\d{1,5}\z/))
+  end
+
+  def self.section_label(key)
+    case key
+    when UNKNOWN then I18n.t("sagas.unknown_season")
+    when "0" then I18n.t("series_episodes.specials")
+    when *EXTRA_ROLES then I18n.t("sagas.roles.#{key}")
+    else I18n.t("catalog.season", number: key)
+    end
   end
 
   private
