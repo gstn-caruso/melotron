@@ -47,6 +47,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select ".album-view h1", text: "Disco"
       assert_select ".album-view .detail-overview > .back-link", count: 0
+      assert_select ".album-view a[data-remote-back-fallback][hidden][href=?]", browse_path(tipo: "music"), count: 1
       assert_select ".album-view .detail-actions button[data-album-play][data-remote-focus]", count: 1
       assert_select "a[data-audio-track]", count: 2
       assert_select "#album-track-#{first.id} [data-track-time]", text: "1:00"

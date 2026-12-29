@@ -50,3 +50,26 @@ test("landing cards and navigation restoration retain their previous behavior", 
   assert.deepEqual(pageFocus({ detail: true, explicit: true, previous: true }), [["restored", "focus", true], ["restored", "scroll"]]);
   assert.deepEqual(pageFocus({ detail: true, explicit: true, anchor: true }), [["anchor", "focus", true], ["anchor", "scroll"]]);
 });
+
+test("remote back on an independently opened album still returns to Música without a visible row", () => {
+  const calls = [];
+  const fallback = { click: () => calls.push("music") };
+  const document = {
+    addEventListener() {},
+    querySelector: (selector) => selector === "a[data-remote-back-fallback][href]" ? fallback : null,
+    querySelectorAll: () => []
+  };
+  const event = { preventDefault: () => calls.push("prevent"), repeat: false };
+  const active = { closest: () => null };
+  const history = { back: () => calls.push("history") };
+  const navigation = { canGoBack: false };
+  const context = { document, navigator: {}, history, event, active, HTMLElement: class {},
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {}, navigation }, progressStamps: () => () => 0 };
+  vm.runInNewContext(script + "\nremoteBack(event, active)", context);
+  assert.deepEqual(calls, ["prevent", "music"]);
+
+  calls.length = 0;
+  navigation.canGoBack = true;
+  vm.runInContext("remoteBack(event, active)", context);
+  assert.deepEqual(calls, ["prevent", "history"]);
+});

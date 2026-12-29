@@ -12,6 +12,7 @@ end %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
+  <%= link_to t("ui.music"), browse_path(tipo: "music"), hidden: true, data: { remote_back_fallback: true } %>
   <%= render layout: "shared/detail_overview", locals: {
     cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.title, title_id: "album-title"
   } do %>

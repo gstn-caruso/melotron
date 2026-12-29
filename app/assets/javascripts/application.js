@@ -185,7 +185,8 @@ function remoteBack(event, active) {
     return;
   }
 
-  const fallback = Array.from(document.querySelectorAll("a[data-remote-return][href]")).find(visibleControl);
+  const fallback = Array.from(document.querySelectorAll("a[data-remote-return][href]")).find(visibleControl) ||
+    document.querySelector("a[data-remote-back-fallback][href]");
   if (fallback) {
     event.preventDefault();
     if (!event.repeat) fallback.click();
