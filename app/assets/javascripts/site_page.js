@@ -25,7 +25,7 @@ class SitePage {
 
   #connectDesignedCover(image, signal) {
     const button = image.closest("[data-work-design]")?.querySelector("[data-cover-original]");
-    const designed = image.src;
+    const designed = image.dataset.designedCover;
     const fallback = image.dataset.coverFallback;
     let showingOriginal = false;
     let originalUnavailable = false;
@@ -52,8 +52,15 @@ class SitePage {
       }
     };
     image.addEventListener("error", recover, { signal });
+    // Turbo may restore a cached page after the reader viewed its original.
+    // Reset to the persisted design rather than treating that original as Sol's.
+    image.hidden = false;
+    if (image.getAttribute("src") !== designed) image.src = designed;
     if (button) {
       button.hidden = false;
+      button.textContent = button.dataset.originalLabel;
+      button.setAttribute("aria-disabled", "false");
+      button.setAttribute("aria-pressed", "false");
       button.addEventListener("click", () => {
         if (originalUnavailable || fallbackAttempted) return;
         if (showingOriginal) {

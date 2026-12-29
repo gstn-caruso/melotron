@@ -12,7 +12,7 @@
     <div class="<%= class_names('detail-cover', 'detail-poster': local_assigns[:poster], 'detail-landscape': local_assigns[:landscape]) %>">
       <%= icon(cover_icon, size: 40) %>
       <%= image_tag presentation.cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true,
-        designed_cover: (true if presentation.generated?), cover_fallback: presentation.fallback_url } if presentation.cover_url.present? %>
+        designed_cover: (presentation.cover_url if presentation.generated?), cover_fallback: presentation.fallback_url } if presentation.cover_url.present? %>
     </div>
     <div class="detail-copy">
       <%= tag.h1 title, id: local_assigns[:title_id] %>
