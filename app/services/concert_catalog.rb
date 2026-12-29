@@ -105,6 +105,7 @@ class ConcertCatalog
         build_concert(source_key, key, group)
       end
     end
+    @concerts = reserve_legacy_keys(@concerts)
   end
 
   def sections(view, facets: nil)
@@ -123,12 +124,56 @@ class ConcertCatalog
   end
 
   def find(reference)
-    @concerts.find do |concert|
-      concert.identity == reference.to_s || concert.known_video_ids.any? { |id| id.to_s == reference.to_s }
-    end
+    canonical_find(reference) ||
+      @concerts.find { |concert| concert.known_video_ids.any? { |id| id.to_s == reference.to_s } } ||
+      resolve_legacy_key(reference)
+  end
+
+  def canonical_find(reference)
+    @concerts.find { |concert| concert.identity == reference.to_s }
   end
 
   private
+
+  # An alias reserves its old URL. A newly indexed recording at that old path
+  # needs its own canonical key, not the alias of an unrelated recording.
+  def reserve_legacy_keys(concerts)
+    sources = concerts.map { |concert| concert.first_video.source_key }.uniq
+    reservations = ConcertKeyAlias.where(source_key: sources)
+      .pluck(:source_key, :legacy_key, :media_item_id).to_h { |source, key, id| [[source, key], id] }
+    return concerts if reservations.empty?
+
+    occupied = concerts.map(&:identity).to_set
+    concerts.map do |concert|
+      source = concert.first_video.source_key
+      reserved_id = reservations[[source, concert.identity]]
+      next concert unless reserved_id && !concert.known_video_ids.include?(reserved_id)
+
+      anchor = concert.known_video_ids.min
+      ordinal = 0
+      loop do
+        candidate = "concert-#{Digest::SHA256.hexdigest([source, "reserved-legacy-key", concert.identity, anchor, ordinal].to_json)}"
+        reservation = reservations[[source, candidate]]
+        unless occupied.include?(candidate) || (reservation && !concert.known_video_ids.include?(reservation))
+          occupied << candidate
+          break concert.with(identity: candidate)
+        end
+        ordinal += 1
+      end
+    end
+  end
+
+  def resolve_legacy_key(reference)
+    return unless ConcertKeyAlias::KEY.match?(reference.to_s)
+
+    sources = @concerts.map { |concert| concert.first_video.source_key }.uniq
+    matches = ConcertKeyAlias.where(source_key: sources, legacy_key: reference).filter_map do |entry|
+      concert = canonical_find(entry.canonical_key)
+      concert if concert && concert.first_video.source_key == entry.source_key &&
+        concert.known_video_ids.include?(entry.media_item_id)
+    end
+    matches.first if matches.one?
+  end
 
   def group_recordings(recordings)
     nested, loose = recordings.partition(&:folder)
