@@ -36,8 +36,8 @@ class ImdbMetadataTest < ActionDispatch::IntegrationTest
       assert_empty film.external_film_sources
       assert_not film.imported_metadata.key?("wikidata")
       provider = Object.new
-      provider.define_singleton_method(:wikidata) { |batch| batch.to_h { |entry| [entry.id, { "url" => "https://www.wikidata.org/wiki/Q2", "genres" => ["Comedy"] }] } }
-      provider.define_singleton_method(:cinemeta) { |_| {} }
+      provider.define_singleton_method(:wikidata) { |batch| batch.to_h { |entry| [entry.id, { "input_id" => entry.catalog_imdb_id, "url" => "https://www.wikidata.org/wiki/Q2", "genres" => ["Comedy"] }] } }
+      provider.define_singleton_method(:cinemeta) { |entry| { "input_id" => entry.catalog_imdb_id } }
       import = CatalogMetadataImport.new(MediaSource.new, movies: provider)
       assert_equal 1, import.refresh("films").fetch(:updated)
       assert_equal 0, import.refresh("films").fetch(:updated)
