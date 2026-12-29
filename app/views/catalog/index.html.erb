@@ -1,6 +1,12 @@
 <% content_for :title, t("ui.home") %>
 <div class="home-screen">
-<% if @featured %>
+<% if @cinema_home %>
+  <% content_for :cinema_page, "true" %>
+  <header class="cinema-library-heading">
+    <h1><%= t("ui.home") %></h1>
+    <% if @home_folders.present? %><%= link_to t("home.original_folders"), "#home-folders-title", class: "subtle-link" %><% end %>
+  </header>
+<% elsif @featured %>
   <%= render "hero", entry: @featured, id: "home-feature", title_id: "featured-title" %>
 <% else %>
   <section class="hero empty-hero" aria-labelledby="empty-library-title">
@@ -11,13 +17,14 @@
     </div>
   </section>
 <% end %>
-<% if @featured %>
+<% if @cinema_home || @featured %>
   <%= render "shelf", id: "continue", title: t("catalog.keep_playing"), entries: @continue %>
+  <%= render "shelf", id: "home-favorites", title: t("ui.favorites"), entries: @home_favorites, show_posters: true %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <div class="section-head home-catalog-heading">
         <h2 id="home-catalog-title"><%= t("home.browse_categories") %></h2>
-        <% if @home_folders.present? %>
+        <% if @home_folders.present? && !@cinema_home %>
           <%= link_to t("home.original_folders"), "#home-folders-title", class: "chip" %>
         <% end %>
       </div>

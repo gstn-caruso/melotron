@@ -1,15 +1,7 @@
   <% featured = catalog_entry(entry) %>
   <% featured_movie = featured.movie? %>
-  <% if featured.poster? %>
-    <% content_for :cinema_page, "true" %>
-    <% art_kind, art_url = featured.cinema_artwork %>
-  <% end %>
-  <section class="<%= class_names("hero", "cinema-hero cinema-hero-#{art_kind}": art_kind.present?) %>" aria-labelledby="<%= title_id %>">
-    <% if art_kind.present? %>
-      <%= image_tag art_url, class: "cinema-hero-art", alt: "", fetchpriority: "high", decoding: "async", data: { hide_on_error: true } if art_url %>
-    <% else %>
-      <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
-    <% end %>
+  <section class="hero" aria-labelledby="<%= title_id %>">
+    <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <div class="hero-content">
       <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
       <%= tag.public_send(local_assigns.fetch(:heading, :h1), entry.title, id: title_id, class: "hero-title") %>

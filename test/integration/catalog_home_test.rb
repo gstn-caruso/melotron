@@ -306,7 +306,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get catalog_home_path, headers: { "Accept-Language" => "es" }
       assert_response :success
       assert_select "#home-catalog-title", text: "Explorá por categoría"
-      assert_select '#home-feature-details[data-remote-focus]', count: 1
+      assert_select ".hero", count: 0
       assert_select '[aria-labelledby="category-argentine_cinema-title"] .card-title', text: "Faro"
       assert_select '[aria-labelledby="category-action_adventure-title"] .card-title', text: "Faro"
       assert_select '[aria-labelledby="category-suspense-title"] .card-title', text: "Faro"
@@ -472,8 +472,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get catalog_home_path
       assert_response :success
-      assert_select "#featured-title", text: "Órbita"
-      assert_select ".hero a[href=?]", media_collection_path(series), text: "Ver serie"
+      assert_select ".hero", count: 0
+      assert_select ".media-series[href=?]", media_collection_path(series)
       assert_select '[aria-labelledby="category-series-title"] .media-episode', count: 1
       assert_select '.weekly-catalog .media-series .card-title', text: "Órbita"
     end

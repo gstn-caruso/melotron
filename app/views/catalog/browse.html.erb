@@ -1,9 +1,7 @@
 <% content_for :title, @browse_filter.title %>
 <% content_for :cinema_page, "true" if @browse_filter.cinema? %>
 <% cinema_landing = @browse_filter.cinema_landing? %>
-<% cinematic_feature = @listing.sections.flat_map(&:second).select { |entry| entry.kind.in?(%w[movie series]) }.max_by { |entry| entry.is_a?(MediaItem) ? entry.file_modified_at : entry.created_at } if cinema_landing %>
 <h1 class="<%= @browse_filter.cinema? ? "cinema-browse-title" : "sr-only" %>"><%= @browse_filter.title %></h1>
-<%= render "hero", entry: cinematic_feature, id: "browse-feature", title_id: "browse-feature-title", heading: :h2 if cinematic_feature %>
 <% if @browse_favorites %>
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @browse_filter.tab %>
   <%= render "browse_recommendations", entries: @recommended_entries, tab: @browse_filter.tab %>

@@ -6,14 +6,17 @@ class CatalogController < ApplicationController
     catalog = HomeCatalog.new(items: items, collections: collections)
     return render_home_category(catalog) if params.key?(:categoria)
 
-    @featured = catalog.featured
-    return unless @featured
+    screen_items = items.where(kind: %w[movie episode])
+    @cinema_home = screen_items.exists? || collections.where(kind: "series").exists?
+    @featured = catalog.featured unless @cinema_home
+    return unless @cinema_home || @featured
 
     previews = catalog.previews
     @home_categories = previews.editorial
     @home_folders = previews.folders
-    screen_items = items.where(kind: %w[movie episode])
-    return unless screen_items.exists? || @featured.kind == "series"
+    return unless @cinema_home
+
+    @home_favorites = favorite_catalog.entries("movies") + favorite_catalog.entries("series")
 
     @continue = current_profile.media_activities.where(media_item_id: screen_items.select(:id), completed: false)
       .where("position > 0").includes(media_item: :media_collection).order(played_at: :desc, id: :desc).limit(8)

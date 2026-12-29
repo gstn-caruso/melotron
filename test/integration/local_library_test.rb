@@ -287,16 +287,14 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
       spanish_preview = /\AUna astrónoma busca una señal\..*…\z/
       get catalog_home_path, headers: { "Accept-Language" => "es-AR" }
-      assert_select "#featured-title", text: "Aurora"
-      assert_select ".hero-meta", text: "2020"
-      assert_select ".hero-meta + .hero-description[lang='es']", text: spanish_preview
+      assert_select ".hero", count: 0
       assert_select ".media-movie .card-description", count: 0
       assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
       assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
       assert_select '.catalog-section[data-shelf] .shelf-row a[id][href=?]', media_item_path(aurora)
-      assert_select '.hero .hero-actions a[data-remote-focus]', count: 1
+      assert_select ".hero", count: 0
       assert_select ".media-poster .card-description", count: 0
       assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), text: "2021"
 

@@ -61,43 +61,18 @@ html:has(.cinema-page .topbar) { scroll-padding-top: calc(76px + env(safe-area-i
   outline: 2px solid #fff; outline-offset: -2px; transform: none;
 }
 .cinema-page .page:not(.page-home) { padding-block-start: 20px; }
-.cinema-page .page-home > .home-screen:first-child .hero { --hero-top-overlap: 0px; }
-.cinema-page .cinema-hero {
-  min-height: clamp(320px, 40svh, 440px);
-  align-items: center;
-  background: #141414;
-  padding-block-start: 0;
+.cinema-page .cinema-library-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 12px;
+  padding-block: 18px 4px;
 }
-.cinema-page .cinema-hero-text { min-height: 230px; }
-.cinema-hero-art { position: absolute; z-index: -2; }
-.cinema-hero-poster .cinema-hero-art {
-  inset: 12px clamp(var(--gutter), 8vw, 150px) 12px auto;
-  width: min(39%, 370px); height: calc(100% - 24px);
-  object-fit: contain; object-position: center;
-  border-radius: 4px;
-}
-.cinema-hero-backdrop .cinema-hero-art {
-  inset: 0 0 0 auto;
-  width: 80%; height: 100%; object-fit: cover;
-  object-position: center;
-}
-.cinema-hero-poster::after, .cinema-hero-text::after { background: none; }
-.cinema-hero-backdrop::after {
-  background: linear-gradient(90deg, #141414 0%, #141414ed 23%, #14141484 55%, #14141422 100%),
-    linear-gradient(0deg, #141414 0%, #14141400 25%);
-}
-.cinema-hero .hero-content { width: min(65%, 760px); padding: 28px 12px 32px var(--gutter); }
-.cinema-hero-text .hero-content { width: min(100%, 760px); }
-.cinema-hero h1 { font-size: clamp(30px, 4vw, 58px); font-weight: 850; line-height: 1.06; text-shadow: 0 2px 14px #0007; }
-.cinema-hero .hero-meta { font-size: clamp(13px, 1.1vw, 16px); margin-top: 10px; color: #c9c9c9; }
-.cinema-hero .hero-description { margin-top: 10px; font-size: clamp(14px, 1.1vw, 16px); line-height: 1.5; color: #e5e5e5; }
-.cinema-hero .hero-actions { margin-top: 18px; gap: 10px; }
-.cinema-page .cinema-hero .button, .cinema-page .detail-actions .button { border-radius: 4px; min-height: 44px; }
-.cinema-page .cinema-hero .button-primary, .cinema-page .detail-actions .button-primary { background: #fff; color: #111; border-color: #fff; }
-.cinema-page .cinema-hero .button-glass, .cinema-page .detail-actions .button-secondary { background: #383838; color: #fff; border-color: transparent; }
-.cinema-page .home-screen .hero .button-glass:focus { background: #383838; color: #fff; }
-.cinema-page .cinema-hero .button-glass:hover, .cinema-page .detail-actions .button-secondary:hover { background: #4e4e4e; }
-.cinema-page .cinema-hero .button:focus-visible, .cinema-page .detail-actions .button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.cinema-page .cinema-library-heading h1 { font-size: clamp(19px, 1.8vw, 26px); font-weight: 800; letter-spacing: -.035em; }
+.cinema-page .cinema-library-heading .subtle-link { white-space: normal; }
+.cinema-page .detail-actions .button { border-radius: 4px; min-height: 44px; }
+.cinema-page .detail-actions .button-primary { background: #fff; color: #111; border-color: #fff; }
+.cinema-page .detail-actions .button-secondary { background: #383838; color: #fff; border-color: transparent; }
+.cinema-page .detail-actions .button-secondary:hover { background: #4e4e4e; }
+.cinema-page .detail-actions .button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cinema-page .home-catalog { margin-top: 20px; }
 .cinema-page .home-catalog-heading { padding-bottom: 0; border: 0; margin-bottom: 10px; }
 .cinema-page .home-catalog-heading h2 { font-size: 19px; color: var(--muted); font-weight: 700; letter-spacing: -.015em; }
@@ -149,15 +124,6 @@ html:has(.cinema-page .topbar) { scroll-padding-top: calc(76px + env(safe-area-i
 @media (max-width: 640px) {
   .cinema-page .topbar { gap: 8px; padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
   .cinema-page .nav-link { padding-inline: 6px; }
-  .cinema-hero-poster .hero-content { width: 100%; padding: 18px var(--gutter) 20px; }
-  .cinema-hero-poster .hero-content::before { content: ""; float: right; width: 108px; height: 130px; }
-  .cinema-hero-poster .hero-actions { clear: both; }
-  .cinema-hero-poster .cinema-hero-art { top: 14px; right: var(--gutter); width: auto; height: 130px; max-width: 45%; object-fit: contain; }
-  .cinema-hero-backdrop .hero-content { width: 100%; padding: 125px var(--gutter) 20px; }
-  .cinema-hero-backdrop .cinema-hero-art { width: 100%; }
-  .cinema-hero-backdrop::after { background: linear-gradient(0deg, #141414 5%, #141414c4 54%, #14141416); }
-  .cinema-page .cinema-hero-text { min-height: 210px; }
-  .cinema-hero-text .hero-content { width: 100%; padding: 22px var(--gutter); }
   .cinema-page .shelf-row:has(.media-poster):not(:has(.media-album, .media-track)) { grid-auto-columns: 42%; }
   .cinema-page .media-grid:has(.media-poster):not(:has(.media-album, .media-track)) { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .cinema-page .shelf-arrow { width: 36px; height: 36px; }
@@ -173,11 +139,10 @@ html:has(.cinema-page .topbar) { scroll-padding-top: calc(76px + env(safe-area-i
 }
 
 .cinema-page .cinema-browse-title { font-size: clamp(19px, 1.8vw, 26px); font-weight: 800; letter-spacing: -.035em; margin-bottom: 10px; }
-.cinema-page .cinema-hero .hero-title { font-size: clamp(30px, 4vw, 58px); font-weight: 850; line-height: 1.06; }
 .cinema-page .shelf-row.media-grid { grid-template-columns: none; grid-auto-flow: column; }
 .cinema-page .catalog-section.shelf .section-head { margin-bottom: 10px; }
 .cinema-page .home-catalog-heading #home-catalog-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.cinema-page .home-catalog-heading:has(#home-catalog-title) { justify-content: flex-end; }
+.cinema-page .home-catalog-heading:has(#home-catalog-title) { margin: 0; }
 .cinema-page :is(.favorites-section, .recommendations-section) .section-head { align-items: center; }
 
 .cinema-filter { display: inline-block; max-width: 100%; margin: 8px 8px 4px 0; vertical-align: top; }
