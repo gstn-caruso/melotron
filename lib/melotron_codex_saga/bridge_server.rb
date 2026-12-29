@@ -70,6 +70,10 @@ module MelotronCodexSaga
       result = Timeout.timeout(CALL_TIMEOUT, Uncertain) { @provider.generate(data) }
       result = Protocol.validate_result(data, result)
       write_response(connection, "result" => result)
+    rescue UnverifiedQuotaWindow
+      # Fixed operator diagnostic; never log account details, percentages or inventory.
+      warn "Melotron Codex: no inference; both quota windows must be known and below 80%."
+      write_error(connection)
     rescue Uncertain
       @mutex.synchronize { @blocked = true }
       write_error(connection)

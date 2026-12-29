@@ -162,9 +162,11 @@ module MelotronCodexSaga
       result = client.request("account/rateLimits/read")
       limits = result["rateLimits"]
       raise Unavailable unless result["accountId"] == @account && result["ordinaryUsageAllowed"] == true &&
-        limits.is_a?(Hash) && limits["spendControlReached"] == false && limits["rateLimitReachedType"].nil? &&
-        zero_credits?(limits["credits"]) && window?(limits["primary"]) &&
-        (limits["secondary"].nil? || window?(limits["secondary"]))
+        limits.is_a?(Hash) && limits["spendControlReached"] == false && limits.key?("rateLimitReachedType") && limits["rateLimitReachedType"].nil? &&
+        zero_credits?(limits["credits"])
+      # Codex reports both windows as nullable; absence is not a percentage
+      # and cannot prove the user's conservative included-usage cap.
+      raise UnverifiedQuotaWindow unless window?(limits["primary"]) && window?(limits["secondary"])
     end
 
     private
@@ -210,6 +212,8 @@ module MelotronCodexSaga
       result = client.result(turn)
       started = false
       Protocol.validate_result(data, result)
+    rescue UnverifiedQuotaWindow
+      raise
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
       client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
       raise(started ? Uncertain : Unavailable)
