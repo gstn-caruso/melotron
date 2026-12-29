@@ -189,25 +189,31 @@ function initializeAlbumPlayer(session) {
     seek.setAttribute("aria-valuetext", positionText.textContent);
   }
 
+  function currentTrackMatches(track) {
+    const current = playbackQueue.current;
+    return current && (track.playlistEntryId ? track.playlistEntryId === current.playlistEntryId : track.streamUrl === current.streamUrl);
+  }
+
   function currentRow() {
     if (!playbackQueue.current) return;
     for (const [row, track] of pageTracks) {
-      if (track.streamUrl === playbackQueue.current.streamUrl) return row;
+      if (currentTrackMatches(track)) return row;
     }
   }
 
   function updateTrackListens(url, { listen_count: count, listen_label: label }) {
-    const row = Array.from(pageTracks.keys()).find((track) => track.dataset.progressUrl === url);
-    const played = row?.querySelector("[data-track-played]");
-    if (!played || count < Number(played.dataset.trackPlayed)) return;
-
-    played.dataset.trackPlayed = count;
-    played.title = label;
-    played.querySelector("[data-track-played-label]").textContent = label;
-    const counter = played.querySelector("[data-track-listen-count]");
-    counter.textContent = count;
-    counter.hidden = count < 2;
-    played.hidden = false;
+    for (const row of pageTracks.keys()) {
+      if (row.dataset.progressUrl !== url) continue;
+      const played = row.querySelector("[data-track-played]");
+      if (!played || count < Number(played.dataset.trackPlayed)) continue;
+      played.dataset.trackPlayed = count;
+      played.title = label;
+      played.querySelector("[data-track-played-label]").textContent = label;
+      const counter = played.querySelector("[data-track-listen-count]");
+      counter.textContent = count;
+      counter.hidden = count < 2;
+      played.hidden = false;
+    }
   }
 
   function syncTrackDuration() {
@@ -259,7 +265,7 @@ function initializeAlbumPlayer(session) {
 
   function syncPageTrack() {
     pageView?.querySelectorAll("a[data-stream-url]").forEach((link) => {
-      if (link.dataset.streamUrl === playbackQueue.current?.streamUrl) link.setAttribute("aria-current", "true");
+      if (currentTrackMatches(link.dataset)) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     });
     syncTrackDuration();
@@ -439,7 +445,7 @@ function initializeAlbumPlayer(session) {
       row.addEventListener("click", (event) => {
         if (!isPlainClick(event)) return;
         event.preventDefault();
-        if (row === currentRow()) togglePlayback();
+        if (row === currentRow() && (!track.playlistEntryId || playbackQueue.playlistId === pagePlaylistId)) togglePlayback();
         else startPlaylist(track);
       }, { signal });
     });

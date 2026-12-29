@@ -53,33 +53,9 @@ end %>
         <% end %>
         <ol class="album-track-list" <%= tag.attributes(aria: { labelledby: ("album-disc-#{number}" if discs.size > 1 || number > 1) }) %>>
           <% entries.each_with_index do |track, index| %>
-            <% progress = activity[track.id] %>
-            <% listen_count = progress&.listen_count.to_i %>
-            <% listen_label = t("player.listen_count", count: listen_count) if listen_count.positive? %>
-            <% artist = track.artist.presence || album.display_artist || track.category %>
-            <li class="album-track-row" data-queue-source>
-              <%= link_to media_item_path(track, reproducir: 1), class: "album-track", id: "album-track-#{track.id}",
-                aria: { current: ("true" if track == selected_track) },
-                data: audio_track_data(track, artist: artist, entry: progress).merge(start_track: (true if track == selected_track)) do %>
-                <span class="album-track-index" aria-hidden="true">
-                  <span class="album-track-number"><%= track.track || index + 1 %></span>
-                  <span class="album-track-play"><%= icon(:play, size: 17) %></span>
-                  <%= render "media/track_meter" %>
-                </span>
-                <span class="album-track-name"><strong><%= track.title %></strong><small><%= artist %></small></span>
-                <span class="album-track-time">
-                  <%= tag.span class: "album-track-played", hidden: listen_count.zero?, title: listen_label,
-                      data: { track_played: listen_count } do %>
-                    <%= icon(:check, size: 15) %>
-                    <%= tag.span listen_count, hidden: listen_count < 2, aria: { hidden: true }, data: { track_listen_count: true } %>
-                    <span class="sr-only" data-track-played-label><%= listen_label %></span>
-                  <% end %>
-                  <span data-track-time><%= durations[track.id] ? playback_time(durations[track.id]) : "—" %></span>
-                </span>
-              <% end %>
-              <%= render "media/queue_add", track: track, compact: true %>
-              <%= render "shared/favorite_button", entry: track, style: :track %>
-            </li>
+            <%= render "media/audio_track_row", track: track, progress: activity[track.id], duration: durations[track.id],
+              artist: track.display_artist.presence || album.display_artist || track.category, number: track.track || index + 1,
+              row_id: "album-track-#{track.id}", selected: track == selected_track %>
           <% end %>
         </ol>
       <% end %>

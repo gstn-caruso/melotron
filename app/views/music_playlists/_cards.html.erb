@@ -1,0 +1,19 @@
+<%# locals: (playlists:) %>
+<% if playlists.any? %>
+  <div class="media-grid" data-remote-grid>
+    <% playlists.each do |playlist| %>
+      <div class="media-card-shell">
+        <%= link_to music_playlist_path(playlist), class: "media-card media-album media-playlist" do %>
+          <div class="card-image">
+            <span class="card-fallback"><%= icon(:music, size: 28) %></span>
+            <%= image_tag cover_music_playlist_path(playlist), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
+          </div>
+          <div class="card-heading"><strong class="card-title"><%= playlist.title %></strong></div>
+          <span class="card-meta"><%= t("playlists.playlist") %></span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <p class="muted"><%= t("playlists.empty") %></p>
+<% end %>

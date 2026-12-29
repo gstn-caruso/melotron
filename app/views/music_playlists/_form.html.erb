@@ -1,0 +1,16 @@
+<% if playlist.errors.any? %>
+  <div class="notice is-error" role="alert">
+    <% playlist.errors.full_messages.each do |message| %><p><%= message %></p><% end %>
+  </div>
+<% end %>
+<%= form_with model: playlist, multipart: true, local: true, class: "settings-form playlist-form" do |form| %>
+  <%= form.label :title, t("playlists.name") %>
+  <%= form.text_field :title, required: true, maxlength: 120, data: { remote_focus: true } %>
+  <%= form.label :cover, t("playlists.cover") %>
+  <%= form.file_field :cover, accept: "image/jpeg,image/png,image/webp", aria: { describedby: "playlist-cover-help" } %>
+  <p id="playlist-cover-help" class="muted"><%= t("playlists.cover_help") %></p>
+  <% if playlist.persisted? && playlist.cover_data.present? %>
+    <div><%= form.check_box :remove_cover, { checked: false } %> <%= form.label :remove_cover, t("playlists.remove_cover") %></div>
+  <% end %>
+  <%= form.submit t("playlists.save"), class: "button button-primary" %>
+<% end %>

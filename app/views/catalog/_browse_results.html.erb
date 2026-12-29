@@ -1,3 +1,4 @@
+<%= render "music_playlists/library", playlists: @music_playlists if @music_playlists %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
 <% if @listing.scores&.empty? && visible_sections.any? %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>

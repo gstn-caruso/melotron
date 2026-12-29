@@ -1,0 +1,12 @@
+<%# locals: (playlists:) %>
+<% if playlists.any? %>
+  <section class="catalog-section" aria-labelledby="music-playlists-title">
+    <div class="section-head">
+      <h2 id="music-playlists-title"><%= t("playlists.title") %></h2>
+      <%= link_to t("playlists.manage"), music_playlists_path, class: "subtle-link" %>
+    </div>
+    <%= render "music_playlists/cards", playlists: playlists %>
+  </section>
+<% else %>
+  <%= link_to t("playlists.title"), music_playlists_path, class: "subtle-link" %>
+<% end %>

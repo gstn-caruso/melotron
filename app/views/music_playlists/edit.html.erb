@@ -1,0 +1,50 @@
+<% content_for :title, t("playlists.edit") %>
+<% content_for :cinema_page, "true" %>
+<div class="page-heading">
+  <h1><%= t("playlists.edit") %> · <%= @playlist.title %></h1>
+  <%= link_to t("playlists.view"), music_playlist_path(@playlist), class: "button button-secondary" %>
+</div>
+<%= render "form", playlist: @playlist %>
+<section class="catalog-section" id="playlist-edit-tracks" aria-labelledby="playlist-tracks-title">
+  <h2 id="playlist-tracks-title"><%= t("catalog.tracks") %></h2>
+  <% if @entries.any? %>
+    <ol class="album-track-list playlist-edit-list">
+      <% @entries.each_with_index do |entry, index| %>
+        <li class="playlist-edit-row">
+          <span class="playlist-edit-label"><strong><%= index + 1 %>. <%= entry.track.display_title %></strong><small><%= entry.track.display_artist.presence || entry.track.media_collection&.display_artist || entry.track.category %></small></span>
+          <div class="playlist-edit-actions">
+            <%= button_to t("playlists.move_up"), music_playlist_entry_path(@playlist, entry), method: :patch, params: { direction: "up", q: @query },
+              disabled: index.zero?, class: "button button-secondary", aria: { label: t("playlists.move_up_title", title: entry.track.display_title) } %>
+            <%= button_to t("playlists.move_down"), music_playlist_entry_path(@playlist, entry), method: :patch, params: { direction: "down", q: @query },
+              disabled: index == @entries.size - 1, class: "button button-secondary", aria: { label: t("playlists.move_down_title", title: entry.track.display_title) } %>
+            <%= button_to t("playlists.remove"), music_playlist_entry_path(@playlist, entry), method: :delete, params: { q: @query },
+              class: "button button-secondary", aria: { label: t("playlists.remove_title", title: entry.track.display_title) } %>
+          </div>
+        </li>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="muted"><%= t("playlists.no_tracks") %></p>
+  <% end %>
+</section>
+<section class="catalog-section" aria-labelledby="playlist-add-title">
+  <h2 id="playlist-add-title"><%= t("playlists.add_tracks") %></h2>
+  <%= form_with url: edit_music_playlist_path(@playlist, anchor: "playlist-add-title"), method: :get, local: true, class: "settings-form playlist-form" do |form| %>
+    <%= form.label :q, t("playlists.search_tracks") %>
+    <%= form.search_field :q, value: @query, maxlength: 120 %>
+    <%= form.submit t("catalog.search"), class: "button button-secondary" %>
+  <% end %>
+  <ul class="album-track-list playlist-edit-list">
+    <% @candidates.each do |track| %>
+      <li class="playlist-edit-row">
+        <span class="playlist-edit-label"><strong><%= track.display_title %></strong><small><%= track.display_artist.presence || track.media_collection&.display_artist || track.category %></small></span>
+        <%= button_to t("playlists.add"), music_playlist_entries_path(@playlist), params: { media_item_id: track.id, q: @query },
+          class: "button button-secondary", aria: { label: t("playlists.add_title", title: track.display_title) } %>
+      </li>
+    <% end %>
+  </ul>
+  <% if @candidates.empty? %><p class="muted"><%= t("catalog.no_results") %></p><% end %>
+  <p class="muted"><%= t("playlists.search_help") %></p>
+</section>
+<%= button_to t("playlists.delete"), music_playlist_path(@playlist), method: :delete, class: "button button-secondary",
+  form: { data: { turbo_confirm: t("playlists.confirm_delete") } } %>

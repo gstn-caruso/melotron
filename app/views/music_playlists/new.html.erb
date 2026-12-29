@@ -1,0 +1,5 @@
+<% content_for :title, t("playlists.new") %>
+<% content_for :cinema_page, "true" %>
+<div class="page-heading"><h1><%= t("playlists.new") %></h1></div>
+<%= render "form", playlist: @playlist %>
+<%= link_to t("playlists.title"), music_playlists_path, class: "button button-secondary" %>
