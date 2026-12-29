@@ -105,32 +105,38 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music"), headers: spanish
       assert_response :success
       assert_select "header.topbar" do
-        assert_select "a, button, input", count: 7
+        assert_select "a, button, input", count: 8
         assert_select "nav > a" do |links|
           assert_equal [
-            browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"),
-            browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
-            browse_path(tipo: "series", carpeta: "Series"), browse_path, browse_path(anchor: "catalog-search")
+            catalog_home_path, browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "series", carpeta: "Series"),
+            browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
+            browse_path, browse_path(anchor: "catalog-search")
           ], links.map { |link| link["href"] }
-          assert_equal ["Documentales", "Música", "Películas", "RECITALES", "Series", "", ""], links.map(&:text)
+          assert_equal ["Inicio", "Películas", "Series", "Documentales", "Música", "RECITALES", "Explorar", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
-        assert_select 'a[aria-label="Explorar"] > svg[aria-hidden="true"]'
+        assert_select 'a[href=?]', browse_path, text: "Explorar", count: 1
+        assert_select 'a[href=?]', catalog_home_path, count: 1, text: "Inicio"
+        assert_select '.cinema-brand:not(a)', text: "Melotron"
         assert_select 'a[aria-label="Buscar"] > svg[aria-hidden="true"]'
       end
       assert_select "main h1.sr-only", text: "Música"
+      assert_select '[data-site-page].catalog-surface.flat-catalog-navigation:not(.cinema-page)'
+      assert_select '.main-nav:not(.glass-surface)'
       assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
 
       get browse_path(tipo: "concerts"), headers: spanish
       assert_response :success
       assert_select '.main-nav a[aria-current="page"]', text: "RECITALES"
       assert_select "main h1.sr-only", text: "Recitales"
+      assert_select '[data-site-page].cinema-page.flat-catalog-navigation'
+      assert_select '.main-nav:not(.glass-surface)'
       assert_select "main .media-video .card-title", count: 1, text: "Grabación"
       assert_select "main .media-card .card-title", count: 0, text: "Entrevista"
 
       get browse_path(tipo: "series"), headers: spanish
       assert_select '.main-nav a[aria-current="page"]', text: "Series"
-      assert_select "main h1.cinema-browse-title", text: "Series"
+      assert_select "main h1.sr-only", text: "Series"
       assert_select "main .catalog-section h2", text: "Episodios sueltos"
       assert_select "main .catalog-section[data-shelf] .shelf-row"
       assert_select "main .media-series .card-title", text: "Faro"
@@ -175,6 +181,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get css_select(".main-nav a").find { |link| link.text == "Anime" }["href"]
       assert_select '.main-nav a[aria-current="page"]', count: 1, text: "Anime"
+      assert_select '[data-site-page].cinema-page.catalog-surface.flat-catalog-navigation', count: 1
+      assert_select '.topbar .main-nav:not(.glass-surface)', count: 1
+      assert_select "main h1.sr-only", text: "Anime"
       assert_select ".media-grid .media-series .card-title", text: "Luna"
       assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
       assert_select ".media-grid .card-title", text: /Órbita|Faro|Conversación/, count: 0
@@ -186,6 +195,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       get browse_path(carpeta: "Documental")
       assert_select ".media-grid .media-video .card-title", text: "Conversación"
+      assert_select '[data-site-page].cinema-page.flat-catalog-navigation'
+      assert_select '.main-nav a[aria-current="page"]', count: 1, text: "Documental"
+      assert_select '.main-nav:not(.glass-surface)'
+      get catalog_home_path(categoria: "anime"), headers: { "Accept-Language" => "es" }
+      assert_select '[data-site-page].cinema-page.flat-catalog-navigation'
+      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Anime"
+      assert_select "main h1.sr-only", text: "Anime"
+      assert_select '.main-nav a[aria-current="page"]', count: 0
       get browse_path(tipo: "movies", carpeta: "Películas")
       assert_select ".media-grid .media-movie .card-title", text: "Faro"
       assert_select ".media-grid .card-title", text: /Luna nueva|Suelto/, count: 0
@@ -338,7 +355,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-album .card-title", text: "Álbum"
 
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
-      assert_select "h1", text: "Todo el catálogo"
+      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Inicio"
+      assert_select "h1.cinema-browse-title", text: "Todo el catálogo"
       assert_select ".media-track .card-title", text: "Canción"
       assert_select ".media-episode .card-title", text: "Caída"
       assert_select ".media-series .card-title", text: "Antigua", count: 0

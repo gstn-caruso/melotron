@@ -37,6 +37,11 @@ class CatalogBrowseFilter
     tab.in?(%w[movies series]) && !searching?
   end
 
+  # Style is independent of which catalog query, sorting or shelf policy applies.
+  def cinema_surface?
+    !searching? && !music? && (cinema? || folder.present? || tab.in?(%w[concerts videos]))
+  end
+
   def cinema_landing?
     cinema? && category.blank? && sort.nil? && @view != "all"
   end

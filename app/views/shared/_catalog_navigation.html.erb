@@ -1,17 +1,19 @@
+<% flat_navigation = content_for?(:cinema_page) || content_for?(:flat_catalog_navigation) %>
+<% category_context = @home_category ? "location" : "page" %>
 <header class="topbar">
-  <% if content_for?(:cinema_page) %>
-    <%= link_to "Melotron", catalog_home_path, class: "cinema-brand" %>
+  <% if flat_navigation %>
+    <span class="cinema-brand">Melotron</span>
   <% end %>
-  <nav class="main-nav glass-surface" aria-label="<%= t("ui.main_menu") %>">
-    <% if content_for?(:cinema_page) %>
-      <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: ("page" if controller_name == "catalog" && action_name == "index" && !@home_category) } %>
+  <nav class="<%= class_names("main-nav", "glass-surface": !flat_navigation) %>" aria-label="<%= t("ui.main_menu") %>">
+    <% if flat_navigation %>
+      <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: (category_context if (controller_name == "catalog" && action_name == "index" && !@home_category) || navigation.active_section == "home") } %>
     <% end %>
     <% links = navigation.folder_links %>
-    <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } if content_for?(:cinema_page) %>
+    <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } if flat_navigation %>
     <% links.each do |link| %>
-      <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.name), navigation.active_section) %>
+      <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.name), navigation.active_section, current: category_context) %>
     <% end %>
-    <%= navigation_link("browse", t("ui.browse"), browse_path, navigation.active_section, symbol: :grid) %>
+    <%= navigation_link("browse", t("ui.browse"), browse_path, navigation.active_section, symbol: (:grid unless flat_navigation)) %>
     <%= navigation_link("search", t("ui.search_hint"), browse_path(anchor: "catalog-search"), navigation.active_section, symbol: :search) %>
   </nav>
 </header>

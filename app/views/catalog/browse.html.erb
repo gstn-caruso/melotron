@@ -1,8 +1,11 @@
 <% content_for :title, @browse_filter.title %>
-<% content_for :cinema_page, "true" if @browse_filter.cinema? %>
+<% content_for :cinema_page, "true" if @browse_filter.cinema_surface? %>
 <% content_for :catalog_surface, "true" if @browse_filter.music? %>
+<% content_for :flat_catalog_navigation, "true" if @browse_filter.music? %>
 <% cinema_landing = @browse_filter.cinema_landing? %>
-<h1 class="<%= @browse_filter.cinema? ? "cinema-browse-title" : "sr-only" %>"><%= @browse_filter.title %></h1>
+<% heading = @listing.category || @browse_filter.title %>
+<% duplicate_heading = catalog_navigation.active_folder_named?(heading) %>
+<h1 class="<%= (@browse_filter.cinema_surface? || @browse_filter.music?) && !duplicate_heading ? "cinema-browse-title" : "sr-only" %>"><%= heading %></h1>
 <% if @browse_favorites %>
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @browse_filter.tab %>
   <%= render "browse_recommendations", entries: @recommended_entries, tab: @browse_filter.tab %>
@@ -43,7 +46,7 @@
   <% if @listing.categories.size > (@listing.genre_filter ? 0 : 1) %>
     <% filter_type = @listing.genre_filter ? "genre" : "folder" %>
     <% filter_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: @browse_filter.music_view, orden: @browse_filter.sort } %>
-    <% if @browse_filter.cinema? %>
+    <% if @browse_filter.cinema_surface? %>
       <details class="cinema-filter" <%= "open" if @listing.category.present? %>>
         <summary><%= @listing.category || t(@listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders") %></summary>
     <% end %>
@@ -58,12 +61,12 @@
           aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected) } %>
       <% end %>
     </nav>
-    <% if @browse_filter.cinema? %></details><% end %>
+    <% if @browse_filter.cinema_surface? %></details><% end %>
   <% end %>
 <% end %>
 <% if @browse_filter.sort_orders %>
   <% sort_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: @listing.category, q: @browse_filter.query.presence } %>
-  <% if @browse_filter.cinema? %>
+  <% if @browse_filter.cinema_surface? %>
     <details class="cinema-filter" <%= "open" if @browse_filter.sort.present? %>>
       <summary><%= t("catalog.sort_by") %> · <%= t("catalog.sort.#{@browse_filter.sort || 'title'}") %></summary>
   <% end %>
@@ -75,7 +78,7 @@
         class: class_names("chip", selected: selected), aria: { current: ("true" if selected) } %>
     <% end %>
   </nav>
-  <% if @browse_filter.cinema? %></details><% end %>
+  <% if @browse_filter.cinema_surface? %></details><% end %>
 <% end %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
 <% if @listing.scores&.empty? && visible_sections.any? %>
