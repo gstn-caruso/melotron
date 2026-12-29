@@ -107,19 +107,37 @@ class CatalogMetadataImport
   end
 
   def refresh_series
-    series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
-    series.find_each.count do |show|
-      next false if @remaining == 0
-      id = ImdbItems.id_from(show.catalog_imdb_id)
-      next false unless id
-      next false if fresh?(show, "cinemeta") && show.catalog_metadata_snapshot.input_id("cinemeta") == id
+    scope = MediaCollection.in_source(@source).where(kind: "series").with_catalog_metadata_identities
+    scope.find_in_batches(batch_size: 20).sum do |batch|
+      ids = batch.filter_map do |show|
+        id = ImdbItems.id_from(show.catalog_imdb_id)
+        [show, id] if id
+      end.to_h
+      pending = ids.keys.reject { |show| %w[cinemeta wikidata].all? { |provider| series_provider_fresh?(show, provider, ids.fetch(show)) } }
+      selected = take_pending(pending)
+      next 0 if selected.empty?
 
-      next false if take_pending([show]).empty?
-      details = fetch { @movies.cinemeta_series(id) }
-      next false unless details
+      updated = Set.new
+      selected.reject { |show| series_provider_fresh?(show, "cinemeta", ids.fetch(show)) }.each do |show|
+        id = ids.fetch(show)
+        details = fetch { @movies.cinemeta_series(id) }
+        next unless details
 
-      show.record_catalog_metadata("cinemeta", details, input_id: id) && details.present?
+        updated << show if show.record_catalog_metadata("cinemeta", details, input_id: id) && details.present?
+      end
+      lookup = selected.reject { |show| series_provider_fresh?(show, "wikidata", ids.fetch(show)) }
+      if lookup.any? && (matches = fetch { @movies.wikidata(lookup) })
+        lookup.each do |show|
+          details = matches.fetch(show.id, {})
+          updated << show if show.record_catalog_metadata("wikidata", details, input_id: ids.fetch(show)) && details.present?
+        end
+      end
+      updated.size
     end
+  end
+
+  def series_provider_fresh?(show, provider, id)
+    fresh?(show, provider) && show.catalog_metadata_snapshot.input_id(provider) == id
   end
 
   def take_pending(entries)

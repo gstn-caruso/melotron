@@ -9,7 +9,7 @@
   <div class="detail-heading" <%= tag.attributes(data: heading_data) if local_assigns[:heading_data] %>>
     <div class="<%= class_names('detail-cover', 'detail-poster': local_assigns[:poster], 'detail-landscape': local_assigns[:landscape]) %>">
       <%= icon(cover_icon, size: 40) %>
-      <%= image_tag cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true } %>
+      <%= image_tag cover_url, alt: "", decoding: local_assigns[:cover_decoding], data: { hide_on_error: true } if cover_url.present? %>
     </div>
     <div class="detail-copy">
       <%= tag.h1 title, id: local_assigns[:title_id] %>

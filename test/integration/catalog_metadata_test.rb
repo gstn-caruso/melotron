@@ -182,6 +182,7 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
       provider.define_singleton_method(:album_groups) { |_, _| {} }
       provider.define_singleton_method(:details) { |_, _, group:| { "url" => "https://musicbrainz.org/" } }
       provider.define_singleton_method(:cinemeta_series) { |id| { "url" => "https://www.imdb.com/title/#{id}/", "imdb_id" => id } }
+      provider.define_singleton_method(:wikidata) { |_| {} }
       importer = CatalogMetadataImport.new(source, music: provider, movies: provider)
 
       %w[music series].each do |kind|

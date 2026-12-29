@@ -139,6 +139,7 @@ en:
       artista: Artist
       compositor: Composer
       interprete: Performer
+    person_local_works: "Works available in your library"
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"
     dismiss_continue_title: "Remove %{title} from Continue watching"

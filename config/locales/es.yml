@@ -160,6 +160,7 @@ es:
       artista: Artista
       compositor: Composición
       interprete: Intérprete
+    person_local_works: "Obras disponibles en tu biblioteca"
     featured: Destacado de tu biblioteca
     dismiss_continue: "Quitar de Seguí viendo"
     dismiss_continue_title: "Quitar %{title} de Seguí viendo"

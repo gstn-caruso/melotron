@@ -30,22 +30,34 @@ class NfoMetadataReader
   def catalog_metadata(node)
     credits = CatalogMetadata::CREDIT_GROUPS.to_h do |group|
       people = node.xpath("./#{group}").filter_map do |credit|
-        name = (credit.at_xpath("./name") || credit).text.squish.presence
+        name = (credit.at_xpath("./name")&.text || credit.xpath("./text()").map(&:text).join).squish.presence
         role = credit.at_xpath("./role")&.text&.squish&.presence
-        { "name" => name, "role" => role }.compact if name
+        person = screen_person(credit) if ScreenPersonIdentity::ROLES.include?(group)
+        { "name" => name, "role" => role, "person" => person&.attributes }.compact if name
       end
       [group, people]
     end
     credits["cast"] += node.xpath("./actor").filter_map do |actor|
       name = actor.at_xpath("./name")&.text&.squish&.presence
       role = actor.at_xpath("./role")&.text&.squish&.presence
-      { "name" => name, "role" => role }.compact if name
+      { "name" => name, "role" => role, "person" => screen_person(actor)&.attributes }.compact if name
     end
     countries = node.xpath("./country").map { |country| country.text.squish }.reject(&:empty?)
     { "tags" => node.xpath("./tag").map { |tag| tag.text.squish }.reject(&:empty?),
       "genres" => node.xpath("./genre").map { |genre| genre.text.squish }.reject(&:empty?),
       "countries" => countries.presence,
       "credits" => credits.reject { |_, people| people.empty? } }.compact
+  end
+
+  def screen_person(node)
+    identifiers = node.xpath("./uniqueid[@type]").filter_map do |identifier|
+      ScreenPersonIdentity.parse("provider" => identifier["type"], "id" => identifier.text.strip)
+    end.uniq
+    ScreenPersonIdentity::IDENTIFIERS.each_key do |provider|
+      candidates = identifiers.select { |identity| identity.provider == provider }
+      return candidates.first if candidates.one?
+    end
+    nil
   end
 
   def description_languages(descriptions)
