@@ -35,6 +35,10 @@ class FavoriteCatalog
     end
   end
 
+  def first_playback_item(tab = nil)
+    @items.find_by(id: playback_ids(tab).first)
+  end
+
   def playback_ids(tab = nil)
     scope = ActiveSupport::Digest.hexdigest([@items.to_sql, @collections.to_sql].to_json)
     key = ["favorites", @profile.id, @source_key, scope, tab || "all"]

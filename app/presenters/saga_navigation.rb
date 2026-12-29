@@ -30,6 +30,8 @@ class SagaNavigation
     elsif uri.path.match?(/\A\/(?:titulo|coleccion)\/[1-9]\d*\z/) &&
         fields.all? { |key, val| key == "temporada" && SeriesEpisodes.valid_section_key?(val) }
       value
+    elsif uri.path.start_with?("/peliculas/") && MovieSlug.valid?(uri.path.delete_prefix("/peliculas/")) && fields.empty?
+      value
     end
   rescue URI::InvalidURIError, ArgumentError
     nil

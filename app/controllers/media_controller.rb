@@ -4,6 +4,12 @@ class MediaController < ApplicationController
   rescue_from MediaSource::Unavailable, with: :record_source_failure
 
   def show
+    if request.path_parameters[:id] && @item.kind == "movie" && @item.movie_slug.present?
+      path = movie_path(@item.movie_slug)
+      path += "?#{request.query_string}" if request.query_string.present?
+      return redirect_to(path, allow_other_host: false)
+    end
+
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
     @saga_navigation = SagaNavigation.for_item(@item, params)
@@ -238,7 +244,14 @@ class MediaController < ApplicationController
   end
 
   def load_media
-    @item = items.find(params[:id])
+    @item = if action_name == "show" && request.path_parameters[:slug]
+      slug = request.path_parameters.fetch(:slug)
+      raise ActiveRecord::RecordNotFound unless MovieSlug.valid?(slug)
+
+      items.where(kind: "movie").find_by!(movie_slug: slug)
+    else
+      items.find(params[:id])
+    end
     @files = MediaFiles.new(@item, source)
   end
 

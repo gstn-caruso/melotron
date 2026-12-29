@@ -28,7 +28,22 @@ Rails.application.routes.draw do
   end
   get "mi-lista", to: "catalog#favorites", as: :favorites
   get "historial", to: "catalog#history", as: :history
-  get "titulo/:id", to: "media#show", as: :media_item
+  get "peliculas/:slug", to: "media#show", as: :movie, constraints: { slug: MovieSlug::SEGMENT }
+  get "titulo/:id", to: "media#show", as: :legacy_media_item
+  direct :media_item do |item, options|
+    if item.is_a?(MediaItem) && item.has_attribute?(:movie_slug) && item.movie_slug.present? && item.kind == "movie"
+      route, identifier = :movie, item.movie_slug
+    else
+      route, identifier = :legacy_media_item, item
+    end
+    # A context-free path helper (e.g. a presenter using url_helpers) has
+    # no request host; do not force one to construct a relative link.
+    if options[:host] || url_options[:host]
+      route_for(route, identifier, options)
+    else
+      public_send("#{route}_path", identifier, options)
+    end
+  end
   get "titulo/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "item" }, as: :edit_item_metadata
   patch "titulo/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "item" }
   get "titulo/:id/portada", to: "media#art", as: :media_art

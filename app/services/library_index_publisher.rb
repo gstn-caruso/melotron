@@ -60,6 +60,8 @@ class LibraryIndexPublisher
         end
       end
 
+      MovieSlug.assign_missing!(MediaItem.where(source_key: @source_key))
+
       MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
       MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
       LibraryIndex.upsert({ source_key: @source_key, folders: snapshot.folders, scan_token: scan_token }, unique_by: :source_key)

@@ -99,7 +99,7 @@
             </div>
           </details>
         <% end %>
-        <%= render "media/next_favorite", button_class: "video-icon video-text-control", favorites: favorites if favorites.next_id %>
+        <%= render "media/next_favorite", button_class: "video-icon video-text-control", favorites: favorites if favorites.next_item %>
         <% if screen.next_item %>
           <%= link_to media_item_path(screen.next_item, reproducir: 1, **(saga_navigation&.for_destination(screen.next_item)&.item_params || {})), class: "video-icon video-text-control",
             aria: { label: t("player.next_episode") }, title: t("player.next_episode") do %>

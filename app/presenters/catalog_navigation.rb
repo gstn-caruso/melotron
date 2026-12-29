@@ -56,6 +56,13 @@ class CatalogNavigation
           candidate = @folders.find { |name| folder_tab(name) == tab } if tab.in?(%w[movies series])
           return HomeCatalog.folder_key(candidate) if candidate && related_tab?(tab, navigation)
         end
+      when %r{\A/peliculas/#{MovieSlug::SEGMENT}\z}
+        slug = uri.path.delete_prefix("/peliculas/")
+        member = navigation.visible_members.find do |work|
+          work.entry.is_a?(MediaItem) && work.entry.kind == "movie" && work.entry.movie_slug == slug
+        end
+        folder = member&.entry&.category
+        return HomeCatalog.folder_key(folder) if @folders.include?(folder)
       when %r{\A/(titulo|coleccion)/([1-9]\d*)\z}
         kind, id = uri.path.split("/").last(2)
         member = navigation.visible_members.find do |work|
