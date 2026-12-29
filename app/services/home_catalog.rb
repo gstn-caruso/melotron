@@ -2,6 +2,7 @@ require "digest"
 
 class HomeCatalog
   SHELF_SIZE = 12
+  DESIGN_CANDIDATE_LIMIT = 24
   ALL_KEY = "todo".freeze
   Category = Data.define(:key, :title, :entries) do
     def more_entries?
@@ -51,15 +52,16 @@ class HomeCatalog
     entries.reject { |entry| grouped.include?(entry) }
   end
 
-  def editorial_previews
+  def editorial_previews(limit: SHELF_SIZE)
+    raise ArgumentError, "invalid preview limit" unless (SHELF_SIZE..DESIGN_CANDIDATE_LIMIT).cover?(limit)
     grouped = @source_key ? saga_projection.grouped_entries(saga_cards) : Set.new
     items, collections = grouped.partition { |entry| entry.is_a?(MediaItem) }
-    shelves = editorial_shelves(limit: SHELF_SIZE + 1, items: @items.where.not(id: items.map(&:id)),
+    shelves = editorial_shelves(limit: limit + 1, items: @items.where.not(id: items.map(&:id)),
       collections: @collections.where.not(id: collections.map(&:id)))
-    visible = shelves.flat_map { |shelf| shelf.references.first(SHELF_SIZE) }
+    visible = shelves.flat_map { |shelf| shelf.references.first(limit) }
     records = load_records(visible)
 
-    shelves.map { |shelf| preview(shelf, records) }
+    shelves.map { |shelf| preview(shelf, records, limit) }
   end
 
   def category(key)
@@ -89,9 +91,9 @@ class HomeCatalog
       items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), preload_metadata: false)
   end
 
-  def preview(shelf, records)
-    entries = shelf.references.first(SHELF_SIZE).filter_map { |reference| records[reference] }
-    Preview.new(key: shelf.key, title: shelf.title, preview_entries: entries, more_entries: shelf.references.size > SHELF_SIZE)
+  def preview(shelf, records, limit)
+    entries = shelf.references.first(limit).filter_map { |reference| records[reference] }
+    Preview.new(key: shelf.key, title: shelf.title, preview_entries: entries, more_entries: shelf.references.size > limit)
   end
 
   def load_records(references)

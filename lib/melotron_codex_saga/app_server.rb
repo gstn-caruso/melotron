@@ -2,6 +2,7 @@ require "socket"
 require "timeout"
 require "websocket/driver"
 require_relative "protocol"
+require_relative "section_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -185,33 +186,51 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
+      @section_enabled = section_enabled
+      @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
       @channel_factory = channel_factory
       @client_factory = client_factory
     end
 
     def generate(data)
+      generate_request(data, model: MODEL, effort: EFFORT, contract: Protocol)
+    end
+
+    def section_allowed?(surface)
+      @section_enabled && @section_surfaces.include?(surface)
+    end
+
+    def generate_section(data)
+      SectionProtocol.request(data)
+      raise Unavailable unless section_allowed?(data["surface"])
+      generate_request(data, model: SectionProtocol::MODEL, effort: SectionProtocol::EFFORT, contract: SectionProtocol)
+    end
+
+    private
+
+    def generate_request(data, model:, effort:, contract:)
       channel = @channel_factory.call
       client = @client_factory.call(channel)
       @quota.verify!(client)
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
         baseInstructions: Protocol::SECURITY, developerInstructions: "Devolvé únicamente el JSON solicitado.",
-        model: MODEL, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)
-      raise Unavailable unless isolated?(response)
+        model: model, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)
+      raise Unavailable unless isolated?(response, model)
       thread = response.fetch("thread").fetch("id")
       raise Unavailable unless valid_id?(thread)
       client.observe(thread)
 
       # A failure after this point may have consumed a turn even if delivery failed.
       started = true
-      reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: Protocol.prompt(data), text_elements: [] }],
-        effort: EFFORT, serviceTier: "default", environments: [], outputSchema: Protocol::SCHEMA)
+      reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: contract.prompt(data), text_elements: [] }],
+        effort: effort, serviceTier: "default", environments: [], outputSchema: contract::SCHEMA)
       turn = reply.fetch("turn").fetch("id")
       raise Unavailable unless valid_id?(turn) && no_environment?(reply) && no_environment?(reply.fetch("turn"))
       result = client.result(turn)
       started = false
-      Protocol.validate_result(data, result)
+      contract.validate_result(data, result)
     rescue UnverifiedQuotaWindow
       raise
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
@@ -221,15 +240,13 @@ module MelotronCodexSaga
       channel&.close
     end
 
-    private
-
     def valid_id?(value)
       value.is_a?(String) && !value.empty? && value.bytesize <= 256
     end
 
-    def isolated?(response)
+    def isolated?(response, model)
       response["isolatedDynamicTools"] == true && response.dig("thread", "ephemeral") == true &&
-        response["model"] == MODEL && response["modelProvider"] == "openai" && response["approvalPolicy"] == "never" &&
+        response["model"] == model && response["modelProvider"] == "openai" && response["approvalPolicy"] == "never" &&
         response.dig("sandbox", "type") == "readOnly" && response.dig("sandbox", "networkAccess") == false &&
         no_environment?(response) && no_environment?(response.fetch("thread"))
     end

@@ -2,6 +2,12 @@ development: &recurring
   refresh_catalog_recommendations:
     class: RefreshCatalogRecommendationsJob
     schedule: every hour
+  request_catalog_section_designs:
+    class: RequestCatalogSectionDesignsJob
+    schedule: every day at 03:00
+  recover_catalog_section_plans:
+    class: RecoverCatalogSectionPlansJob
+    schedule: every 15 minutes
   recover_catalog_sagas:
     class: RecoverCatalogSagasJob
     schedule: every 15 minutes
