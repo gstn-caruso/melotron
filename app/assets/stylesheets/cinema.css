@@ -275,3 +275,19 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .episode-card > svg { display: none; }
   .episode-description { font-size: 12px; }
 }
+
+/* Saga is the playable page, with original series metadata available secondarily. */
+.saga-main-actions { margin-top: 12px; gap: 8px; }
+.saga-main-actions .button { white-space: normal; }
+.saga-overview .detail-description { margin-top: 12px; }
+.saga-metadata-link { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--muted); }
+.saga-series-details { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.saga-series-details > summary { cursor: pointer; padding-block: 6px; }
+.saga-series-details a { display: flex; align-items: center; min-height: 44px; width: fit-content; }
+.saga-episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.saga-film-play { width: 100%; margin-top: 6px; min-height: 44px; padding-inline: 6px; font-size: 13px; }
+@media (max-width: 640px) {
+  .saga-overview .detail-copy > :is(.saga-counts, .saga-series-details, .saga-metadata-link) { grid-column: 1 / -1; }
+  .episode-row:has(.saga-episode-play) { position: relative; }
+  .saga-episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
+}

@@ -3,7 +3,7 @@
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render layout: "shared/detail_overview", locals: {
-    back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
+    back_path: (@saga_navigation&.return_path(self) || browse_path(tipo: "series")), back_label: (@saga_navigation&.saga&.display_title || t("ui.series")),
     cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true
   } do %>
     <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @episodes.total), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
@@ -18,7 +18,8 @@
       <%= render "shared/personal_collection_action", entry: @collection, options: @personal_collection_options %>
       <%= render "media/rating_link", discussion: @discussion %>
       <% @series_sagas.each do |saga| %>
-        <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga), class: "button button-secondary" %>
+        <% next if @saga_navigation&.saga == saga %>
+        <%= link_to t("sagas.view_saga", title: saga.display_title), catalog_saga_path(saga, return_url: media_collection_path(@collection, temporada: @episodes.selected)), class: "button button-secondary" %>
       <% end %>
       <%= render "shared/manual_metadata_link", entry: @collection %>
     </div>

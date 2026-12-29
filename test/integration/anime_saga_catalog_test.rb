@@ -57,7 +57,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
       get browse_path(carpeta: "Anime")
       assert_response :success
       [@orbit, @static, @genesis].each do |saga|
-        assert_select "a.media-card[href=?]", catalog_saga_path(saga), count: 1
+        assert_select "a.media-card[href^=?]", "#{catalog_saga_path(saga)}?", count: 1
         saga.visible_members.each do |member|
           path = member.entry.is_a?(MediaCollection) ? media_collection_path(member.entry) : media_item_path(member.entry)
           assert_select "a.media-card[href=?]", path, count: 0
@@ -69,24 +69,24 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
       get catalog_saga_path(@orbit)
       assert_response :success
       assert_select "a.saga-series-link"
-      assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+      assert_select "a.media-card[href^=?]", "#{media_item_path(@movie)}?", count: 1
     end
   end
 
   test "facets match a single real member including grouped episodes, not different members or excluded works" do
     get browse_path(carpeta: "Anime", anio: "2004", pais: "Argentina")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@orbit), count: 1
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 1
     assert_select "a.media-card[href=?]", media_item_path(@independent), count: 1
-    assert_select "a.media-card[href=?]", catalog_saga_path(@static), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@static)}?", count: 0
     assert_select "#browse-anio option[selected][value='2004']"
     get browse_path(carpeta: "Anime", anio: "2004", pais: "Chile")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@orbit), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 0
     @orbit.members.find_by!(media_item: @movie).update!(decision: "excluded")
     get browse_path(carpeta: "Anime", anio: "2000", pais: "Chile")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@orbit), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 0
     assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
   end
 
@@ -96,7 +96,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     end
     get browse_path(carpeta: "Anime", orden: "imdb", vista: "all")
     assert_response :success
-    assert_equal [catalog_saga_path(@orbit), catalog_saga_path(@static), catalog_saga_path(@genesis)], css_select(".saga-grid a.media-card").map { |card| card["href"] }
+    assert_equal [catalog_saga_path(@orbit), catalog_saga_path(@static), catalog_saga_path(@genesis)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
     assert_select ".saga-grid .card-score", count: 0
     assert_select "[data-remote-focus='true']", count: 1
   end
@@ -135,9 +135,9 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     foreign=CatalogSaga.create!(source_key:"foreign",root_path:"Anime/Foreign",title:"Foreign")
     get browse_path(carpeta: "Anime", orden: "year", vista: "all")
     assert_response :success
-    assert_equal [catalog_saga_path(@static), catalog_saga_path(@orbit)], css_select(".saga-grid a.media-card").map { |card| card["href"] }
-    assert_select "a[href=?]", catalog_saga_path(foreign), count: 0
-    assert_select "a[href=?]", catalog_saga_path(@genesis), count: 0
+    assert_equal [catalog_saga_path(@static), catalog_saga_path(@orbit)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
+    assert_select "a[href^=?]", "#{catalog_saga_path(foreign)}?", count: 0
+    assert_select "a[href^=?]", "#{catalog_saga_path(@genesis)}?", count: 0
     get browse_path(tipo: "movies", carpeta: "Películas")
     assert_response :success
     assert_select ".saga-grid", count: 0

@@ -19,11 +19,16 @@ class CatalogSagasController < ApplicationController
     @members = @saga.visible_members
     preload_for_presentation(@members.map(&:entry))
     @cover = @saga.cover_member(@members)
-    ids = @members.select { |member| SagaEpisodeSections::ROLES.include?(member.role) }.map(&:media_item_id)
-    progress = current_profile.media_activities.where(media_item_id: ids).index_by(&:media_item_id)
+    ids = @members.filter_map(&:media_item_id)
+    @progress = current_profile.media_activities.where(media_item_id: ids).index_by(&:media_item_id)
     entries = @members.select { |member| SagaEpisodeSections::ROLES.include?(member.role) }.map(&:entry)
     ActiveRecord::Associations::Preloader.new(records: entries, associations: [:file_metadata, { media_collection: :imdb_match_decisions }]).call
-    @episode_sections = SagaEpisodeSections.new(members: @members, progress: progress, requested: params[:seccion].to_s)
+    @episode_sections = SagaEpisodeSections.new(members: @members, progress: @progress, requested: params[:seccion].to_s)
+    @saga_navigation = SagaNavigation.new(saga: @saga, section: @episode_sections.selected&.key, origin: params[:return_url])
+    films = @members.select { |member| member.role == "movie" }.map do |member|
+      SeriesEpisodes::Episode.new(member.entry, @progress[member.media_item_id], nil)
+    end
+    @saga_play = SagaEpisodeSections.play_entry(@episode_sections.selected&.cards || films)
   end
 
   def edit

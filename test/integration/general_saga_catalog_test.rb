@@ -45,7 +45,7 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
       get catalog_home_path
       assert_response :success
-      assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select "[aria-labelledby='continue-title'] a[href=?]", media_item_path(@one), count: 1
       assert_select ".home-catalog a[href=?]", media_item_path(@one), count: 0
       assert_select ".home-catalog a[href=?]", media_item_path(@two), count: 0
@@ -55,16 +55,16 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
       assert_select "a#category-1990-all"
       get catalog_home_path(categoria: "1990")
       assert_response :success
-      assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select ".media-grid a.media-card", count: 14
       assert_select "a.media-card[href=?]", media_item_path(@one), count: 0
       get catalog_home_path(categoria: "series")
       assert_response :success
-      assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_response :success
-      assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select "a.media-card[href=?]", media_item_path(@episode), count: 0
       assert_select "a.media-card[href=?]", media_item_path(@extra), count: 0
     end
@@ -73,19 +73,19 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
   test "movies and series share saga projection and match genres plus facets on one eligible member" do
     get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Drama", anio: "1999")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
     assert_select "a.media-card[href=?]", media_item_path(@one), count: 0
     assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
     get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Drama", anio: "2005")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
     get browse_path(tipo: "series", carpeta: "Series", categoria: "Drama", anio: "2011", pais: "Uruguay")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
     assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
     get browse_path(carpeta: "Documental")
     assert_response :success
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 1
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
     assert_select "a.media-card[href=?]", media_item_path(@extra), count: 0
   end
 
@@ -96,12 +96,12 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
     get browse_path(tipo: "movies", carpeta: "Películas", vista: "all")
     assert_response :success
     assert_select "a.media-card[href=?]", media_item_path(@one), count: 1
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 0
-    assert_select "a.media-card[href=?]", catalog_saga_path(foreign), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(foreign)}?", count: 0
     get catalog_search_path(q: "Dispersa")
     assert_response :success
     assert_select "a.media-card[href=?]", media_item_path(@one), count: 1
-    assert_select "a.media-card[href=?]", catalog_saga_path(@saga), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
     get browse_path(tipo: "music", carpeta: "Música")
     assert_response :success
     assert_select ".saga-grid", count: 0

@@ -53,6 +53,14 @@ end %>
       <%= tag.span description_preview(description.fetch("text")), class: "card-description", lang: description["language"] %>
     <% end %>
   <% end %>
+  <% if local_assigns[:playback_url] %>
+    <% label = "#{t(local_assigns[:activity]&.resume_position.to_f.positive? ? "ui.resume" : "ui.play")} · #{title}" %>
+    <%= link_to playback_url, class: "button button-secondary saga-film-play", data: { card_play: true },
+      aria: { label: label }, title: label, id: dom_id(entry, "saga-film-play") do %>
+      <%= icon(:play, size: 16) %>
+      <%= t(local_assigns[:activity]&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
+    <% end %>
+  <% end %>
   <% if local_assigns[:dismiss_continue] %>
     <%= button_to media_watch_activity_path(entry), method: :patch,
       params: { operation: "dismiss", from: "home" }, class: "button button-secondary continue-dismiss",

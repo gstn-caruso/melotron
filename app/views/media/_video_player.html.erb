@@ -1,11 +1,13 @@
 <% favorites_return = favorite_playback_return_path(favorites) %>
+<% saga_return = local_assigns[:saga_navigation]&.return_path(self) %>
+<% saga_context = local_assigns[:saga_navigation]&.item_params || {} %>
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
   data-saved-subtitle="<%= screen.selected_subtitle %>">
   <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
 
   <header class="playback-header video-header" data-video-overlay>
-    <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : "ui.details") %>
-    <%= link_to (favorites_return || concert_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true },
+    <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "ui.details") %>
+    <%= link_to (favorites_return || concert_return || saga_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
@@ -62,7 +64,7 @@
               <% screen.episodes.group_by(&:season).each do |season, episodes| %>
                 <p><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></p>
                 <% episodes.each do |episode| %>
-                  <%= link_to media_item_path(episode, reproducir: 1), aria: { current: ("true" if episode.id == item.id) } do %>
+                  <%= link_to media_item_path(episode, reproducir: 1, **saga_context), aria: { current: ("true" if episode.id == item.id) } do %>
                     <span><%= episode.episode %></span><strong><%= episode.title %></strong>
                   <% end %>
                 <% end %>
@@ -98,14 +100,14 @@
         <% end %>
         <%= render "media/next_favorite", button_class: "video-icon video-text-control", favorites: favorites if favorites.next_id %>
         <% if screen.next_item %>
-          <%= link_to media_item_path(screen.next_item, reproducir: 1), class: "video-icon video-text-control",
+          <%= link_to media_item_path(screen.next_item, reproducir: 1, **saga_context), class: "video-icon video-text-control",
             aria: { label: t("player.next_episode") }, title: t("player.next_episode") do %>
             <%= icon(:next, size: 22) %><span><%= t("player.next_episode") %></span>
           <% end %>
         <% end %>
         <%= render "shared/favorite_button", entry: item, style: :video %>
         <% if item.kind == "movie" %>
-          <%= link_to media_item_path(item, anchor: "resena"), class: "video-icon video-text-control",
+          <%= link_to media_item_path(item, **saga_context, anchor: "resena"), class: "video-icon video-text-control",
             aria: { label: t("player.rate_film") }, title: t("player.rate_film"),
             hidden: !(entry&.completed? || entry&.completed_at), data: { after_playback: true } do %>
             <%= icon(:star, size: 22) %><span><%= t("player.rate_film") %></span>

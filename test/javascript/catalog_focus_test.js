@@ -195,3 +195,17 @@ test("remote back from a closed episode section selector focuses its own list be
   key("Escape");
   assert.deepEqual(calls, ["prevent", "film", "scroll"]);
 });
+
+test("a saga episode keeps details, direct play and favorite reachable by remote", () => {
+  const row = {};
+  const control = () => ({ getClientRects: () => [{}], closest: selector => selector === ".episode-row" ? row : null });
+  const card = control(), play = control(), favorite = control();
+  row.querySelector = selector => ({ ".episode-card": card, ".saga-episode-play": play, ".favorite-button": favorite }[selector]);
+  const context = { document: { addEventListener() {} }, navigator: {}, window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0, card, play, favorite };
+  vm.runInNewContext(script, context);
+  assert.equal(vm.runInContext("directionalTarget(card,[1,0])", context), play);
+  assert.equal(vm.runInContext("directionalTarget(play,[1,0])", context), favorite);
+  assert.equal(vm.runInContext("directionalTarget(favorite,[-1,0])", context), play);
+  assert.equal(vm.runInContext("directionalTarget(play,[-1,0])", context), card);
+});

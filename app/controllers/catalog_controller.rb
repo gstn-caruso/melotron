@@ -87,6 +87,7 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
+      @saga_navigation = SagaNavigation.for_series(@collection, params)
       @catalog_details = @collection.catalog_details
       @entries = @collection.available_items.includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)

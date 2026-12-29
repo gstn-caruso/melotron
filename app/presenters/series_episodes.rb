@@ -136,6 +136,7 @@ class SeriesEpisodes
     end
 
     def continuing? = activity&.continuing? || false
+    def resumable? = activity&.resume_position.to_f.positive?
     def watched? = activity&.watched? || false
 
     private
