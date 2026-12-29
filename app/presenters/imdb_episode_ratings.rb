@@ -54,8 +54,8 @@ class ImdbEpisodeRatings
 
   def confirmed_position?(entry, match, metadata)
     return false unless match && ImdbItems::ID.match?(match.imdb_id)
-    return false unless metadata["input_id"] == match.imdb_id && ImdbItems::ID.match?(metadata["parent_imdb_id"].to_s)
-    return false if @parent_id && metadata["parent_imdb_id"] != @parent_id
+    return false unless metadata["input_id"] == match.imdb_id
+    return false unless ImdbItems::ID.match?(@parent_id.to_s) && metadata["parent_imdb_id"] == @parent_id
 
     season, number = metadata.values_at("season_number", "episode_number")
     valid_number?(season) && valid_number?(number) &&
@@ -69,9 +69,13 @@ class ImdbEpisodeRatings
   def distinct_positions(episodes)
     # Alternate local files for the same numbered episode belong to one cell.
     # A conflicting identity is not a verified score for that position.
+    conflicting_ids = episodes.select(&:imdb_id).group_by(&:imdb_id).filter_map do |id, variants|
+      id if variants.map { |episode| [episode.season, episode.number] }.uniq.size > 1
+    end.to_set
     episodes.group_by { |episode| episode.season && episode.number ? [episode.season, episode.number] : episode.entry.id }.values.map do |variants|
       confirmed = variants.select(&:imdb_id)
-      if confirmed.map(&:imdb_id).uniq.size == 1 && confirmed.filter_map(&:rating).uniq.size <= 1
+      if confirmed.none? { |episode| conflicting_ids.include?(episode.imdb_id) } &&
+          confirmed.map(&:imdb_id).uniq.size == 1 && confirmed.filter_map(&:rating).uniq.size <= 1
         confirmed.find(&:rating) || confirmed.first
       else
         first = variants.first

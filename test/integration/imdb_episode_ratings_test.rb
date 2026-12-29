@@ -93,6 +93,28 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
   end
 
 
+  test "a repeated IMDb ID at different positions invalidates both and an unverified parent cannot contribute" do
+    first = episode("Primero", season: 1, number: 1)
+    second = episode("Segundo", season: 2, number: 2)
+    third = episode("Tercero", season: 2, number: 3)
+    confirm(first, "tt2000001", 9.8)
+    confirm(second, "tt2000001", 9.8)
+    confirm(third, "tt2000003", 7.5)
+
+    get media_collection_path(@series)
+    [first, second].each do |entry|
+      assert_select ".imdb-episode-score--missing[href=?]", media_item_path(entry)
+    end
+    assert_select ".imdb-episode-cell[href=?] .imdb-episode-rating", media_item_path(third), text: "7,5/10"
+    assert_select ".imdb-episode-average", count: 0
+
+    @series.imdb_title_match.destroy!
+    get media_collection_path(@series)
+    assert_select ".imdb-episode-cell.imdb-episode-score--missing", count: 3
+    assert_select ".imdb-episode-average", count: 0
+  end
+
+
   private
 
   def episode(title, season:, number:, **attributes)
