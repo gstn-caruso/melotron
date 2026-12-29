@@ -2,7 +2,7 @@
 # works and share the exact same rows/labels as the series detail.
 class SagaEpisodeSections
   Section = Data.define(:key, :title, :cards)
-  ROLES = %w[episode ova extra].freeze
+  ROLES = ["episode", *SeriesEpisodes::EXTRA_ROLES].freeze
 
   attr_reader :sections, :selected
 
@@ -30,10 +30,43 @@ class SagaEpisodeSections
       label = "#{series[collection_id].display_title} · #{label}" if series.size > 1 && series.key?(collection_id)
       cards = rows.map(&:last)
       cards = cards.sort_by { |card| [card.number || Float::INFINITY, card.entry.id] } unless SeriesEpisodes::EXTRA_ROLES.include?(key)
-      section_key = SeriesEpisodes::EXTRA_ROLES.include?(key) ? key : "series-#{collection_id || 'unassigned'}-season-#{key}"
-      Section.new(section_key, label, cards)
+      Section.new(self.class.section_key(collection_id, key), label, cards)
     end
     @selected = @sections.find { |section| section.key == requested } || default
+  end
+
+  def self.section_key(collection_id, key)
+    SeriesEpisodes::EXTRA_ROLES.include?(key) ? key : "series-#{collection_id || 'unassigned'}-season-#{key}"
+  end
+
+  def self.valid_key?(key)
+    key.is_a?(String) && (SeriesEpisodes::EXTRA_ROLES.include?(key) ||
+      key.match?(/\Aseries-(?:[1-9]\d*|unassigned)-season-(?:\d{1,5}|unknown)\z/))
+  end
+
+  def self.series_section(key, series_id)
+    return key if SeriesEpisodes::EXTRA_ROLES.include?(key)
+
+    prefix = section_key(series_id, "")
+    key.delete_prefix(prefix) if key&.start_with?(prefix)
+  end
+
+  def self.member_key(member)
+    case member.role
+    when *SeriesEpisodes::EXTRA_ROLES
+      section_key(nil, member.role)
+    when "episode"
+      entry = member.entry
+      return section_key(entry.media_collection_id, entry.season.to_s) if entry.season
+
+      # Without local numbering, locate the member in the actual verified
+      # groups; do not establish a position from its title or a single match.
+      yield.key_for(entry)
+    end
+  end
+
+  def key_for(entry)
+    sections.find { |section| section.cards.any? { |card| card.entry.id == entry.id } }&.key
   end
 
   def self.play_entry(cards)

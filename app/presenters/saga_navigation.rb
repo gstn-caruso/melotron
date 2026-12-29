@@ -8,7 +8,7 @@ class SagaNavigation
 
   def initialize(saga:, section:, origin:, member: nil)
     @saga = saga
-    @section = section if section.is_a?(String) && section.match?(/\A(?:series-(?:[1-9]\d*|unassigned)-season-(?:\d{1,5}|unknown)|ova|extra)\z/)
+    @section = section if SagaEpisodeSections.valid_key?(section)
     @origin = self.class.safe_origin(origin)
     @member = member
   end
@@ -61,9 +61,7 @@ class SagaNavigation
   # Translate the saga selector to a series selector only for that series.
   # A real choice in the metadata page overrides this initial selection.
   def series_section(series)
-    return section if SeriesEpisodes::EXTRA_ROLES.include?(section)
-
-    section&.delete_prefix("series-#{series.id}-season-") if section&.start_with?("series-#{series.id}-season-")
+    SagaEpisodeSections.series_section(section, series.id)
   end
 
   def with_series_rows(rows)
@@ -96,17 +94,10 @@ class SagaNavigation
   end
 
   private def section_for(destination)
-    case destination.role
-    when "movie" then section
-    when "ova", "extra" then destination.role
-    when "episode"
-      entry = destination.entry
-      return "series-#{entry.media_collection_id || 'unassigned'}-season-#{entry.season}" if entry.season
+    return section if destination.role == "movie"
 
-      # When numbering is absent, use the same verified persisted positions
-      # (and conflict handling) as the saga's episode selector.
+    SagaEpisodeSections.member_key(destination) do
       @episode_sections ||= SagaEpisodeSections.new(members: saga.visible_members, progress: {}, requested: nil)
-      @episode_sections.sections.find { |candidate| candidate.cards.any? { |card| card.entry.id == entry.id } }&.key
     end
   end
 
