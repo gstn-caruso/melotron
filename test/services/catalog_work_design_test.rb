@@ -1,5 +1,6 @@
 require "test_helper"
 require "tmpdir"
+require_relative "../support/catalog_work_design_png"
 
 class CatalogWorkDesignTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
@@ -13,7 +14,7 @@ class CatalogWorkDesignTest < ActiveSupport::TestCase
   end
   FakeArtifact = Data.define(:bytes, :digest, :width, :height, :content_type)
   VALID = { "overview_variant" => "editorial", "cover" => { "palette" => "dusk", "motif" => "orbit", "typography" => "classic" } }.freeze
-  PNG = ("\x89PNG\r\n\x1A\n".b + [13].pack("N") + "IHDR" + [600, 900].pack("NN")).freeze
+  PNG = CatalogWorkDesignPng.bytes.freeze
 
   setup do
     @source = MediaSource.new
@@ -54,7 +55,7 @@ class CatalogWorkDesignTest < ActiveSupport::TestCase
     assert_equal VALID, design.published_payload
     assert_equal "gpt-6.2-sol", design.published_model
     assert_equal Digest::SHA256.hexdigest(PNG), design.artifact_digest
-    assert_equal PNG, File.binread(@store.path(design.artifact_digest))
+    assert_equal PNG, File.binread(@store.path(design.artifact_digest, kind: "movie"))
     assert_equal design, CatalogWorkDesign.published_for(@entry, locale: :es)
     assert_equal 1, @model.calls.size
     serialized = @model.calls.first.to_json
@@ -160,6 +161,83 @@ class CatalogWorkDesignTest < ActiveSupport::TestCase
     @entry.update!(kind: "track")
     assert_nil request
     assert_empty @model.calls
+  end
+
+  test "truncated, wrong geometry, invalid CRC and malformed compressed payload never publish" do
+    design = publish
+    original = design.artifact_digest
+    corrupted_crc = PNG.dup
+    corrupted_crc.setbyte(29, corrupted_crc.getbyte(29) ^ 1)
+    malformed_idat = PNG.byteslice(0, 33) + CatalogWorkDesignPng.chunk("IDAT", "no zlib stream") + CatalogWorkDesignPng.chunk("IEND", "".b)
+    corruptions = [PNG.byteslice(0, 24), PNG + "junk", corrupted_crc, malformed_idat,
+      CatalogWorkDesignPng.bytes(800, 800)]
+    corruptions.each_with_index do |bytes, index|
+      @entry.update!(description: "Change #{index}")
+      dimensions = index == 4 ? [800, 800] : [600, 900]
+      @renderer = ->(**_) { FakeArtifact.new(bytes, "a" * 64, *dimensions, "image/png") }
+      refute generate(design.reload, request)
+      assert_equal "artifact", design.reload.generation_error
+      assert_equal original, design.artifact_digest
+      assert_equal PNG, File.binread(@store.path(original, kind: "movie"))
+    end
+  end
+
+  test "enqueue exception and false result leave matching token failed and explicit retry available" do
+    design = publish
+    published_digest = design.artifact_digest
+    @entry.update!(description: "Soft change")
+    [->(*) { raise ActiveJob::EnqueueError }, ->(*) { false }].each do |enqueue|
+      job = Object.new
+      job.define_singleton_method(:perform_later, &enqueue)
+      token = CatalogWorkDesign.request(@entry, locale: :es, model: @model, pilot: ["item:#{@entry.id}"], retry_failed: true)
+      design.reload.enqueue_generation(token, job: job)
+      assert_equal "failed", design.reload.generation_state
+      assert_equal "enqueue", design.generation_error
+      assert_equal published_digest, design.artifact_digest
+      refute design.claim(design.request_token)
+      assert_nil request
+    end
+    assert CatalogWorkDesign.request(@entry, locale: :es, model: @model, pilot: ["item:#{@entry.id}"], retry_failed: true)
+    assert_equal "pending", design.reload.generation_state
+  end
+
+  test "enqueue outcome unknown after claim does not revoke running work; only exact expired confirmed retire permits retry" do
+    token = request
+    design = CatalogWorkDesign.last
+    job = Object.new
+    job.define_singleton_method(:perform_later) do |_id, claimed_token|
+      design.reload.claim(claimed_token)
+      raise ActiveJob::EnqueueError, "uncertain result"
+    end
+    refute design.enqueue_generation(token, job: job)
+    assert_equal "running", design.reload.generation_state
+    refute design.retire_stale_request(token, verified_stopped: true)
+    now = Time.current + CatalogWorkDesign::RETIRE_AFTER + 1.second
+    refute design.retire_stale_request(token, now: now)
+    refute design.retire_stale_request("different", verified_stopped: true, now: now)
+    assert design.retire_stale_request(token, verified_stopped: true, now: now)
+    assert_equal "retired", design.reload.generation_error
+    refute design.finish(token, generation_state: "completed")
+    assert_nil request
+    retry_token = CatalogWorkDesign.request(@entry, locale: :es, model: @model, pilot: ["item:#{@entry.id}"], retry_failed: true)
+    refute_equal token, retry_token
+    refute design.reload.enqueue_generation(token, job: job)
+    assert_equal retry_token, design.reload.request_token
+    assert_equal "pending", design.generation_state
+  end
+
+  test "PNG rows must contain exact bounded raster and no extra compressed content" do
+    header = PNG.byteslice(0, 33)
+    ending = CatalogWorkDesignPng.chunk("IEND", "".b)
+    row = "\0".b * 2401
+    corruptions = [row * 899, row * 901, "\x05".b + row.byteslice(1..) + row * 899]
+    corruptions.each do |raw|
+      bytes = header + CatalogWorkDesignPng.chunk("IDAT", Zlib::Deflate.deflate(raw)) + ending
+      refute CatalogWorkDesignPngFormat.valid?(bytes, kind: "movie")
+    end
+    extra = Zlib::Deflate.deflate(row * 900) + "trailing"
+    refute CatalogWorkDesignPngFormat.valid?(header + CatalogWorkDesignPng.chunk("IDAT", extra) + ending, kind: "movie")
+    assert CatalogWorkDesignPngFormat.valid?(PNG, kind: "movie")
   end
 
   private

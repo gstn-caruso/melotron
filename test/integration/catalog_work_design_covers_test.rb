@@ -1,5 +1,6 @@
 require "test_helper"
 require "digest"
+require_relative "../support/catalog_work_design_png"
 
 class CatalogWorkDesignCoversTest < ActionDispatch::IntegrationTest
   setup do
@@ -10,10 +11,10 @@ class CatalogWorkDesignCoversTest < ActionDispatch::IntegrationTest
       category: "Películas", relative_path: "Películas/Fixture.mp4", search_text: "fixture", byte_size: 100,
       file_modified_at: Time.current, scan_token: "test")
     input = CatalogWorkDesignInput.new(@entry, locale: :es)
-    bytes = ("\x89PNG\r\n\x1A\n".b + [13].pack("N") + "IHDR" + [600, 900].pack("NN")).freeze
+    bytes = CatalogWorkDesignPng.bytes.freeze
     artifact = Data.define(:bytes, :width, :height, :content_type).new(bytes, 600, 900, "image/png")
-    @digest = CatalogWorkDesignArtifact.new.store(artifact)
-    @path = CatalogWorkDesignArtifact.new.path(@digest)
+    @digest = CatalogWorkDesignArtifact.new.store(artifact, kind: "movie")
+    @path = CatalogWorkDesignArtifact.new.path(@digest, kind: "movie")
     @design = CatalogWorkDesign.create!(source_key: @source.key, reference: input.reference, locale: "es",
       identity_digest: input.identity_digest, input_signature: input.signature, generation_state: "completed",
       published_identity_digest: input.identity_digest, published_signature: input.signature,
@@ -62,4 +63,17 @@ class CatalogWorkDesignCoversTest < ActionDispatch::IntegrationTest
     get url
     assert_response :not_found
   end
+  test "even a database publication referencing an exact digest of malformed PNG is not served" do
+    post sign_in_path, params: { profile_id: @profile.id }
+    truncated = File.binread(@path, 24)
+    digest = Digest::SHA256.hexdigest(truncated)
+    junk_path = @path.dirname.join("#{digest}.png")
+    File.binwrite(junk_path, truncated)
+    @design.update!(artifact_digest: digest)
+    get catalog_work_design_cover_path(@design)
+    assert_response :not_found
+  ensure
+    FileUtils.rm_f(junk_path) if junk_path
+  end
+
 end

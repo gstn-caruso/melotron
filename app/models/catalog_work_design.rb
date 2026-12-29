@@ -3,6 +3,7 @@ require "securerandom"
 class CatalogWorkDesign < ApplicationRecord
   STATES = %w[idle pending running completed failed disabled].freeze
   MAX_PILOT = 3
+  RETIRE_AFTER = 15.minutes
 
   validates :source_key, :reference, :locale, :identity_digest, :input_signature, presence: true
   validates :reference, format: { with: CatalogWorkDesignInput::REFERENCE }
@@ -38,7 +39,7 @@ class CatalogWorkDesign < ApplicationRecord
         generation_state: "pending", generation_error: nil, requested_at: Time.current, started_at: nil)
       request
     end
-    ActiveRecord.after_all_transactions_commit { GenerateCatalogWorkDesignJob.perform_later(design.id, token) } if token
+    ActiveRecord.after_all_transactions_commit { design.enqueue_generation(token) } if token
     token
   end
 
@@ -59,12 +60,39 @@ class CatalogWorkDesign < ApplicationRecord
     input = CatalogWorkDesignInput.new(entry, locale: locale)
     return unless input.supported? && publication_valid?(input)
     return if entry.is_a?(CatalogSaga) ? entry.manual_cover_reference.present? : entry.manual_metadata.key?("artwork")
-    store.path(artifact_digest)
+    store.path(artifact_digest, kind: input.kind)
   end
 
   def current_input
     entry = CatalogWorkDesignInput.resolve(source_key, reference)
     CatalogWorkDesignInput.new(entry, locale: locale) if entry
+  end
+
+  def enqueue_generation(token, job: GenerateCatalogWorkDesignJob)
+    return false unless with_lock { request_token == token && token.present? && generation_state == "pending" }
+
+    result = job.perform_later(id, token)
+    return true if result && (!result.respond_to?(:successfully_enqueued?) || result.successfully_enqueued?)
+
+    mark_enqueue_failure(token)
+  rescue StandardError => error
+    Rails.logger.warn("Catalog work design #{id}: enqueue #{error.class}")
+    mark_enqueue_failure(token)
+  end
+
+  # Only an operator who has independently verified the worker/bridge turn is
+  # no longer running may retire an expired exact request. Never enqueues;
+  # a retry remains a separate deliberate action with a new token.
+  def retire_stale_request(token, verified_stopped: false, now: Time.current)
+    return false unless verified_stopped && token.present?
+
+    with_lock do
+      since = started_at || requested_at
+      next false unless request_token == token && %w[pending running].include?(generation_state) && since && since <= now - RETIRE_AFTER
+
+      update!(generation_state: "failed", generation_error: "retired", request_token: nil)
+      true
+    end
   end
 
   def claim(token)
@@ -87,4 +115,15 @@ class CatalogWorkDesign < ApplicationRecord
       generation_state == "completed"
     end
   end
+  private
+
+  def mark_enqueue_failure(token)
+    with_lock do
+      if request_token == token && generation_state == "pending"
+        update!(generation_state: "failed", generation_error: "enqueue")
+      end
+    end
+    false
+  end
+
 end

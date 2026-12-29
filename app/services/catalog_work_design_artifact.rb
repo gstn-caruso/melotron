@@ -4,19 +4,16 @@ require "tempfile"
 
 class CatalogWorkDesignArtifact
   class Invalid < StandardError; end
-  MAX_BYTES = 8.megabytes
-  PNG_HEADER = "\x89PNG\r\n\x1A\n".b.freeze
+  MAX_BYTES = CatalogWorkDesignPngFormat::MAX_BYTES
 
   def initialize(root: Rails.root.join("storage", "catalog-work-design"))
     @root = Pathname(root)
   end
 
-  def store(artifact)
+  def store(artifact, kind:)
     bytes = artifact.bytes
-    unless artifact.content_type == "image/png" && bytes.is_a?(String) && bytes.bytesize.between?(24, MAX_BYTES) &&
-      bytes.start_with?(PNG_HEADER) && bytes.byteslice(12, 4) == "IHDR" &&
-      bytes.byteslice(16, 8).unpack("NN") == [artifact.width, artifact.height] &&
-      [artifact.width, artifact.height].all? { |dimension| dimension.is_a?(Integer) && dimension.between?(1, 1600) }
+    unless artifact.content_type == "image/png" && [artifact.width, artifact.height] == CatalogWorkDesignPngFormat::DIMENSIONS[kind] &&
+      CatalogWorkDesignPngFormat.valid?(bytes, kind: kind)
       raise Invalid
     end
     digest = Digest::SHA256.hexdigest(bytes)
@@ -33,11 +30,12 @@ class CatalogWorkDesignArtifact
     raise Invalid
   end
 
-  def path(digest)
+  def path(digest, kind:)
     return unless digest.is_a?(String) && digest.match?(/\A[0-9a-f]{64}\z/)
     candidate = @root.join("#{digest}.png")
-    candidate if File.file?(candidate) && !File.symlink?(candidate) && File.size(candidate).between?(24, MAX_BYTES) &&
-      Digest::SHA256.file(candidate).hexdigest == digest
+    return unless File.file?(candidate) && !File.symlink?(candidate)
+    bytes = File.binread(candidate, MAX_BYTES + 1)
+    candidate if Digest::SHA256.hexdigest(bytes) == digest && CatalogWorkDesignPngFormat.valid?(bytes, kind: kind)
   rescue SystemCallError, IOError
     nil
   end

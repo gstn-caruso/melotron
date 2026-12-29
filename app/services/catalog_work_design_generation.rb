@@ -21,7 +21,7 @@ class CatalogWorkDesignGeneration
 
     # No agent-controlled title, path, markup, or arbitrary image prompt.
     artifact = @renderer.call(title: input.title, year: input.year, kind: input.kind, reference: input.reference, spec: result.fetch("cover"))
-    digest = @store.store(artifact)
+    digest = @store.store(artifact, kind: input.kind)
     @design.finish(token, generation_state: "completed", generation_error: nil,
       published_identity_digest: input.identity_digest, published_signature: @design.input_signature,
       published_payload: result, published_model: CatalogWorkDesignModel::MODEL, artifact_digest: digest, generated_at: Time.current)
