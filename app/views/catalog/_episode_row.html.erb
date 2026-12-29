@@ -1,0 +1,34 @@
+<%# locals: (card:) %>
+<% entry = card.entry %>
+<li class="episode-row">
+  <%= link_to media_item_path(entry), class: "episode-card", id: "episode-#{entry.id}" do %>
+    <div class="episode-thumb">
+      <%= icon(:tv, size: 28) %>
+      <% if entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail %>
+        <%= image_tag media_art_path(entry, thumbnail: 1), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
+      <% end %>
+      <% if card.continuing? && card.activity.duration.positive? %>
+        <progress value="<%= card.activity.percent %>" max="100" aria-label="<%= t("series_episodes.progress", percent: card.activity.percent) %>"></progress>
+      <% end %>
+    </div>
+    <div class="episode-copy">
+      <div class="episode-title-line">
+        <h3 class="episode-title"><%= card.label %></h3>
+        <% if (minutes = card.duration_minutes) %>
+          <span class="episode-duration"><%= t("metadata.imdb_runtime", count: minutes) %></span>
+        <% end %>
+      </div>
+      <% if card.watched? || card.continuing? %>
+        <span class="episode-status">
+          <%= icon(:check, size: 13) if card.watched? %>
+          <%= t(card.watched? ? "catalog.watched" : "series_episodes.in_progress") %>
+        </span>
+      <% end %>
+      <% if card.synopsis.present? %>
+        <p class="episode-description"><%= description_preview(card.synopsis, length: 180) %></p>
+      <% end %>
+    </div>
+    <%= icon(:right, size: 15) %>
+  <% end %>
+  <%= render "shared/favorite_button", entry: entry, style: :compact %>
+</li>

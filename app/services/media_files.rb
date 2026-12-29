@@ -42,7 +42,28 @@ class MediaFiles
     path if webp?(path)
   end
 
-  def artwork(backdrop: false)
+  def cached_thumbnail
+    cached_backdrop || begin
+      path = artifact_path("art.webp")
+      path if webp?(path)
+    end
+  rescue SystemCallError
+    nil
+  end
+
+  def prewarm_thumbnail
+    cached = cached_thumbnail
+    return cached if cached
+
+    revision = MediaFileRevision.of(@item)
+    return unless current_original?(revision)
+
+    artwork(backdrop: true, expected_revision: revision)
+  rescue MediaSource::Unavailable, SystemCallError
+    nil
+  end
+
+  def artwork(backdrop: false, expected_revision: nil)
     if !backdrop && @item.artwork_path.present?
       begin
         return @source.file(@item.artwork_path)
@@ -64,9 +85,10 @@ class MediaFiles
           extract_webp("-i", original, "-map", "0:V:0", *filters, target)
         end
       end
+      raise ConversionError if expected_revision && !current_original?(expected_revision)
     end
   rescue ConversionError
-    FileUtils.touch(artifact_path("absent-#{name}")) if artwork_absent?
+    FileUtils.touch(artifact_path("absent-#{name}")) if (!expected_revision || current_original?(expected_revision)) && artwork_absent?
     nil
   end
 
@@ -113,6 +135,12 @@ class MediaFiles
   end
 
   private
+
+  def current_original?(revision)
+    MediaFileRevision.from_stat(File.stat(original)) == revision
+  rescue MediaSource::Unavailable, SystemCallError
+    false
+  end
 
   def streams(type)
     Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }

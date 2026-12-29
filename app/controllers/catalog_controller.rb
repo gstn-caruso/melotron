@@ -87,10 +87,10 @@ class CatalogController < ApplicationController
     else
       @tab = "series"
       @catalog_details = @collection.catalog_details
-      @entries = @collection.available_items.includes(:imdb_title_match, media_collection: :imdb_match_decisions).load
+      @entries = @collection.available_items.includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
-      @first = @entries.first
+      @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: @imdb_episode_ratings, requested: params[:temporada].to_s)
       load_discussion(@collection)
       load_external_scores(@collection)
     end

@@ -1,4 +1,16 @@
 namespace :melotron do
+  desc "Prepara miniaturas locales de una temporada (ID de serie, temporada, límite de 1 a 20)"
+  task :episode_thumbnails, [:series_id, :season, :limit] => :environment do |_task, args|
+    id = Integer(args[:series_id].to_s, 10)
+    limit = args[:limit].present? ? Integer(args[:limit], 10) : EpisodeThumbnailPrewarm::DEFAULT_LIMIT
+    raise ArgumentError, "ID de serie inválido." unless id.positive?
+
+    result = EpisodeThumbnailPrewarm.new.call(series_id: id, season: args[:season].to_s, limit: limit)
+    puts "Miniaturas: #{result.cached} existentes, #{result.generated} creadas, #{result.failed} fallidas, #{result.remaining} pendientes."
+  rescue ArgumentError, ActiveRecord::RecordNotFound => error
+    abort error.is_a?(ActiveRecord::RecordNotFound) ? "Serie inválida." : error.message
+  end
+
   desc "Detecta sagas sobre el catálogo persistido por lotes; no recorre el NAS"
   task :sagas, [:limit, :after] => :environment do |_task, args|
     limit = args[:limit].present? ? Integer(args[:limit], 10) : 20

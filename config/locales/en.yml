@@ -1,5 +1,10 @@
 ---
 en:
+  series_episodes:
+    season_label: Season
+    number: "Episode %{number}"
+    progress: "%{percent}% played"
+    in_progress: In progress
   screen_details:
     technical: "File details"
     format: "Format"
