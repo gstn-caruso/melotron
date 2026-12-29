@@ -42,7 +42,7 @@ class MediaItem < ApplicationRecord
   end
 
   def film_synopsis
-    wikipedia = wikipedia_synopses["identity"] == imdb_identity ? wikipedia_synopses.fetch("translations") : {}
+    wikipedia = wikipedia_synopsis_current? ? wikipedia_synopses.fetch("translations") : {}
 
     [I18n.locale.to_s, "en"].uniq.each do |language|
       local_text = localized_descriptions[language].presence
@@ -51,6 +51,13 @@ class MediaItem < ApplicationRecord
     end
 
     { "text" => description } if description.present?
+  end
+
+  def wikipedia_synopsis_current?
+    return false unless wikipedia_synopses["identity"] == imdb_identity
+
+    manual_id = manually_confirmed_imdb_id
+    manual_id.nil? || wikipedia_synopses["imdb_id"] == manual_id
   end
 
   def extension

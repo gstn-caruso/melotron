@@ -11,14 +11,14 @@ class WikipediaFilmSynopses
   FILM_WORD = /\b(?:film|película|filme|documental|documentary)\b/i
 
   def initialize(source = MediaSource.new)
-    @films = MediaItem.in_source(source).where(kind: "movie").includes(:imdb_title_match)
+    @films = MediaItem.in_source(source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def import
     films = @films.reload
     refreshed_count = refresh_truncated_synopses(films)
     pending = films.filter_map do |film|
-      imdb_id = film.imdb_id || film.official_imdb_match&.imdb_id
+      imdb_id = film.official_imdb_match&.imdb_id || film.imdb_id
       [film, imdb_id] unless imported?(film, imdb_id)
     end
     imdb_ids = pending.map(&:last).uniq.grep(ImdbItems::ID)
@@ -26,7 +26,8 @@ class WikipediaFilmSynopses
     synopses = {}
 
     imported_count = pending.sum do |film, imdb_id|
-      articles = linked_articles[imdb_id].presence || articles_for_title(film)
+      articles = linked_articles[imdb_id].presence
+      articles ||= articles_for_title(film) unless film.manually_confirmed_imdb_id
       next 0 if articles.blank?
 
       translations = synopses[articles] ||= articles.filter_map do |language, title|
@@ -53,7 +54,7 @@ class WikipediaFilmSynopses
     refreshed = {}
     films.sum do |film|
       data = film.wikipedia_synopses
-      next 0 unless data["identity"] == film.imdb_identity
+      next 0 unless film.wikipedia_synopsis_current?
 
       translations = data.fetch("translations")
       updated = translations.transform_values do |synopsis|
