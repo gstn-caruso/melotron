@@ -13,7 +13,7 @@ class MediaController < ApplicationController
   def art
     return serve_poster(@item) if params[:poster] == "1"
 
-    file = @files.artwork(backdrop: params[:fondo] == "1")
+    file = params[:cache] == "1" && params[:fondo] == "1" ? @files.cached_backdrop : @files.artwork(backdrop: params[:fondo] == "1")
     file ? serve_file(file) : head(:not_found)
   end
 

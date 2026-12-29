@@ -3,11 +3,16 @@
 <% if @featured %>
   <% featured = catalog_entry(@featured) %>
   <% featured_movie = featured.movie? %>
-  <section class="hero" aria-labelledby="featured-title">
-    <% if featured.poster? %>
-      <%= image_tag featured.poster_url, class: "hero-poster", alt: "", decoding: "async", data: { hide_on_error: true } %>
+  <% if featured.poster? %>
+    <% content_for :cinema_page, "true" %>
+    <% art_kind, art_url = featured.cinema_artwork %>
+  <% end %>
+  <section class="<%= class_names("hero", "cinema-hero cinema-hero-#{art_kind}": art_kind.present?) %>" aria-labelledby="featured-title">
+    <% if art_kind.present? %>
+      <%= image_tag art_url, class: "cinema-hero-art", alt: "", fetchpriority: "high", decoding: "async", data: { hide_on_error: true } if art_url %>
+    <% else %>
+      <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <% end %>
-    <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <div class="hero-content">
       <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
       <h1 id="featured-title"><%= @featured.title %></h1>

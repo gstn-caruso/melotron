@@ -1,4 +1,5 @@
 <% content_for :title, @browse_filter.title %>
+<% content_for :cinema_page, "true" if @browse_filter.tab.in?(%w[movies series]) && !@browse_filter.searching? %>
 <h1 class="sr-only"><%= @browse_filter.title %></h1>
 <% if @browse_favorites %>
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @browse_filter.tab %>

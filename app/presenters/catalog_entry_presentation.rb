@@ -23,6 +23,18 @@ class CatalogEntryPresentation
     image_path(**(backdrop ? { fondo: 1 } : {}))
   end
 
+  # Cinematic hero never starts media extraction: display only an already cached image.
+  def cinema_artwork
+    item = entry.is_a?(MediaCollection) ? entry.representative : entry
+    if item && MediaFiles.new(item).cached_backdrop
+      ["backdrop", @routes.media_art_path(item, fondo: 1, cache: 1)]
+    elsif CommercialPosters.path(entry)
+      ["poster", poster_url]
+    else
+      ["text", nil]
+    end
+  end
+
   def poster_url
     image_path(poster: 1)
   end

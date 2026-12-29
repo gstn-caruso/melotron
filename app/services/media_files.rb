@@ -37,6 +37,11 @@ class MediaFiles
     @metadata ||= MediaProbe.new(@source).read(@item) || {}
   end
 
+  def cached_backdrop
+    path = artifact_path("backdrop.webp")
+    path if webp?(path)
+  end
+
   def artwork(backdrop: false)
     if !backdrop && @item.artwork_path.present?
       begin
