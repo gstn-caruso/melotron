@@ -44,7 +44,7 @@ class ReleaseTest < Minitest::Test
       system("git", "tag", tag, commit, exception: true)
     end
 
-    def create_draft(tag, commit, previous)
+    def create_draft(tag, commit, previous, notes: nil)
       writes << [:draft, tag, commit, previous]
       if fail_draft_once
         self.fail_draft_once = false
@@ -52,7 +52,7 @@ class ReleaseTest < Minitest::Test
       end
 
       raise "wrong tag" unless tags[tag] == commit
-      releases[tag] = { draft: true, target: commit }
+      releases[tag] = { draft: true, target: commit, notes: notes }
     end
 
     def upload_asset(tag)
@@ -82,6 +82,7 @@ class ReleaseTest < Minitest::Test
     @remote = Remote.new
     @base = commit("chore: initial")
     tag("v1.2.3", @base)
+    @remote.releases["v1.2.3"] = { draft: false, target: @base, asset: File.binread(Release::DOCKERFILE) }
   end
 
   def teardown
@@ -186,6 +187,51 @@ class ReleaseTest < Minitest::Test
     before = @remote.writes.dup
     assert_equal "v1.3.0", publish(last)
     assert_equal before, @remote.writes
+  end
+
+  def test_reserved_feature_tag_is_version_floor_but_not_public_notes_anchor
+    feature = commit("feat: feature in interrupted release")
+    @remote.fail_draft_once = true
+    assert_raises(Release::Error) { publish(feature) }
+    assert_equal feature, @remote.tags["v1.3.0"]
+    refute @remote.releases.key?("v1.3.0")
+
+    last = commit("fix: follow-up")
+    assert_equal "v1.3.1", publish(last)
+    assert_includes @remote.writes, [:draft, "v1.3.1", last, "v1.2.3"]
+    refute_includes @remote.writes, [:draft, "v1.3.1", last, "v1.3.0"]
+  end
+
+  def test_partial_unpublished_draft_is_not_a_public_notes_anchor
+    feature = commit("feat: feature in draft")
+    tag("v1.3.0", feature)
+    @remote.releases["v1.3.0"] = { draft: true, target: feature, asset: File.binread(Release::DOCKERFILE) }
+    last = commit("fix: follow-up")
+    assert_equal "v1.3.1", publish(last)
+    assert_includes @remote.writes, [:draft, "v1.3.1", last, "v1.2.3"]
+    assert @remote.releases.fetch("v1.3.0").fetch(:draft)
+  end
+
+  def test_published_release_missing_required_asset_is_not_a_complete_notes_anchor
+    feature = commit("feat: incomplete publication")
+    tag("v1.3.0", feature)
+    @remote.releases["v1.3.0"] = { draft: false, target: feature }
+    last = commit("fix: follow-up")
+    assert_equal "v1.3.1", publish(last)
+    assert_includes @remote.writes, [:draft, "v1.3.1", last, "v1.2.3"]
+  end
+
+  def test_no_public_release_uses_full_history_not_reserved_tag_for_notes
+    @remote.releases.delete("v1.2.3")
+    feature = commit("feat: interrupted first public release")
+    tag("v1.3.0", feature)
+    last = commit("fix: follow-up")
+    assert_equal "v1.3.1", publish(last)
+    assert_includes @remote.writes, [:draft, "v1.3.1", last, nil]
+    notes = @remote.releases.fetch("v1.3.1").fetch(:notes)
+    assert_includes notes, "chore: initial"
+    assert_includes notes, "feat: interrupted first public release"
+    assert_includes notes, "fix: follow-up"
   end
 
   def test_partial_draft_resumes_only_same_commit_and_keeps_existing_asset

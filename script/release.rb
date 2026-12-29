@@ -2,6 +2,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require "digest"
+require "tempfile"
 
 module Release
   TAG = /\Av(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z/
@@ -40,6 +41,10 @@ module Release
 
     def main_commits_since(tag)
       git("rev-list", "--first-parent", range(tag)).lines(chomp: true)
+    end
+
+    def notes_for_entire_history
+      git("log", "--format=- %s (%h)", "HEAD")
     end
 
     def verify_asset!
@@ -89,10 +94,18 @@ module Release
       command("api", "--method", "POST", "repos/{owner}/{repo}/git/refs", "-f", "ref=refs/tags/#{tag}", "-f", "sha=#{commit}")
     end
 
-    def create_draft(tag, commit, previous_tag)
-      arguments = ["release", "create", tag, "--verify-tag", "--draft", "--target", commit, "--title", tag, "--generate-notes"]
-      arguments.concat(["--notes-start-tag", previous_tag]) if previous_tag
-      command(*arguments)
+    def create_draft(tag, commit, notes_start_tag, notes: nil)
+      arguments = ["release", "create", tag, "--verify-tag", "--draft", "--target", commit, "--title", tag]
+      if notes_start_tag
+        command(*arguments, "--generate-notes", "--notes-start-tag", notes_start_tag)
+      else
+        # No public release yet: don't let GitHub infer a previous reserved tag.
+        Tempfile.create("melotron-release-notes") do |file|
+          file.write(notes)
+          file.flush
+          command(*arguments, "--notes-file", file.path)
+        end
+      end
     end
 
     def upload_asset(tag)
@@ -144,14 +157,8 @@ module Release
       raise Error, "Más de un tag SemVer apunta al commit." if at_head.size > 1
 
       existing_tag = at_head.first
-      previous_tag = (@history.tags("--merged", commit) - at_head).first
-      if previous_tag
-        previous_commit = @history.tag_commit(previous_tag)
-        verify_tag!(previous_tag, previous_commit)
-        previous_release = @hosting.release(previous_tag)
-        verify_release!(previous_release, previous_tag, previous_commit, previous_commit) if previous_release
-      end
-      tag = existing_tag || next_tag(previous_tag)
+      version_floor, notes_start_tag = previous_releases(commit, at_head)
+      tag = existing_tag || next_tag(version_floor)
       if !existing_tag && @history.tags.include?(tag)
         raise Error, "El tag #{tag} ya apunta a otro commit."
       end
@@ -174,7 +181,8 @@ module Release
       verify_tag!(tag, commit)
 
       unless release
-        @hosting.create_draft(tag, commit, previous_tag)
+        notes = @history.notes_for_entire_history unless notes_start_tag
+        @hosting.create_draft(tag, commit, notes_start_tag, notes: notes)
         release = @hosting.release(tag)
         raise Error, "No se encontró el draft creado para #{tag}." unless release
         verify_release!(release, tag, commit, commit)
@@ -201,6 +209,23 @@ module Release
     def obsolete(commit)
       @output.puts "CI de #{commit} superada por otro push; se omite la publicación."
       nil
+    end
+
+    # A reserved version must never be reused for another SHA. It advances
+    # the SemVer floor, but only a public release can delimit the public notes.
+    # Verify every reachable anchor we consider, including unpublished drafts.
+    def previous_releases(commit, at_head)
+      candidates = @history.tags("--merged", commit) - at_head
+      published = candidates.find do |tag|
+        tagged_commit = @history.tag_commit(tag)
+        verify_tag!(tag, tagged_commit)
+        release = @hosting.release(tag)
+        next false unless release
+
+        verify_release!(release, tag, tagged_commit, tagged_commit)
+        !release.fetch("isDraft") && release.fetch("assets").any? { |asset| asset.fetch("name") == DOCKERFILE }
+      end
+      [candidates.first, published]
     end
 
     def verify_tag!(tag, commit)

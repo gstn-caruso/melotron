@@ -46,7 +46,7 @@ Cuando esa CI termina verde, **Publicación de releases** valida el origen del e
 - **Minor** para una funcionalidad con `feat:`.
 - **Patch** para correcciones con `fix:` y para el resto de los cambios.
 
-Antes de desplegar, verificá que la CI del SHA de `main` esté verde **y** que la segunda acción haya publicado, sin draft, la release cuyo tag apunta a ese mismo SHA. Una CI verde por sí sola no implica que el tag/asset ya exista. Si la publicación falla, un rerun sobre el mismo SHA retoma su tag y draft sin cambiarlos ni reemplazar un asset incorrecto; si `main` ya avanzó, se omite el run obsoleto y el siguiente usa el historial desde el tag reservado. Un tag fuera de la historia, una colisión o un draft que apunte a otro commit nunca se reasignan automáticamente.
+Antes de desplegar, verificá que la CI del SHA de `main` esté verde **y** que la segunda acción haya publicado, sin draft, la release cuyo tag apunta a ese mismo SHA. Una CI verde por sí sola no implica que el tag/asset ya exista. Si la publicación falla, un rerun sobre el mismo SHA retoma su tag y draft sin cambiarlos ni reemplazar un asset incorrecto; si `main` ya avanzó, se omite el run obsoleto y el siguiente calcula la versión desde el tag reservado, para no reutilizar un número ya asignado. Sus notas públicas abarcan desde la última release publicada con su asset (o todo el historial si aún no hubo ninguna); así un draft o tag reservado pero no publicado no oculta cambios al lector. Un tag fuera de la historia, una colisión o un draft que apunte a otro commit nunca se reasignan automáticamente.
 
 Para construir la imagen localmente, usá el código del tag correspondiente a la release:
 
