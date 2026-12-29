@@ -66,6 +66,21 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "h1.cinema-browse-title:not(.sr-only)", text: "Drama"
   end
 
+  test "browser and installed app use the native safe viewport without opting into an obscured edge" do
+    [catalog_home_path, browse_path(tipo: "movies"), media_item_path(@film),
+      media_collection_path(@series), browse_path(tipo: "music"), media_item_path(@track)].each do |path|
+      get path
+      assert_response :success
+      assert_select 'meta[name=viewport]', count: 1 do |elements|
+        assert_equal "width=device-width, initial-scale=1, viewport-fit=auto", elements.first["content"]
+      end
+    end
+
+    get pwa_manifest_path
+    assert_response :success
+    assert_equal "standalone", JSON.parse(response.body).fetch("display")
+  end
+
   test "cache-only image endpoint remains safe for old clients" do
     path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
     get media_art_path(@film, fondo: 1, cache: 1)
