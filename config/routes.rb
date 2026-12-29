@@ -19,10 +19,6 @@ Rails.application.routes.draw do
     resources :entries, controller: "music_playlist_entries", path: "pistas", only: [:create, :update, :destroy]
   end
 
-  resources :personal_collections, path: "colecciones-personales", only: %i[index show create update destroy] do
-    resources :entries, controller: "personal_collection_entries", path: "entradas", only: %i[update destroy]
-  end
-  post "colecciones-personales/agregar", to: "personal_collection_entries#create", as: :add_personal_collection_entry
   resources :catalog_sagas, path: "sagas", only: %i[index show edit update] do
     member { post :regenerate, path: "regenerar" }
   end

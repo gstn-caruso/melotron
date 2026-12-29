@@ -85,7 +85,6 @@ class CatalogController < ApplicationController
 
   def collection
     @collection = collections.find(params[:id])
-    load_personal_collection_options
     if @collection.kind == "album"
       @tab = "music"
       @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)

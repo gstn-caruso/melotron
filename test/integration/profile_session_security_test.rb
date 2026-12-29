@@ -12,7 +12,6 @@ class ProfileSessionSecurityTest < ActionDispatch::IntegrationTest
       title: "Synthetic movie", relative_path: "Películas/Synthetic movie.mp4", search_text: "synthetic movie",
       byte_size: 1, file_modified_at: Time.current, scan_token: "test")
     @profile.media_activities.create!(media_item: @movie, played_at: Time.current, favorite: true, position: 12, duration: 100)
-    @collection = @profile.personal_collections.create!(name: "Private collection")
     @playlist = @profile.music_playlists.create!(source_key: @source.key, title: "Private playlist")
   end
 
@@ -31,7 +30,7 @@ class ProfileSessionSecurityTest < ActionDispatch::IntegrationTest
 
     patch password_profiles_path, params: { password: "synthetic-new-password" }
     assert_redirected_to profiles_path
-    [history_path, personal_collection_path(@collection), export_music_playlist_path(@playlist)].each_with_index do |path, index|
+    [history_path, music_playlist_path(@playlist), export_music_playlist_path(@playlist)].each_with_index do |path, index|
       old_clients[index].get path
       old_clients[index].assert_redirected_to sign_in_path(perfil: @profile.id)
     end
@@ -39,9 +38,9 @@ class ProfileSessionSecurityTest < ActionDispatch::IntegrationTest
     old_clients[3].assert_redirected_to sign_in_path(perfil: @profile.id)
     assert @profile.media_activities.find_by!(media_item: @movie).favorite?
 
-    old_clients[4].delete personal_collection_path(@collection)
+    old_clients[4].delete music_playlist_path(@playlist)
     old_clients[4].assert_redirected_to sign_in_path(perfil: @profile.id)
-    assert PersonalCollection.exists?(@collection.id)
+    assert MusicPlaylist.exists?(@playlist.id)
     old_clients[5].post media_activity_path(@movie), params: { position: 99, duration: 100 }, as: :json
     old_clients[5].assert_response :unauthorized
     assert_equal 12, @profile.media_activities.find_by!(media_item: @movie).position
@@ -64,15 +63,15 @@ class ProfileSessionSecurityTest < ActionDispatch::IntegrationTest
     post sign_in_path, params: { profile_id: @profile.id, password: "synthetic-initial-password" }
     client = open_session
     client.post sign_in_path, params: { profile_id: @profile.id, password: "synthetic-initial-password" }
-    client.get personal_collection_path(@collection)
+    client.get music_playlist_path(@playlist)
     client.assert_response :success
 
     @profile.update!(password: "synthetic-operator-password")
     get history_path
     assert_redirected_to sign_in_path(perfil: @profile.id)
-    client.patch personal_collection_path(@collection), params: { personal_collection: { name: "Changed" } }
+    client.patch music_playlist_path(@playlist), params: { music_playlist: { title: "Changed" } }
     client.assert_redirected_to sign_in_path(perfil: @profile.id)
-    assert_equal "Private collection", @collection.reload.name
+    assert_equal "Private playlist", @playlist.reload.title
   end
 
   test "password-protected registration starts a verified session for the new user" do

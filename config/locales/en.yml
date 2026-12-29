@@ -811,30 +811,3 @@ en:
     invalid_export: "This playlist cannot be exported because a path is not compatible with M3U8."
     invalid_import: "Invalid or oversized M3U8 file. Limit: 1 MB and 1000 tracks."
     track_limit: "The playlist can hold up to %{count} tracks."
-
-  personal_collections:
-    title: My collections
-    help: Group titles your way, without changing My list.
-    name: Collection name
-    create: Create collection
-    rename: Save name
-    delete: Delete collection
-    confirm_delete: "Delete %{name}? Titles and favorites will be preserved."
-    empty: You have no collections yet.
-    empty_titles: No titles yet
-    add_help: Open a title in the catalog and add it to this collection.
-    count:
-      one: 1 available title
-      other: "%{count} available titles"
-    add_to: Add to collection
-    add_named: "Add to %{name}"
-    added: "Added to %{name}."
-    created: Collection created.
-    renamed: Name updated.
-    deleted: Collection deleted.
-    removed: Title removed from collection.
-    manage: "Manage %{title}"
-    move_up: "Move %{title} up"
-    move_down: "Move %{title} down"
-    remove: Remove
-    remove_title: "Remove %{title}"

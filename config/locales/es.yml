@@ -22,8 +22,6 @@ es:
       password_too_long: puede tener hasta 72 bytes
   activerecord:
     attributes:
-      personal_collection:
-        name: Nombre
       profile:
         name: Nombre
         password: Contraseña
@@ -840,30 +838,3 @@ es:
     invalid_export: "No se puede exportar esta lista: hay una ruta que no es compatible con M3U8."
     invalid_import: "Archivo M3U8 inválido o demasiado grande. Límite de 1 MB y 1000 pistas."
     track_limit: "La playlist admite hasta %{count} pistas."
-
-  personal_collections:
-    title: Mis colecciones
-    help: Agrupá títulos a tu manera, sin cambiar Mi lista.
-    name: Nombre de la colección
-    create: Crear colección
-    rename: Guardar nombre
-    delete: Eliminar colección
-    confirm_delete: "¿Eliminar %{name}? Los títulos y favoritos se conservan."
-    empty: Todavía no tenés colecciones.
-    empty_titles: Todavía no hay títulos
-    add_help: Abrí un título del catálogo y agregalo a esta colección.
-    count:
-      one: 1 título disponible
-      other: "%{count} títulos disponibles"
-    add_to: Agregar a colección
-    add_named: "Agregar a %{name}"
-    added: "Agregado a %{name}."
-    created: Colección creada.
-    renamed: Nombre actualizado.
-    deleted: Colección eliminada.
-    removed: Título quitado de la colección.
-    manage: "Gestionar %{title}"
-    move_up: "Subir %{title}"
-    move_down: "Bajar %{title}"
-    remove: Quitar
-    remove_title: "Quitar %{title}"
