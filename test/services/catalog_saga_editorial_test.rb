@@ -8,17 +8,17 @@ class CatalogSagaEditorialTest < ActiveSupport::TestCase
     def enabled? = enabled
     def generate(prompt:, schema:, seed:)
       self.calls += 1
-      raise LocalWeeklyModel::Unavailable if response == :failure
+      raise CodexSagaModel::Unavailable if response == :failure
       response
     end
   end
 
   setup do
     @old_source = ENV["MELOTRON_MEDIA_SOURCE"]
-    @old_model = ENV["MELOTRON_SAGA_MODEL"]
+    @old_model = ENV["MELOTRON_SAGA_CODEX_SOCKET"]
     @root = Dir.mktmpdir("saga-editorial")
     ENV["MELOTRON_MEDIA_SOURCE"] = @root
-    ENV["MELOTRON_SAGA_MODEL"] = "fixture-model"
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = "/tmp/saga-fake-test.sock"
     @source = MediaSource.new
     %w[
       Anime/Orbit/S01E01.mp4
@@ -33,7 +33,7 @@ class CatalogSagaEditorialTest < ActiveSupport::TestCase
 
   teardown do
     ENV["MELOTRON_MEDIA_SOURCE"] = @old_source
-    ENV["MELOTRON_SAGA_MODEL"] = @old_model
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = @old_model
     FileUtils.rm_rf(@root)
   end
 

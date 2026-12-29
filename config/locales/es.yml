@@ -192,7 +192,7 @@ es:
       stale: Cambiaron las obras durante la generación
       too_large: Saga supera el límite de generación automática
       invalid_response: Respuesta editorial inválida
-      unavailable: Modelo local no disponible
+      unavailable: Puente Codex no disponible
       interrupted: Generación interrumpida
   catalog:
     advanced_filters: Filtros avanzados

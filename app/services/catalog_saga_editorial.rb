@@ -1,8 +1,7 @@
 class CatalogSagaEditorial
   def self.model
-    # No implicit network attempt: use only a specifically configured local model.
-    name = ENV.fetch("MELOTRON_SAGA_MODEL", ENV.fetch("MELOTRON_OLLAMA_MODEL", "")).strip
-    LocalWeeklyModel.new(name: name)
+    # The saga editor uses only the explicitly authorized Codex bridge.
+    CodexSagaModel.new
   end
 
   def initialize(saga, model: self.class.model)
@@ -23,7 +22,7 @@ class CatalogSagaEditorial
     return fail_with(token, "invalid_response") unless result
 
     @saga.finish_generation(token, result.merge(generation_state: "completed", generation_error: nil, generated_at: Time.current))
-  rescue LocalWeeklyModel::Unavailable
+  rescue CodexSagaModel::Unavailable
     fail_with(token, "unavailable")
   end
 

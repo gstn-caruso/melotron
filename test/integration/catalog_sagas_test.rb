@@ -6,11 +6,11 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
 
   setup do
     @old_source = ENV["MELOTRON_MEDIA_SOURCE"]
-    @old_model = ENV["MELOTRON_SAGA_MODEL"]
+    @old_model = ENV["MELOTRON_SAGA_CODEX_SOCKET"]
     @old_admins = ENV["MELOTRON_ADMIN_PROFILE_IDS"]
     @root = Dir.mktmpdir("saga-page")
     ENV["MELOTRON_MEDIA_SOURCE"] = @root
-    ENV["MELOTRON_SAGA_MODEL"] = ""
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = ""
     @source = MediaSource.new
     %w[
       Anime/Orbit/Temporada_1/S01E01.mp4
@@ -34,7 +34,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
 
   teardown do
     ENV["MELOTRON_MEDIA_SOURCE"] = @old_source
-    ENV["MELOTRON_SAGA_MODEL"] = @old_model
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = @old_model
     ENV["MELOTRON_ADMIN_PROFILE_IDS"] = @old_admins
     FileUtils.rm_rf(@root)
   end

@@ -132,11 +132,12 @@ bin/rails 'melotron:saga_confirm_folder[Películas/Saga]'
 bin/rails 'melotron:saga_regenerate[1]'
 ```
 
-La generación editorial usa exclusivamente el transporte local de Ollama
-ya existente. Definí `MELOTRON_SAGA_MODEL` con un modelo local para habilitarla
-(o un `MELOTRON_OLLAMA_MODEL` explícito). Si no se configura, las fichas
-deterministas siguen disponibles; no se intenta inferencia. Configurar
-`MELOTRON_SAGA_MODEL=` explícitamente vacío la deshabilita. La respuesta sólo
+La generación editorial usa exclusivamente Codex App Server, a través de
+un puente Unix local y restringido. Sin `MELOTRON_SAGA_CODEX_SOCKET` configurado
+no hay inferencia y las fichas deterministas siguen disponibles. No se
+reutiliza el modelo Ollama de otras funciones ni se cambia a otra API.
+[Configuración segura del puente y control de cupo](docs/codex_saga_bridge.md).
+La respuesta sólo
 contiene texto plano, referencias de portada existente y orden de las obras
 no episódicas ni extras; Rails valida todos los IDs y roles. Temporadas
 y extras conservan la organización comprobable del catálogo. Las sagas

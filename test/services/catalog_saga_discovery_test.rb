@@ -6,10 +6,10 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
 
   setup do
     @old_source = ENV["MELOTRON_MEDIA_SOURCE"]
-    @old_model = ENV["MELOTRON_SAGA_MODEL"]
+    @old_model = ENV["MELOTRON_SAGA_CODEX_SOCKET"]
     @root = Dir.mktmpdir("catalog-saga")
     ENV["MELOTRON_MEDIA_SOURCE"] = @root
-    ENV["MELOTRON_SAGA_MODEL"] = "test-local-model"
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = "/tmp/saga-fake-test.sock"
     @source = MediaSource.new
     %w[
       Anime/Crimson/Season_1/S01E01.mp4
@@ -24,7 +24,7 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
 
   teardown do
     ENV["MELOTRON_MEDIA_SOURCE"] = @old_source
-    ENV["MELOTRON_SAGA_MODEL"] = @old_model
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = @old_model
     FileUtils.rm_rf(@root)
   end
 
@@ -70,7 +70,7 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
   end
 
   test "generic movie folders need confirmation, while explicitly named franchise folders are discovered" do
-    ENV["MELOTRON_SAGA_MODEL"] = ""
+    ENV["MELOTRON_SAGA_CODEX_SOCKET"] = ""
     add_file("Películas/Comedia/Uno.mp4")
     add_file("Películas/Comedia/Dos.mp4")
     add_file("Anime/Películas/Mercurio/Uno.mp4")
