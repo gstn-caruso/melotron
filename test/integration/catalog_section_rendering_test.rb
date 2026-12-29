@@ -127,6 +127,38 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "planned music and supplementary cards keep the same indexed audio formats as the complete artist view" do
+    paths = ["Música/Artista/Disco mixto/01 Silencio.flac", "Música/Artista/Disco mixto/02 Copia.MP3"] +
+      (1..13).map { |index| format("Música/Suelta%02d.mp3", index) }
+    paths.each do |relative|
+      file = Pathname(@root).join(relative)
+      file.dirname.mkpath
+      file.write("synthetic media")
+    end
+    LibraryScan.new(@source).call
+    album = collections.find_by!(title: "Disco mixto")
+    loose = items.find_by!(relative_path: "Música/Suelta01.mp3")
+    shelves = browse_shelves("music")
+    album_shelf = shelves.find { |shelf| shelf.entries.include?(album) }
+    track_shelf = shelves.find { |shelf| shelf.entries.include?(loose) }
+    publish_plan("music", [block(album_shelf.key, "featured_grid", [album]), block(track_shelf.key, "compact", [loose])])
+
+    assert_no_enqueued_jobs do
+      get browse_path(tipo: "music", carpeta: "Música")
+      assert_response :success
+      assert_select ".catalog-grid--featured_grid .media-album[href=?] .card-audio-meta", media_collection_path(album), text: "FLAC / MP3"
+      assert_select ".catalog-grid--compact .media-track[href=?] .card-audio-meta", media_item_path(loose), text: "MP3"
+      assert_select "section[aria-labelledby='planned-more-title'] .media-track .card-audio-meta", text: "MP3", count: 1
+      assert_select ".card-audio-meta", count: 14
+
+      get browse_path(tipo: "music", carpeta: "Música", vista: "artist")
+      assert_response :success
+      assert_select ".media-album[href=?] .card-audio-meta", media_collection_path(album), text: "FLAC / MP3"
+      assert_select ".media-track .card-audio-meta", text: "MP3", count: 13
+      assert_select ".card-audio-meta", count: 14
+    end
+  end
+
   private
 
   def items = MediaItem.in_source(@source)
