@@ -29,12 +29,12 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
     get browse_path, params: { tipo: "movies", orden: "rotten_tomatoes" }
     assert_equal %w[Beta Alfa Eco Charlie Delta], movie_titles
 
-    get browse_path, params: { tipo: "movies", orden: "average", categoria: "Películas", q: "catálogo" }
+    get catalog_search_path, params: { tipo: "movies", orden: "average", categoria: "Películas", q: "catálogo" }
     assert_equal %w[Beta Alfa Charlie Eco Delta], movie_titles
     assert_select ".browse-sort a[aria-current=true]", text: "Popularidad"
-    assert_select ".browse-sort a[href=?]", browse_path(tipo: "movies", categoria: "Películas", q: "catálogo", orden: "profiles")
+    assert_select ".browse-sort a[href=?]", catalog_search_path(tipo: "movies", categoria: "Películas", q: "catálogo", orden: "profiles")
 
-    get browse_path, params: { orden: "profiles" }
+    get catalog_search_path, params: { q: "catálogo", orden: "profiles" }
     assert_equal %w[Charlie Alfa Beta Delta Eco], movie_titles
   end
 
@@ -86,7 +86,7 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
       get browse_path, params: { tipo: "series", orden: "average" }
       assert_select ".media-series .card-score", count: 0
-      get browse_path, params: { q: "Despegue", orden: "imdb" }
+      get catalog_search_path, params: { q: "Despegue", orden: "imdb" }
       assert_select ".media-episode .card-score", text: "IMDb 9,3/10"
       get media_collection_path(series)
       assert_select ".film-score strong", text: "97%"

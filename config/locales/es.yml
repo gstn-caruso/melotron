@@ -25,7 +25,6 @@ es:
     last_catalog_addition: Última incorporación al catálogo
     no_catalog_additions: Sin incorporaciones
     home: Inicio
-    browse: Explorar
     movies: Películas
     series: Series
     music: Música
@@ -51,7 +50,6 @@ es:
     favorite_error: No se pudo actualizar Favoritos. Volvé a intentar.
     profile: Mi perfil
     open_library: Abrir biblioteca
-    explore_library: Explorar biblioteca
     progress: Progreso
     see_all: Ver todo
     profile_label: Mi perfil, %{name}

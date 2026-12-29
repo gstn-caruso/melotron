@@ -2,35 +2,12 @@
 <% content_for :cinema_page, "true" if @browse_filter.cinema_surface? %>
 <% content_for :catalog_surface, "true" if @browse_filter.music? %>
 <% content_for :flat_catalog_navigation, "true" if @browse_filter.music? %>
-<% cinema_landing = @browse_filter.cinema_landing? %>
 <% heading = @listing.category || @browse_filter.title %>
 <% duplicate_heading = catalog_navigation.active_folder_named?(heading) %>
 <h1 class="<%= (@browse_filter.cinema_surface? || @browse_filter.music?) && !duplicate_heading ? "cinema-browse-title" : "sr-only" %>"><%= heading %></h1>
 <% if @browse_favorites %>
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @browse_filter.tab %>
   <%= render "browse_recommendations", entries: @recommended_entries, tab: @browse_filter.tab %>
-<% end %>
-<% if (@browse_filter.tab.nil? && !@browse_filter.folder) || @browse_filter.query.present? %>
-  <div class="browse-search">
-    <%= form_with url: browse_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
-      <%= form.hidden_field :orden, value: @browse_filter.sort if @browse_filter.sort %>
-      <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
-      <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off" %>
-      <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
-        <%= icon(:search, size: 22) %>
-      <% end %>
-    <% end %>
-    <% if @browse_filter.query.present? %><p class="muted"><%= t("catalog.search_results", query: @browse_filter.query) %></p><% end %>
-  </div>
-<% end %>
-<% if @browse_filter.tab.nil? && !@browse_filter.folder && @browse_filter.query.blank? %>
-  <nav class="chips browse-shortcuts" aria-label="<%= t("ui.library") %>">
-    <%= link_to t("ui.home"), catalog_home_path, class: "chip", data: { remote_focus: true } %>
-    <%= link_to t("ui.favorites"), favorites_path, class: "chip" %>
-    <%= link_to t("ui.history"), history_path, class: "chip" %>
-    <%= link_to t("ui.profile"), profiles_path, class: "chip" %>
-    <%= link_to t("ui.source"), library_path, class: "chip" %>
-  </nav>
 <% end %>
 <% if @browse_filter.query.blank? %>
   <% if @browse_filter.music_view %>
@@ -64,62 +41,5 @@
     <% if @browse_filter.cinema_surface? %></details><% end %>
   <% end %>
 <% end %>
-<% if @browse_filter.sort_orders %>
-  <% sort_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: @listing.category, q: @browse_filter.query.presence } %>
-  <% if @browse_filter.cinema_surface? %>
-    <details class="cinema-filter" <%= "open" if @browse_filter.sort.present? %>>
-      <summary><%= t("catalog.sort_by") %> · <%= t("catalog.sort.#{@browse_filter.sort || 'title'}") %></summary>
-  <% end %>
-  <nav class="chips secondary-chips browse-sort" aria-label="<%= t("catalog.sort_by") %>">
-    <span><%= t("catalog.sort_by") %></span>
-    <% [nil, *@browse_filter.sort_orders].each do |order| %>
-      <% selected = @browse_filter.sort == order %>
-      <%= link_to t("catalog.sort.#{order || 'title'}"), browse_path(**sort_options, orden: order),
-        class: class_names("chip", selected: selected), aria: { current: ("true" if selected) } %>
-    <% end %>
-  </nav>
-  <% if @browse_filter.cinema_surface? %></details><% end %>
-<% end %>
-<% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
-<% if @listing.scores&.empty? && visible_sections.any? %>
-  <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
-<% end %>
-<% if visible_sections.empty? %>
-  <section class="empty-state">
-    <% if @browse_filter.music_view == "recent" %>
-      <%= icon(:history, size: 30) %>
-      <h2><%= t("catalog.no_music_plays") %></h2>
-    <% else %>
-      <%= icon(:search, size: 30) %>
-      <h2><%= t("catalog.no_results") %></h2>
-      <p><%= @browse_filter.query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p>
-    <% end %>
-  </section>
-<% elsif cinema_landing %>
-  <% @listing.genre_shelves.each_with_index do |(label, entries), index| %>
-    <%= render "shelf", id: "browse-genre-shelf-#{index}", title: label, entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true,
-      url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) %>
-  <% end %>
-  <% visible_sections.each_with_index do |(label, entries), index| %>
-    <%= render "shelf", id: "browse-result-#{index}", title: (label == @browse_filter.title ? t("home.all_catalog") : label),
-      entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true, results: true,
-      url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: "all") %>
-  <% end %>
-<% else %>
-  <% focus_results = @browse_filter.query.present? || ((@browse_filter.tab.present? || @browse_filter.folder) && !@browse_filter.music_view && !@listing.category) %>
-  <% visible_sections.each_with_index do |(label, entries), index| %>
-    <section class="catalog-section">
-      <% if @browse_filter.music_view == "artist" %>
-        <h2><%= music_artist_link(entries.first.artist, fallback: label, id: "browse-artist-#{index}") %></h2>
-      <% elsif label.present? && (@browse_filter.music_view || label != @browse_filter.title) %>
-        <h2><%= label %></h2>
-      <% end %>
-      <div class="media-grid" data-remote-grid>
-        <%= render partial: "catalog/card", collection: entries, as: :entry,
-          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero?,
-            played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats,
-            scores: @listing.scores, score_order: @browse_filter.sort } %>
-      </div>
-    </section>
-  <% end %>
-<% end %>
+<%= render "browse_sort" %>
+<%= render "browse_results" %>

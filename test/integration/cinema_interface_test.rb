@@ -51,8 +51,9 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select ".cinema-library-heading", count: 0
     assert_select '.main-nav a[aria-current="page"]', text: "Inicio", count: 1
     assert_select '.topbar a[href=?]', catalog_home_path, count: 1, text: "Inicio"
-    assert_select '.topbar a[href=?]', browse_path, count: 1, text: "Explorar"
-    assert_select '.topbar a[href=?] svg', browse_path(anchor: "catalog-search"), count: 1
+    assert_select '.topbar a[href=?]', browse_path, count: 0
+    assert_select '#nav-browse', count: 0
+    assert_select '.topbar a[href=?] svg', catalog_search_path(anchor: "catalog-search"), count: 1
     assert_select '#continue-title', text: "Seguí viendo"
     assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film, reproducir: 1)
 

@@ -53,7 +53,7 @@
     <% else %>
       <h2><%= t("catalog.empty_history") %></h2>
       <p><%= t("catalog.history_help") %></p>
-      <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+      <%= link_to t("ui.search_hint"), catalog_search_path(anchor: "catalog-search"), class: "button button-primary" %>
     <% end %>
   </section>
 <% end %>
