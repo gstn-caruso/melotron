@@ -12,7 +12,12 @@ class CatalogSagasController < ApplicationController
       [saga, visible] if visible.any?
     end
     preload_for_presentation(candidates.flat_map(&:second).reject { |member| member.role == "episode" }.map(&:entry))
-    @sagas = candidates.select { |saga, members| saga.qualified?(members) }
+    @sagas = candidates.filter_map do |saga, members|
+      next unless saga.qualified?(members)
+
+      visible = movie_preferences.visible_members(members)
+      [saga, visible] if visible.any?
+    end
 
   end
 
@@ -20,6 +25,7 @@ class CatalogSagasController < ApplicationController
     @members = @saga.visible_members
     return redirect_to retired_saga_path unless @saga.qualified?(@members)
 
+    @members = movie_preferences.visible_members(@members)
     preload_for_presentation(@members.map(&:entry))
     @cover = @saga.cover_member(@members)
     ids = @members.filter_map(&:media_item_id)

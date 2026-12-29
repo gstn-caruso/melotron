@@ -1,6 +1,6 @@
 class RelatedMedia
-  def initialize(source)
-    @items = MediaItem.in_source(source)
+  def initialize(source, items: MediaItem.in_source(source))
+    @items = items
     @collections = MediaCollection.in_source(source)
   end
 

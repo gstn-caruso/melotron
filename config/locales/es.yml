@@ -1,5 +1,11 @@
 ---
 es:
+  movie_preferences:
+    hidden_movies: "Películas ocultas"
+    hidden_help: "Solo tu perfil oculta estas películas del catálogo. Podés volver a mostrarlas sin perder historial, puntajes o favoritos."
+    restore: "Volver a mostrar"
+    restore_title: "Volver a mostrar %{title}"
+    empty: "No tenés películas ocultas."
   series_episodes:
     specials: "Especiales"
     section_label: "Temporada o sección"

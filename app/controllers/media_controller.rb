@@ -207,7 +207,7 @@ class MediaController < ApplicationController
   end
 
   def prepare_playback_screen
-    @favorites = FavoritePlayback.new(item: @item, profile: current_profile, source: source, items: items,
+    @favorites = FavoritePlayback.new(item: @item, profile: current_profile, source: source, items: visible_items,
       collections: collections, folders: library_folders, requested_tab: params[:lista], requested_folder: params[:carpeta])
     @tab = @favorites.tab || "browse" if @favorites.active?
     if @item.audio?

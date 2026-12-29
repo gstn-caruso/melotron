@@ -24,10 +24,11 @@ class HomeCatalog
     "carpeta-#{slug}-#{Digest::SHA256.hexdigest(name).first(12)}"
   end
 
-  def initialize(items:, collections:, source_key: nil)
+  def initialize(items:, collections:, source_key: nil, hidden_movie_ids: Set.new)
     @items = items
     @collections = collections
     @source_key = source_key
+    @hidden_movie_ids = hidden_movie_ids
   end
 
   def featured
@@ -88,7 +89,7 @@ class HomeCatalog
 
   def saga_projection
     @saga_projection ||= CatalogSagaProjection.new(source_key: @source_key,
-      items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), preload_metadata: false)
+      items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), preload_metadata: false, hidden_movie_ids: @hidden_movie_ids)
   end
 
   def preview(shelf, records, limit)

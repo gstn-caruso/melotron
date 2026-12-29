@@ -3,16 +3,16 @@ class CatalogController < ApplicationController
 
   def index
     @source_configured = source.configured?
-    catalog = HomeCatalog.new(items: items, collections: collections, source_key: source.key)
+    catalog = HomeCatalog.new(items: visible_items, collections: collections, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
     return render_home_category(catalog) if params.key?(:categoria)
 
     @home_sagas = catalog.saga_cards
-    screen_items = items.where(kind: %w[movie episode])
+    screen_items = visible_items.where(kind: %w[movie episode])
     @cinema_home = @home_sagas.any? || screen_items.exists? || collections.where(kind: "series").exists?
     @featured = catalog.featured unless @cinema_home
     return unless @cinema_home || @featured
 
-    @continue = ContinueWatching.new(profile: current_profile, items: items).entries if @cinema_home
+    @continue = ContinueWatching.new(profile: current_profile, items: visible_items).entries if @cinema_home
     payload = published_section_plan("home")
     @home_categories = catalog.editorial_previews(limit: payload ? CatalogSectionShelves::CANDIDATE_LIMIT : HomeCatalog::SHELF_SIZE)
     if payload
@@ -29,8 +29,8 @@ class CatalogController < ApplicationController
     end
 
     @folder = @browse_filter.folder
-    catalog = CatalogBrowse.new(@browse_filter, items: items, collections: collections,
-      activities: current_profile.media_activities, source_key: source.key)
+    catalog = CatalogBrowse.new(@browse_filter, items: visible_items, collections: collections,
+      activities: current_profile.media_activities, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
     return browse_concerts(catalog) if @browse_filter.concerts?
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
@@ -49,7 +49,7 @@ class CatalogController < ApplicationController
 
     navigate_catalog(search: true)
     if @browse_filter.searching?
-      @listing = CatalogBrowse.new(@browse_filter, items: items, collections: collections,
+      @listing = CatalogBrowse.new(@browse_filter, items: visible_items, collections: collections,
         activities: current_profile.media_activities).listing
     end
   end
@@ -77,7 +77,7 @@ class CatalogController < ApplicationController
 
   def person
     identity = ScreenPersonIdentity.parse("provider" => params[:provider], "id" => params[:id])
-    @person = CatalogPeople.new(items: items, collections: collections).find(identity)
+    @person = CatalogPeople.new(items: visible_items, collections: collections).find(identity)
     return head :not_found unless @person
 
     navigate_catalog
@@ -104,7 +104,7 @@ class CatalogController < ApplicationController
         .includes(members: [:media_item, :media_collection]).select(&:qualified?)
       film_ids = CatalogSagaMember.where(catalog_saga_id: @series_sagas.map(&:id), role: "movie")
         .where.not(decision: "excluded").select(:media_item_id)
-      @saga_films = items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
+      @saga_films = visible_items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
       load_discussion(@collection)
       load_external_scores(@collection)
     end

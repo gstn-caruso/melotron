@@ -51,6 +51,7 @@ Rails.application.routes.draw do
   post "titulo/:id/preparar", to: "media#prepare", as: :prepare_media
   get "titulo/:id/estado", to: "media#status", as: :media_status
   post "titulo/:id/actividad", to: "media#activity", as: :media_activity
+  patch "titulo/:id/preferencia", to: "movie_preferences#update", as: :movie_preference
   patch "titulo/:id/estado-visto", to: "watch_activities#update", as: :media_watch_activity
   post "titulo/:id/favorito", to: "favorites#item", as: :favorite_media
   post "coleccion/:id/favorito", to: "favorites#collection", as: :favorite_collection
@@ -73,6 +74,7 @@ Rails.application.routes.draw do
   post "registrarse", to: "registrations#create"
   resources :profiles, path: "perfiles", only: [:index] do
     collection do
+      get "ocultas", action: :hidden_movies, as: :hidden_movies
       get "estadisticas", action: :statistics, as: :statistics
       post :lastfm
       patch :lastfm_credentials

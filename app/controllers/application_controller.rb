@@ -68,6 +68,14 @@ class ApplicationController < ActionController::Base
     MediaItem.in_source(source)
   end
 
+  def movie_preferences
+    @movie_preferences ||= ProfileMoviePreferences.new(current_profile)
+  end
+
+  def visible_items
+    movie_preferences.visible_items(items)
+  end
+
   def collections
     MediaCollection.in_source(source)
   end
@@ -85,7 +93,7 @@ class ApplicationController < ActionController::Base
   end
 
   def favorite_catalog
-    @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, source: source, items: items, collections: collections)
+    @favorite_catalog ||= FavoriteCatalog.new(profile: current_profile, source: source, items: visible_items, collections: collections)
   end
 
   def favorite_selection
@@ -113,7 +121,7 @@ class ApplicationController < ActionController::Base
 
   def load_catalog_details(entry)
     @catalog_details = entry.catalog_details
-    @related_entries = RelatedMedia.new(source).for(entry)
+    @related_entries = RelatedMedia.new(source, items: visible_items).for(entry)
   end
 
   def prevent_shared_cache
