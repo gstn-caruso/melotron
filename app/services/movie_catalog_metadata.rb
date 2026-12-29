@@ -40,14 +40,13 @@ class MovieCatalogMetadata
     rows = response.fetch("results").fetch("bindings").map { |row| row.transform_values { |value| value.fetch("value") } }
     resolve_labels(rows)
     by_id = films.index_by(&:id)
-    rows.group_by { |row| row.fetch("localId").to_i }.transform_values do |matches|
-      film = by_id.fetch(matches.first.fetch("localId").to_i)
-      if matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) }
-        {}
-      else
-        wikidata_details(matches)
-      end
-    end
+    rows.group_by { |row| row.fetch("localId").to_i }.filter_map do |id, matches|
+      film = by_id[id]
+      next unless film
+
+      data = matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) } ? {} : wikidata_details(matches)
+      [id, data]
+    end.to_h
   end
 
   def cinemeta(film)
