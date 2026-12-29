@@ -209,3 +209,33 @@ test("a saga episode keeps details, direct play and favorite reachable by remote
   assert.equal(vm.runInContext("directionalTarget(favorite,[-1,0])", context), play);
   assert.equal(vm.runInContext("directionalTarget(play,[-1,0])", context), card);
 });
+
+test("explicit contextual Back wins over history and retains its actual href on click", () => {
+  const calls = [], listeners = {};
+  const link = {
+    origin: "http://localhost", id: "", target: "",
+    matches: selector => selector === "[data-remote-return]" || selector === "[data-remote-return-exact]",
+    closest: () => null, getClientRects: () => [{}],
+    hasAttribute: () => false, click: () => calls.push("destination")
+  };
+  class Element {
+    closest() { return link; }
+  }
+  const document = {
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null, querySelectorAll: selector => selector.includes("remote-return-exact") ? [link] : []
+  };
+  const event = { preventDefault: () => calls.push("prevent"), repeat: false };
+  const active = { closest: () => null };
+  const history = { state: { remoteReturnToCard: true }, back: () => calls.push("history") };
+  const context = { document, navigator: {}, history, event, active, HTMLElement: class {}, Element,
+    location: { origin: link.origin }, getComputedStyle: () => ({ visibility: "visible" }),
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {}, navigation: { canGoBack: true } },
+    progressStamps: () => () => 0 };
+  vm.runInNewContext(script + "\nremoteBack(event, active)", context);
+  assert.deepEqual(calls, ["prevent", "destination"]);
+  calls.length = 0;
+  // The click handler must also leave the exact contextual href to Turbo.
+  listeners.click({ button: 0, target: new Element(), preventDefault: () => calls.push("prevent") });
+  assert.deepEqual(calls, []);
+});

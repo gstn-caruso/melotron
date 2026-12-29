@@ -93,7 +93,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     @reader.media_activities.create!(media_item: second, position: 25, duration: 100, played_at: Time.current)
     get catalog_saga_path(@saga, seccion: section, return_url: origin)
     assert_response :success
-    assert_select ".saga-overview .back-link[href=?]", origin
+    assert_select ".saga-overview .back-link[data-remote-return-exact][href=?]", origin
     assert_select ".saga-play[href=?]", media_item_path(second, reproducir: 1, **context), text: /Continuar/
     assert_select ".saga-series-link", text: "Ficha de la serie"
     assert_select ".saga-series-link.button-primary", count: 0
@@ -104,7 +104,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
 
     get media_item_path(second, **context)
     assert_response :success
-    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, seccion: section, return_url: origin, anchor: "episode-#{second.id}")
+    assert_select ".detail-overview .back-link[data-remote-return-exact][href=?]", catalog_saga_path(@saga, seccion: section, return_url: origin, anchor: "episode-#{second.id}")
     assert_select ".detail-actions a[href=?]", media_item_path(second, reproducir: 1, **context)
     assert_select ".detail-actions a[href=?]", catalog_saga_path(@saga), count: 0
     patch media_watch_activity_path(second, **context), params: { operation: "watched" }
@@ -156,7 +156,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     get media_item_path(first, **context)
     assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
     get media_item_path(first, reproducir: 1, **context)
-    assert_select ".video-back[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
+    assert_select ".video-back[data-remote-return-exact][href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
     assert_select ".video-episodes a[href=?]", media_item_path(second, reproducir: 1, **context)
     assert_select ".video-tools > a[href=?]", media_item_path(second, reproducir: 1, **context)
 

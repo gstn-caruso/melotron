@@ -2,7 +2,7 @@
 <% content_for :catalog_detail_page, "true" %>
 <header class="<%= class_names("detail-overview", "screen-overview": local_assigns[:screen]) %>">
   <% if local_assigns[:back_path] %>
-    <%= link_to back_path, class: "back-link", data: { remote_return: true } do %>
+    <%= link_to back_path, class: "back-link", data: { remote_return: true, remote_return_exact: (true if local_assigns[:return_exact]) } do %>
       <%= icon(:left, size: 19) %> <%= back_label %>
     <% end %>
   <% end %>

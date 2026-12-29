@@ -8,7 +8,7 @@
 
   <header class="playback-header video-header" data-video-overlay>
     <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "ui.details") %>
-    <%= link_to (favorites_return || concert_return || saga_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true },
+    <%= link_to (favorites_return || concert_return || saga_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true, remote_return_exact: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
