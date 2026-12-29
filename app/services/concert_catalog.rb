@@ -123,12 +123,28 @@ class ConcertCatalog
   end
 
   def find(reference)
-    @concerts.find do |concert|
-      concert.identity == reference.to_s || concert.known_video_ids.any? { |id| id.to_s == reference.to_s }
-    end
+    canonical_find(reference) ||
+      @concerts.find { |concert| concert.known_video_ids.any? { |id| id.to_s == reference.to_s } } ||
+      resolve_legacy_key(reference)
+  end
+
+  def canonical_find(reference)
+    @concerts.find { |concert| concert.identity == reference.to_s }
   end
 
   private
+
+  def resolve_legacy_key(reference)
+    return unless ConcertKeyAlias::KEY.match?(reference.to_s)
+
+    sources = @concerts.map { |concert| concert.first_video.source_key }.uniq
+    matches = ConcertKeyAlias.where(source_key: sources, legacy_key: reference).filter_map do |entry|
+      concert = canonical_find(entry.canonical_key)
+      concert if concert && concert.first_video.source_key == entry.source_key &&
+        concert.known_video_ids.include?(entry.media_item_id)
+    end
+    matches.first if matches.one?
+  end
 
   def group_recordings(recordings)
     nested, loose = recordings.partition(&:folder)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_146000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -33,6 +33,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.index ["media_item_id"], name: "index_concert_favorites_on_media_item_id"
     t.index ["profile_id", "concert_key"], name: "index_concert_favorites_on_profile_id_and_concert_key", unique: true
     t.index ["profile_id", "media_item_id"], name: "index_concert_favorites_on_profile_id_and_media_item_id", unique: true
+  end
+
+  create_table "concert_key_aliases", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "legacy_key", null: false
+    t.string "canonical_key", null: false
+    t.integer "media_item_id", null: false
+    t.index ["media_item_id"], name: "index_concert_key_aliases_on_media_item_id"
+    t.index ["source_key", "canonical_key"], name: "index_concert_key_aliases_on_source_key_and_canonical_key"
+    t.index ["source_key", "legacy_key"], name: "index_concert_key_aliases_on_source_key_and_legacy_key", unique: true
+    t.check_constraint "legacy_key <> canonical_key", name: "concert_alias_different_keys"
   end
 
   create_table "film_sources", force: :cascade do |t|
@@ -400,6 +411,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
   add_foreign_key "collection_favorites", "profiles"
   add_foreign_key "concert_favorites", "media_items"
   add_foreign_key "concert_favorites", "profiles"
+  add_foreign_key "concert_key_aliases", "media_items", on_delete: :cascade
   add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
   add_foreign_key "imdb_match_decisions", "media_collections"
