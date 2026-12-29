@@ -2,6 +2,7 @@ class MediaCollection < ApplicationRecord
   include ScreenTitle
   include CatalogMetadata
   include CatalogEntry
+  include ManualCatalogMetadata
   include ArtistCredited
 
   has_many :media_items

@@ -1,5 +1,5 @@
-<% content_for :title, "Letterboxd · #{@item.title}" %>
-<%= link_to media_item_path(@item), class: "back-link" do %><%= icon(:left, size: 19) %> <%= @item.title %><% end %>
+<% content_for :title, "Letterboxd · #{@item.display_title}" %>
+<%= link_to media_item_path(@item), class: "back-link" do %><%= icon(:left, size: 19) %> <%= @item.display_title %><% end %>
 <div class="page-heading"><h1><%= @review_id ? t("reviews.comments") : t("reviews.letterboxd_reviews") %></h1></div>
 <div class="detail-actions">
   <% if @average %><p class="detail-meta"><%= t("reviews.letterboxd_score") %> <strong><%= number_with_precision(@average, precision: 1) %>/5</strong></p><% end %>

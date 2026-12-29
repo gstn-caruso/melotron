@@ -676,6 +676,40 @@ es:
       one: 1 grupo de películas con la misma identidad IMDb
       other: "%{count} grupos de películas con la misma identidad IMDb"
     identity_help: Una misma identidad puede corresponder a distintas ediciones; no significa que los archivos sean idénticos.
+  manual_metadata:
+    edit: Editar
+    edit_title: "Editar · %{title}"
+    edit_help: Modificá los datos que quieras y guardá. Los demás valores se conservarán; Cancelar descarta los cambios.
+    manual_source: Corrección manual
+    original_source: Origen local o proveedor
+    original_value: Ver dato original
+    reset_field: Restablecer dato original
+    list_help: Un valor por línea.
+    credits_help: Una persona por línea; opcionalmente Nombre | Rol.
+    artwork_help: Elegí JPEG, PNG o WebP de hasta 8 MB. Se conserva en Melotron, no en el NAS.
+    save: Guardar
+    cancel: Cancelar
+    saved: Correcciones guardadas.
+    invalid_field: "Valor inválido: %{field}."
+    invalid_artwork: Imagen inválida, demasiado grande o no admitida.
+    conflict: La ficha fue modificada o la edición venció. Volvé a abrir Editar antes de guardar.
+    manual_fields: "Correcciones manuales: %{fields}."
+    fields:
+      title: Título visible
+      year: Año
+      synopsis: Sinopsis
+      genres: Géneros
+      countries: Países
+      director: Dirección
+      cast: Reparto
+      artist: Artista
+      performer: Intérprete
+      composer: Compositor
+      conductor: Dirección musical
+      arranger: Arreglista
+      producer: Productor
+      artwork: Carátula
+
 
   statistics:
     title: "Mis estadísticas"

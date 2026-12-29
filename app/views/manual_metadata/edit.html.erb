@@ -1,0 +1,47 @@
+<% content_for :title, t("manual_metadata.edit_title", title: @entry.display_title) %>
+<% content_for :catalog_surface, "true" %>
+<% content_for :flat_catalog_navigation, "true" %>
+<% detail_path = @entry.is_a?(MediaCollection) ? media_collection_path(@entry) : media_item_path(@entry) %>
+<section class="manual-metadata-panel">
+  <div class="page-heading"><div>
+    <h1><%= t("manual_metadata.edit_title", title: @entry.display_title) %></h1>
+    <p><%= t("manual_metadata.edit_help") %></p>
+  </div></div>
+  <% if @editor.errors.any? %>
+    <ul class="notice is-error" role="alert"><% @editor.errors.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+  <%= form_with url: edit_metadata_path(@entry), method: :patch, scope: :metadata, multipart: true,
+      class: "settings-panel manual-metadata-form", data: { manual_metadata: true }, local: true do |form| %>
+    <%= form.hidden_field :baseline, value: @editor.baseline %>
+    <% @editor.fields.each do |field| %>
+      <div class="manual-metadata-field">
+        <%= form.label field, t("manual_metadata.fields.#{field}") %>
+        <span class="muted"><%= t(@editor.overridden?(field) ? "manual_metadata.manual_source" : "manual_metadata.original_source") %></span>
+        <% if %w[title year].include?(field) %>
+          <%= form.text_field field, value: @editor.values.fetch(field), inputmode: ("numeric" if field == "year") %>
+        <% else %>
+          <%= form.text_area field, value: @editor.values.fetch(field), rows: (field == "synopsis" ? 6 : 3) %>
+          <% if @editor.credit_fields.include?(field) %><small><%= t("manual_metadata.credits_help") %></small>
+          <% elsif %w[genres countries].include?(field) %><small><%= t("manual_metadata.list_help") %></small><% end %>
+        <% end %>
+        <% if @editor.overridden?(field) %>
+          <details><summary><%= t("manual_metadata.original_value") %></summary><p class="manual-original-value"><%= @editor.original_values.fetch(field).presence || "—" %></p></details>
+          <label><%= check_box_tag "metadata[reset][]", field, @editor.resets.include?(field), id: "reset-#{field}" %> <%= t("manual_metadata.reset_field") %></label>
+        <% end %>
+      </div>
+    <% end %>
+    <div class="manual-metadata-field">
+      <%= form.label :artwork, t("manual_metadata.fields.artwork") %>
+      <span class="muted"><%= t(@editor.overridden?("artwork") ? "manual_metadata.manual_source" : "manual_metadata.original_source") %></span>
+      <%= form.file_field :artwork, accept: "image/jpeg,image/png,image/webp" %>
+      <small><%= t("manual_metadata.artwork_help") %></small>
+      <% if @editor.overridden?("artwork") %>
+        <label><%= check_box_tag "metadata[reset][]", "artwork", @editor.resets.include?("artwork"), id: "reset-artwork" %> <%= t("manual_metadata.reset_field") %></label>
+      <% end %>
+    </div>
+    <div class="detail-actions">
+      <%= form.submit t("manual_metadata.save"), class: "button button-primary" %>
+      <%= link_to t("manual_metadata.cancel"), detail_path, class: "button button-secondary" %>
+    </div>
+  <% end %>
+</section>

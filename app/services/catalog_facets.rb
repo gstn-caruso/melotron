@@ -15,7 +15,8 @@ class CatalogFacets
     @memberships = fields.to_h { |field| [field, Hash.new { |hash, key| hash[key] = Set.new }] }
     entries.each do |entry|
       key = identity(entry)
-      values = { anio: entry.year, decada: (entry.year / 10 * 10 if entry.year),
+      year = entry.display_year
+      values = { anio: year, decada: (year / 10 * 10 if year),
         pais: entry.catalog_countries }
       details = entry.catalog_details.fetch(:credits)
       credits.each { |field, group| values[field] = Array(details[group]).filter_map { |person| person["name"] } }

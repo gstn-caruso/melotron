@@ -56,20 +56,33 @@ module CatalogMetadata
   end
 
   def catalog_genres
+    manual_metadata.fetch("genres") { original_catalog_genres }
+  end
+
+  def original_catalog_genres
     genres_from(metadata_entries(imported_metadata))
   end
 
   def catalog_countries
-    metadata_entries(imported_metadata).flat_map { |entry| Array(entry["countries"]) }
-      .filter_map { |name| name.squish.presence if name.is_a?(String) }
-      .uniq { |name| MediaText.normalize(name) }
+    manual_metadata.fetch("countries") { original_catalog_countries }
+  end
+
+  def original_catalog_countries
+    countries_from(metadata_entries(imported_metadata))
   end
 
   def catalog_topics
-    topics_from(metadata_entries(imported_metadata))
+    topics_from(metadata_entries(imported_metadata)).merge(genres: catalog_genres)
   end
 
   def catalog_details
+    details = original_catalog_details
+    details.merge(genres: manual_metadata.fetch("genres", details[:genres]),
+      countries: manual_metadata.fetch("countries", details[:countries]),
+      credits: details[:credits].merge(manual_metadata.fetch("credits", {})))
+  end
+
+  def original_catalog_details
     sources = imported_metadata
     data = metadata_entries(sources)
     credits = CREDIT_GROUPS.to_h do |group|
@@ -84,6 +97,7 @@ module CatalogMetadata
 
     {
       **topics_from(data),
+      countries: countries_from(data),
       credits: credits,
       sources: sources.filter_map do |provider, entry|
         next if provider == "imdb" && entry["genres"].blank?
@@ -97,6 +111,11 @@ module CatalogMetadata
 
   def metadata_entries(sources)
     [nfo_metadata, sources["cinemeta"], *sources.except("cinemeta").values].compact
+  end
+
+  def countries_from(data)
+    data.flat_map { |entry| Array(entry["countries"]) }
+      .filter_map { |name| name.squish.presence if name.is_a?(String) }.uniq { |name| MediaText.normalize(name) }
   end
 
   def topics_from(data)

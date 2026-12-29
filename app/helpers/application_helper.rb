@@ -101,6 +101,10 @@ module ApplicationHelper
     CatalogEntryPresentation.for(entry, routes: self, favorites: favorite_selection)
   end
 
+  def edit_metadata_path(entry)
+    entry.is_a?(MediaCollection) ? edit_collection_metadata_path(entry) : edit_item_metadata_path(entry)
+  end
+
   def artwork_url(entry, **options)
     catalog_entry(entry).artwork_url(**options)
   end
@@ -164,7 +168,7 @@ module ApplicationHelper
   def audio_release_data(entry)
     album = catalog_entry(entry).audio_album
     { release_id: album ? "album-#{album.id}" : "track-#{entry.id}",
-      release_title: album&.title, release_cover: artwork_url(album || entry) }
+      release_title: album&.display_title, release_cover: artwork_url(album || entry) }
   end
 
   def playback_time(seconds)

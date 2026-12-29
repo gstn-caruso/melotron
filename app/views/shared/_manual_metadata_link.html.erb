@@ -1,0 +1,6 @@
+<% if entry.editable_metadata? %>
+  <% if administration_allowed? %><%= link_to t("manual_metadata.edit"), edit_metadata_path(entry), class: "button button-secondary" %><% end %>
+  <% if entry.manual_fields.any? %>
+    <p class="muted manual-metadata-source"><%= t("manual_metadata.manual_fields", fields: entry.manual_fields.map { |field| t("manual_metadata.fields.#{field}") }.join(", ")) %></p>
+  <% end %>
+<% end %>

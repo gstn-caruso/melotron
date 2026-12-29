@@ -49,6 +49,10 @@ class ConcertCatalog
   end
 
   Concert = Data.define(:identity, :title, :artist, :year, :recordings, :known_video_ids) do
+    def display_year
+      year
+    end
+
     def catalog_countries
       recordings.flat_map { |recording| recording.video.catalog_countries }
     end

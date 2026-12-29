@@ -829,6 +829,14 @@ img { display: block; width: 100%; }
   .administration-audit .favorite-row form { padding-bottom: 4px; }
 }
 
+.manual-metadata-form { display: grid; gap: 20px; max-width: 780px; }
+.manual-metadata-field { display: grid; gap: 6px; min-width: 0; }
+.manual-metadata-field textarea, .manual-metadata-field input:not([type=checkbox]) { width: 100%; min-width: 0; box-sizing: border-box; }
+.manual-metadata-field label { font-weight: 600; }
+.manual-metadata-field small { color: var(--muted); }
+.manual-metadata-source { flex-basis: 100%; }
+.manual-original-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .profile-statistics { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .statistics-totals, .statistics-rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
 .statistics-totals dd { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; }

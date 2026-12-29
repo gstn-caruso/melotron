@@ -72,8 +72,8 @@ class CatalogBrowse
       scope = genres ? genres.filter(scope, category) : scope.where(category: category) if category
       scope = facets.filter(scope) if facets
       scope = scope.matching(@filter.query) if @filter.searching?
-      scope = scope.order(year: :desc) if @filter.sort == "year"
-      [I18n.t(label), scope.with_catalog_metadata_identities.order(:title, :id).to_a]
+      scope = scope.order_display_year if @filter.sort == "year"
+      [I18n.t(label), scope.with_catalog_metadata_identities.order_display_title.to_a]
     end
   end
 

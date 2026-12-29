@@ -7,12 +7,16 @@ class CatalogGenres
     items = items.with_catalog_metadata_identities
     collections = collections.with_catalog_metadata_identities
     collection_ids = Set.new
+    manually_classified = Set.new
     collections.find_each do |entry|
       collection_ids << entry.id
+      manually_classified << entry.id if entry.manual_genres?
       groups.keys(entry.catalog_genres).each { |key| @collection_ids[key] << entry.id }
     end
     items.find_each do |entry|
       parent_id = entry.media_collection_id
+      next if manually_classified.include?(parent_id)
+
       groups.keys(entry.catalog_genres).each do |key|
         @item_ids[key] << entry.id unless collection_ids.include?(parent_id)
         @collection_ids[key] << parent_id if collection_ids.include?(parent_id)

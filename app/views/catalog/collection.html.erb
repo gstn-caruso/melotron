@@ -1,10 +1,10 @@
-<% content_for :title, @collection.title %>
+<% content_for :title, @collection.display_title %>
 <% if @collection.kind == "album" %>
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render layout: "shared/detail_overview", locals: {
     back_path: browse_path(tipo: "series"), back_label: t("ui.series"),
-    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.title, screen: true
+    cover_icon: entry_icon(@collection), cover_url: poster_url(@collection), poster: true, title: @collection.display_title, screen: true
   } do %>
     <p class="detail-meta"><%= [entry_meta(@collection), t("catalog.episode_count", count: @entries.size), *@collection.catalog_genres].compact_blank.join(" · ") %></p>
     <%= render "media/screen_score", item: @collection %>
@@ -14,6 +14,7 @@
       <% end %>
       <%= render "shared/favorite_button", entry: @collection %>
       <%= render "media/rating_link", discussion: @discussion %>
+      <%= render "shared/manual_metadata_link", entry: @collection %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(@collection) %>
   <% end %>

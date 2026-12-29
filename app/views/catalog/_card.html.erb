@@ -9,12 +9,12 @@
   if poster
     presentation.poster_metadata
   elsif compact_movie
-    entry.year
+    presentation.year
   else
     presentation.metadata
   end
 end %>
-<% title = local_assigns.fetch(:card_title, entry.title) %>
+<% title = local_assigns.fetch(:card_title, presentation.title) %>
 <% favorite_presentation = local_assigns.fetch(:favorite_presentation, presentation) %>
 <div class="media-card-shell">
   <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
