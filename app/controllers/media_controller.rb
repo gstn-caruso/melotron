@@ -113,11 +113,17 @@ class MediaController < ApplicationController
     return head :unprocessable_content unless revision.match?(/\A\d+\z/)
     revision = Integer(revision, 10)
 
+    consumption = if params.key?(:playback_consumption)
+      return head :forbidden unless params[:playback_profile_id].to_s == current_profile.id.to_s
+
+      ConsumptionObservation.parse(params[:playback_consumption]) || (return head :unprocessable_content)
+    end
+
     result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision)
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption)
 
     if result.listen_count
       count = result.listen_count

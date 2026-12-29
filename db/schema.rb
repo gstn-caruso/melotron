@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_141500) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -287,6 +287,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_ratings_one_title"
   end
 
+  create_table "playback_consumptions", force: :cascade do |t|
+    t.integer "media_activity_id", null: false
+    t.string "playback_id", null: false
+    t.date "month", null: false
+    t.bigint "milliseconds", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_activity_id", "playback_id", "month"], name: "idx_playback_consumptions_identity", unique: true
+  end
+
   create_table "profiles", force: :cascade do |t|
     t.string "name", null: false
     t.string "color", default: "amber", null: false
@@ -353,6 +363,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_141000) do
   add_foreign_key "media_ratings", "media_collections"
   add_foreign_key "media_ratings", "media_items"
   add_foreign_key "media_ratings", "profiles"
+  add_foreign_key "playback_consumptions", "media_activities"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"
 end
