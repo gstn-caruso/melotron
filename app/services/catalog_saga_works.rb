@@ -22,14 +22,14 @@ class CatalogSagaWorks
         ActiveRecord::Associations::Preloader.new(records: records, associations: model.catalog_metadata_identity_associations).call
       end
       potential.filter_map do |entry, role, explicit|
-        if role.in?(%w[series movie]) || explicit || verified_ova?(entry)
+        if role.in?(%w[series movie]) || explicit || self.class.verified_identity?(entry)
           entry
         end
       end.uniq
     end
   end
 
-  private def verified_ova?(entry)
+  def self.verified_identity?(entry)
     imdb_id = entry.catalog_imdb_id
     ImdbItems::ID.match?(imdb_id.to_s) &&
       [entry.official_imdb_match&.imdb_id, entry.manually_confirmed_imdb_id].include?(imdb_id)
@@ -53,7 +53,10 @@ class CatalogSagaWorks
 
     left_id = left.catalog_imdb_id
     right_id = right.catalog_imdb_id
-    return left_id == right_id if left_id.present? && right_id.present?
+    if left_id.present? && right_id.present?
+      return true if left_id == right_id
+      return false if verified_identity?(left) && verified_identity?(right)
+    end
     return false unless left.kind == right.kind
 
     left_titles = [left.title, left.original_title].compact.map { |title| MediaText.normalize(title) }.reject(&:blank?)

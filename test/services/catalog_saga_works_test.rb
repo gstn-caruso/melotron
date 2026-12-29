@@ -40,6 +40,20 @@ class CatalogSagaWorksTest < ActiveSupport::TestCase
     assert saga.qualified?
   end
 
+  test "different unverified filename or NFO IMDb hints do not disambiguate identical titles" do
+    saga = CatalogSaga.create!(source_key: @source.key, root_path: "Películas/Sagas/Ambiguous", title: "Ambiguous")
+    left = movie("Same title", "Películas/Sagas/Ambiguous/A.mp4")
+    right = movie("Same title", "Películas/Sagas/Ambiguous/B.mp4")
+    left.update!(imdb_id: "tt2000001", year: 2000)
+    right.update!(imdb_id: "tt2000002", year: 2000)
+    [left, right].each { |entry| saga.members.create!(media_item: entry, role: "movie", evidence: "same_root_movie") }
+    refute saga.qualified?
+    left.create_imdb_title_match!(imdb_id: "tt2000001", media_identity: left.imdb_identity, rating: 7)
+    refute saga.qualified?
+    right.create_imdb_title_match!(imdb_id: "tt2000002", media_identity: right.imdb_identity, rating: 8)
+    assert saga.qualified?
+  end
+
   private
 
   def movie(title, path)
