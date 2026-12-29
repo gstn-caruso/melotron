@@ -25,12 +25,23 @@ module ScreenTitle
     [title, original_title, year, imdb_id].to_json
   end
 
+  def imdb_match_identity
+    return imdb_identity unless kind == "episode"
+
+    [imdb_identity, media_collection_id, season, episode, media_collection&.imdb_identity].to_json
+  end
+
+  def imdb_identity_matches?(identity)
+    identity == imdb_identity || identity == imdb_match_identity
+  end
+
   def local_imdb_id
     imdb_id || ImdbItems.id_from(relative_path)
   end
 
   def official_imdb_match
-    imdb_title_match if imdb_title_match&.media_identity == imdb_identity
+    match = imdb_title_match
+    match if match && imdb_identity_matches?(match.media_identity)
   end
 
   def imdb_score

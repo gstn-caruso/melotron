@@ -53,7 +53,7 @@ class RelatedMedia
   end
 
   def title_key(entry)
-    imdb_id = entry.imported_metadata.dig("cinemeta", "imdb_id") || entry.local_imdb_id if entry.kind == "movie"
+    imdb_id = entry.imported_metadata.dig("imdb", "input_id") || entry.imported_metadata.dig("cinemeta", "imdb_id") || entry.local_imdb_id if entry.kind == "movie"
     return [entry.kind, imdb_id] if imdb_id
 
     [entry.kind, MediaText.normalize(entry.original_title.presence || entry.title), MediaText.normalize(entry.artist), entry.year]

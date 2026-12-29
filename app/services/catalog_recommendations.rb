@@ -37,7 +37,7 @@ class CatalogRecommendations
   private
 
   def index_catalog
-    items = @items.to_a
+    items = @items.includes(:media_collection).to_a
     members = items.group_by(&:media_collection_id)
     @collections.where(kind: COLLECTION_TABS.keys).each do |collection|
       entries = members.fetch(collection.id, [])

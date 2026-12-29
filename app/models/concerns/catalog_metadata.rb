@@ -12,7 +12,13 @@ module CatalogMetadata
   end
 
   def imported_metadata
-    catalog_metadata_snapshot.sources
+    sources = catalog_metadata_snapshot.sources
+    imdb = sources["imdb"]
+    if imdb && imdb["match_identity"] != imdb_match_identity
+      sources.except("imdb")
+    else
+      sources
+    end
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)
@@ -50,7 +56,11 @@ module CatalogMetadata
     {
       **topics_from(data),
       credits: credits,
-      sources: sources.filter_map { |provider, entry| [provider, entry["url"]] if entry["url"].present? }.to_h
+      sources: sources.filter_map do |provider, entry|
+        next if provider == "imdb" && entry["genres"].blank?
+
+        [provider, entry["url"]] if entry["url"].present?
+      end.to_h
     }
   end
 

@@ -5,6 +5,8 @@ class CatalogScores
     titles = entries.select { |entry| entry.kind == "series" || MediaItem::SCREEN_KINDS.include?(entry.kind) }
     return profile_scores(titles) if order == "profiles"
 
+    episodes = titles.select { |title| title.kind == "episode" }
+    ActiveRecord::Associations::Preloader.new(records: episodes, associations: :media_collection).call
     associations = []
     associations << :imdb_title_match if order != "rotten_tomatoes"
     associations << :film_sources if order != "imdb"

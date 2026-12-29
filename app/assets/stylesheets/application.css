@@ -826,3 +826,6 @@ img { display: block; width: 100%; }
   .audio-info h1 { font-size: clamp(30px, 9vw, 46px); }
   .playback-header { flex-wrap: wrap; }
 }
+.imdb-metadata { margin-block: 12px; }
+.imdb-metadata h3 { margin-block: 0 8px; font-size: 1rem; }
+.catalog-footer-imdb a { text-decoration: underline; }

@@ -13,6 +13,9 @@
           <span class="imdb-mark" aria-hidden="true">IMDb</span>
           <span class="sr-only"><%= t("reviews.imdb_score") %></span>
           <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong>
+          <% if @official_imdb&.rating && @imdb_metadata&.key?("num_votes") %>
+            <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(@imdb_metadata.fetch("num_votes")), count: @imdb_metadata.fetch("num_votes")) %></small>
+          <% end %>
         </p>
       <% end %>
       <% if rotten_tomatoes&.rating %>
@@ -54,8 +57,9 @@
       <%= link_to t("reviews.find_rotten_tomatoes"), rotten_tomatoes_search_url(item), class: "button button-secondary", rel: "noreferrer" %>
     <% end %>
   </div>
+  <%= render "media/imdb_metadata", metadata: @imdb_metadata if @imdb_metadata.present? %>
   <% if @official_imdb %>
-    <p class="muted imdb-credit">Information courtesy of IMDb (<%= link_to "https://www.imdb.com", "https://www.imdb.com", rel: "noreferrer" %>). Used with permission.</p>
+    <p class="muted imdb-credit"><%= render "shared/imdb_credit" %></p>
   <% end %>
   <% if (wikidata_url = rotten_tomatoes&.origin_url || letterboxd&.origin_url) %>
     <p class="muted imdb-credit"><%= link_to t("reviews.wikidata_sources"), wikidata_url, rel: "noreferrer" %></p>

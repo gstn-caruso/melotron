@@ -359,6 +359,16 @@ es:
     show_more: Ver más
     show_less: Ver menos
   metadata:
+    imdb_details: Datos de IMDb
+    imdb_runtime:
+      one: "%{count} minuto"
+      other: "%{count} minutos"
+    imdb_fields:
+      original_title: Título original
+      primary_title: Título principal
+      release_years: Año de estreno o años de emisión
+      runtime: Duración según IMDb
+      genres: Géneros de IMDb
     credits: Créditos y etiquetas
     album_credits: Créditos y etiquetas del álbum
     tags: Etiquetas
@@ -380,8 +390,12 @@ es:
     providers:
       wikidata: Wikidata
       cinemeta: IMDb vía Cinemeta
+      imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
+    imdb_votes:
+      one: "%{votes} voto"
+      other: "%{votes} votos"
     private_review: Tu puntaje y reseña privados
     rating: Valoración
     no_rating: Sin valoración

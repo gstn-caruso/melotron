@@ -37,11 +37,20 @@ namespace :melotron do
     puts "#{CommercialPosters.new.import} pósters comerciales incorporados."
   end
 
-  desc "Vincula las películas, series y episodios con los datasets de IMDb para uso personal"
-  task :imdb, [:directory] => :environment do |_task, arguments|
-    count = ImdbCatalog.new.refresh(directory: arguments[:directory])
-    puts "#{count} títulos vinculados con IMDb."
-  rescue ImdbCatalog::Unavailable => error
+  desc "Vincula y enriquece títulos con IMDb (uso personal): directorio, modo apply/dry-run y límite opcional"
+  task :imdb, [:directory, :mode, :limit] => :environment do |_task, arguments|
+    mode = arguments[:mode].presence || "apply"
+    raise ArgumentError, "El modo debe ser apply o dry-run." unless %w[apply dry-run].include?(mode)
+
+    limit = Integer(arguments[:limit], 10) if arguments[:limit].present?
+    catalog = ImdbCatalog.new
+    count = catalog.refresh(directory: arguments[:directory], dry_run: mode == "dry-run", limit: limit)
+    labels = { "movie" => "Películas", "series" => "Series", "episode" => "Episodios" }
+    catalog.coverage.each do |kind, stats|
+      puts "#{labels.fetch(kind)}: #{stats[:matched]}/#{stats[:total]} coincidencias; #{stats[:genres]} géneros, #{stats[:runtimes]} duraciones, #{stats[:ratings]} puntajes, #{stats[:votes]} conteos de votos."
+    end
+    puts mode == "dry-run" ? "#{count} títulos podrían vincularse con IMDb. No se guardaron cambios." : "#{count} títulos vinculados con IMDb."
+  rescue ImdbCatalog::Unavailable, ArgumentError => error
     abort error.message
   end
 
