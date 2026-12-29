@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_153000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_160000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -61,6 +61,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_153000) do
     t.index ["generation_state", "requested_at"], name: "index_catalog_sagas_on_generation_state_and_requested_at"
     t.index ["source_key", "metadata_identity"], name: "index_catalog_sagas_on_source_key_and_metadata_identity", unique: true
     t.index ["source_key", "root_path"], name: "index_catalog_sagas_on_source_key_and_root_path", unique: true
+  end
+
+  create_table "catalog_section_plans", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "surface", null: false
+    t.string "locale", null: false
+    t.date "period", null: false
+    t.string "state", default: "idle", null: false
+    t.string "request_signature"
+    t.string "request_token"
+    t.datetime "requested_at"
+    t.datetime "enqueued_at"
+    t.datetime "started_at"
+    t.integer "enqueue_attempts", default: 0, null: false
+    t.string "failure"
+    t.json "published_payload", default: {}, null: false
+    t.string "published_signature"
+    t.string "published_model"
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "surface", "locale", "period"], name: "index_section_plans_on_scope_and_period", unique: true
+    t.index ["state", "requested_at"], name: "index_catalog_section_plans_on_state_and_requested_at"
   end
 
   create_table "collection_favorites", force: :cascade do |t|

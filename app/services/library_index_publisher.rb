@@ -11,7 +11,10 @@ class LibraryIndexPublisher
     scan_token = SecureRandom.hex
     standard_fields = { source_key: @source_key, scan_token: scan_token, available: true }
 
+    design_works = []
     MediaItem.transaction(requires_new: true) do
+      design_enabled = CatalogSectionDesignPolicy.enabled_surfaces.any?
+      known_collection_ids = MediaCollection.where(source_key: @source_key).ids.to_set if design_enabled
       known_ids = MediaItem.where(source_key: @source_key).ids.to_set
       # Detect additions and changes to explicit NFO sets without revisiting
       # every unrelated entry or making any external request.
@@ -31,6 +34,12 @@ class LibraryIndexPublisher
         collections = batch.map { |attributes| standard_fields.merge(attributes) }
         MediaCollection.upsert_all(collections, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
       end.to_h
+      if design_enabled
+        snapshot.collections.each do |collection|
+          next if known_collection_ids.include?(collection_ids.fetch(collection.fetch(:relative_path)))
+          design_works << collection.values_at(:kind, :category) if collection.fetch(:kind).in?(%w[series album])
+        end
+      end
 
       snapshot.entries.each_slice(BATCH_SIZE) do |batch|
         items = batch.map do |entry|
@@ -39,9 +48,15 @@ class LibraryIndexPublisher
         end
         persisted = MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path], returning: [:id, :relative_path])
         sets = items.to_h { |item| [item.fetch(:relative_path), item.fetch(:nfo_metadata, {})["movie_set"]] }
+        design_entries = items.index_by { |item| item.fetch(:relative_path) } if design_enabled
         persisted.rows.each do |id, path|
           changed_set_ids << id if sets[path] != known_sets[id]
-          new_paths << path unless known_ids.include?(id)
+          next if known_ids.include?(id)
+
+          new_paths << path
+          if design_enabled && design_entries.fetch(path).fetch(:kind).in?(%w[movie video])
+            design_works << design_entries.fetch(path).values_at(:kind, :category)
+          end
         end
       end
 
@@ -57,6 +72,17 @@ class LibraryIndexPublisher
       changed_identity_ids(MediaCollection, known_series_identities).each_slice(BATCH_SIZE) do |ids|
         entries = MediaCollection.in_source_key(@source_key).where(id: ids, kind: "series").with_catalog_metadata_identities
         CatalogSagaRelationshipDiscovery.new(@source_key).incorporate(entries)
+      end
+      surfaces = CatalogSectionDesignPolicy.affected_surfaces(design_works)
+      if surfaces.any?
+        ActiveRecord.after_all_transactions_commit do
+          begin
+            RequestCatalogSectionDesignsJob.set(wait: 1.minute).perform_later(@source_key, surfaces)
+          rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError => error
+            # The daily design check can recover. Index publication is already committed.
+            Rails.logger.warn("Diseño de sección: fallo de aviso #{error.class}")
+          end
+        end
       end
     end
     snapshot.entries.size

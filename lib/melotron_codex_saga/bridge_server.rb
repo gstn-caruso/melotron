@@ -2,6 +2,7 @@ require "socket"
 require "timeout"
 require "thread"
 require_relative "protocol"
+require_relative "section_protocol"
 
 module MelotronCodexSaga
   class BridgeServer
@@ -64,11 +65,19 @@ module MelotronCodexSaga
     # tested independently. The server admits at most one connection at a time.
     def handle(connection)
       envelope = Timeout.timeout(REQUEST_TIMEOUT, Unavailable) { Protocol.read_line(connection, Protocol::MAX_REQUEST) }
-      data = Protocol.inventory(envelope)
+      raise Unavailable unless envelope.is_a?(Hash)
+      contract = case envelope["kind"]
+      when "saga_editorial" then Protocol
+      when "section_design" then SectionProtocol
+      else raise Unavailable
+      end
+      data = contract.inventory(envelope)
       raise Unavailable if @blocked || !admit_call?
 
-      result = Timeout.timeout(CALL_TIMEOUT, Uncertain) { @provider.generate(data) }
-      result = Protocol.validate_result(data, result)
+      result = Timeout.timeout(CALL_TIMEOUT, Uncertain) do
+        contract == SectionProtocol ? @provider.generate_section(data) : @provider.generate(data)
+      end
+      result = contract.validate_result(data, result)
       write_response(connection, "result" => result)
     rescue UnverifiedQuotaWindow
       # Fixed operator diagnostic; never log account details, percentages or inventory.

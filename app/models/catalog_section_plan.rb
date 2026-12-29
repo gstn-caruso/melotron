@@ -1,0 +1,77 @@
+require "securerandom"
+require Rails.root.join("lib/melotron_codex_saga/section_protocol")
+
+class CatalogSectionPlan < ApplicationRecord
+  SURFACES = MelotronCodexSaga::SectionProtocol::SURFACES
+  STATES = %w[idle pending running completed failed disabled].freeze
+  RECOVERY_INTERVAL = 15.minutes
+  MAX_ENQUEUE_ATTEMPTS = 3
+  DEBOUNCE = 30.seconds
+
+  validates :source_key, :locale, :period, presence: true
+  validates :surface, inclusion: { in: SURFACES }
+  validates :state, inclusion: { in: STATES }
+  validate :monthly_period
+
+  # One read-only lookup, the most recent valid edition even across a failed
+  # month; controller visits never create, refresh, or enqueue a plan.
+  def self.published_for(source_key:, surface:, locale:)
+    where(source_key: source_key, surface: surface, locale: locale.to_s)
+      .where.not(generated_at: nil).order(period: :desc, generated_at: :desc).pick(:published_payload)
+  end
+
+  def request_generation!(signature)
+    token = with_lock do
+      next if request_signature == signature
+
+      token = SecureRandom.hex(16)
+      update!(request_signature: signature, request_token: token, state: "pending", requested_at: Time.current,
+        started_at: nil, enqueued_at: nil, enqueue_attempts: 0, failure: nil)
+      token
+    end
+    ActiveRecord.after_all_transactions_commit { enqueue_generation(token) } if token
+    token
+  end
+
+  def enqueue_generation(token)
+    enqueue = with_lock do
+      next unless state == "pending" && request_token == token
+      next if enqueued_at && enqueued_at > RECOVERY_INTERVAL.ago
+
+      if enqueue_attempts >= MAX_ENQUEUE_ATTEMPTS
+        update!(state: "failed", failure: "enqueue")
+        next
+      end
+      update!(enqueue_attempts: enqueue_attempts + 1, enqueued_at: Time.current)
+      true
+    end
+    GenerateCatalogSectionPlanJob.set(wait: DEBOUNCE).perform_later(id, token) if enqueue
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError => error
+    Rails.logger.warn("Diseño de sección: fallo de encolado #{error.class}")
+    false
+  end
+
+  def claim(token)
+    with_lock do
+      next false unless state == "pending" && request_token == token
+
+      update!(state: "running", started_at: Time.current)
+      true
+    end
+  end
+
+  def finish(token, attributes)
+    with_lock do
+      next false unless state == "running" && request_token == token
+
+      update!(attributes)
+      true
+    end
+  end
+
+  private
+
+  def monthly_period
+    errors.add(:period, :invalid) if period && period.day != 1
+  end
+end

@@ -6,7 +6,7 @@ require_relative "../lib/melotron_codex_saga/app_server"
 %w[OPENAI_API_KEY CODEX_API_KEY CENTRO_MCP_TOKEN].each { |name| ENV.delete(name) }
 quota = MelotronCodexSaga::IncludedQuota.new(account: ENV["MELOTRON_CODEX_ACCOUNT"],
   verified: ENV["MELOTRON_CODEX_INCLUDED_VERIFIED"] == "1")
-provider = MelotronCodexSaga::AppServer.new(quota: quota)
+provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: ENV["MELOTRON_CODEX_SECTION_DESIGN_VERIFIED"] == "1")
 begin
   MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider).run
 rescue StandardError

@@ -2,6 +2,7 @@ require "digest"
 
 class HomeCatalog
   SHELF_SIZE = 12
+  DESIGN_CANDIDATE_LIMIT = 24
   ALL_KEY = "todo".freeze
   Category = Data.define(:key, :title, :entries) do
     def more_entries?
@@ -52,7 +53,7 @@ class HomeCatalog
   end
 
   def editorial_previews(limit: SHELF_SIZE)
-    raise ArgumentError, "invalid preview limit" unless (SHELF_SIZE..24).cover?(limit)
+    raise ArgumentError, "invalid preview limit" unless (SHELF_SIZE..DESIGN_CANDIDATE_LIMIT).cover?(limit)
     grouped = @source_key ? saga_projection.grouped_entries(saga_cards) : Set.new
     items, collections = grouped.partition { |entry| entry.is_a?(MediaItem) }
     shelves = editorial_shelves(limit: limit + 1, items: @items.where.not(id: items.map(&:id)),
