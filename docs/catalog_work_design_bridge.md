@@ -31,7 +31,14 @@ verificables, se habilita el host independiente:
 - `MELOTRON_CODEX_WORK_DESIGN_PILOT=item:12,collection:13,saga:14` (ejemplo
   sintético; máximo tres referencias exactas seleccionadas manualmente)
 
-En Rails se requiere su propia habilitación y la misma lista explícita,
+En Rails se requiere su propia habilitación y la misma lista explícita:
+
+- `MELOTRON_WORK_DESIGN_ENABLED=1`
+- `MELOTRON_WORK_DESIGN_SOCKET=/run/melotron-codex-bridge/saga.sock`
+- `MELOTRON_WORK_DESIGN_PILOT=item:12,collection:13,saga:14` (ejemplo)
+
+Se solicita sólo una obra con `melotron:work_design[item:12,es]`; repetir tras un cambio de identidad/metadatos produce otra firma. Las solicitudes de la misma firma no se regeneran; no hay barrido automático ni rotación mensual de tapas. Esto mantiene el piloto pequeño y explícito,
+
 sin usar el flag de saga o el de Astra como permiso de trabajo Sol. El
 host rechaza cualquier referencia ajena a su allowlist **antes** de consumir
 el presupuesto compartido. Configuración inválida, más de tres referencias,

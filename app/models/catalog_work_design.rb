@@ -11,8 +11,8 @@ class CatalogWorkDesign < ApplicationRecord
   validates :generation_state, inclusion: { in: STATES }
 
   def self.pilot
-    references = ENV.fetch("MELOTRON_WORK_DESIGN_PILOT", "").split(",").map(&:strip).reject(&:empty?).uniq
-    return [] if references.size > MAX_PILOT || references.any? { |ref| !CatalogWorkDesignInput::REFERENCE.match?(ref) }
+    references = ENV.fetch("MELOTRON_WORK_DESIGN_PILOT", "").split(",").map(&:strip).reject(&:empty?)
+    return [] if references.size > MAX_PILOT || references.uniq.size != references.size || references.any? { |ref| !CatalogWorkDesignInput::REFERENCE.match?(ref) }
     references
   end
 
