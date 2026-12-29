@@ -18,6 +18,16 @@ class FfmpegCiTest < Minitest::Test
     assert_nil FfmpegCi::Plan.parse("No packages")
   end
 
+  def test_github_ubuntu_mirrorlist_is_accepted_only_for_known_official_mirrors
+    line = "'mirror+file:/etc/apt/apt-mirrors.txt/pool/universe/f/ffmpeg/ffmpeg_6.1.1_amd64.deb' ffmpeg_7%3a6.1.1_amd64.deb 7 SHA256:#{'a' * 64}"
+    mirrors = "http://azure.archive.ubuntu.com/ubuntu/ priority:1\nhttps://archive.ubuntu.com/ubuntu priority:2"
+    assert_equal 1, FfmpegCi::Plan.parse(line, mirrors: mirrors).size
+    assert_nil FfmpegCi::Plan.parse(line)
+    assert_nil FfmpegCi::Plan.parse(line, mirrors: mirrors + "\nhttps://example.org/ubuntu")
+    assert_nil FfmpegCi::Plan.parse(line, mirrors: "http://azure.archive.ubuntu.com/other")
+    assert_nil FfmpegCi::Plan.parse(line.sub("apt-mirrors.txt", "unknown.txt"), mirrors: mirrors)
+  end
+
   def test_cache_key_includes_the_signed_dependency_plan_and_runner_policy
     original = FfmpegCi::Package.new(name: "ffmpeg_1_amd64.deb", size: 7, sha256: "a" * 64)
     changed = FfmpegCi::Package.new(name: original.name, size: 7, sha256: "b" * 64)

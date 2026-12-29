@@ -9,6 +9,7 @@ require "uri"
 module FfmpegCi
   PACKAGE_NAME = /\A[a-zA-Z0-9.+_~:%-]+\.deb\z/
   OFFICIAL_HOSTS = %w[archive.ubuntu.com azure.archive.ubuntu.com security.ubuntu.com].freeze
+  UBUNTU_MIRRORLIST = "/etc/apt/apt-mirrors.txt"
 
   Package = Data.define(:name, :size, :sha256) do
     def valid_in?(directory)
@@ -22,7 +23,7 @@ module FfmpegCi
   end
 
   module Plan
-    def self.parse(output)
+    def self.parse(output, mirrors: nil)
       lines = output.lines.select { |line| line.start_with?("'") }
       return nil if lines.empty?
 
@@ -31,9 +32,7 @@ module FfmpegCi
         return nil unless match
 
         uri = URI.parse(match[1])
-        return nil unless %w[http https].include?(uri.scheme) && OFFICIAL_HOSTS.include?(uri.host) &&
-          uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil? && uri.path.start_with?("/ubuntu/pool/") &&
-          PACKAGE_NAME.match?(match[2])
+        return nil unless official_archive?(uri, mirrors) && PACKAGE_NAME.match?(match[2])
 
         Package.new(name: match[2], size: Integer(match[3]), sha256: match[4])
       end
@@ -42,6 +41,33 @@ module FfmpegCi
       packages.sort_by(&:name)
     rescue URI::InvalidURIError, ArgumentError
       nil
+    end
+
+    def self.official_archive?(uri, mirrors)
+      return false unless uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
+      return true if official_host?(uri) && uri.path.start_with?("/ubuntu/pool/")
+
+      uri.scheme == "mirror+file" && uri.host.nil? && uri.path.start_with?("#{UBUNTU_MIRRORLIST}/pool/") &&
+        official_mirrorlist?(mirrors)
+    end
+
+    def self.official_host?(uri)
+      %w[http https].include?(uri.scheme) && OFFICIAL_HOSTS.include?(uri.host) &&
+        uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
+    end
+
+    def self.official_mirrorlist?(content)
+      return false unless content
+
+      lines = content.lines.map { |line| line.split("#", 2).first.to_s.strip }.reject(&:empty?)
+      lines.any? && lines.all? do |line|
+        uri_text, *tags = line.split
+        uri = URI.parse(uri_text)
+        official_host?(uri) && %w[/ubuntu /ubuntu/].include?(uri.path) &&
+          tags.all? { |tag| /\Apriority:\d+\z/.match?(tag) }
+      end
+    rescue URI::InvalidURIError
+      false
     end
 
     def self.key(packages, policy)
@@ -117,7 +143,7 @@ module FfmpegCi
       # metadatos APT ni recuperar versiones anteriores con claves parciales.
       refresh
       output = @command.capture(*APT, "--print-uris", *INSTALL)
-      packages = output && Plan.parse(output)
+      packages = output && Plan.parse(output, mirrors: File.file?(UBUNTU_MIRRORLIST) ? File.read(UBUNTU_MIRRORLIST) : nil)
       if packages
         File.write(@manifest, JSON.generate(packages.map(&:to_h)))
         policy = [ENV["RUNNER_OS"], ENV["RUNNER_ARCH"], ENV["ImageOS"], ENV["ImageVersion"],
@@ -184,7 +210,7 @@ module FfmpegCi
     end
 
     def apt_source_policy
-      files = ["/etc/apt/sources.list", "/etc/apt/preferences"] +
+      files = ["/etc/apt/sources.list", "/etc/apt/preferences", UBUNTU_MIRRORLIST] +
         Dir.glob("/etc/apt/{sources.list.d,preferences.d}/*").sort
       files.select { |file| File.file?(file) }.map { |file| [file, Digest::SHA256.file(file).hexdigest] }
     end
