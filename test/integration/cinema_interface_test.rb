@@ -59,6 +59,44 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "screen favorites are hidden until the current profile saves a title and Turbo hides them again" do
+    profile = Profile.find_by!(name: "Cine")
+    other = Profile.create!(name: "Otro perfil")
+    other.media_activities.create!(media_item: @film, favorite: true)
+    %w[movies series].each do |tab|
+      get browse_path(tipo: tab)
+      assert_select "section[data-browse-favorites=?][hidden]", tab
+      assert_select "[data-browse-favorites] .media-card", count: 0
+    end
+    get favorites_path
+    assert_select ".empty-state h2"
+    headers = { "Accept" => Mime[:turbo_stream].to_s }
+    post favorite_media_path(@film), params: { favorite: true, tab: "movies" }, headers: headers
+    assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section:not([hidden]) .card-title", text: "Faro"
+    get browse_path(tipo: "movies")
+    assert_select "[data-browse-favorites]:not([hidden]) .card-title", text: "Faro", count: 1
+    post favorite_media_path(@film), params: { favorite: false, tab: "movies" }, headers: headers
+    assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section[hidden]"
+    assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template .media-card", count: 0
+  end
+
+  test "screen landing presents finite genre rows and links to the complete sortable catalog" do
+    @film.update!(genres: ["Drama"])
+    13.times { |index| item("movie", "Películas", "Faro #{index}").update!(genres: ["Drama"]) }
+    get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select ".hero #browse-feature-title"
+    assert_select "#browse-genre-shelf-0-title", text: "Drama"
+    assert_select "section[aria-labelledby=browse-genre-shelf-0-title] .shelf-row .media-card", count: 12
+    assert_select "section[aria-labelledby=browse-result-0-title] .shelf-row .media-card", count: 12
+    assert_select "#browse-result-0-all[href=?]", browse_path(tipo: "movies", vista: "all")
+    get browse_path(tipo: "movies", vista: "all")
+    assert_select ".catalog-section .media-grid .media-card", count: 14
+    assert_select ".hero", count: 0
+    get browse_path(tipo: "movies", categoria: "Drama"), headers: { "Accept-Language" => "es" }
+    assert_select ".catalog-section .media-grid .media-card", count: 14
+  end
+
   test "only film and series browse and details use cinema mode" do
     [browse_path(tipo: "movies"), browse_path(tipo: "series"), media_item_path(@film), media_collection_path(@series)].each do |path|
       get path

@@ -1,6 +1,9 @@
 <% content_for :title, @browse_filter.title %>
-<% content_for :cinema_page, "true" if @browse_filter.tab.in?(%w[movies series]) && !@browse_filter.searching? %>
-<h1 class="sr-only"><%= @browse_filter.title %></h1>
+<% content_for :cinema_page, "true" if @browse_filter.cinema? %>
+<% cinema_landing = @browse_filter.cinema_landing? %>
+<% cinematic_feature = @listing.sections.flat_map(&:second).select { |entry| entry.kind.in?(%w[movie series]) }.max_by { |entry| entry.is_a?(MediaItem) ? entry.file_modified_at : entry.created_at } if cinema_landing %>
+<h1 class="<%= @browse_filter.cinema? ? "cinema-browse-title" : "sr-only" %>"><%= @browse_filter.title %></h1>
+<%= render "hero", entry: cinematic_feature, id: "browse-feature", title_id: "browse-feature-title", heading: :h2 if cinematic_feature %>
 <% if @browse_favorites %>
   <%= render "browse_favorites", favorites: @browse_favorites, tab: @browse_filter.tab %>
   <%= render "browse_recommendations", entries: @recommended_entries, tab: @browse_filter.tab %>
@@ -41,6 +44,10 @@
   <% if @listing.categories.size > (@listing.genre_filter ? 0 : 1) %>
     <% filter_type = @listing.genre_filter ? "genre" : "folder" %>
     <% filter_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: @browse_filter.music_view, orden: @browse_filter.sort } %>
+    <% if @browse_filter.cinema? %>
+      <details class="cinema-filter" <%= "open" if @listing.category.present? %>>
+        <summary><%= @listing.category || t(@listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders") %></summary>
+    <% end %>
     <nav class="chips secondary-chips" aria-label="<%= t(@listing.genre_filter ? "catalog.genre" : "catalog.source_folder") %>">
       <%= link_to t(@listing.genre_filter ? "catalog.all_genres" : "catalog.all_folders"), browse_path(**filter_options),
         id: "browse-#{filter_type}-all", class: class_names("chip", selected: !@listing.category),
@@ -52,10 +59,15 @@
           aria: { current: ("true" if selected) }, data: { remote_focus: (true if selected) } %>
       <% end %>
     </nav>
+    <% if @browse_filter.cinema? %></details><% end %>
   <% end %>
 <% end %>
 <% if @browse_filter.sort_orders %>
   <% sort_options = { tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: @listing.category, q: @browse_filter.query.presence } %>
+  <% if @browse_filter.cinema? %>
+    <details class="cinema-filter" <%= "open" if @browse_filter.sort.present? %>>
+      <summary><%= t("catalog.sort_by") %> · <%= t("catalog.sort.#{@browse_filter.sort || 'title'}") %></summary>
+  <% end %>
   <nav class="chips secondary-chips browse-sort" aria-label="<%= t("catalog.sort_by") %>">
     <span><%= t("catalog.sort_by") %></span>
     <% [nil, *@browse_filter.sort_orders].each do |order| %>
@@ -64,6 +76,7 @@
         class: class_names("chip", selected: selected), aria: { current: ("true" if selected) } %>
     <% end %>
   </nav>
+  <% if @browse_filter.cinema? %></details><% end %>
 <% end %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
 <% if @listing.scores&.empty? && visible_sections.any? %>
@@ -80,6 +93,16 @@
       <p><%= @browse_filter.query.present? ? t("catalog.try_search") : t("catalog.empty_section") %></p>
     <% end %>
   </section>
+<% elsif cinema_landing %>
+  <% @listing.genre_shelves.each_with_index do |(label, entries), index| %>
+    <%= render "shelf", id: "browse-genre-shelf-#{index}", title: label, entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true,
+      url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) %>
+  <% end %>
+  <% visible_sections.each_with_index do |(label, entries), index| %>
+    <%= render "shelf", id: "browse-result-#{index}", title: (label == @browse_filter.title ? t("home.all_catalog") : label),
+      entries: entries.first(HomeCatalog::SHELF_SIZE), show_posters: true, results: true,
+      url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: "all") %>
+  <% end %>
 <% else %>
   <% focus_results = @browse_filter.query.present? || ((@browse_filter.tab.present? || @browse_filter.folder) && !@browse_filter.music_view && !@listing.category) %>
   <% visible_sections.each_with_index do |(label, entries), index| %>

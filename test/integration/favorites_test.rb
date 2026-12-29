@@ -26,7 +26,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
         get browse_path(tipo: tab)
         assert_response :success
         assert_select ".media-grid .favorite-button", count: 0
-        assert_select "main > h1 + section[data-browse-favorites=?]", tab do
+        assert_select "main > section[data-browse-favorites=?]:not([hidden])", tab do
           assert_select "h2", text: "Favoritos"
           assert_select ".card-title", text: title, count: 1
           assert_select ".card-heading > span.card-favorite-indicator > .sr-only", text: "Favorito", count: 1

@@ -1,39 +1,7 @@
 <% content_for :title, t("ui.home") %>
 <div class="home-screen">
 <% if @featured %>
-  <% featured = catalog_entry(@featured) %>
-  <% featured_movie = featured.movie? %>
-  <% if featured.poster? %>
-    <% content_for :cinema_page, "true" %>
-    <% art_kind, art_url = featured.cinema_artwork %>
-  <% end %>
-  <section class="<%= class_names("hero", "cinema-hero cinema-hero-#{art_kind}": art_kind.present?) %>" aria-labelledby="featured-title">
-    <% if art_kind.present? %>
-      <%= image_tag art_url, class: "cinema-hero-art", alt: "", fetchpriority: "high", decoding: "async", data: { hide_on_error: true } if art_url %>
-    <% else %>
-      <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
-    <% end %>
-    <div class="hero-content">
-      <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
-      <h1 id="featured-title"><%= @featured.title %></h1>
-      <% if featured_movie %>
-        <%= tag.p @featured.year, class: "hero-meta" if @featured.year %>
-      <% else %>
-        <p class="hero-meta"><%= [t("home.kinds.#{@featured.kind}"), @featured.year].compact.join(" · ") %></p>
-      <% end %>
-      <% if (description = featured.description) %>
-        <%= tag.p description_preview(description.fetch("text")), class: "hero-description", lang: description["language"] %>
-      <% end %>
-      <div class="hero-actions">
-        <% if featured.playable? %>
-          <%= link_to featured.url(reproducir: 1), id: "home-feature-play", class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-          <%= link_to featured.url, id: "home-feature-details", class: "button button-glass", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
-        <% else %>
-          <%= link_to featured.url, id: "home-feature-#{@featured.kind}", class: "button button-primary", data: { remote_focus: true } do %><%= t("home.open_#{@featured.kind}") %> <%= icon(:arrow, size: 18) %><% end %>
-        <% end %>
-      </div>
-    </div>
-  </section>
+  <%= render "hero", entry: @featured, id: "home-feature", title_id: "featured-title" %>
 <% else %>
   <section class="hero empty-hero" aria-labelledby="empty-library-title">
     <div class="hero-content">

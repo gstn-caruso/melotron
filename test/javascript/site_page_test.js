@@ -60,3 +60,32 @@ test("disconnect saves and frees the video and removes its end listener", () => 
   player.dispatchEvent(new Event("ended"));
   assert.deepEqual(calls, [12, "next", "save", "pause", "dispose", "abort"]);
 });
+
+test("refreshing a morphed favorites shelf detaches old arrows, observes the new row and scrolls exactly once", () => {
+  const calls = [];
+  const createShelf = (name) => {
+    const row = Object.assign(new EventTarget(), { scrollWidth: 300, clientWidth: 100, scrollLeft: 0, scrollBy: () => calls.push(name) });
+    const buttons = [-1, 1].map((scroll) => Object.assign(new EventTarget(), { dataset: { scroll: String(scroll) } }));
+    return { id: "browse-favorites-test", row, buttons,
+      querySelector: () => row, querySelectorAll: (selector) => selector === "[data-scroll]" ? buttons : [] };
+  };
+  const before = createShelf("before"), after = createShelf("after");
+  const element = { querySelectorAll: (selector) => selector === "[data-shelf]" ? [before] : [], querySelector: () => null };
+  const observed = new Set();
+  const ResizeObserver = class { observe(row) { observed.add(row); } unobserve(row) { observed.delete(row); } disconnect() { observed.clear(); } };
+  const SitePage = vm.runInNewContext(script + "\nSitePage", { AbortController, window: { ResizeObserver }, ResizeObserver, reducedMotion: true });
+  const page = new SitePage(element, {});
+  page.refreshShelf(after);
+  before.buttons[1].dispatchEvent(new Event("click"));
+  after.buttons[1].dispatchEvent(new Event("click"));
+  assert.deepEqual(calls, ["after"]);
+  assert.equal(observed.has(before.row), false);
+  assert.equal(observed.has(after.row), true);
+  page.refreshShelf(after);
+  after.buttons[1].dispatchEvent(new Event("click"));
+  assert.deepEqual(calls, ["after", "after"]);
+  page.disconnect();
+  after.buttons[1].dispatchEvent(new Event("click"));
+  assert.deepEqual(calls, ["after", "after"]);
+  assert.equal(observed.size, 0);
+});
