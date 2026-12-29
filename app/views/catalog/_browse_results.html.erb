@@ -1,4 +1,17 @@
 <%= render "music_playlists/library", playlists: @music_playlists if @music_playlists %>
+<% if @section_composition&.active? %>
+  <% all_url = browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: (@browse_filter.music_view || "all")) %>
+  <% options = { "sagas" => { id: "browse-sagas", url: catalog_sagas_path } } %>
+  <% @listing.genre_shelves.each_with_index do |(label, _entries), index| %>
+    <% options[CatalogSectionShelves.shelf_key("genre", label)] = { id: "browse-genre-shelf-#{index}", url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) } %>
+  <% end %>
+  <% @listing.sections.each_with_index do |(label, entries), index| %>
+    <% title = label == @browse_filter.title ? t("home.all_catalog") : (label || t("catalog.music_views.#{@browse_filter.music_view}")) %>
+    <% heading_content = music_artist_link(entries.first.artist, fallback: title, id: "browse-artist-#{index}") if @browse_filter.music_view == "artist" && entries.present? %>
+    <% options[CatalogSectionShelves.shelf_key("catalog", label)] = { id: "browse-result-#{index}", title: title, heading_content: heading_content, url: all_url } %>
+  <% end %>
+  <%= render "catalog/planned_sections", composition: @section_composition, options_by_key: options, all_url: all_url %>
+<% else %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
 <%= render "catalog_sagas/section", cards: @listing.sagas, id: "browse-sagas", initial_focus: !@browse_filter.catalog_landing? %>
 <% if @listing.scores&.empty? && (visible_sections.any? || @listing.sagas.any?) %>
@@ -49,4 +62,6 @@
       </div>
     </section>
   <% end %>
+<% end %>
+
 <% end %>

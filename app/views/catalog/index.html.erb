@@ -1,6 +1,6 @@
 <% content_for :title, t("ui.home") %>
 <div class="home-screen">
-<% if @cinema_home %>
+<% if @cinema_home || @section_composition&.active? %>
   <% content_for :cinema_page, "true" %>
   <h1 class="sr-only"><%= t("ui.home") %></h1>
 <% elsif @featured %>
@@ -16,6 +16,17 @@
 <% end %>
 <% if @cinema_home || @featured %>
   <%= render "continue_watching", entries: @continue %>
+  <% if @section_composition&.active? %>
+    <% options = @home_categories.to_h do |category|
+      [CatalogSectionShelves.home_key(category.key), { id: "category-#{category.key}", url: catalog_home_path(categoria: category.key) }]
+    end %>
+    <% options["sagas"] = { id: "home-sagas", url: catalog_sagas_path } %>
+    <section class="home-catalog" aria-labelledby="home-catalog-title">
+      <h2 class="sr-only" id="home-catalog-title"><%= t("home.browse_categories") %></h2>
+      <%= render "catalog/planned_sections", composition: @section_composition, options_by_key: options, heading: :h3,
+        all_url: catalog_home_path(categoria: HomeCatalog::ALL_KEY) %>
+    </section>
+  <% else %>
   <%= render "catalog_sagas/section", cards: @home_sagas, id: "home-sagas" %>
   <% if @home_categories.present? %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
@@ -23,10 +34,11 @@
         <h2 id="home-catalog-title"><%= t("home.browse_categories") %></h2>
       </div>
       <% @home_categories.each do |category| %>
-        <%= render "grid_section", id: "category-#{category.key}", title: category.title, entries: category.preview_entries,
-          heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries?) %>
+        <%= render "grid_section", id: "category-#{category.key}", title: category.title, entries: category.preview_entries.first(HomeCatalog::SHELF_SIZE),
+          heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries? || category.preview_entries.size > HomeCatalog::SHELF_SIZE) %>
       <% end %>
     </section>
+  <% end %>
   <% end %>
 <% end %>
 </div>

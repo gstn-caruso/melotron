@@ -327,6 +327,7 @@ en:
   home:
     browse_categories: Browse by category
     all_catalog: Entire catalog
+    more_catalog: More from the catalog
     entry_count:
       one: 1 entry
       other: "%{formatted_count} entries"

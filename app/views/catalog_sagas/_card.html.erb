@@ -9,5 +9,8 @@
     </div>
     <strong class="card-title" title="<%= saga.display_title %>"><%= saga.display_title %></strong>
     <span class="card-meta"><%= t("sagas.members", count: members.size) %></span>
+    <% if local_assigns[:feature] && saga.display_summary.present? %>
+      <span class="card-description"><%= description_preview(saga.display_summary) %></span>
+    <% end %>
   <% end %>
 </div>
