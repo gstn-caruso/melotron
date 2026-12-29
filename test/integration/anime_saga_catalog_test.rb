@@ -26,16 +26,18 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
       file.dirname.mkpath
       file.write("synthetic")
     end
+    File.write(File.join(@root, "Anime/Películas/Genesis/First.nfo"), "<movie><title>Genesis I</title></movie>")
+    File.write(File.join(@root, "Anime/Películas/Genesis/Second.nfo"), "<movie><title>Genesis II</title></movie>")
     LibraryScan.new.call
     @source = MediaSource.new
     @orbit = CatalogSaga.in_source_key(@source.key).find_by!(root_path: "Anime/Orbit")
-    @static = CatalogSaga.in_source_key(@source.key).find_by!(root_path: "Anime/Static")
+    @static = MediaCollection.in_source(@source).find_by!(relative_path: "Anime/Static")
     @genesis = CatalogSaga.in_source_key(@source.key).find_by!(root_path: "Anime/Películas/Genesis")
     @standalone = MediaCollection.in_source(@source).find_by!(relative_path: "Anime/Standalone")
     @independent = MediaItem.in_source(@source).find_by!(relative_path: "Anime/Películas/Independent.mp4")
     @movie = @orbit.members.find_by!(role: "movie").entry
     @episode = @orbit.members.find_by!(role: "episode").entry
-    @static_episode = @static.members.find_by!(role: "episode").entry
+    @static_episode = @static.available_items.find_by!(season: 1, episode: 1)
     @movie.update!(year: 2000, nfo_metadata: { "countries" => ["Chile"] })
     @episode.update!(year: 2004, nfo_metadata: { "countries" => ["Argentina"] })
     @static_episode.update!(year: 2010, nfo_metadata: { "countries" => ["Chile"] })
@@ -56,7 +58,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
       get browse_path(carpeta: "Anime")
       assert_response :success
-      [@orbit, @static, @genesis].each do |saga|
+      [@orbit, @genesis].each do |saga|
         assert_select "a.media-card[href^=?]", "#{catalog_saga_path(saga)}?", count: 1
         saga.visible_members.each do |member|
           path = member.entry.is_a?(MediaCollection) ? media_collection_path(member.entry) : media_item_path(member.entry)
@@ -64,6 +66,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
         end
       end
       assert_select "a.media-card[href=?]", media_collection_path(@standalone), count: 1
+      assert_select "a.media-card[href=?]", media_collection_path(@static), count: 1
       assert_select "a.media-card[href=?]", media_item_path(@independent), count: 1
       assert_select ".saga-grid img", count: 0
       get catalog_saga_path(@orbit)
@@ -78,7 +81,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 1
     assert_select "a.media-card[href=?]", media_item_path(@independent), count: 1
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@static)}?", count: 0
+    assert_select "a.media-card[href=?]", media_collection_path(@static), count: 0
     assert_select "#browse-anio option[selected][value='2004']"
     get browse_path(carpeta: "Anime", anio: "2004", pais: "Chile")
     assert_response :success
@@ -96,7 +99,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     end
     get browse_path(carpeta: "Anime", orden: "imdb", vista: "all")
     assert_response :success
-    assert_equal [catalog_saga_path(@orbit), catalog_saga_path(@static), catalog_saga_path(@genesis)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
+    assert_equal [catalog_saga_path(@orbit), catalog_saga_path(@genesis)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
     assert_select ".saga-grid .card-score", count: 0
     assert_select "[data-remote-focus='true']", count: 1
   end
@@ -135,7 +138,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     foreign=CatalogSaga.create!(source_key:"foreign",root_path:"Anime/Foreign",title:"Foreign")
     get browse_path(carpeta: "Anime", orden: "year", vista: "all")
     assert_response :success
-    assert_equal [catalog_saga_path(@static), catalog_saga_path(@orbit)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
+    assert_equal [catalog_saga_path(@orbit)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
     assert_select "a[href^=?]", "#{catalog_saga_path(foreign)}?", count: 0
     assert_select "a[href^=?]", "#{catalog_saga_path(@genesis)}?", count: 0
     get browse_path(tipo: "movies", carpeta: "Películas")

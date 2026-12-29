@@ -7,19 +7,21 @@ class CatalogSagaProjection
     memberships = CatalogSagaMember.where.not(decision: "excluded")
     matching = memberships.where(media_item_id: items.select(:id)).or(memberships.where(media_collection_id: collections.select(:id)))
     membership_ids = matching.pluck(:catalog_saga_id, :id).group_by(&:first).transform_values { |rows| rows.map(&:last).to_set }
-    @groups = CatalogSaga.in_source_key(source_key).where(id: membership_ids.keys).includes(members: [:media_item, :media_collection]).filter_map do |saga|
+    groups = CatalogSaga.in_source_key(source_key).where(id: membership_ids.keys).includes(members: [:media_item, :media_collection]).filter_map do |saga|
       members = saga.visible_members
       entries = members.select { |member| membership_ids.fetch(saga.id).include?(member.id) }.map(&:entry)
       [saga, members, entries] if entries.any?
     end
-    @entries = @groups.flat_map(&:last).uniq
+    matching_entries = groups.flat_map(&:last).uniq
 
     # Even a member from a different category can have the chosen artwork.
-    artwork_entries = @groups.flat_map { |_, members, _| members.map(&:entry) }.reject { |entry| entry.kind == "episode" }
-    metadata_entries = preload_metadata ? @entries + artwork_entries : artwork_entries
+    artwork_entries = groups.flat_map { |_, members, _| members.map(&:entry) }.reject { |entry| entry.kind == "episode" }
+    metadata_entries = preload_metadata ? matching_entries + artwork_entries : artwork_entries
     metadata_entries.uniq.group_by(&:class).each do |model, entries|
       ActiveRecord::Associations::Preloader.new(records: entries, associations: model.catalog_metadata_identity_associations).call
     end
+    @groups = groups.select { |saga, members, _| saga.qualified?(members) }
+    @entries = @groups.flat_map(&:last).uniq
   end
 
   attr_reader :entries

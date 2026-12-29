@@ -75,12 +75,35 @@ class CatalogSagaDiscoveryTest < ActiveSupport::TestCase
     add_file("Películas/Comedia/Dos.mp4")
     add_file("Anime/Películas/Mercurio/Uno.mp4")
     add_file("Anime/Películas/Mercurio/Dos.mp4")
+    File.write(File.join(@root, "Anime/Películas/Mercurio/Uno.nfo"), "<movie><title>Mercurio I</title></movie>")
+    File.write(File.join(@root, "Anime/Películas/Mercurio/Dos.nfo"), "<movie><title>Mercurio II</title></movie>")
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) { LibraryScan.new(@source).call }
     assert_equal ["Anime/Crimson", "Anime/Películas/Mercurio"], CatalogSaga.in_source_key(@source.key).order(:root_path).pluck(:root_path)
     manual = CatalogSagaDiscovery.new(@source.key).confirm_folder("Películas/Comedia")
     assert_equal 2, manual.members.count
     assert_equal "disabled", manual.generation_state
+    assert manual.qualified?
+    assert_equal ["included"], manual.members.distinct.pluck(:decision)
     assert_raises(ArgumentError) { CatalogSagaDiscovery.new(@source.key).confirm_folder("Anime/Películas") }
+  end
+
+  test "same-folder fallback labels need independent identity or explicit confirmation" do
+    add_file("Anime/Películas/Alias/Uno.mp4")
+    add_file("Anime/Películas/Alias/Dos.mp4")
+    LibraryScan.new(@source).call
+    assert_nil CatalogSaga.in_source_key(@source.key).find_by(root_path: "Anime/Películas/Alias")
+    aliases = MediaItem.in_source(@source).where("relative_path LIKE ?", "Anime/Películas/Alias/%")
+    assert_equal ["Alias"], aliases.distinct.pluck(:title)
+
+    confirmed = CatalogSagaDiscovery.new(@source.key).confirm_folder("Anime/Películas/Alias")
+    assert confirmed.qualified?
+    assert_equal ["included"], confirmed.members.distinct.pluck(:decision)
+    aliases.each do |entry|
+      entry.create_imdb_title_match!(imdb_id: "tt1000001", media_identity: entry.imdb_identity, rating: 7)
+    end
+    refute confirmed.reload.qualified?
+    assert_raises(ArgumentError) { CatalogSagaDiscovery.new(@source.key).confirm_folder("Anime/Películas/Alias") }
+    assert_equal 2, confirmed.members.count
   end
 
   test "outer index rollback leaves neither persisted saga nor queued agent" do

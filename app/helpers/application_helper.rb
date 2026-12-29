@@ -116,6 +116,7 @@ module ApplicationHelper
     column = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
     CatalogSaga.in_source_key(entry.source_key).joins(:members)
       .where(catalog_saga_members: { column => entry.id }).where.not(catalog_saga_members: { decision: "excluded" }).order(:title)
+      .includes(members: [:media_item, :media_collection]).select(&:qualified?)
   end
 
   def artwork_url(entry, **options)

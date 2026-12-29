@@ -245,13 +245,14 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     films = CatalogSaga.create!(source_key: @source.key, root_path: "Películas/Puros", title: "Sólo películas")
     films.members.create!(role: "movie", media_item: @saga.members.find_by!(role: "movie").entry, evidence: "manual")
     item = films.members.find_by!(role: "movie").entry
+    films.members.create!(role: "movie", media_item: MediaItem.in_source(@source).find_by!(relative_path: "Películas/Otra.mp4"), evidence: "manual")
     @reader.media_activities.create!(media_item: item, position: 25, duration: 100, played_at: Time.current)
     get catalog_saga_path(films)
     assert_response :success
     assert_select ".saga-play[href=?]", media_item_path(item, reproducir: 1, saga: films.id), text: /Continuar/
     assert_select "select[name=seccion]", count: 0
     assert_select ".episode-list", count: 0
-    assert_select ".media-grid .media-card", count: 1
+    assert_select ".media-grid .media-card", count: 2
   end
 
   test "the series detail lists available visible saga films once and keeps episodes and saga links" do

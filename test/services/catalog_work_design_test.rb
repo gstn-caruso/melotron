@@ -132,7 +132,14 @@ class CatalogWorkDesignTest < ActiveSupport::TestCase
     saga = CatalogSaga.create!(source_key: @source.key, root_path: "Sagas/Fixture", title: "Fixture saga")
     member = saga.members.create!(media_item: @entry, role: "movie", evidence: "manual")
     input = CatalogWorkDesignInput.new(saga, locale: :es)
-    assert_equal [{ "title" => @entry.title, "kind" => "movie", "year" => 2001 }], input.inventory.fetch("works")
+    refute input.supported?
+    assert_nil CatalogWorkDesign.request(saga, locale: :es, model: @model, pilot: ["saga:#{saga.id}"])
+    sequel = @entry.dup
+    sequel.update!(title: "Distinct sequel", relative_path: "Películas/Sequel.mp4", year: 2004)
+    saga.members.create!(media_item: sequel, role: "movie", evidence: "manual")
+    input = CatalogWorkDesignInput.new(saga.reload, locale: :es)
+    assert_equal [{ "title" => @entry.title, "kind" => "movie", "year" => 2001 },
+      { "title" => sequel.title, "kind" => "movie", "year" => 2004 }], input.inventory.fetch("works")
     token = CatalogWorkDesign.request(saga, locale: :es, model: @model, pilot: ["saga:#{saga.id}"])
     design = CatalogWorkDesign.last
     assert CatalogWorkDesignGeneration.new(design, model: @model, renderer: @renderer, store: @store,

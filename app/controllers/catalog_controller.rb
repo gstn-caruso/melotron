@@ -101,7 +101,8 @@ class CatalogController < ApplicationController
       @saga_navigation = @saga_navigation&.with_series_rows(@episodes.rows)
       @series_sagas = CatalogSaga.in_source_key(@collection.source_key).joins(:members)
         .where(catalog_saga_members: { media_collection_id: @collection.id, role: "series" })
-        .where.not(catalog_saga_members: { decision: "excluded" }).distinct.order(:title).load
+        .where.not(catalog_saga_members: { decision: "excluded" }).distinct.order(:title)
+        .includes(members: [:media_item, :media_collection]).select(&:qualified?)
       film_ids = CatalogSagaMember.where(catalog_saga_id: @series_sagas.map(&:id), role: "movie")
         .where.not(decision: "excluded").select(:media_item_id)
       @saga_films = items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load

@@ -7,16 +7,19 @@ class CatalogSagasController < ApplicationController
 
   def index
     sagas = CatalogSaga.in_source_key(source.key).order(:title).includes(members: [:media_item, :media_collection])
-    @sagas = sagas.filter_map do |saga|
+    candidates = sagas.filter_map do |saga|
       visible = saga.visible_members
       [saga, visible] if visible.any?
     end
-    preload_for_presentation(@sagas.flat_map(&:second).reject { |member| member.role == "episode" }.map(&:entry))
+    preload_for_presentation(candidates.flat_map(&:second).reject { |member| member.role == "episode" }.map(&:entry))
+    @sagas = candidates.select { |saga, members| saga.qualified?(members) }
 
   end
 
   def show
     @members = @saga.visible_members
+    return redirect_to retired_saga_path unless @saga.qualified?(@members)
+
     preload_for_presentation(@members.map(&:entry))
     @cover = @saga.cover_member(@members)
     ids = @members.filter_map(&:media_item_id)
@@ -43,11 +46,28 @@ class CatalogSagasController < ApplicationController
   end
 
   def regenerate
+    return redirect_to edit_catalog_saga_path(@saga), alert: t("sagas.invalid") unless @saga.qualified?
+
     @saga.request_generation!(force: true)
     redirect_to catalog_saga_path(@saga), notice: t("sagas.requested"), status: :see_other
   end
 
   private
+
+  # Old bookmarks and persisted designs keep a valid destination without
+  # exposing a one-work grouping as a franchise.
+  def retired_saga_path
+    work = @saga.independent_works(@members).first
+    return catalog_sagas_path unless work
+
+    if work.is_a?(MediaCollection)
+      section = params[:seccion]
+      season = SagaEpisodeSections.series_section(section, work.id) if SagaEpisodeSections.valid_key?(section)
+      media_collection_path(work, **({ temporada: season }.compact))
+    else
+      media_item_path(work)
+    end
+  end
 
   def preload_for_presentation(entries)
     entries.group_by(&:class).each do |model, records|
