@@ -1,12 +1,11 @@
 <% content_for :title, @artist.name %>
-<% content_for :catalog_surface, "true" %>
 <% artist_key = ArtistCredit.new(@artist.name).key %>
 <% cover = (@artist.albums + @artist.tracks).find(&:artwork_path?) || @artist.albums.first || @artist.tracks.first %>
 <% first_album_track = @artist.albums.filter_map { |album| @artist.album_tracks[album.id]&.first }.first %>
 <% cover_url = artwork_url(cover) %>
 <article class="artist-view" data-album-player data-playlist-id="artist-<%= artist_key %>" aria-labelledby="artist-name">
   <%= render layout: "shared/detail_overview", locals: {
-    backdrop: cover_url, back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
+    back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
     cover_icon: :music, cover_url: cover_url, cover_decoding: "async", title: @artist.name, title_id: "artist-name"
   } do %>
     <p class="detail-meta"><%= [t("catalog.artist"), *@artist.genres].join(" · ") %></p>

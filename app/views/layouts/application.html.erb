@@ -5,7 +5,7 @@
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#110f14">
+    <meta name="theme-color" content="<%= content_for?(:cinema_page) ? "#141414" : "#110f14" %>">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
@@ -23,8 +23,7 @@
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",
     data: { profile_id: (current_profile.id if signed_in), turbo: ("false" unless signed_in), turbo_prefetch: "false" }) %>>
     <div data-site-page data-accent-style="<%= accent_style %>"
-      <%= tag.attributes(class: class_names("site-page-with-backdrop": content_for?(:page_backdrop), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface), "flat-catalog-navigation": content_for?(:cinema_page) || content_for?(:flat_catalog_navigation))) %>>
-      <%= yield :page_backdrop %>
+      <%= tag.attributes(class: class_names("catalog-detail-page": content_for?(:catalog_detail_page), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface), "flat-catalog-navigation": content_for?(:cinema_page) || content_for?(:flat_catalog_navigation))) %>>
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
       <% if signed_in && !content_for?(:player_layout) %>
         <% home_page = controller_name == "catalog" && action_name == "index" %>

@@ -157,7 +157,9 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
 
       get path, headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select ".page-backdrop img[src=?]", collection_art_path(tracks.fetch("Inicio").media_collection)
+      assert_select ".catalog-detail-page .detail-overview .detail-cover img[src=?]", collection_art_path(tracks.fetch("Inicio").media_collection)
+      assert_select ".page-backdrop", count: 0
+      assert_select ".topbar .main-nav:not(.glass-surface)"
       assert_select ".detail-overview .detail-meta", text: "Artista · Folklore"
       assert_select ".artist-top h2", text: "Top de canciones"
       assert_equal %w[Suelta Final], css_select(".artist-track-name strong").map(&:text)

@@ -64,11 +64,6 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   outline: 2px solid #fff; outline-offset: -2px; transform: none;
 }
 .flat-catalog-navigation .page:not(.page-home) { padding-block-start: 20px; }
-.cinema-page .detail-actions .button { border-radius: 4px; min-height: 44px; }
-.cinema-page .detail-actions .button-primary { background: #fff; color: #111; border-color: #fff; }
-.cinema-page .detail-actions .button-secondary { background: #383838; color: #fff; border-color: transparent; }
-.cinema-page .detail-actions .button-secondary:hover { background: #4e4e4e; }
-.cinema-page .detail-actions .button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cinema-page .home-catalog { margin-top: 20px; }
 .cinema-page .home-catalog-heading { padding-bottom: 0; border: 0; margin-bottom: 10px; }
 .cinema-page .home-catalog-heading h2 { font-size: 19px; color: var(--muted); font-weight: 700; letter-spacing: -.015em; }
@@ -93,12 +88,23 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .cinema-page .favorites-section:not(:has(.media-card)) .muted { font-size: 13px; }
 .flat-catalog-navigation .secondary-chips .chip { background: #242424; border-color: #383838; border-radius: 4px; }
 .flat-catalog-navigation .secondary-chips .chip.selected { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
-.cinema-page .detail-overview h1 { font-size: clamp(29px, 4vw, 54px); }
-.cinema-page .detail-overview .detail-cover { border-radius: 4px; }
-.cinema-page .detail-overview .detail-meta { color: #bdbdbd; }
-.cinema-page .detail-overview .detail-description { color: #e4e4e4; }
-.cinema-page .page-backdrop { background: var(--background); }
-.cinema-page .page-backdrop::after { background: linear-gradient(90deg, #141414e8, #14141455), linear-gradient(0deg, #141414, transparent 80%); }
+/* Details share the catalog palette and its flat controls, without affecting the media dock. */
+.catalog-detail-page main .button { border-radius: 4px; min-height: 44px; white-space: normal; }
+.catalog-detail-page main .button-primary { background: #fff; color: #141414; border-color: #fff; }
+.catalog-detail-page main .button-secondary { background: var(--surface); border-color: var(--border); }
+.catalog-detail-page main .button-secondary:is(:hover, :focus-visible) { background: var(--surface-hover); }
+.catalog-detail-page main .button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.catalog-detail-page .catalog-details h2,
+.catalog-detail-page :is(.artist-top, .artist-library) h2 { font-size: clamp(19px, 1.8vw, 27px); font-weight: 800; letter-spacing: -.024em; }
+.catalog-detail-page .album-view { max-width: none; margin-inline: 0; }
+.catalog-detail-page :is(.album-tracks, .artist-top, .artist-library) { background: transparent; border: 0; border-radius: 0; padding: 0; }
+.catalog-detail-page .artist-facts > div { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding-inline: 0; }
+.catalog-detail-page .artist-track-cover { border-radius: 4px; }
+.catalog-detail-page .artist-track-cover img { object-fit: contain; }
+.catalog-detail-page .track-list .favorite-row { padding-inline-end: 0; }
+.catalog-detail-page .track-link { border-radius: 4px; }
+.catalog-detail-page .film-opinion :is(select, textarea) { border-radius: 4px; }
+.catalog-detail-page .imdb-rating-history { max-width: min(100%, 440px); }
 
 @media (max-width: 640px) {
   .flat-catalog-navigation .topbar { gap: 8px; padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
