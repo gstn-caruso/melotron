@@ -37,22 +37,43 @@ class CatalogBrowseFiltersTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "movies", categoria: " drama ", orden: "invalid"), headers: headers
       assert_response :success
-      assert_select '.browse-sort a[aria-current="true"]', text: "Título"
+      assert_select '.catalog-filter-row select#browse-sort option[selected][value=""]', text: "Título"
+      assert_select ".catalog-filter-row label[for=browse-sort]", text: "Ordenar por", count: 1
+      assert_select "header.topbar nav.main-nav", count: 1
+      assert_select ".catalog-filter-row", count: 1
+      assert_select "details.cinema-filter", count: 0
+      assert_select "select[data-catalog-filter]", count: 2
       assert_equal ["Órbita"], css_select(".media-grid .card-title").map(&:text)
+      assert_select 'form[action=?]', browse_path do |forms|
+        form = forms.find { |candidate| candidate.at_css("select#browse-sort") }
+        assert_equal "Drama", form.at_css("input[name=categoria]")["value"]
+        assert_equal "movies", form.at_css("input[name=tipo]")["value"]
+      end
+
+      get browse_path(tipo: "movies", categoria: "Drama", orden: "year", vista: "all"), headers: headers
+      forms = css_select("form.catalog-native-filter")
+      assert_equal "all", forms.find { |form| form.at_css("select#browse-genre") }.at_css("input[name=vista]")["value"]
+      assert_equal "year", forms.find { |form| form.at_css("select#browse-genre") }.at_css("input[name=orden]")["value"]
+      assert_equal "Drama", forms.find { |form| form.at_css("select#browse-sort") }.at_css("input[name=categoria]")["value"]
+      assert_select ".catalog-filter-row select#browse-sort option[selected][value=year]"
+      get media_item_path(MediaItem.in_source(source).find_by!(title: "Órbita", kind: "movie"))
+      assert_response :success
+      assert_select ".catalog-filter-row", count: 0
+      assert_select "header.topbar nav.main-nav:not(.glass-surface)", count: 1
 
       get browse_path(tipo: "movies", categoria: "unknown"), headers: headers
-      assert_select '#browse-genre-all[aria-current="true"]'
+      assert_select 'select#browse-genre option[selected][value=""]'
       assert_equal ["Bruma", "Órbita"], css_select(".media-grid .card-title").map(&:text)
 
       get browse_path(tipo: "videos", categoria: "Charlas"), headers: headers
       assert_equal ["Encuentro"], css_select(".media-grid .card-title").map(&:text)
-      assert_select ".browse-sort a", text: "Año"
-      assert_select ".browse-sort a", text: /IMDb/, count: 0
+      assert_select "select#browse-sort option", text: "Año"
+      assert_select "select#browse-sort option", text: /IMDb/, count: 0
 
       get browse_path(tipo: "music", vista: "unknown"), headers: headers
-      assert_select '#browse-music-artist[aria-current="true"]'
+      assert_select 'select#browse-music-view option[selected][value="artist"]'
       get browse_path(tipo: "concerts", vista: "unknown"), headers: headers
-      assert_select '#browse-concerts-artist[aria-current="true"]'
+      assert_select 'select#browse-concert-view option[selected][value="artist"]'
 
       get browse_path(carpeta: "missing"), headers: headers
       assert_response :not_found

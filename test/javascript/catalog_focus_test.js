@@ -73,3 +73,34 @@ test("remote back on an independently opened album still returns to Música with
   vm.runInContext("remoteBack(event, active)", context);
   assert.deepEqual(calls, ["prevent", "history"]);
 });
+
+test("native catalog filter submits its GET form and receives focus after navigation", () => {
+  const calls = [], listeners = {};
+  const filter = {
+    id: "browse-sort", form: { requestSubmit: () => calls.push("submit") },
+    matches: (selector) => selector === "select[data-catalog-filter]" || selector.includes("select"),
+    focus: ({ preventScroll }) => calls.push(["focus", preventScroll]),
+    scrollIntoView: () => calls.push("scroll"),
+    closest: () => null, getClientRects: () => [{}]
+  };
+  const body = {};
+  const document = {
+    body, activeElement: body,
+    addEventListener: (type, callback) => { listeners[type] = callback; },
+    querySelector: () => null,
+    getElementById: (id) => id === filter.id ? filter : null
+  };
+  const context = {
+    document, navigator: {}, location: { hash: "" }, history: { state: {} },
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0
+  };
+  vm.runInNewContext(script, context);
+  listeners.change({ target: { matches: () => false } });
+  assert.deepEqual(calls, []);
+  listeners.change({ target: filter });
+  vm.runInContext("restorePageFocus()", context);
+  assert.deepEqual(calls, ["submit", ["focus", true], "scroll"]);
+  vm.runInContext("restorePageFocus()", context);
+  assert.equal(calls.length, 3);
+});

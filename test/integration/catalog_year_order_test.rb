@@ -31,17 +31,20 @@ class CatalogYearOrderTest < ActionDispatch::IntegrationTest
         get browse_path(tipo: type), headers: headers
         assert_equal %w[Alfa Bruma Cielo Delta Espejo], css_select('[aria-labelledby="browse-result-0-title"] .media-grid .card-title').map(&:text)
         sorted_path = browse_path(tipo: type, orden: "year")
-        assert_select ".browse-sort a[href=?]", sorted_path, text: "Año"
+        assert_select "select#browse-sort option[value=year]", text: "Año"
 
         get sorted_path, headers: headers
         assert_response :success
-        assert_select ".browse-sort a[aria-current=true]", text: "Año"
+        assert_select "select#browse-sort option[selected][value=year]", text: "Año"
         assert_equal %w[Espejo Cielo Delta Bruma Alfa], css_select(".media-grid .card-title").map(&:text)
         assert_select ".muted", text: I18n.t("catalog.no_scores_for_order", locale: :es), count: 0
 
         genre_path = browse_path(tipo: type, categoria: "Drama", orden: "year")
-        assert_select "a.chip[href=?]", genre_path, text: "Drama"
-        assert_select 'nav[aria-label="Género"] a', text: "Comedia", count: 1
+        assert_select "select#browse-genre option", text: "Drama"
+        assert_select 'select#browse-genre option', text: "Comedia", count: 1
+        genre_form = css_select("form.catalog-native-filter").find { |f| f.at_css("select#browse-genre") }
+        assert_equal "year", genre_form.at_css("input[name=orden]")["value"]
+        assert_equal type, genre_form.at_css("input[name=tipo]")["value"]
         get genre_path, headers: headers
         assert_equal %w[Cielo Delta Bruma Alfa], css_select(".media-grid .card-title").map(&:text)
       end

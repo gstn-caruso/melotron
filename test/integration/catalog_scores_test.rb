@@ -31,8 +31,12 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
 
     get catalog_search_path, params: { tipo: "movies", orden: "average", categoria: "Películas", q: "catálogo" }
     assert_equal %w[Beta Alfa Charlie Eco Delta], movie_titles
-    assert_select ".browse-sort a[aria-current=true]", text: "Popularidad"
-    assert_select ".browse-sort a[href=?]", catalog_search_path(tipo: "movies", categoria: "Películas", q: "catálogo", orden: "profiles")
+    assert_select "select#browse-sort option[selected][value=average]", text: "Popularidad"
+    sort_form = css_select("form.catalog-native-filter[action='/buscar']").find { |form| form.at_css("select#browse-sort") }
+    assert_equal "movies", sort_form.at_css("input[name=tipo]")["value"]
+    assert_equal "Películas", sort_form.at_css("input[name=categoria]")["value"]
+    assert_equal "catálogo", sort_form.at_css("input[name=q]")["value"]
+    assert sort_form.at_css("option[value=profiles]")
 
     get catalog_search_path, params: { q: "catálogo", orden: "profiles" }
     assert_equal %w[Charlie Alfa Beta Delta Eco], movie_titles

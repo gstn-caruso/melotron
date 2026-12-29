@@ -1,0 +1,6 @@
+<%= render "shared/catalog_navigation", navigation: navigation %>
+<% if content_for?(:catalog_filters) %>
+  <div class="catalog-filter-row" role="group" aria-label="<%= t("catalog.filters") %>">
+    <%= yield :catalog_filters %>
+  </div>
+<% end %>
