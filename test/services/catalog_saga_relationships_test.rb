@@ -289,6 +289,21 @@ class CatalogSagaRelationshipsTest < ActiveSupport::TestCase
     assert_equal 2, saga.members.count
   end
 
+  test "two encodes of an unidentified NFO title are not two works" do
+    Dir.mktmpdir do |directory|
+      source = MediaSource.new(location: directory)
+      [["Encode A", "<year>2003</year>"], ["Encode B", ""]].each do |folder, year|
+        root = Pathname(directory).join("Movies", folder)
+        root.mkpath
+        root.join("movie.mp4").write("synthetic")
+        root.join("movie.nfo").write("<movie><title>Local title</title><originaltitle>Original title</originaltitle>#{year}<set><name>Explicit Collection</name></set></movie>")
+      end
+      LibraryScan.new(source).call
+      assert_equal 2, MediaItem.in_source(source).where(kind: "movie").count
+      assert_empty CatalogSaga.in_source_key(source.key)
+    end
+  end
+
   private
 
   def movie(title, imdb_id, source: @source)
