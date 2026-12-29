@@ -126,7 +126,7 @@ class CatalogController < ApplicationController
     @entries = if @listened_tracks
       activities.listened.order(Arel.sql("last_listened_at DESC"), id: :desc).to_a
     else
-      activities.played.order(played_at: :desc, id: :desc).to_a
+      PlaybackHistory.new(current_profile).events
     end
   end
 

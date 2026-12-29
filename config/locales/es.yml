@@ -209,6 +209,7 @@ es:
       unavailable: Puente Codex no disponible
       interrupted: Generación interrumpida
   catalog:
+    measured_playback: "Reproducido %{duration}"
     advanced_filters: Filtros avanzados
     all_values: Todos
     clear_advanced_filters: Limpiar filtros avanzados

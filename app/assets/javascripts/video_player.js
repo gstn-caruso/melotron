@@ -49,6 +49,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
   }
 
   function play() {
+    if (player.ended) progress.restart();
     progress.playback.play();
   }
 

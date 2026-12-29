@@ -190,6 +190,7 @@ en:
       unavailable: Codex bridge unavailable
       interrupted: Generation interrupted
   catalog:
+    measured_playback: "Played %{duration}"
     advanced_filters: Advanced filters
     all_values: All
     clear_advanced_filters: Clear advanced filters
