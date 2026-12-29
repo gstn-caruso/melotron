@@ -9,13 +9,16 @@ class CodexSagaModelTest < ActiveSupport::TestCase
   class FakeChannel
     attr_reader :requests, :closed
 
-    def initialize(credits: false, isolated: true, failure: false, callback: false)
+    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [])
       @requests = []
       @messages = []
       @credits = credits
       @isolated = isolated
       @failure = failure
       @callback = callback
+      @tool = tool
+      @stall = stall
+      @environments = environments
     end
 
     def send_message(message)
@@ -34,26 +37,29 @@ class CodexSagaModelTest < ActiveSupport::TestCase
           "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 }
         } }
       when "thread/start"
-        { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" },
+        { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" }, "environments" => @environments,
           "model" => MelotronCodexSaga::AppServer::MODEL, "modelProvider" => "openai", "approvalPolicy" => "never",
           "sandbox" => { "type" => "readOnly", "networkAccess" => false } }
       when "turn/start"
         @messages << { "id" => 991, "method" => "item/tool/requestApproval" } if @callback
+        @messages << event("fictional-thread", "fictional-turn", "item/started", { "item" => { "type" => "commandExecution" } }) if @tool
         @messages << event("other-thread", "fictional-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other" } })
         @messages << event("fictional-thread", "other-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other turn" } })
         @messages << event("fictional-thread", "fictional-turn", "item/completed",
           { "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => CodexSagaModelTest.result.to_json } })
         { "turn" => { "id" => "fictional-turn" } }
+      when "turn/interrupt" then {}
       else raise "Unexpected method"
       end
       @messages << { "id" => id, "result" => result }
-      if message[:method] == "turn/start"
+      if message[:method] == "turn/start" && !@stall
         @messages << event("fictional-thread", "fictional-turn", "turn/completed",
           { "turn" => { "id" => "fictional-turn", "status" => @failure ? "failed" : "completed" } })
       end
     end
 
     def receive
+      sleep 1 if @stall && @messages.empty?
       @messages.shift || raise(MelotronCodexSaga::Unavailable)
     end
 
@@ -199,6 +205,26 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     refusal = channel.requests.find { |message| message[:id] == 991 }
     assert_equal(-32601, refusal.dig(:error, :code))
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+  end
+
+  test "unexpected tool item and timeout interrupt the known turn once; unknown turn is never interrupted" do
+    [FakeChannel.new(tool: true), FakeChannel.new(stall: true)].each do |channel|
+      provider = AppServer.new(quota: quota, channel_factory: -> { channel },
+        client_factory: ->(connection) { AppServerClient.new(connection, turn_timeout: 0.03) })
+      assert_raises(Uncertain) { provider.generate(inventory) }
+      interrupts = channel.requests.select { |message| message[:method] == "turn/interrupt" }
+      assert_equal [{ threadId: "fictional-thread", turnId: "fictional-turn" }], interrupts.map { |message| message[:params] }
+      assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    end
+    channel = FakeChannel.new(callback: true)
+    assert_raises(Uncertain) { AppServer.new(quota: quota, channel_factory: -> { channel }).generate(inventory) }
+    assert_not channel.requests.any? { |message| message[:method] == "turn/interrupt" }
+  end
+
+  test "nonempty returned environments fail before starting inference" do
+    channel = FakeChannel.new(environments: ["unexpected"])
+    assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { channel }).generate(inventory) }
+    assert_not channel.requests.any? { |message| message[:method] == "turn/start" }
   end
 
   test "busy bridge refuses a second generation while the first is in flight" do

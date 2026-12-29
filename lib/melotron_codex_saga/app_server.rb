@@ -56,7 +56,8 @@ module MelotronCodexSaga
   end
 
   class AppServerClient
-    RESULT_METHODS = %w[item/completed turn/completed].freeze
+    TEXT_ITEMS = %w[userMessage agentMessage reasoning].freeze
+    TEXT_EVENTS = %w[item/agentMessage/delta item/reasoning/summaryTextDelta item/reasoning/textDelta item/reasoning/summaryPartAdded].freeze
     REJECTION = { code: -32601, message: "This editorial bridge does not permit agent requests." }.freeze
 
     def initialize(channel, request_timeout: 15, turn_timeout: 240)
@@ -107,7 +108,11 @@ module MelotronCodexSaga
             raise Unavailable unless params.dig("turn", "status") == "completed" && text
             return JSON.parse(text)
           end
+          next if TEXT_EVENTS.include?(message["method"])
+          raise Unavailable unless %w[item/started item/completed].include?(message["method"])
           item = params.fetch("item")
+          raise Unavailable unless TEXT_ITEMS.include?(item["type"])
+          next unless message["method"] == "item/completed"
           if item["type"] == "agentMessage" && [nil, "final_answer", "finalAnswer"].include?(item["phase"])
             text = item.fetch("text")
             raise Unavailable unless text.is_a?(String) && text.bytesize <= Protocol::MAX_RESPONSE
@@ -116,6 +121,12 @@ module MelotronCodexSaga
       end
     rescue IOError, SystemCallError, JSON::ParserError, KeyError, TypeError
       raise Unavailable
+    end
+
+    def interrupt(thread, turn)
+      Timeout.timeout(3, Unavailable) { request("turn/interrupt", threadId: thread, turnId: turn) }
+    rescue Unavailable, IOError, SystemCallError, Timeout::Error
+      nil
     end
 
     private
@@ -131,7 +142,8 @@ module MelotronCodexSaga
     end
 
     def own_event?(message)
-      @thread && message.dig("params", "threadId") == @thread && RESULT_METHODS.include?(message["method"])
+      @thread && message.dig("params", "threadId") == @thread &&
+        (message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
     end
   end
 
@@ -194,11 +206,12 @@ module MelotronCodexSaga
       reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: Protocol.prompt(data), text_elements: [] }],
         effort: EFFORT, serviceTier: "default", environments: [], outputSchema: Protocol::SCHEMA)
       turn = reply.fetch("turn").fetch("id")
-      raise Unavailable unless valid_id?(turn)
+      raise Unavailable unless valid_id?(turn) && no_environment?(reply) && no_environment?(reply.fetch("turn"))
       result = client.result(turn)
       started = false
       Protocol.validate_result(data, result)
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
+      client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
       raise(started ? Uncertain : Unavailable)
     ensure
       channel&.close
@@ -213,7 +226,12 @@ module MelotronCodexSaga
     def isolated?(response)
       response["isolatedDynamicTools"] == true && response.dig("thread", "ephemeral") == true &&
         response["model"] == MODEL && response["modelProvider"] == "openai" && response["approvalPolicy"] == "never" &&
-        response.dig("sandbox", "type") == "readOnly" && response.dig("sandbox", "networkAccess") == false
+        response.dig("sandbox", "type") == "readOnly" && response.dig("sandbox", "networkAccess") == false &&
+        no_environment?(response) && no_environment?(response.fetch("thread"))
+    end
+
+    def no_environment?(response)
+      !response.key?("environments") || response["environments"] == []
     end
   end
 end
