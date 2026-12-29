@@ -1,16 +1,16 @@
 # Untrusted browser observation. Validate both the matching measurement and the
-# current indexed duration before constructing a domain PlaybackCoverage.
-class PlaybackCoverageObservation
+# current indexed duration before constructing a domain PlaybackProgress.
+class PlaybackReport
   MAX_MS = 30.days.to_i * 1000
 
-  attr_reader :id, :ranges
+  attr_reader :playback_id, :played_ranges
 
   def self.parse(input)
     return unless input.is_a?(Hash) || input.is_a?(ActionController::Parameters)
 
     id, ranges = input.values_at(:id, :ranges)
     return unless id.is_a?(String) && id.match?(/\A[0-9a-f]{32}\z/) && ranges.is_a?(Array) &&
-      ranges.size <= PlaybackCoverage::MAX_RANGES && ranges.all? { |range| valid_range?(range) }
+      ranges.size <= PlaybackProgress::MAX_RANGES && ranges.all? { |range| valid_range?(range) }
 
     new(id, ranges)
   end
@@ -22,23 +22,27 @@ class PlaybackCoverageObservation
   private_class_method :valid_range?
 
   def initialize(id, ranges)
-    @id = id
-    @ranges = PlaybackCoverage.union(ranges)
+    @playback_id = id
+    @played_ranges = PlaybackProgress.merge_ranges(ranges)
+  end
+
+  def played?
+    played_ranges.any?
   end
 
   def consistent_with?(consumption)
-    return false unless consumption && consumption.id == id
+    return false unless consumption && consumption.id == playback_id
 
     # The browser floors each wall-clock sample and tolerates scheduling
     # jitter. A modest proportional allowance preserves legitimate 2x play;
     # an empty measurement cannot claim coverage.
     milliseconds = consumption.months.values.sum
-    covered = ranges.sum { |start, finish| finish - start }
+    covered = played_ranges.sum { |start, finish| finish - start }
     tolerance = [milliseconds / 20, [500, milliseconds / 2].min].max
     covered.zero? || (milliseconds.positive? && covered <= milliseconds * 2 + tolerance)
   end
 
-  def verified_for(item, reported_duration)
+  def progress_for(item, reported_duration)
     metadata = item.file_metadata
     return unless metadata&.current_for?(item) && metadata.data.is_a?(Hash)
 
@@ -51,9 +55,9 @@ class PlaybackCoverageObservation
       reported_duration.positive? && (duration - reported_duration).abs <= [2.0, [duration * 0.01, 0.1].max].min
 
     milliseconds = (duration * 1000).round
-    return unless milliseconds.positive? && ranges.all? { |_, finish| finish <= milliseconds + 1000 }
+    return unless milliseconds.positive? && played_ranges.all? { |_, finish| finish <= milliseconds + 1000 }
 
-    intervals = ranges.filter_map { |start, finish| [start, [finish, milliseconds].min] if start < milliseconds }
-    PlaybackCoverage.new(id: id, ranges: intervals, duration_ms: milliseconds, revision: MediaFileRevision.of(item).artifact_key)
+    intervals = played_ranges.filter_map { |start, finish| [start, [finish, milliseconds].min] if start < milliseconds }
+    PlaybackProgress.new(playback_id: playback_id, played_ranges: intervals, duration_ms: milliseconds, revision: MediaFileRevision.of(item).artifact_key)
   end
 end

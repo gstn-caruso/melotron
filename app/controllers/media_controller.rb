@@ -163,8 +163,8 @@ class MediaController < ApplicationController
       ConsumptionObservation.parse(params[:playback_consumption]) || (return head :unprocessable_content)
     end
 
-    coverage = if params.key?(:playback_coverage)
-      parsed = PlaybackCoverageObservation.parse(params[:playback_coverage])
+    report = if params.key?(:playback_coverage)
+      parsed = PlaybackReport.parse(params[:playback_coverage])
       return head :unprocessable_content unless parsed&.consistent_with?(consumption)
 
       parsed
@@ -174,7 +174,7 @@ class MediaController < ApplicationController
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption, coverage: coverage)
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption, report: report)
 
     if result.listen_count
       count = result.listen_count

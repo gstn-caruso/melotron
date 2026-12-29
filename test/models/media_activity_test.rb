@@ -40,6 +40,6 @@ class MediaActivityTest < ActiveSupport::TestCase
   def record(position, playback_id: "a" * 32)
     MediaActivity.record_progress(profile: @profile, media_item: @track,
       position: position, duration: 100, completed: false, playback_id: playback_id,
-      coverage: PlaybackCoverageObservation.parse({ id: playback_id, ranges: position.positive? ? [[0, position * 1000]] : [] }))
+      report: PlaybackReport.parse({ id: playback_id, ranges: position.positive? ? [[0, position * 1000]] : [] }))
   end
 end
