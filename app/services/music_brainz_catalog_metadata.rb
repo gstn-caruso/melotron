@@ -123,7 +123,12 @@ class MusicBrainzCatalogMetadata
   def metadata(source_type, source_id, records, credits, embedded_id)
     genres = records.flat_map { |record| tag_names(record["genres"]) }.uniq
     tags = records.flat_map { |record| tag_names(record["tags"]) }.uniq - genres
+    title = records.reverse_each.filter_map { |record| record["title"].presence if record["title"].is_a?(String) }.first
+    year = records.filter_map { |record| MediaText.year(record["first-release-date"] || record["date"]) }.first
+    length = Float(records.first["length"], exception: false) if source_type == "recording"
+    runtime = length / 60_000 if length&.finite? && length.positive?
     { "url" => "https://musicbrainz.org/#{source_type}/#{source_id}", "musicbrainz_id" => embedded_id,
+      "primary_title" => title, "start_year" => year, "runtime_minutes" => runtime,
       "genres" => genres, "tags" => tags, "credits" => credits }.compact
   end
 
