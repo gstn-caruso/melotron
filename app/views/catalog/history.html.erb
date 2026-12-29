@@ -6,7 +6,9 @@
 <div class="page-heading"><h1><%= heading %></h1></div>
 <% if @entries.present? %>
   <ul class="track-list history-list">
-    <% @entries.each do |activity| %>
+    <% @entries.each do |row| %>
+      <% event = row unless @listened_tracks %>
+      <% activity = @listened_tracks ? row : event.activity %>
       <% entry = activity.media_item %>
       <% playable = entry.available? && entry.source_key == @source_key %>
       <% details = capture do %>
@@ -19,12 +21,15 @@
           <% end %>
         </span>
         <span class="history-status">
-          <small><%= activity_date(@listened_tracks ? activity.last_listened_at : activity.played_at) %></small>
+          <small><%= activity_date(@listened_tracks ? activity.last_listened_at : event.started_at, include_time: !@listened_tracks) %></small>
           <% if @listened_tracks %>
             <%= tag.small t("player.listen_count", count: activity.listen_count) if activity.listen_count > 1 %>
             <%= tag.small t("catalog.unavailable") unless playable %>
+          <% elsif !event.legacy? %>
+            <small data-measured-ms="<%= event.measured_ms %>"><%= t("catalog.measured_playback", duration: playback_time(event.measured_ms / 1000)) %></small>
+            <%= tag.small t("catalog.unavailable") unless playable %>
           <% else %>
-            <small>
+            <small data-legacy-history>
               <% if !playable %><%= t("catalog.unavailable") %>
               <% elsif activity.completed? %><%= t("catalog.finished") %>
               <% elsif activity.percent.positive? %><%= t("catalog.percent", number: activity.percent) %>

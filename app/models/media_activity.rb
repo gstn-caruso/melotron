@@ -48,18 +48,19 @@ class MediaActivity < ApplicationRecord
       return ProgressResult.new(:ignored, nil) if screen && revision != progress_revision
       return ProgressResult.new(:ignored, nil) if screen && position.zero? && !completed && (continue_dismissed? || !manual_watched.nil?)
 
-      PlaybackConsumption.record!(self, consumption) if consumption
+      advanced = PlaybackConsumption.record!(self, consumption) if consumption
       now = Time.current
       listened = media_item.audio? && completed
       record_listen(playback_id) if listened
       self.completed_at ||= now if completed
       if stamp && !stamp.newer_than?(progress_stamp)
         # A late completion can still record the listen without changing the resume point.
-        self.played_at ||= now if completed
+        self.played_at ||= now if advanced || (!consumption && completed)
         save! if changed?
         return ProgressResult.new(:ignored, (track_listens.count if listened && playback_id))
       end
 
+      self.played_at ||= now if advanced
       self.progress_session, self.progress_sequence = stamp.session, stamp.sequence if stamp
       if position.zero? && !completed && played_at.nil?
         # Retain the ordering marker without adding an unplayed item to the history.
@@ -72,7 +73,7 @@ class MediaActivity < ApplicationRecord
         self.manual_watched = nil if completed || manual_watched?
       end
       update!(position: duration.positive? ? position.clamp(0, duration) : position,
-        duration: duration, completed: completed, played_at: now)
+        duration: duration, completed: completed, played_at: (!consumption || advanced ? now : played_at))
 
       ProgressResult.new(listened ? :listen : :progress, (track_listens.count if listened && playback_id))
     end
