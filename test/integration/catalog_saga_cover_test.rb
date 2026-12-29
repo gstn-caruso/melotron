@@ -38,6 +38,9 @@ class CatalogSagaCoverTest < ActionDispatch::IntegrationTest
   end
 
   test "manual cover wins; an excluded or unavailable manual choice cannot hide usable artwork" do
+    third = collection("Another story", "Third")
+    third.update!(artwork_path: nil)
+    @saga.members.create!(media_collection: third, role: "series", evidence: "manual")
     @saga.update!(manual_cover_reference: @secondary_member.reference)
     assert_cover @spinoff
     artwork = @spinoff.artwork_path

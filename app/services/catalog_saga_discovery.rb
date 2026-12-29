@@ -36,7 +36,10 @@ class CatalogSagaDiscovery
   # without an existing series or a franchise-labelled folder.
   def confirm_folder(root)
     raise ArgumentError, "Invalid catalog root" unless valid_root?(root) && !container_root?(root)
-    discover(root, confirmed: true) || raise(ArgumentError, "No supported works in this catalog root")
+    saga = discover(root, confirmed: true)
+    raise ArgumentError, "No supported works in this catalog root" unless saga&.qualified?
+
+    saga
   end
 
   private
@@ -87,9 +90,10 @@ class CatalogSagaDiscovery
     roles = candidates.map(&:second)
     movie_root = candidate_root("#{root}/sentinel") == root && (MOVIE_FOLDERS.include?(MediaText.normalize(root.split("/")[1])) ||
       root.split("/").any? { |part| SAGA_FOLDERS.include?(MediaText.normalize(part)) })
-    qualifies = series && roles.include?("episode") && (roles & %w[movie ova extra]).any? ||
-      (confirmed || movie_root) && roles.count("movie") >= 2
+    distinct = CatalogSagaWorks.new(candidates.map { |entry, role, _evidence| [entry, role, confirmed && role.in?(%w[series movie])] }).qualified?
+    qualifies = distinct && (series && roles.include?("episode") || (confirmed || movie_root) && roles.count("movie") >= 2)
     return unless saga || qualifies
+    return saga unless qualifies || saga.qualified?
 
     # A path newly appearing around existing metadata members must not split
     # an already curated saga or duplicate a member in the catalogue.
@@ -108,9 +112,18 @@ class CatalogSagaDiscovery
       refs = saga.members.to_a.index_by(&:reference)
       candidates.each do |entry, role, evidence|
         reference = "#{entry.is_a?(MediaCollection) ? 'collection' : 'item'}:#{entry.id}"
-        next if refs.key?(reference) || occupied_refs.include?(reference)
+        next if occupied_refs.include?(reference)
 
-        saga.members.create!(role: role, evidence: evidence,
+        explicit = confirmed && role.in?(%w[series movie])
+        if (member = refs[reference])
+          if explicit && member.decision == "auto"
+            member.update!(evidence: "manual", decision: "included")
+            changed = true
+          end
+          next
+        end
+
+        saga.members.create!(role: role, evidence: (explicit ? "manual" : evidence), decision: (explicit ? "included" : "auto"),
           media_item: (entry if entry.is_a?(MediaItem)), media_collection: (entry if entry.is_a?(MediaCollection)))
         changed = true
       end

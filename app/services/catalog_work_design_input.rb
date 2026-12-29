@@ -31,7 +31,7 @@ class CatalogWorkDesignInput
 
   def supported?
     LOCALES.include?(locale) && self.class.reference(entry).present? && title.present? &&
-      (entry.is_a?(CatalogSaga) ? saga_members.any? : entry.available? && kind.present? &&
+      (entry.is_a?(CatalogSaga) ? entry.qualified? : entry.available? && kind.present? &&
         (!entry.is_a?(MediaCollection) || representative.present?))
   end
 

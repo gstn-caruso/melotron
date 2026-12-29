@@ -27,6 +27,14 @@ class CatalogSaga < ApplicationRecord
     loaded.sort_by { |member| [order.fetch(member.reference, editorial_order.size), member.id] }
   end
 
+  def independent_works(entries = visible_members)
+    CatalogSagaWorks.from_members(entries).entries
+  end
+
+  def qualified?(entries = visible_members)
+    CatalogSagaWorks.from_members(entries).qualified?
+  end
+
   def cover_member(entries = visible_members)
     CatalogSagaCoverSelection.new(self, entries).cover_member
   end
@@ -43,6 +51,8 @@ class CatalogSaga < ApplicationRecord
   # only after commit. Re-indexing identical members cannot create another request.
   def request_generation!(force: false, enabled: CatalogSagaEditorial.model.enabled?)
     token = with_lock do
+      next unless generation_eligible?
+
       signature = CatalogSagaEditorialInput.new(self).signature
       next if !force && signature == input_signature
 
@@ -59,6 +69,7 @@ class CatalogSaga < ApplicationRecord
   def enqueue_generation(token)
     enqueue = with_lock do
       next unless generation_state == "pending" && request_token == token
+      next unless generation_eligible?
       next if enqueued_at && enqueued_at > RECOVERY_INTERVAL.ago
 
       if enqueue_attempts >= MAX_ENQUEUE_ATTEMPTS
@@ -78,6 +89,7 @@ class CatalogSaga < ApplicationRecord
   def claim_generation(token)
     with_lock do
       next unless generation_state == "pending" && request_token == token
+      next unless generation_eligible?
 
       update!(generation_state: "running", started_at: Time.current)
       true
@@ -87,6 +99,7 @@ class CatalogSaga < ApplicationRecord
   def finish_generation(token, attributes)
     with_lock do
       return false unless request_token == token && generation_state == "running"
+      return false unless generation_eligible?
 
       if CatalogSagaEditorialInput.new(self).signature != input_signature
         update!(generation_state: "failed", generation_error: "stale")
@@ -94,6 +107,17 @@ class CatalogSaga < ApplicationRecord
       end
       update!(attributes)
     end
+  end
+
+  private def generation_eligible?
+    return true if qualified?
+
+    # Historical editorial content remains. Only an obsolete pending/running
+    # request loses its token; recovery cannot retry it.
+    if generation_state.in?(%w[pending running])
+      update!(generation_state: "disabled", request_token: nil, generation_error: nil)
+    end
+    false
   end
 
   def invalidate_generation!

@@ -61,7 +61,7 @@ class CatalogSagaRelationshipDiscovery
     # Duplicate encodes of the same work are not a franchise. Without two
     # authoritative IDs, identical title/original-title and compatible years
     # are ambiguous, not proof of two distinct works.
-    return unless entries.size >= 2 && entries.combination(2).none? { |left, right| possibly_same_work?(left, right) }
+    return unless entries.size >= 2 && entries.combination(2).none? { |left, right| CatalogSagaWorks.possibly_same_work?(left, right) }
 
     CatalogSaga.transaction do
       memberships = memberships_for(entries)
@@ -93,19 +93,6 @@ class CatalogSagaRelationshipDiscovery
         saga if changed
       end
     end
-  end
-
-  def possibly_same_work?(left, right)
-    left_id = left.catalog_imdb_id
-    right_id = right.catalog_imdb_id
-    return left_id == right_id if left_id.present? && right_id.present?
-    return false unless left.kind == right.kind
-
-    left_titles = [left.title, left.original_title].compact.map { |title| MediaText.normalize(title) }.reject(&:blank?)
-    right_titles = [right.title, right.original_title].compact.map { |title| MediaText.normalize(title) }.reject(&:blank?)
-    same_title = (left_titles & right_titles).any?
-    compatible_year = left.year.nil? || right.year.nil? || left.year == right.year
-    same_title && compatible_year
   end
 
   def memberships_for(entries)

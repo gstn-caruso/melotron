@@ -8,6 +8,9 @@ class SagaSectionIdentityTest < ActionDispatch::IntegrationTest
       imdb_id: "tt2000000")
     @saga = CatalogSaga.create!(source_key: @source.key, title: "Saga prueba", root_path: "Anime/Fixture")
     @saga.members.create!(media_collection: @series, role: "series", evidence: "manual")
+    film = MediaItem.create!(source_key: @source.key, kind: "movie", title: "Film independiente", category: "Anime",
+      relative_path: "Anime/Fixture/Film.mp4", search_text: "film independiente", byte_size: 1, file_modified_at: Time.current, scan_token: "test")
+    @saga.members.create!(media_item: film, role: "movie", evidence: "manual")
     @profile = Profile.create!(name: "Test perfil")
     post sign_in_path, params: { profile_id: @profile.id }
   end

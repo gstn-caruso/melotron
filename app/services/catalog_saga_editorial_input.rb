@@ -30,7 +30,7 @@ class CatalogSagaEditorialInput
   end
 
   def supported?
-    members.size <= MEMBER_LIMIT && works.any? && works.size <= WORK_LIMIT
+    members.size <= MEMBER_LIMIT && works.any? && works.size <= WORK_LIMIT && @saga.qualified?(members)
   end
 
   def prompt

@@ -51,7 +51,7 @@ class SagaNavigation
 
   def self.from_member(entry, params, id, **identity)
     saga = CatalogSaga.in_source_key(entry.source_key).find_by(id: id)
-    return unless saga
+    return unless saga&.qualified?
 
     member = saga.members.where(**identity).where.not(decision: "excluded").first
     return unless member && entry.available?
