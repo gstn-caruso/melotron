@@ -16,7 +16,7 @@ class SessionsController < ApplicationController
       Profile.where("name = ? COLLATE NOCASE", params[:name].to_s.strip).first
     end
     if profile && (!profile.password_digest? || profile.authenticate(params[:password].to_s))
-      start_profile_session(profile)
+      start_profile_session(profile, password_authenticated: profile.password_digest?)
       redirect_to catalog_home_path
     else
       redirect_to sign_in_path(perfil: profile&.id), alert: I18n.t("messages.wrong_password")

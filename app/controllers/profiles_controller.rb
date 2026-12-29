@@ -42,6 +42,10 @@ class ProfilesController < ApplicationController
   end
 
   def password
+    # A misconfigured passwordless administrator can be selected by anyone.
+    # Only the operator may set the initial password of an allowlisted ID.
+    return head :forbidden if AdminAccess.configured?(current_profile) && !current_profile.password_digest?
+
     saved = current_profile.with_lock do
       params[:password].present? && !current_profile.password_digest? &&
         current_profile.update(password: params[:password])
