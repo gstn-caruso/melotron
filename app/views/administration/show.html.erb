@@ -1,0 +1,114 @@
+<% content_for :title, t("administration.title") %>
+<% content_for :flat_catalog_navigation, "true" %>
+<% content_for :catalog_surface, "true" %>
+<div class="administration-audit">
+<div class="page-heading"><div><h1><%= t("administration.title") %></h1><p><%= t("administration.summary") %></p></div></div>
+<section class="settings-panel library-panel">
+  <div>
+    <h2><%= t("administration.audit") %></h2>
+    <p><%= t("administration.coverage", checked: @report.checked_count, total: @report.total_count) %></p>
+    <% if @report.refresh %>
+      <p><%= t("administration.last_index") %>: <%= t("administration.status.#{@report.refresh.status}") %> · <%= activity_date(@report.refresh.updated_at, include_time: true) %>
+      <%= link_to t("ui.source"), library_path %></p>
+    <% end %>
+    <% if @report.run %>
+      <p id="audit-status" role="status"><%= t("administration.status.#{@report.run.status}") %> · <%= activity_date(@report.run.updated_at, include_time: true) %> · <%= t("administration.checked", count: @report.run.checked_count) %>
+        <% if @report.run.failed? %>· <%= t("administration.errors.#{@report.run.error_code}") %><% end %>
+      </p>
+    <% end %>
+    <p class="muted"><%= t("administration.batch_help", count: LibraryAuditRun::BATCH_SIZE) %></p>
+  </div>
+  <%= button_to t("administration.check_batch"), audit_library_path, class: "button button-primary", disabled: @report.run&.active? %>
+</section>
+
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("administration.missing", count: @report.missing_count) %></h2></div>
+  <p class="muted"><%= t("administration.missing_help") %></p>
+  <ul class="track-list">
+    <% @report.missing.each do |item| %>
+      <li class="favorite-row">
+        <div><strong><%= item.title %></strong><p><%= item.relative_path %></p>
+          <% observation = item.library_audit_observation %>
+          <% if observation&.checked_at && MediaFileRevision.of(observation) == MediaFileRevision.of(item) %>
+            <p><%= t("administration.observation.#{observation.status}") %> · <%= activity_date(observation.checked_at, include_time: true) %></p>
+          <% end %>
+        </div>
+        <%= button_to t("administration.check_item"), audit_library_path, params: { item_id: item.id }, class: "button button-secondary", disabled: @report.run&.active? %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("administration.incidents", count: @report.incidence_count) %></h2></div>
+  <p class="muted"><%= t("administration.incident_help") %></p>
+  <ul class="track-list">
+    <% @report.incidences.each do |observation| %>
+      <% item = observation.media_item %>
+      <li class="favorite-row">
+        <div>
+          <strong><%= item.title %></strong><p><%= item.relative_path %></p>
+          <% if observation.checked_at %><p><%= t("administration.observation.#{observation.status}") %> · <%= activity_date(observation.checked_at, include_time: true) %></p><% end %>
+          <% if observation.playback_failed_at %><p><%= t("administration.playback_failure") %> · <%= activity_date(observation.playback_failed_at, include_time: true) %></p><% end %>
+        </div>
+        <%= button_to t("administration.check_item"), audit_library_path, params: { item_id: item.id }, class: "button button-secondary", disabled: @report.run&.active? %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("administration.candidates", count: @report.candidate_count) %></h2></div>
+  <p class="muted"><%= t("administration.candidate_help", max: number_to_human_size(LibraryFileInspection::MAX_HASH_BYTES)) %></p>
+  <%= link_to t("administration.all_groups"), administration_path if @report.selected_size %>
+  <% @report.candidates.each do |size, count, entries| %>
+    <h3><%= number_to_human_size(size) %> · <%= t("administration.files", count: count) %></h3>
+    <ul class="track-list">
+      <% entries.each do |item| %>
+        <% observation = item.library_audit_observation %>
+        <% verified = observation&.sha256 && MediaFileRevision.of(observation) == MediaFileRevision.of(item) %>
+        <li class="favorite-row">
+          <div><strong><%= item.title %></strong><p><%= item.relative_path %></p><p>
+            <%= t(verified ? "administration.checksum_saved" : "administration.checksum_unverified") %>
+            <% if verified %>· <%= activity_date(observation.checksum_checked_at, include_time: true) %><% end %>
+          </p></div>
+          <% if item.byte_size <= LibraryFileInspection::MAX_HASH_BYTES %>
+            <%= button_to t("administration.verify_checksum"), audit_library_path, params: { item_id: item.id, checksum: "1" }, class: "button button-secondary", disabled: @report.run&.active? %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if count > entries.size && !@report.selected_size %><p><%= link_to t("administration.view_group"), administration_path(tamano: size) %></p><% end %>
+  <% end %>
+</section>
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("administration.identity_candidates", count: @report.identity_count) %></h2></div>
+  <p class="muted"><%= t("administration.identity_help") %></p>
+  <% @report.identity_candidates.each do |id, entries| %>
+    <h3>IMDb · <%= id %></h3>
+    <ul class="track-list">
+      <% entries.each do |item| %>
+        <li><strong><%= item.title %></strong> · <%= item.relative_path %> · <%= number_to_human_size(item.byte_size) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+<section class="catalog-section">
+  <div class="section-head"><h2><%= t("administration.exact", count: @report.exact_count) %></h2></div>
+  <p class="muted"><%= t("administration.exact_help") %></p>
+  <% @report.exact.each do |count, observations| %>
+    <h3><%= t("administration.files", count: count) %></h3>
+    <ul class="track-list">
+      <% observations.each do |observation| %>
+        <li><strong><%= observation.media_item.title %></strong> · <%= observation.media_item.relative_path %>
+          · <%= activity_date(observation.checksum_checked_at, include_time: true) %></li>
+      <% end %>
+    </ul>
+    <% if count > observations.size %><p class="muted"><%= t("administration.group_limit", count: observations.size) %></p><% end %>
+  <% end %>
+</section>
+<nav class="chips" aria-label="<%= t("administration.pagination") %>">
+  <%= link_to t("administration.previous"), administration_path(pagina: @report.page - 1, tamano: @report.selected_size), class: "chip" if @report.page > 1 %>
+  <%= link_to t("administration.next"), administration_path(pagina: @report.page + 1, tamano: @report.selected_size), class: "chip" if @report.next_page? %>
+</nav>
+</div>

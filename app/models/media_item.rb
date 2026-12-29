@@ -10,6 +10,7 @@ class MediaItem < ApplicationRecord
   has_many :media_activities, dependent: :destroy
   has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
+  has_one :library_audit_observation, dependent: :delete
 
   scope :in_playback_order, -> {
     order(:season, :episode).order(Arel.sql("COALESCE(disc, 1)"), :track, :relative_path)

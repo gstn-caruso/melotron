@@ -31,6 +31,9 @@ Rails.application.routes.draw do
     delete "comentarios/:comment_id", to: "media_discussions#destroy", as: :media_discussion_comment
   end
 
+  get "administracion", to: "administration#show", as: :administration
+  post "administracion/auditoria", to: "administration#audit", as: :audit_library
+
   get "biblioteca", to: "library#show", as: :library
   post "biblioteca/actualizar", to: "library#scan", as: :scan_library
   get "ingresar", to: "sessions#new", as: :sign_in

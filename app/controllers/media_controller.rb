@@ -1,6 +1,7 @@
 class MediaController < ApplicationController
   before_action :load_media, except: :collection_art
   before_action :load_favorite_selection, only: :show
+  rescue_from MediaSource::Unavailable, with: :record_source_failure
 
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
@@ -123,6 +124,13 @@ class MediaController < ApplicationController
   end
 
   private
+
+  def record_source_failure(error)
+    if @item && (%w[stream playback adapted_stream prepare status].include?(action_name) || (action_name == "show" && @playing))
+      LibraryAuditObservation.record_playback_failure(@item, revision: MediaFileRevision.of(@item))
+    end
+    render plain: error.message, status: :not_found
+  end
 
   def playback_description(track)
     playback = MediaPlayback.new(@item, @files)
