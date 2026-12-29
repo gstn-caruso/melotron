@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   post "titulo/:id/preparar", to: "media#prepare", as: :prepare_media
   get "titulo/:id/estado", to: "media#status", as: :media_status
   post "titulo/:id/actividad", to: "media#activity", as: :media_activity
+  patch "titulo/:id/estado-visto", to: "watch_activities#update", as: :media_watch_activity
   post "titulo/:id/favorito", to: "favorites#item", as: :favorite_media
   post "coleccion/:id/favorito", to: "favorites#collection", as: :favorite_collection
   post "recital/:id/favorito", to: "favorites#concert", as: :favorite_concert

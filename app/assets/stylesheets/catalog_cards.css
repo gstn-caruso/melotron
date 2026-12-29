@@ -20,3 +20,7 @@
 @media (forced-colors: active) {
   .catalog-surface .media-card:focus { outline-color: Highlight; }
 }
+
+.continue-dismiss-form { position: absolute; z-index: 2; inset: 6px 6px auto auto; }
+.continue-dismiss { min-height: 44px; width: 44px; padding: 0; border: 0; background: #141414d9; color: #fff; }
+.watch-status .detail-actions { margin-top: 10px; }

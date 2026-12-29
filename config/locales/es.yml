@@ -144,6 +144,13 @@ es:
       other: "%{count} títulos importados."
   catalog:
     featured: Destacado de tu biblioteca
+    dismiss_continue: "Quitar de Seguí viendo"
+    dismiss_continue_title: "Quitar %{title} de Seguí viendo"
+    watch_status: "Estado de visualización"
+    watched: "Visto"
+    unwatched: "No visto"
+    mark_watched: "Marcar como visto"
+    mark_unwatched: "Marcar como no visto"
     keep_playing: Seguí viendo
     artist: Artista
     artist_page:

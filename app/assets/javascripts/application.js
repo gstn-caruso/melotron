@@ -65,14 +65,14 @@ function directionalTarget(active, direction) {
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
   const card = active.closest(".media-card-shell")?.querySelector(".media-card");
-  if (card && active.matches(".favorite-button") && direction[0] < 0) return card;
+  if (card && active.matches(".favorite-button, [data-continue-dismiss]") && direction[0] < 0) return card;
 
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
-    // A favorite control remains reachable by the remote before advancing to the next card.
+    // Card actions remain reachable by the remote before advancing to the next card.
     if (card === active && direction[0] > 0) {
-      const favorite = card.closest(".media-card-shell").querySelector(".favorite-button");
-      if (visibleControl(favorite)) return favorite;
+      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss]");
+      if (visibleControl(action)) return action;
     }
     const cards = Array.from(grid.querySelectorAll(".media-card"));
     const adjacent = cards[cards.indexOf(card || active) + direction[0]];
@@ -245,10 +245,16 @@ document.addEventListener("submit", ({ target: form }) => {
 });
 
 const favoriteFocus = new WeakSet();
+let continueFocusIndex;
 
 document.addEventListener("submit", (event) => {
   if (event.target.matches("[data-favorite-form]") && event.submitter === document.activeElement) favoriteFocus.add(event.target);
+  if (event.submitter?.matches("[data-continue-dismiss]")) {
+    const cards = Array.from(document.querySelectorAll("#continue-watching .media-card-shell"));
+    continueFocusIndex = event.submitter === document.activeElement ? cards.findIndex((card) => card.contains(event.submitter)) : undefined;
+  }
 }, true);
+document.addEventListener("turbo:before-render", () => { continueFocusIndex = undefined; });
 
 document.addEventListener("turbo:submit-start", (event) => {
   if (!event.target.matches("[data-favorite-form]")) return;
@@ -259,6 +265,7 @@ document.addEventListener("turbo:submit-start", (event) => {
 
 document.addEventListener("turbo:submit-end", (event) => {
   const form = event.target;
+  if (form.matches(".continue-dismiss-form") && !event.detail.success) continueFocusIndex = undefined;
   if (!form.matches("[data-favorite-form]")) return;
 
   if (favoriteFocus.delete(form)) {
@@ -274,6 +281,24 @@ document.addEventListener("turbo:submit-end", (event) => {
 
 document.addEventListener("turbo:before-stream-render", (event) => {
   const target = event.target.getAttribute("target");
+  if (target === "continue-watching") {
+    const section = document.getElementById(target);
+    const focused = document.activeElement;
+    const focusedIndex = Array.from(section?.querySelectorAll(".media-card-shell") || []).findIndex((card) => card.contains(focused));
+    const index = continueFocusIndex ?? focusedIndex;
+    continueFocusIndex = undefined;
+    const render = event.detail.render;
+    event.detail.render = async (stream) => {
+      await render(stream);
+      if (index >= 0 && (!focused.isConnected || document.activeElement === document.body)) {
+        const cards = document.getElementById(target)?.querySelectorAll(".media-card") || [];
+        const next = cards[Math.min(index, cards.length - 1)] || document.querySelector("main [data-remote-grid] .media-card") ||
+          document.querySelector(".main-nav [aria-current=page]");
+        next?.focus({ preventScroll: true });
+      }
+    };
+    return;
+  }
   if (!target?.startsWith("browse-favorites-")) return;
 
   const section = document.getElementById(target);
@@ -343,7 +368,8 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
 
     return delivery.save({
       url, csrf: csrfToken(),
-      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId
+      position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId,
+      progress_revision: player.dataset.progressRevision === undefined ? undefined : Number(player.dataset.progressRevision)
     }, { force, immediate });
   }
 

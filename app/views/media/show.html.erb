@@ -30,7 +30,7 @@
     <%= render "shared/detail_synopsis", description: entry_description(@item) %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
       <%= link_to media_item_path(@item, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
-        <%= icon(:play, size: 18) %> <%= t(@entry && !@entry.completed? && @entry.position.positive? ? "ui.resume" : "ui.play") %>
+        <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
       <% end %>
       <% if @item.audio? %>
         <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
@@ -40,6 +40,7 @@
       <%= link_to t("community.title"), "#comunidad", class: "button button-secondary" if @discussion %>
     </div>
   <% end %>
+  <%= render "watch_status", item: @item, entry: @entry if MediaItem::SCREEN_KINDS.include?(@item.kind) %>
   <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>
   <% if @discussion %>
     <%= render "film_links", item: @item %>

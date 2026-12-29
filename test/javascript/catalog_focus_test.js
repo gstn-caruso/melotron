@@ -73,3 +73,19 @@ test("remote back on an independently opened album still returns to Música with
   vm.runInContext("remoteBack(event, active)", context);
   assert.deepEqual(calls, ["prevent", "history"]);
 });
+
+test("the remote moves from a continue card to dismiss, back to its card, then to the next grid card", () => {
+  const rectangle = { top: 10 };
+  const dismiss = { getClientRects: () => [rectangle], matches: (selector) => selector.includes("data-continue-dismiss") };
+  const following = { getBoundingClientRect: () => rectangle };
+  const card = { getBoundingClientRect: () => rectangle, matches: () => false };
+  const shell = { querySelector: (selector) => selector === ".media-card" ? card : dismiss };
+  const grid = { querySelectorAll: () => [card, following] };
+  card.closest = dismiss.closest = (selector) => selector === ".media-card-shell" ? shell : selector === "[data-remote-grid]" ? grid : null;
+  const context = { document: { addEventListener() {} }, navigator: {}, window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0, card, dismiss };
+  vm.runInNewContext(script, context);
+  assert.equal(vm.runInContext("directionalTarget(card, [1, 0])", context), dismiss);
+  assert.equal(vm.runInContext("directionalTarget(dismiss, [-1, 0])", context), card);
+  assert.equal(vm.runInContext("directionalTarget(dismiss, [1, 0])", context), following);
+});
