@@ -142,7 +142,7 @@ class CatalogController < ApplicationController
     return unless params.values_at(:vista, :orden, :categoria).all?(&:blank?) &&
       @browse_filter.advanced.values.all?(&:blank?) && !@browse_filter.searching?
 
-    published_section_plan(CatalogSectionShelves.surface_for(@browse_filter))
+    published_section_plan(CatalogSectionShelves.surface_for(@browse_filter, folders: library_folders))
   end
 
   def compose_sections(shelves, payload, pinned: [])

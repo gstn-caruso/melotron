@@ -87,16 +87,16 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
     genre = shelves.find { |shelf| shelf.key.start_with?("genre:") && shelf.entries.include?(@first) }
     publish_plan("movies", [block(genre.key, "featured_grid", [@second, @first])])
     assert_no_enqueued_jobs do
-      get browse_path(tipo: "movies")
+      get browse_path(tipo: "movies", carpeta: "Películas")
       assert_response :success
       assert_select ".catalog-grid--featured_grid > .media-card-shell:first-child .media-card[href=?]", media_item_path(@second)
       assert_select "select[name=orden]", count: 1
       assert_select "select[name=categoria]", count: 1
-      assert_select "#planned-catalog-all[href=?]", browse_path(tipo: "movies", vista: "all")
-      get browse_path(tipo: "movies", orden: "year")
+      assert_select "#planned-catalog-all[href=?]", browse_path(tipo: "movies", carpeta: "Películas", vista: "all")
+      get browse_path(tipo: "movies", carpeta: "Películas", orden: "year")
       assert_response :success
       assert_select "[class*='catalog-grid--']", count: 0
-      get browse_path(tipo: "movies", vista: "all")
+      get browse_path(tipo: "movies", carpeta: "Películas", vista: "all")
       assert_response :success
       assert_select "[class*='catalog-grid--']", count: 0
       assert_select ".media-card[href=?]", media_item_path(@first)
@@ -111,18 +111,18 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
     shelf = browse_shelves("music").find { |candidate| candidate.entries.include?(@album) }
     publish_plan("music", [block(shelf.key, "compact", [@album])])
     assert_no_enqueued_jobs do
-      get browse_path(tipo: "music")
+      get browse_path(tipo: "music", carpeta: "Música")
       assert_response :success
       assert_select ".catalog-grid--compact .media-card[href=?]", media_collection_path(@album)
       assert_select ".media-playlist[href=?]", music_playlist_path(@playlist_a)
       assert_select ".media-playlist[href=?]", music_playlist_path(@playlist_b), count: 0
-      assert_select "#planned-catalog-all[href=?]", browse_path(tipo: "music", vista: "artist")
+      assert_select "#planned-catalog-all[href=?]", browse_path(tipo: "music", carpeta: "Música", vista: "artist")
       login(@b)
-      get browse_path(tipo: "music")
+      get browse_path(tipo: "music", carpeta: "Música")
       assert_select ".catalog-grid--compact .media-card[href=?]", media_collection_path(@album)
       assert_select ".media-playlist[href=?]", music_playlist_path(@playlist_a), count: 0
       assert_select ".media-playlist[href=?]", music_playlist_path(@playlist_b)
-      get browse_path(tipo: "music", vista: "artist")
+      get browse_path(tipo: "music", carpeta: "Música", vista: "artist")
       assert_select "[class*='catalog-grid--']", count: 0
     end
   end
@@ -148,8 +148,9 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
   end
 
   def browse_shelves(surface)
-    filter = CatalogBrowseFilter.new(tab: surface, query: nil, folder: nil, category: nil, order: nil,
-      view: nil, folders: [], advanced: {})
+    folder = { "movies" => "Películas", "music" => "Música" }.fetch(surface)
+    filter = CatalogBrowseFilter.new(tab: surface, query: nil, folder: folder, category: nil, order: nil,
+      view: nil, folders: LibraryIndex.folders_for(@source), advanced: {})
     listing = CatalogBrowse.new(filter, items: items, collections: collections, activities: MediaActivity.none, source_key: @source.key).listing
     CatalogSectionShelves.browse(listing: listing, filter: filter).shelves
   end
