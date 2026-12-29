@@ -24,9 +24,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
+      - name: Verificar la versión de Ruby
+        run: |
+          expected=$(sed 's/^ruby-//' .ruby-version)
+          test "$(ruby -e 'print RUBY_VERSION')" = "$expected"
+          test "$(awk '$1 == "ruby" { print $2 }' .tool-versions)" = "$expected"
       - name: Instalar FFmpeg
         run: |
           sudo apt-get update
@@ -53,6 +58,8 @@ jobs:
           trap 'docker rm -f "$container" >/dev/null' EXIT
 
           test "$(docker exec "$container" cat /rails/RELEASE_VERSION)" = v0.0.0
+          expected=$(sed 's/^ruby-//' .ruby-version)
+          test "$(docker exec "$container" ruby -e 'print RUBY_VERSION')" = "$expected"
           address=$(docker port "$container" 3000/tcp)
           if ! curl --fail --silent --show-error --retry 15 --retry-delay 1 \
             --retry-all-errors --max-time 5 "http://$address/up"; then
@@ -74,7 +81,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
       - name: Publicar Dockerfile.yml
         env:
           GH_TOKEN: ${{ github.token }}
