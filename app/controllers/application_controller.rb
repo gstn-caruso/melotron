@@ -22,19 +22,30 @@ class ApplicationController < ActionController::Base
   end
 
   def current_profile
-    @current_profile ||= Profile.find_by(id: session[:profile_id]) if session[:profile_id]
+    return @current_profile if defined?(@current_profile)
+
+    profile = Profile.find_by(id: session[:profile_id]) if session[:profile_id]
+    @current_profile = if profile && (!profile.password_digest? ||
+      ProfilePasswordProof.valid?(profile, session[:admin_password_proof]))
+      profile
+    end
   end
 
   def require_user
     return if current_profile
 
-    redirect_to sign_in_path
+    previous_profile_id = session[:profile_id]
+    reset_session if previous_profile_id
+    return head :unauthorized if request.format.json?
+
+    redirect_to sign_in_path(perfil: previous_profile_id), status: request.get? || request.head? ? :found : :see_other
   end
 
   def start_profile_session(profile, password_authenticated: false)
     reset_session
     session[:profile_id] = profile.id
-    session[:admin_password_proof] = AdminAccess.password_proof(profile) if password_authenticated
+    session[:admin_password_proof] = ProfilePasswordProof.for(profile) if password_authenticated
+    @current_profile = profile
   end
 
   def profile_password_verified?

@@ -62,7 +62,10 @@ class ProfilesController < ApplicationController
       params[:password].present? && !current_profile.password_digest? &&
         current_profile.update(password: params[:password])
     end
-    return redirect_to(profiles_path, notice: I18n.t("messages.password_saved")) if saved
+    if saved
+      start_profile_session(current_profile, password_authenticated: true)
+      return redirect_to(profiles_path, notice: I18n.t("messages.password_saved"))
+    end
 
     redirect_to profiles_path, alert: I18n.t("messages.password_length")
   end

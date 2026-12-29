@@ -13,7 +13,7 @@ class RegistrationsController < ApplicationController
     @profile = Profile.new(fields.except(:password))
     @profile.password = fields[:password] if fields[:password].present?
     if signup_allowed? && @profile.save
-      start_profile_session(@profile)
+      start_profile_session(@profile, password_authenticated: @profile.password_digest?)
       redirect_to catalog_home_path
     else
       render :new, status: :unprocessable_content
