@@ -80,7 +80,10 @@ bin/rails 'melotron:saga_relationships[enrich,20,movie:123]'
 Máximo 20 obras por ejecución, un SPARQL sobre IDs IMDb públicos válidos y las
 dos propiedades tipadas, una pausa global mínima de 60 segundos incluso ante
 fallo. No hay reintentos automáticos ni encadenamiento de consultas. Una
-respuesta incompleta detiene la tanda: no se publica cursor. Se registra una
+respuesta incompleta detiene la tanda: no se publica cursor. Una falla de
+escritura revierte toda la tanda (instantáneas y pertenencias en una transacción
+posterior a HTTP); el intervalo de espera del intento sigue persistido, sin
+reintento inmediato. Se registra una
 instantánea dedicada `wikidata_franchise`, sin modificar frescura ni contenido
 del resto de metadatos. Las relaciones ya confirmadas no se vuelven a
 consultar ni se borran por una búsqueda vacía. Sólo se asocian IDs con evidencia

@@ -41,17 +41,22 @@ class CatalogSagaFranchiseImport
       matches = @provider.franchises(ids)
       raise CatalogMetadataClient::Unavailable, "Wikidata: lote incompleto" unless matches.is_a?(Hash) && matches.keys.sort == ids.sort
 
-      saved = entries.filter_map do |entry, id|
-        entry.with_lock do
-          next unless entry.available? && entry.catalog_imdb_id == id && pending?(entry, id)
+      # Only begin the DB transaction after the bounded provider response.
+      # A checked snapshot and its grouping must commit together, otherwise
+      # a later cursor traversal will skip a work whose saga was never saved.
+      CatalogSaga.transaction(requires_new: true) do
+        saved = entries.filter_map do |entry, id|
+          entry.with_lock do
+            next unless entry.available? && entry.catalog_imdb_id == id && pending?(entry, id)
 
-          relation = matches.fetch(id)
-          data = { "imdb_id" => id, "franchise" => relation }.compact
-          entry if entry.record_catalog_metadata("wikidata_franchise", data, input_id: id)
+            relation = matches.fetch(id)
+            data = { "imdb_id" => id, "franchise" => relation }.compact
+            entry if entry.record_catalog_metadata("wikidata_franchise", data, input_id: id)
+          end
         end
+        discovery.incorporate(saved.map(&:reload), schedule_editorial: false)
+        outcome.merge(queried: ids.size, confirmed: saved.count { |entry| CatalogSagaRelationship.for(entry) })
       end
-      discovery.incorporate(saved.map(&:reload), schedule_editorial: false)
-      outcome.merge(queried: ids.size, confirmed: saved.count { |entry| CatalogSagaRelationship.for(entry) })
     end
   end
 

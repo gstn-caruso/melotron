@@ -304,6 +304,39 @@ class CatalogSagaRelationshipsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a grouping write failure rolls back the entire successful enrichment response, not the rate limit" do
+    first = movie("Uno", "tt1234501")
+    second = movie("Dos", "tt1234502")
+    first.record_catalog_metadata("wikidata", { "imdb_id" => first.imdb_id, "genres" => ["Drama"] })
+    before = first.reload.catalog_metadata_snapshot.source("wikidata")
+    fake = Object.new
+    calls = []
+    fake.define_singleton_method(:franchises) do |ids|
+      calls << ids
+      ids.to_h { |id| [id, { "id" => "Q98765", "title" => "Test franchise" }] }
+    end
+    conn = ActiveRecord::Base.connection
+    conn.execute(<<~SQL)
+      CREATE TEMP TRIGGER reject_franchise_member BEFORE INSERT ON catalog_saga_members
+      WHEN NEW.media_item_id = #{second.id}
+      BEGIN SELECT RAISE(ABORT, 'synthetic grouping write failure'); END;
+    SQL
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "rate.lock")
+      importer = CatalogSagaFranchiseImport.new(@source, provider: fake, lock_path: path)
+      assert_raises(ActiveRecord::StatementInvalid) { importer.call(limit: 2) }
+      assert_equal before, first.reload.catalog_metadata_snapshot.source("wikidata")
+      assert_empty first.catalog_metadata_snapshot.source("wikidata_franchise")
+      assert_empty second.reload.catalog_metadata_snapshot.source("wikidata_franchise")
+      assert_empty CatalogSaga.in_source_key(@source.key)
+      assert_equal 0, CatalogSagaMember.joins(:catalog_saga).where(catalog_sagas: { source_key: @source.key }).count
+      assert_raises(ArgumentError) { importer.call(limit: 2) }
+      assert_equal 1, calls.size
+    end
+  ensure
+    conn&.execute("DROP TRIGGER IF EXISTS reject_franchise_member")
+  end
+
   private
 
   def movie(title, imdb_id, source: @source)
