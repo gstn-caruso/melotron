@@ -1,0 +1,260 @@
+require "test_helper"
+require Rails.root.join("lib/melotron_codex_saga/bridge_server")
+require Rails.root.join("lib/melotron_codex_saga/app_server")
+require "tmpdir"
+
+class CodexSagaModelTest < ActiveSupport::TestCase
+  include MelotronCodexSaga
+
+  class FakeChannel
+    attr_reader :requests, :closed
+
+    def initialize(credits: false, isolated: true, failure: false, callback: false)
+      @requests = []
+      @messages = []
+      @credits = credits
+      @isolated = isolated
+      @failure = failure
+      @callback = callback
+    end
+
+    def send_message(message)
+      @requests << message
+      return unless message[:method]
+
+      id = message[:id]
+      result = case message[:method]
+      when "initialize" then {}
+      when "initialized" then return
+      when "account/read" then { "account" => { "type" => "chatgpt" } }
+      when "account/rateLimits/read"
+        { "accountId" => "fictional-account", "ordinaryUsageAllowed" => true, "rateLimits" => {
+          "spendControlReached" => false, "rateLimitReachedType" => nil,
+          "credits" => { "hasCredits" => @credits, "unlimited" => false, "balance" => "0" },
+          "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 }
+        } }
+      when "thread/start"
+        { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" },
+          "model" => MelotronCodexSaga::AppServer::MODEL, "modelProvider" => "openai", "approvalPolicy" => "never",
+          "sandbox" => { "type" => "readOnly", "networkAccess" => false } }
+      when "turn/start"
+        @messages << { "id" => 991, "method" => "item/tool/requestApproval" } if @callback
+        @messages << event("other-thread", "fictional-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other" } })
+        @messages << event("fictional-thread", "other-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other turn" } })
+        @messages << event("fictional-thread", "fictional-turn", "item/completed",
+          { "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => CodexSagaModelTest.result.to_json } })
+        { "turn" => { "id" => "fictional-turn" } }
+      else raise "Unexpected method"
+      end
+      @messages << { "id" => id, "result" => result }
+      if message[:method] == "turn/start"
+        @messages << event("fictional-thread", "fictional-turn", "turn/completed",
+          { "turn" => { "id" => "fictional-turn", "status" => @failure ? "failed" : "completed" } })
+      end
+    end
+
+    def receive
+      @messages.shift || raise(MelotronCodexSaga::Unavailable)
+    end
+
+    def close
+      @closed = true
+    end
+
+    private
+
+    def event(thread, turn, method, params)
+      { "method" => method, "params" => { "threadId" => thread, "turnId" => turn }.merge(params) }
+    end
+  end
+
+  class FakeProvider
+    attr_reader :calls
+
+    def initialize(&behavior)
+      @calls = []
+      @behavior = behavior || ->(_data) { CodexSagaModelTest.result }
+    end
+
+    def generate(data)
+      @calls << data
+      @behavior.call(data)
+    end
+  end
+
+  def self.result
+    { "summary" => "Una serie y una película.", "cover" => "collection:12",
+      "works" => [{ "ref" => "collection:12", "role" => "series" }, { "ref" => "item:8", "role" => "movie" }] }
+  end
+
+  test "disabled by default and sends only a validated inventory without arbitrary prompt or seed" do
+    transport = FakeProvider.new
+    disabled = CodexSagaModel.new(path: "", transport: transport)
+    assert_not disabled.enabled?
+    assert_raises(Unavailable) { disabled.generate(prompt: prompt, schema: schema, seed: 1) }
+    assert_empty transport.calls
+
+    transport = Object.new
+    received = []
+    transport.define_singleton_method(:generate) { |request| received << request; CodexSagaModelTest.result }
+    model = CodexSagaModel.new(path: "/fictional.sock", transport: transport)
+    assert_equal self.class.result, model.generate(prompt: prompt, schema: schema, seed: 42)
+    assert_equal "saga_editorial", received.sole.fetch("kind")
+    assert_equal inventory, received.sole.fetch("inventory")
+    assert_equal %w[inventory kind version], received.sole.keys.sort
+    assert_raises(Unavailable) { model.generate(prompt: prompt, schema: {}, seed: 42) }
+    malformed = inventory.merge("works" => [inventory.fetch("works").first.merge("role" => "extra")])
+    assert_raises(Unavailable) { model.generate(prompt: prompt(malformed), schema: schema, seed: 42) }
+    assert_equal 1, received.size
+    refute_includes Protocol.prompt(inventory), "arbitrary instruction"
+  end
+
+  test "authorized bounded Unix transport round trip uses the host bridge without a real Codex call" do
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "saga.sock")
+      provider = FakeProvider.new
+      bridge = BridgeServer.new(path: path, provider: provider)
+      server = Thread.new { bridge.run }
+      begin
+        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
+        assert_equal 0o600, File.stat(path).mode & 0o777
+        model = CodexSagaModel.new(path: path)
+        assert_equal self.class.result, model.generate(prompt: prompt, schema: schema, seed: 9)
+        assert_equal [inventory], provider.calls
+      ensure
+        server.kill
+        server.join
+      end
+    end
+  end
+
+  test "bridge rejects additional fields and blocks subsequent calls after uncertain turn" do
+    provider = FakeProvider.new { raise Uncertain }
+    bridge = BridgeServer.new(path: "/unused", provider: provider)
+    response = bridge_request(bridge, { "version" => 1, "kind" => "saga_editorial", "inventory" => inventory, "prompt" => "execute" })
+    assert_equal({ "error" => "unavailable" }, response)
+    assert_empty provider.calls
+    request = { "version" => 1, "kind" => "saga_editorial", "inventory" => inventory }
+    assert_equal({ "error" => "unavailable" }, bridge_request(bridge, request))
+    assert_equal({ "error" => "unavailable" }, bridge_request(bridge, request))
+    assert_equal 1, provider.calls.size
+  end
+
+  test "bridge client has a total timeout even for a peer that never returns JSON" do
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "saga.sock")
+      server = UNIXServer.new(path)
+      peer = Thread.new { client = server.accept; sleep 1; client.close }
+      begin
+        transport = BridgeClient.new(path: path, timeout: 0.05)
+        assert_raises(Unavailable) { transport.generate(Protocol.request(prompt: prompt, schema: schema)) }
+      ensure
+        peer.kill
+        peer.join
+        server.close
+      end
+    end
+  end
+
+  test "app server verifies quota and isolation then accepts only final event from owned thread and turn" do
+    channel = FakeChannel.new
+    provider = AppServer.new(quota: quota, channel_factory: -> { channel })
+    assert_equal self.class.result, provider.generate(inventory)
+    start = channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params)
+    assert_equal "never", start[:approvalPolicy]
+    assert_equal "read-only", start[:sandbox]
+    assert_equal true, start[:ephemeral]
+    assert_equal true, start[:isolatedDynamicTools]
+    assert_empty start[:dynamicTools]
+    assert_empty start[:environments]
+    assert_equal false, start[:allowProviderModelFallback]
+    turn = channel.requests.find { |message| message[:method] == "turn/start" }.fetch(:params)
+    assert_equal "default", turn[:serviceTier]
+    assert_equal Protocol::SCHEMA, turn[:outputSchema]
+    assert_empty turn[:environments]
+    assert channel.closed
+  end
+
+  test "paid credits, unverified account, missing isolation or failed turn fail closed" do
+    paid = FakeChannel.new(credits: true)
+    assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { paid }).generate(inventory) }
+    assert_not paid.requests.any? { |message| message[:method] == "thread/start" }
+    unverified = FakeChannel.new
+    assert_raises(Unavailable) do
+      AppServer.new(quota: IncludedQuota.new(account: "fictional-account", verified: false), channel_factory: -> { unverified }).generate(inventory)
+    end
+    assert_not unverified.requests.any? { |message| message[:method] == "thread/start" }
+    unsafe = FakeChannel.new(isolated: false)
+    assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { unsafe }).generate(inventory) }
+    assert_not unsafe.requests.any? { |message| message[:method] == "turn/start" }
+    failed = FakeChannel.new(failure: true)
+    assert_raises(Uncertain) { AppServer.new(quota: quota, channel_factory: -> { failed }).generate(inventory) }
+    assert failed.closed
+  end
+
+  test "server callback is explicitly refused and turn is uncertain rather than retried" do
+    channel = FakeChannel.new(callback: true)
+    provider = AppServer.new(quota: quota, channel_factory: -> { channel })
+    assert_raises(Uncertain) { provider.generate(inventory) }
+    refusal = channel.requests.find { |message| message[:id] == 991 }
+    assert_equal(-32601, refusal.dig(:error, :code))
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+  end
+
+  test "busy bridge refuses a second generation while the first is in flight" do
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "saga.sock")
+      started = Queue.new
+      release = Queue.new
+      provider = FakeProvider.new { started << true; release.pop; self.class.result }
+      server = Thread.new { BridgeServer.new(path: path, provider: provider).run }
+      first = nil
+      begin
+        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
+        model = CodexSagaModel.new(path: path)
+        first = Thread.new { model.generate(prompt: prompt, schema: schema, seed: 1) }
+        Timeout.timeout(2) { started.pop }
+        assert_raises(Unavailable) { model.generate(prompt: prompt, schema: schema, seed: 2) }
+        release << true
+        assert_equal self.class.result, first.value
+        assert_equal 1, provider.calls.size
+      ensure
+        first&.kill if first&.alive?
+        server.kill
+        server.join
+      end
+    end
+  end
+
+  private
+
+  def schema
+    CatalogSagaEditorialInput.schema
+  end
+
+  def quota
+    IncludedQuota.new(account: "fictional-account", verified: true)
+  end
+
+  def inventory
+    { "title" => "Saga de prueba", "episodes_by_season" => { "1" => 2 }, "extra_count" => 1,
+      "cover_candidates" => ["collection:12"], "works" => [
+        { "ref" => "collection:12", "role" => "series", "evidence" => "series_root", "title" => "Serie" },
+        { "ref" => "item:8", "role" => "movie", "evidence" => "same_root_movie", "title" => "Película", "year" => 2020 }
+      ] }
+  end
+
+  def prompt(data = inventory)
+    "arbitrary instruction\n<inventory>\n#{JSON.generate(data)}\n</inventory>\n"
+  end
+
+  def bridge_request(bridge, request)
+    left, right = UNIXSocket.pair
+    left.write(JSON.generate(request) + "\n")
+    bridge.handle(right)
+    Protocol.read_line(left, Protocol::MAX_RESPONSE)
+  ensure
+    left&.close
+    right&.close
+  end
+end

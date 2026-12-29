@@ -1,0 +1,22 @@
+[Unit]
+Description=Melotron: private Codex saga editorial bridge
+Requires=codex-remoto.service
+After=codex-remoto.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Code/melotron
+Environment=PATH=%h/.asdf/shims:%h/.local/bin:/usr/local/bin:/usr/bin
+Environment=MELOTRON_CODEX_BRIDGE_SOCKET=%t/melotron-codex-bridge/saga.sock
+EnvironmentFile=%h/.config/melotron/codex-bridge.env
+UnsetEnvironment=OPENAI_API_KEY CODEX_API_KEY CENTRO_MCP_TOKEN
+ExecStart=/usr/bin/env bundle exec ruby script/melotron_codex_bridge.rb
+UMask=0077
+RuntimeDirectory=melotron-codex-bridge
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Restart=no
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

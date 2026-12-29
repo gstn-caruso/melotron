@@ -1,0 +1,135 @@
+require "socket"
+require "timeout"
+require "thread"
+require_relative "protocol"
+
+module MelotronCodexSaga
+  class BridgeServer
+    REQUEST_TIMEOUT = 5
+    WRITE_TIMEOUT = 5
+    CALL_TIMEOUT = 270
+    MAX_CALLS_PER_HOUR = 20
+
+    def initialize(path:, provider:, uid: Process.uid)
+      @path = path
+      @provider = provider
+      @uid = uid
+      @mutex = Mutex.new
+      @active = false
+      @blocked = false
+      @attempts = []
+    end
+
+    def run
+      validate_directory!
+      lock_path = File.join(File.dirname(@path), ".bridge.lock")
+      File.open(lock_path, File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |lock|
+        raise Unavailable unless lock.stat.file? && private_owner?(lock.stat) && lock.flock(File::LOCK_EX | File::LOCK_NB)
+        # Never unlink a pre-existing socket whose owner/liveness is unknown.
+        raise Unavailable if File.exist?(@path) || File.symlink?(@path)
+
+        previous_umask = File.umask(0o077)
+        server = UNIXServer.new(@path)
+        File.umask(previous_umask)
+        previous_umask = nil
+        identity = File.lstat(@path)
+        File.chmod(0o600, @path)
+        loop do
+          client = server.accept
+          if authorized?(client) && reserve
+            Thread.new(client) do |connection|
+              Thread.current.report_on_exception = false
+              begin
+                handle(connection)
+              ensure
+                connection.close
+                @mutex.synchronize { @active = false }
+              end
+            end
+          else
+            write_error(client)
+            client.close
+          end
+        end
+      ensure
+        File.umask(previous_umask) if previous_umask
+        server&.close
+        if identity && File.socket?(@path) && File.lstat(@path).ino == identity.ino
+          File.unlink(@path)
+        end
+      end
+    end
+
+    # Public bounded request/response boundary, with the transport and provider
+    # tested independently. The server admits at most one connection at a time.
+    def handle(connection)
+      envelope = Timeout.timeout(REQUEST_TIMEOUT, Unavailable) { Protocol.read_line(connection, Protocol::MAX_REQUEST) }
+      data = Protocol.inventory(envelope)
+      raise Unavailable if @blocked || !admit_call?
+
+      result = Timeout.timeout(CALL_TIMEOUT, Uncertain) { @provider.generate(data) }
+      result = Protocol.validate_result(data, result)
+      write_response(connection, "result" => result)
+    rescue Uncertain
+      @mutex.synchronize { @blocked = true }
+      write_error(connection)
+    rescue Unavailable, IOError, SystemCallError, JSON::GeneratorError, TypeError
+      write_error(connection)
+    rescue StandardError
+      # Never emit an exception containing untrusted inventory/response data to the journal.
+      # Unexpected protocol failures require inspection before any additional turn.
+      @mutex.synchronize { @blocked = true }
+      write_error(connection)
+    end
+
+    private
+
+    def reserve
+      @mutex.synchronize do
+        return false if @active || @blocked
+        @active = true
+      end
+    end
+
+    def admit_call?
+      @mutex.synchronize do
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        @attempts.reject! { |attempt| now - attempt >= 3600 }
+        return false if @attempts.size >= MAX_CALLS_PER_HOUR
+        @attempts << now
+        true
+      end
+    end
+
+    def authorized?(connection)
+      _, uid, = connection.getsockopt(Socket::SOL_SOCKET, Socket::SO_PEERCRED).data.unpack("iii")
+      uid == @uid
+    rescue SystemCallError, IOError, NameError
+      false
+    end
+
+    def validate_directory!
+      raise Unavailable unless @path.is_a?(String) && @path.start_with?("/")
+      directory = File.lstat(File.dirname(@path))
+      raise Unavailable unless directory.directory? && private_owner?(directory)
+    rescue SystemCallError
+      raise Unavailable
+    end
+
+    def private_owner?(stat)
+      stat.uid == @uid && (stat.mode & 0o077).zero?
+    end
+
+    def write_error(connection)
+      write_response(connection, "error" => "unavailable")
+    rescue Unavailable, IOError, SystemCallError
+      nil
+    end
+
+    def write_response(connection, response)
+      payload = JSON.generate(response) + "\n"
+      raise Unavailable if payload.bytesize > Protocol::MAX_RESPONSE
+      Timeout.timeout(WRITE_TIMEOUT, Unavailable) { connection.write(payload) }
+    end
+  end
+end

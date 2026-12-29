@@ -1,0 +1,219 @@
+require "socket"
+require "timeout"
+require "websocket/driver"
+require_relative "protocol"
+
+module MelotronCodexSaga
+  class AppServerChannel
+    SOCKET = File.expand_path("~/.codex/app-server-control/app-server-control.sock")
+    MAX_FRAME = 1024 * 1024
+    MAX_PENDING = 64
+
+    def initialize(path: SOCKET)
+      @messages = []
+      @open = false
+      Timeout.timeout(10, Unavailable) do
+        @socket = UNIXSocket.new(path)
+        @driver = WebSocket::Driver.client(self, max_length: MAX_FRAME)
+        @driver.on(:open) { @open = true }
+        @driver.on(:message) do |event|
+          raise Unavailable if @messages.size >= MAX_PENDING
+          message = JSON.parse(event.data)
+          raise Unavailable unless message.is_a?(Hash)
+          @messages << message
+        end
+        @driver.on(:error) { raise Unavailable }
+        @driver.on(:close) { @open = false }
+        @driver.start
+        read until @open
+      end
+    rescue Unavailable, SystemCallError, IOError, JSON::ParserError
+      close
+      raise Unavailable
+    end
+
+    def url = "ws://localhost/rpc"
+    def write(data) = @socket.write(data)
+
+    def send_message(message)
+      raise Unavailable unless @open && @driver.text(JSON.generate(message))
+    end
+
+    def receive
+      read while @messages.empty? && @open
+      @messages.shift || raise(Unavailable)
+    end
+
+    def close
+      @socket&.close unless @socket&.closed?
+    end
+
+    private
+
+    def read
+      @driver.parse(@socket.readpartial(16_384))
+    end
+  end
+
+  class AppServerClient
+    RESULT_METHODS = %w[item/completed turn/completed].freeze
+    REJECTION = { code: -32601, message: "This editorial bridge does not permit agent requests." }.freeze
+
+    def initialize(channel, request_timeout: 15, turn_timeout: 240)
+      @channel = channel
+      @request_timeout = request_timeout
+      @turn_timeout = turn_timeout
+      @id = 0
+      @events = []
+      request("initialize", clientInfo: { name: "melotron-saga", version: "1.0" }, capabilities: { experimentalApi: true })
+      @channel.send_message(method: "initialized")
+    end
+
+    def request(method, params = {})
+      @id += 1
+      Timeout.timeout(@request_timeout, Unavailable) do
+        @channel.send_message(id: @id, method: method, params: params)
+        loop do
+          message = receive
+          return message.fetch("result") if message["id"] == @id && message.key?("result")
+          raise Unavailable if message["id"] == @id && message.key?("error")
+
+          if own_event?(message)
+            raise Unavailable if @events.size >= 64
+            @events << message
+          end
+        end
+      end
+    rescue IOError, SystemCallError, JSON::ParserError, KeyError, TypeError
+      raise Unavailable
+    end
+
+    def observe(thread)
+      @thread = thread
+      @events.clear
+    end
+
+    def result(turn)
+      text = nil
+      Timeout.timeout(@turn_timeout, Unavailable) do
+        loop do
+          message = @events.shift || receive
+          next unless own_event?(message)
+
+          params = message.fetch("params")
+          next unless (params["turnId"] || params.dig("turn", "id")) == turn
+
+          if message["method"] == "turn/completed"
+            raise Unavailable unless params.dig("turn", "status") == "completed" && text
+            return JSON.parse(text)
+          end
+          item = params.fetch("item")
+          if item["type"] == "agentMessage" && [nil, "final_answer", "finalAnswer"].include?(item["phase"])
+            text = item.fetch("text")
+            raise Unavailable unless text.is_a?(String) && text.bytesize <= Protocol::MAX_RESPONSE
+          end
+        end
+      end
+    rescue IOError, SystemCallError, JSON::ParserError, KeyError, TypeError
+      raise Unavailable
+    end
+
+    private
+
+    def receive
+      @channel.receive.tap do |message|
+        if message.key?("id") && message.key?("method")
+          @channel.send_message(id: message["id"], error: REJECTION)
+          # No callbacks, approvals, tool calls or other requests are permitted.
+          raise Unavailable
+        end
+      end
+    end
+
+    def own_event?(message)
+      @thread && message.dig("params", "threadId") == @thread && RESULT_METHODS.include?(message["method"])
+    end
+  end
+
+  class IncludedQuota
+    LIMIT = 80
+
+    def initialize(account:, verified:)
+      @account = account.to_s
+      @verified = verified
+    end
+
+    def verify!(client)
+      raise Unavailable unless @verified && !@account.empty?
+      account = client.request("account/read", refreshToken: false)
+      raise Unavailable unless account.dig("account", "type") == "chatgpt"
+      result = client.request("account/rateLimits/read")
+      limits = result["rateLimits"]
+      raise Unavailable unless result["accountId"] == @account && result["ordinaryUsageAllowed"] == true &&
+        limits.is_a?(Hash) && limits["spendControlReached"] == false && limits["rateLimitReachedType"].nil? &&
+        zero_credits?(limits["credits"]) && window?(limits["primary"]) &&
+        (limits["secondary"].nil? || window?(limits["secondary"]))
+    end
+
+    private
+
+    def zero_credits?(credits)
+      credits.is_a?(Hash) && credits["hasCredits"] == false && credits["unlimited"] == false &&
+        Float(credits["balance"], exception: false) == 0
+    end
+
+    def window?(window)
+      window.is_a?(Hash) && window["usedPercent"].is_a?(Numeric) && window["usedPercent"].between?(0, LIMIT - 1)
+    end
+  end
+
+  class AppServer
+    MODEL = "gpt-6-luna"
+    EFFORT = "low"
+
+    def initialize(quota:, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+      @quota = quota
+      @channel_factory = channel_factory
+      @client_factory = client_factory
+    end
+
+    def generate(data)
+      channel = @channel_factory.call
+      client = @client_factory.call(channel)
+      @quota.verify!(client)
+      response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
+        baseInstructions: Protocol::SECURITY, developerInstructions: "Devolvé únicamente el JSON solicitado.",
+        model: MODEL, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)
+      raise Unavailable unless isolated?(response)
+      thread = response.fetch("thread").fetch("id")
+      raise Unavailable unless valid_id?(thread)
+      client.observe(thread)
+
+      # A failure after this point may have consumed a turn even if delivery failed.
+      started = true
+      reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: Protocol.prompt(data), text_elements: [] }],
+        effort: EFFORT, serviceTier: "default", environments: [], outputSchema: Protocol::SCHEMA)
+      turn = reply.fetch("turn").fetch("id")
+      raise Unavailable unless valid_id?(turn)
+      result = client.result(turn)
+      started = false
+      Protocol.validate_result(data, result)
+    rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
+      raise(started ? Uncertain : Unavailable)
+    ensure
+      channel&.close
+    end
+
+    private
+
+    def valid_id?(value)
+      value.is_a?(String) && !value.empty? && value.bytesize <= 256
+    end
+
+    def isolated?(response)
+      response["isolatedDynamicTools"] == true && response.dig("thread", "ephemeral") == true &&
+        response["model"] == MODEL && response["modelProvider"] == "openai" && response["approvalPolicy"] == "never" &&
+        response.dig("sandbox", "type") == "readOnly" && response.dig("sandbox", "networkAccess") == false
+    end
+  end
+end
