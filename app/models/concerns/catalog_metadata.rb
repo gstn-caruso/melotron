@@ -23,6 +23,7 @@ module CatalogMetadata
 
     canonical_id = ImdbItems.id_from(official_imdb_match&.imdb_id) || ImdbItems.id_from(local_imdb_id)
     provider_id = ImdbItems.id_from(data["imdb_id"])
+    return false if provider_id && imdb_candidate_rejected?(provider_id)
     return canonical_id.nil? || canonical_id == provider_id if provider_id
 
     manual_id = manually_confirmed_imdb_id

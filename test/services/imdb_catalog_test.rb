@@ -247,10 +247,43 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     relations << "tt1000007\ttt1000006\t1\t2"
     write(ImdbCatalog::EPISODES, relations)
     ImdbMatchReview.new(@source).decide(directory: @folder, kind: "series", local_id: @series.id, imdb_id: "tt1000006", action: "confirm")
+    @episode.update!(imdb_rating: 9.7)
     assert_nil @episode.reload.official_imdb_match
+    assert_nil @episode.imdb_score
     assert_not @episode.imported_metadata.key?("imdb")
     ImdbCatalog.new(@source).refresh(directory: @folder)
     assert_equal "tt1000007", @episode.reload.official_imdb_match.imdb_id
+  end
+
+  test "a confirmed title without a rating never inherits a conflicting local rating" do
+    @film.update!(imdb_rating: 9.8)
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @film.id, imdb_id: "tt1000005", action: "confirm")
+    assert_nil @film.reload.imdb_score
+    assert_empty CatalogScores.for([@film], "imdb")
+    assert_equal 9.8, @film.imdb_rating
+    ratings = Zlib::GzipReader.open(@folder.join(ImdbCatalog::RATINGS), &:read).lines.map(&:chomp)
+    ratings << "tt1000005\t6.2\t100"
+    write(ImdbCatalog::RATINGS, ratings)
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal 6.2, @film.reload.imdb_score
+  end
+
+  test "rejecting a known provider IMDb ID excludes its metadata and prevents fetching it again" do
+    data = { "imdb_id" => "tt1000004", "url" => "https://www.imdb.com/title/tt1000004/", "genres" => ["Drama"] }
+    @ambiguous.record_catalog_metadata("cinemeta", data)
+    @ambiguous.record_catalog_metadata("wikidata", data)
+    ImdbMatchReview.new(@source).decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    assert_empty @ambiguous.reload.imported_metadata
+    provider = Object.new
+    def provider.get(url)
+      raise "Rejected identity was fetched" if url.include?("/meta/movie/tt1000004")
+
+      { "metas" => [{ "id" => "tt1000004", "name" => "Ambigua", "type" => "movie", "releaseInfo" => "2021" }] }
+    end
+    assert_empty MovieCatalogMetadata.new(provider).cinemeta(@ambiguous)
+    @ambiguous.record_catalog_metadata("wikidata", { "url" => "https://www.wikidata.org/wiki/Q1", "genres" => ["Drama"] })
+    assert_equal ["Drama"], @ambiguous.reload.catalog_genres
   end
 
   private

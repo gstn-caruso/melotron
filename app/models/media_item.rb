@@ -57,7 +57,8 @@ class MediaItem < ApplicationRecord
     return false unless wikipedia_synopses["identity"] == imdb_identity
 
     manual_id = manually_confirmed_imdb_id
-    manual_id.nil? || wikipedia_synopses["imdb_id"] == manual_id
+    stored_id = wikipedia_synopses["imdb_id"]
+    !imdb_candidate_rejected?(stored_id) && (manual_id.nil? || stored_id == manual_id)
   end
 
   def extension

@@ -4,6 +4,7 @@ class CinemetaIdentityTest < ActiveSupport::TestCase
   Film = Data.define(:title, :original_title, :year, :local_imdb_id) do
     def imported_metadata = {}
     def official_imdb_match = nil
+    def imdb_candidate_rejected?(id) = false
   end
 
   class Catalog

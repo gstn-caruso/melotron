@@ -18,7 +18,7 @@ class WikipediaFilmSynopses
     films = @films.reload
     refreshed_count = refresh_truncated_synopses(films)
     pending = films.filter_map do |film|
-      imdb_id = film.official_imdb_match&.imdb_id || film.imdb_id
+      imdb_id = film.catalog_imdb_id
       [film, imdb_id] unless imported?(film, imdb_id)
     end
     imdb_ids = pending.map(&:last).uniq.grep(ImdbItems::ID)
@@ -27,7 +27,7 @@ class WikipediaFilmSynopses
 
     imported_count = pending.sum do |film, imdb_id|
       articles = linked_articles[imdb_id].presence
-      articles ||= articles_for_title(film) unless film.manually_confirmed_imdb_id
+      articles ||= articles_for_title(film) if film.imdb_name_match_allowed?
       next 0 if articles.blank?
 
       translations = synopses[articles] ||= articles.filter_map do |language, title|

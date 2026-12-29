@@ -7,9 +7,9 @@ class CatalogScores
 
     episodes = titles.select { |title| title.kind == "episode" }
     ActiveRecord::Associations::Preloader.new(records: episodes, associations: { media_collection: :imdb_match_decisions }).call
-    associations = []
+    associations = [:imdb_match_decisions]
     associations << :imdb_title_match if order != "rotten_tomatoes"
-    associations.concat([:film_sources, :imdb_match_decisions]) if order != "imdb"
+    associations << :film_sources if order != "imdb"
     ActiveRecord::Associations::Preloader.new(records: titles, associations: associations).call
 
     titles.each_with_object({}) do |title, scores|

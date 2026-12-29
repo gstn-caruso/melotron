@@ -110,7 +110,7 @@ class CatalogMetadataImport
     series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
     series.find_each.count do |show|
       next false if @remaining == 0
-      id = ImdbItems.id_from(show.official_imdb_match&.imdb_id) || ImdbItems.id_from(show.local_imdb_id)
+      id = ImdbItems.id_from(show.catalog_imdb_id)
       next false unless id
       next false if fresh?(show, "cinemeta") && show.catalog_metadata_snapshot.input_id("cinemeta") == id
 

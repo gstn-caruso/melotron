@@ -40,12 +40,12 @@ class WikidataFilmSources
   end
 
   def lookup_identifier(film)
-    imdb_id = film.official_imdb_match&.imdb_id || film.local_imdb_id
+    imdb_id = film.catalog_imdb_id
     return %("#{imdb_id}") if ImdbItems::ID.match?(imdb_id.to_s)
     return unless film.kind == "movie"
 
     data = film.wikipedia_synopses
-    return unless data["identity"] == film.imdb_identity
+    return unless film.wikipedia_synopsis_current?
 
     synopsis = data.fetch("translations").values.first
     return unless synopsis && I18n.available_locales.map(&:to_s).include?(synopsis["language"])

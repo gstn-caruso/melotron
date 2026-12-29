@@ -39,12 +39,20 @@ class MovieCatalogMetadata
     response = @client.get(WIKIDATA, query: sparql, format: "json")
     rows = response.fetch("results").fetch("bindings").map { |row| row.transform_values { |value| value.fetch("value") } }
     resolve_labels(rows)
-    rows.group_by { |row| row.fetch("localId").to_i }.transform_values { |matches| wikidata_details(matches) }
+    by_id = films.index_by(&:id)
+    rows.group_by { |row| row.fetch("localId").to_i }.transform_values do |matches|
+      film = by_id.fetch(matches.first.fetch("localId").to_i)
+      if matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) }
+        {}
+      else
+        wikidata_details(matches)
+      end
+    end
   end
 
   def cinemeta(film)
     id = imdb_id(film) || search_cinemeta(film)
-    return {} unless id
+    return {} unless id && !film.imdb_candidate_rejected?(id)
 
     cinemeta_by_id(id)
   end
@@ -76,13 +84,13 @@ class MovieCatalogMetadata
   def imdb_id(film)
     sources = film.imported_metadata
     [film.official_imdb_match&.imdb_id, film.local_imdb_id,
-      sources.dig("cinemeta", "imdb_id"), sources.dig("wikidata", "imdb_id")].filter_map { |id| ImdbItems.id_from(id) }.first
+      sources.dig("cinemeta", "imdb_id"), sources.dig("wikidata", "imdb_id")].filter_map { |id| ImdbItems.id_from(id) }.find { |id| !film.imdb_candidate_rejected?(id) }
   end
 
   def wikipedia_entities(films)
     articles = films.filter_map do |film|
       data = film.wikipedia_synopses
-      next unless data["identity"] == film.imdb_identity
+      next unless film.wikipedia_synopsis_current?
 
       article = data.fetch("translations").values.find { |entry| %w[es en].include?(entry["language"]) }
       [film.id, article] if article
