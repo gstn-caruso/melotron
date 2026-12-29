@@ -9,7 +9,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
   class FakeChannel
     attr_reader :requests, :closed
 
-    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [])
+    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
       @requests = []
       @messages = []
       @credits = credits
@@ -19,6 +19,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       @tool = tool
       @stall = stall
       @environments = environments
+      @windows = windows
     end
 
     def send_message(message)
@@ -33,9 +34,8 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       when "account/rateLimits/read"
         { "accountId" => "fictional-account", "ordinaryUsageAllowed" => true, "rateLimits" => {
           "spendControlReached" => false, "rateLimitReachedType" => nil,
-          "credits" => { "hasCredits" => @credits, "unlimited" => false, "balance" => "0" },
-          "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 }
-        } }
+          "credits" => { "hasCredits" => @credits, "unlimited" => false, "balance" => "0" }
+        }.merge(@windows) }
       when "thread/start"
         { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" }, "environments" => @environments,
           "model" => MelotronCodexSaga::AppServer::MODEL, "modelProvider" => "openai", "approvalPolicy" => "never",
@@ -196,6 +196,39 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     failed = FakeChannel.new(failure: true)
     assert_raises(Uncertain) { AppServer.new(quota: quota, channel_factory: -> { failed }).generate(inventory) }
     assert failed.closed
+  end
+
+  test "unverifiable or exhausted quota windows never start a thread or turn" do
+    valid = { "usedPercent" => 79 }
+    [
+      { "primary" => valid },
+      { "primary" => valid, "secondary" => nil },
+      { "primary" => valid, "secondary" => {} },
+      { "primary" => valid, "secondary" => { "usedPercent" => "0" } },
+      { "primary" => valid, "secondary" => { "usedPercent" => 80 } },
+      { "primary" => { "usedPercent" => 80 }, "secondary" => valid },
+      { "primary" => nil, "secondary" => valid }
+    ].each do |windows|
+      channel = FakeChannel.new(windows: windows)
+      assert_raises(UnverifiedQuotaWindow) { AppServer.new(quota: quota, channel_factory: -> { channel }).generate(inventory) }
+      assert_not channel.requests.any? { |message| %w[thread/start turn/start].include?(message[:method]) }
+      assert channel.closed
+    end
+    channel = FakeChannel.new(windows: { "primary" => valid, "secondary" => valid })
+    assert_equal self.class.result, AppServer.new(quota: quota, channel_factory: -> { channel }).generate(inventory)
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+  end
+
+  test "unknown quota window emits a fixed diagnostic without disclosing any account values" do
+    channel = FakeChannel.new(windows: { "primary" => { "usedPercent" => 1 }, "secondary" => nil })
+    provider = AppServer.new(quota: quota, channel_factory: -> { channel })
+    bridge = BridgeServer.new(path: "/unused", provider: provider)
+    request = { "version" => 1, "kind" => "saga_editorial", "inventory" => inventory }
+    _stdout, stderr = capture_io do
+      assert_equal({ "error" => "unavailable" }, bridge_request(bridge, request))
+    end
+    assert_equal "Melotron Codex: no inference; both quota windows must be known and below 80%.\n", stderr
+    assert_not channel.requests.any? { |message| %w[thread/start turn/start].include?(message[:method]) }
   end
 
   test "server callback is explicitly refused and turn is uncertain rather than retried" do

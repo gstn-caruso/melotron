@@ -3,6 +3,7 @@ require "json"
 module MelotronCodexSaga
   class Unavailable < StandardError; end
   class Uncertain < Unavailable; end
+  class UnverifiedQuotaWindow < Unavailable; end
 
   module Protocol
     MAX_REQUEST = 48 * 1024
