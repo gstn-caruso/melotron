@@ -60,12 +60,6 @@ html:has(.cinema-page .topbar) { scroll-padding-top: calc(76px + env(safe-area-i
   outline: 2px solid #fff; outline-offset: -2px; transform: none;
 }
 .cinema-page .page:not(.page-home) { padding-block-start: 20px; }
-.cinema-page .cinema-library-heading {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 8px 12px;
-  padding-block: 18px 4px;
-}
-.cinema-page .cinema-library-heading h1 { font-size: clamp(19px, 1.8vw, 26px); font-weight: 800; letter-spacing: -.035em; }
 .cinema-page .detail-actions .button { border-radius: 4px; min-height: 44px; }
 .cinema-page .detail-actions .button-primary { background: #fff; color: #111; border-color: #fff; }
 .cinema-page .detail-actions .button-secondary { background: #383838; color: #fff; border-color: transparent; }
