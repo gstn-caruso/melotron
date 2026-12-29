@@ -1,4 +1,6 @@
 require "test_helper"
+require "tmpdir"
+require "zlib"
 
 class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
   setup do
@@ -114,6 +116,48 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
     assert_select ".imdb-episode-average", count: 0
   end
 
+
+  test "correcting the series identity removes old episode ratings until the verified new episodes are imported" do
+    first = episode("Primero", season: 1, number: 1, imdb_rating: 9.9)
+    second = episode("Segundo", season: 1, number: 2, imdb_rating: 9.8)
+    confirm(first, "tt2000001", 9.4)
+    confirm(second, "tt2000002", 9.0)
+    get media_collection_path(@series), headers: { "Accept-Language" => "es" }
+    assert_select ".imdb-episode-average", text: "Promedio: 9,2/10"
+
+    Dir.mktmpdir do |directory|
+      rows = [
+        ["tt3000000", "tvSeries", "Órbita", "Órbita", "0", "2022", "\\N", "45", "Drama"],
+        ["tt3000001", "tvEpisode", "Primero", "Primero", "0", "2022", "\\N", "45", "Drama"],
+        ["tt3000002", "tvEpisode", "Segundo", "Segundo", "0", "2022", "\\N", "45", "Drama"]
+      ]
+      Zlib::GzipWriter.open(File.join(directory, ImdbCatalog::BASICS)) do |file|
+        file.puts(ImdbCatalog::HEADERS.fetch(ImdbCatalog::BASICS).join("\t"))
+        rows.each { |row| file.puts(row.join("\t")) }
+      end
+      Zlib::GzipWriter.open(File.join(directory, ImdbCatalog::RATINGS)) do |file|
+        file.puts(ImdbCatalog::HEADERS.fetch(ImdbCatalog::RATINGS).join("\t"))
+        file.puts("tt3000001\t6.0\t100", "tt3000002\t7.0\t100")
+      end
+      Zlib::GzipWriter.open(File.join(directory, ImdbCatalog::EPISODES)) do |file|
+        file.puts(ImdbCatalog::HEADERS.fetch(ImdbCatalog::EPISODES).join("\t"))
+        file.puts("tt3000001\ttt3000000\t1\t1", "tt3000002\ttt3000000\t1\t2")
+      end
+      ImdbMatchReview.new(@source).decide(directory: directory, kind: "series", local_id: @series.id, imdb_id: "tt3000000", action: "confirm")
+
+      get media_collection_path(@series), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select ".imdb-episode-score--missing[href=?] .imdb-episode-rating", media_item_path(first), text: "Sin datos"
+      assert_select ".track-section a[href=?]", media_item_path(second)
+      assert_select ".imdb-episode-average", count: 0
+      assert_nil first.reload.imdb_score
+      ImdbCatalog.new(@source).refresh(directory: directory)
+      get media_collection_path(@series), headers: { "Accept-Language" => "es" }
+      assert_select ".imdb-episode-rating", text: "6,0/10"
+      assert_select ".imdb-episode-rating", text: "7,0/10"
+      assert_select ".imdb-episode-average", text: "Promedio: 6,5/10"
+    end
+  end
 
   private
 

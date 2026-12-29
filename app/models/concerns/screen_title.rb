@@ -6,6 +6,7 @@ module ScreenTitle
     has_many :media_ratings, dependent: :delete_all
     has_many :film_sources, dependent: :delete_all
     has_one :imdb_title_match, dependent: :delete
+    has_many :imdb_match_decisions, dependent: :delete_all
   end
 
   def rate_by(profile, value)
@@ -28,10 +29,15 @@ module ScreenTitle
   def imdb_match_identity
     return imdb_identity unless kind == "episode"
 
-    [imdb_identity, media_collection_id, season, episode, media_collection&.imdb_identity].to_json
+    parent_identity = media_collection&.imdb_identity
+    confirmed = media_collection&.manually_confirmed_imdb_id
+    parent_identity = [parent_identity, confirmed] if confirmed
+    [imdb_identity, media_collection_id, season, episode, parent_identity].to_json
   end
 
   def imdb_identity_matches?(identity)
+    return identity == imdb_match_identity if kind == "episode" && media_collection&.manually_confirmed_imdb_id
+
     identity == imdb_identity || identity == imdb_match_identity
   end
 
@@ -44,20 +50,65 @@ module ScreenTitle
     match if match && imdb_identity_matches?(match.media_identity)
   end
 
+  def current_imdb_decisions
+    imdb_match_decisions.select { |decision| decision.media_identity == imdb_match_identity }
+  end
+
+  def manually_confirmed_imdb_id
+    current_imdb_decisions.find(&:confirmed?)&.imdb_id
+  end
+
+  def imdb_candidate_rejected?(id)
+    current_imdb_decisions.any? { |decision| decision.imdb_id == id && !decision.confirmed? }
+  end
+
+  def catalog_imdb_id
+    id = official_imdb_match&.imdb_id || manually_confirmed_imdb_id
+    return id if id && !imdb_candidate_rejected?(id)
+    return if kind == "episode" && media_collection&.manually_confirmed_imdb_id
+
+    id = local_imdb_id
+    id unless imdb_candidate_rejected?(id)
+  end
+
+  def imdb_name_match_allowed?
+    current_imdb_decisions.empty? && !(kind == "episode" && media_collection&.manually_confirmed_imdb_id)
+  end
+
   def imdb_history_id
     return unless kind.in?(%w[movie series])
 
-    id = official_imdb_match&.imdb_id || local_imdb_id
+    id = catalog_imdb_id
     id if ImdbItems::ID.match?(id.to_s)
   end
 
   def imdb_score
-    ImdbItems.community_rating(official_imdb_match&.rating) || ImdbItems.community_rating(imdb_rating)
+    match = official_imdb_match
+    score = ImdbItems.community_rating(match&.rating)
+    return score if score
+
+    local_id = local_imdb_id
+    return if local_id && imdb_candidate_rejected?(local_id)
+    canonical = match&.imdb_id || manually_confirmed_imdb_id
+    return if canonical && canonical != local_id && (local_id || !imdb_name_match_allowed?)
+    return if !local_id && !imdb_name_match_allowed?
+    return if kind == "episode" && media_collection&.manually_confirmed_imdb_id && !match
+
+    ImdbItems.community_rating(imdb_rating)
+  end
+
+  def wikidata_film_identity
+    manual_id = kind == "episode" ? media_collection&.manually_confirmed_imdb_id : manually_confirmed_imdb_id
+    return imdb_identity unless manual_id
+
+    [imdb_match_identity, manual_id].to_json
   end
 
   def external_film_sources
-    identity = imdb_identity
-    film_sources.select { |source| source.media_identity == identity }.sort_by(&:origin)
+    film_sources.select do |source|
+      identity = source.origin == "wikidata" ? wikidata_film_identity : imdb_identity
+      source.media_identity == identity
+    end.sort_by(&:origin)
       .group_by(&:provider).transform_values do |sources|
         sources.find { |source| source.rating.present? } || sources.first
       end
