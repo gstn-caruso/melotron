@@ -595,6 +595,63 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "editorial previews and full categories use the effective catalogue classification" do
+    with_library do |root|
+      13.times do |index|
+        file = add_file(root, "Películas/Importada #{index + 1}.mp4")
+        File.utime(Time.utc(2026, 1, 1) - index.days, Time.utc(2026, 1, 1) - index.days, file)
+      end
+      add_file(root, "Películas/NFO.mp4")
+      add_file(root, "Películas/Corregida.mp4")
+      add_file(root, "Películas/Retirada.mp4")
+      add_file(root, "Series/Órbita/S01E01.mp4")
+      add_file(root, "Documentales/Conversación.mp4")
+      source = MediaSource.new
+      LibraryScan.new(source).call
+      items = MediaItem.in_source(source)
+      imported = items.where("title LIKE 'Importada %'").order(file_modified_at: :desc).to_a
+      imported.each do |entry|
+        entry.record_catalog_metadata("imdb", { "genres" => ["Drama"], "match_identity" => entry.imdb_match_identity })
+      end
+      items.find_by!(title: "NFO").update!(nfo_metadata: { "genres" => ["Drama"], "countries" => ["Argentina"] })
+      corrected = items.find_by!(title: "Corregida")
+      corrected.update!(genres: ["Drama"])
+      corrected.store_manual_metadata!("genres" => ["Comedy"])
+      items.find_by!(title: "Retirada").update!(available: false, genres: ["Drama"])
+      series = MediaCollection.in_source(source).find_by!(title: "Órbita")
+      series.update!(nfo_metadata: { "genres" => ["Drama"] })
+      series.available_items.first.record_catalog_metadata("imdb", { "genres" => ["Science Fiction"], "match_identity" => series.available_items.first.imdb_match_identity })
+      video = items.find_by!(title: "Conversación")
+      video.record_catalog_metadata("wikidata", { "genres" => ["Comedy"] })
+      foreign = MediaItem.in_source(MediaSource.new(location: "foreign-volume")).create!(
+        title: "Ajena", relative_path: "Películas/Ajena.mp4", kind: "movie", category: "Películas",
+        search_text: "ajena", genres: ["Drama"], byte_size: 1, scan_token: "test", file_modified_at: Time.current)
+      profile = Profile.create!(name: "Editorial")
+      post sign_in_path, params: { profile_id: profile.id }
+
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select '[aria-labelledby="category-drama-title"] .card-title', count: 12
+      assert_select 'a#category-drama-all[href=?]', catalog_home_path(categoria: "drama")
+      assert_select '[aria-labelledby="category-argentine_cinema-title"] .card-title', text: "NFO"
+      assert_select '[aria-labelledby="category-comedy-title"] .card-title', text: "Corregida"
+      assert_select '[aria-labelledby="category-comedy-title"] .card-title', text: "Conversación"
+      assert_select '[aria-labelledby="category-sci_fi_fantasy-title"] .card-title', text: "Órbita"
+      get catalog_home_path(categoria: "drama")
+      assert_response :success
+      assert_equal ["NFO", *imported.map(&:title), "Órbita"], css_select(".media-grid .card-title").map(&:text)
+      assert_select ".media-grid .card-title", text: /Corregida|Retirada|Ajena/, count: 0
+      assert foreign.available?
+      series.store_manual_metadata!("genres" => [])
+      items.find_by!(title: "NFO").store_manual_metadata!("countries" => [])
+      get catalog_home_path
+      assert_select '[aria-labelledby="category-argentine_cinema-title"] .card-title', count: 0
+      assert_select '[aria-labelledby="category-sci_fi_fantasy-title"] .card-title', count: 0
+      get catalog_home_path(categoria: "drama")
+      assert_select ".media-grid .card-title", text: "Órbita", count: 0
+    end
+  end
+
   private
 
   def with_library(model: "")
