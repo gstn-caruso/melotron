@@ -18,18 +18,30 @@ namespace :melotron do
     abort error.message
   end
 
-  desc "Importa etiquetas y créditos para películas, series y música (films, series o music)"
-  task :metadata, [:kind, :force] => :environment do |_task, arguments|
+  desc "Mide cobertura de metadatos del catálogo local sin consultar proveedores"
+  task metadata_coverage: :environment do
+    CatalogMetadataCoverage.new.print_to($stdout)
+  end
+
+  desc "Importa etiquetas y créditos (films, series o music; force opcional; límite de pendientes por tipo)"
+  task :metadata, [:kind, :force, :limit] => :environment do |_task, arguments|
     kinds = arguments[:kind] ? [arguments[:kind]] : CatalogMetadataImport::KINDS
     abort "Usá films, series o music." unless (kinds - CatalogMetadataImport::KINDS).empty?
-
-    labels = { "films" => "películas", "series" => "series", "music" => "fichas de música" }
+    abort "El segundo argumento debe ser force o estar vacío." unless [nil, "", "force"].include?(arguments[:force])
+    limit = Integer(arguments[:limit], 10) if arguments[:limit].present?
+    coverage = CatalogMetadataCoverage.new
+    puts "Cobertura antes:"
+    coverage.print_to($stdout)
     errors = kinds.flat_map do |kind|
-      result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force")
-      puts "#{result.fetch(:updated)} #{labels.fetch(kind)} con etiquetas o créditos actualizados."
+      result = CatalogMetadataImport.new.refresh(kind, force: arguments[:force] == "force", limit: limit)
+      puts "#{result.fetch(:updated)} fichas de #{kind} con etiquetas o créditos actualizados."
       result.fetch(:errors)
     end
+    puts "Cobertura después:"
+    coverage.print_to($stdout)
     abort errors.join("\n") if errors.any?
+  rescue ArgumentError => error
+    abort error.message
   end
 
   desc "Importa los pósters comerciales de los títulos ya indexados"
@@ -44,11 +56,16 @@ namespace :melotron do
 
     limit = Integer(arguments[:limit], 10) if arguments[:limit].present?
     catalog = ImdbCatalog.new
+    coverage = CatalogMetadataCoverage.new
+    puts "Cobertura antes:"
+    coverage.print_to($stdout)
     count = catalog.refresh(directory: arguments[:directory], dry_run: mode == "dry-run", limit: limit)
     labels = { "movie" => "Películas", "series" => "Series", "episode" => "Episodios" }
     catalog.coverage.each do |kind, stats|
       puts "#{labels.fetch(kind)}: #{stats[:matched]}/#{stats[:total]} coincidencias; #{stats[:genres]} géneros, #{stats[:runtimes]} duraciones, #{stats[:ratings]} puntajes, #{stats[:votes]} conteos de votos."
     end
+    puts "Cobertura persistida después:"
+    coverage.print_to($stdout)
     puts mode == "dry-run" ? "#{count} títulos podrían vincularse con IMDb. No se guardaron cambios." : "#{count} títulos vinculados con IMDb."
   rescue ImdbCatalog::Unavailable, ArgumentError => error
     abort error.message
@@ -56,7 +73,12 @@ namespace :melotron do
 
   desc "Importa sinopsis de Wikipedia en castellano e inglés para las películas locales"
   task synopses: :environment do
+    coverage = CatalogMetadataCoverage.new
+    puts "Cobertura antes:"
+    coverage.print_to($stdout)
     count = WikipediaFilmSynopses.new.import
+    puts "Cobertura después:"
+    coverage.print_to($stdout)
     puts "#{count} películas con sinopsis importadas o actualizadas."
   rescue WikipediaFilmSynopses::Unavailable => error
     abort error.message
