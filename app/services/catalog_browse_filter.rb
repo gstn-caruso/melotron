@@ -46,8 +46,8 @@ class CatalogBrowseFilter
     cinema? && category.blank? && sort.nil? && @view != "all"
   end
 
-  def favorites?
-    tab.present? && !searching?
+  def catalog_landing?
+    cinema_surface? && !concerts? && category.blank? && sort.nil? && @view != "all"
   end
 
   def title
@@ -58,7 +58,7 @@ class CatalogBrowseFilter
     return if music?
 
     orders = CatalogScores::ORDERS if searching? || !tab.in?(%w[music videos])
-    tab.in?(%w[movies series]) ? ["year", *orders] : orders
+    tab.in?(%w[movies series]) || folder.present? || tab == "videos" ? ["year", *orders] : orders
   end
 
   def sort

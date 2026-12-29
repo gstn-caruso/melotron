@@ -46,7 +46,8 @@ class CatalogBrowseFiltersTest < ActionDispatch::IntegrationTest
 
       get browse_path(tipo: "videos", categoria: "Charlas"), headers: headers
       assert_equal ["Encuentro"], css_select(".media-grid .card-title").map(&:text)
-      assert_select ".browse-sort", count: 0
+      assert_select ".browse-sort a", text: "Año"
+      assert_select ".browse-sort a", text: /IMDb/, count: 0
 
       get browse_path(tipo: "music", vista: "unknown"), headers: headers
       assert_select '#browse-music-artist[aria-current="true"]'

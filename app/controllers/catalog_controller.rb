@@ -14,13 +14,8 @@ class CatalogController < ApplicationController
     @home_categories = catalog.editorial_previews
     return unless @cinema_home
 
-    @home_favorites = favorite_catalog.entries("movies") + favorite_catalog.entries("series")
-
     @continue = current_profile.media_activities.where(media_item_id: screen_items.select(:id), completed: false)
       .where("position > 0").includes(media_item: :media_collection).order(played_at: :desc, id: :desc).limit(8)
-    @picks = Recommendations.new(current_profile, screen_items.includes(:media_collection)).picks
-      .map(&:series_or_self).uniq
-    @weekly_shelves = WeeklyCuration.new(current_profile, source).shelves
   end
 
   def browse
@@ -33,14 +28,9 @@ class CatalogController < ApplicationController
     @folder = @browse_filter.folder
     catalog = CatalogBrowse.new(@browse_filter, items: items, collections: collections,
       activities: current_profile.media_activities)
-    if @browse_filter.favorites?
-      @browse_favorites = FavoriteCatalog.new(profile: current_profile, source: source,
-        items: catalog.items, collections: catalog.collections)
-    end
     return browse_concerts(catalog) if @browse_filter.concerts?
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
-    @recommended_entries = browse_recommendations(catalog, tab: @browse_filter.tab) if @browse_favorites
     @listing = catalog.listing
   end
 
@@ -132,18 +122,8 @@ class CatalogController < ApplicationController
     else
       navigate_catalog(folder: @folder || @category, tab: @browse_filter.tab, browsing: true)
       @concert_sections = concerts.sections(@concert_view)
-      @recommended_entries = browse_recommendations(catalog, tab: @browse_filter.tab, concerts: concerts.concerts)
       render :concerts
     end
-  end
-
-  def browse_recommendations(catalog, tab:, concerts: [])
-    recommendations = current_profile.catalog_recommendations.find_by(source_key: source.key)
-    if !recommendations&.fresh? && source.configured? && current_profile.media_activities.played.where(media_item_id: catalog.items.select(:id)).exists?
-      RefreshCatalogRecommendationsJob.perform_later
-    end
-
-    recommendations&.entries_for(tab, items: catalog.items, collections: catalog.collections, concerts: concerts) || []
   end
 
   def render_home_category(catalog)

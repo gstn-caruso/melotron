@@ -73,13 +73,13 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_not File.exist?("#{path}.lock")
   end
 
-  test "screen favorites are hidden until the current profile saves a title and Turbo hides them again" do
+  test "personal rows are absent from category and home screens while saved favorites remain available" do
     profile = Profile.find_by!(name: "Cine")
     other = Profile.create!(name: "Otro perfil")
     other.media_activities.create!(media_item: @film, favorite: true)
     %w[movies series].each do |tab|
       get browse_path(tipo: tab)
-      assert_select "section[data-browse-favorites=?][hidden]", tab
+      assert_select "section[data-browse-favorites=?]", tab, count: 0
       assert_select "[data-browse-favorites] .media-card", count: 0
     end
     get catalog_home_path
@@ -90,9 +90,12 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     post favorite_media_path(@film), params: { favorite: true, tab: "movies" }, headers: headers
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section:not([hidden]) .card-title", text: "Faro"
     get browse_path(tipo: "movies")
-    assert_select "[data-browse-favorites]:not([hidden]) .card-title", text: "Faro", count: 1
+    assert_select "[data-browse-favorites]", count: 0
+    assert_select ".media-card .card-favorite-indicator"
     get catalog_home_path
-    assert_select "[aria-labelledby=home-favorites-title] .card-title", text: "Faro", count: 1
+    assert_select "#home-favorites-title, #picks-title, .weekly-catalog", count: 0
+    get favorites_path
+    assert_select ".media-card .card-title", text: "Faro", count: 1
     post favorite_media_path(@film), params: { favorite: false, tab: "movies" }, headers: headers
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section[hidden]"
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template .media-card", count: 0
