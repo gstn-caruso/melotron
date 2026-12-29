@@ -224,6 +224,52 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_nil @ambiguous.official_imdb_match
   end
 
+  test "a corrected official series match invalidates provider data tied to the old input identity" do
+    catalog = ImdbCatalog.new(@source)
+    catalog.refresh(directory: @folder)
+    assert_equal "tt1000002", @series.reload.catalog_imdb_id
+    @series.record_catalog_metadata("wikidata", { "genres" => ["Comedy"], "credits" => { "director" => [{ "name" => "Wrong director" }] } }, input_id: "tt1000002")
+    assert_includes @series.reload.catalog_genres, "Comedy"
+
+    rows = Zlib::GzipReader.open(@folder.join(ImdbCatalog::BASICS), &:read).lines.map(&:chomp)
+    rows.map! { |row| row.start_with?("tt1000002\t") ? row.sub("tt1000002", "tt1000006") : row }
+    write(ImdbCatalog::BASICS, rows)
+    catalog.refresh(directory: @folder)
+    assert_equal "tt1000006", @series.reload.catalog_imdb_id
+    assert_nil @series.manually_confirmed_imdb_id
+    assert_not @series.catalog_provider_identity_matches?("wikidata")
+    assert_not_includes @series.catalog_genres, "Comedy"
+    assert_empty @series.catalog_details.dig(:credits, "director")
+    assert_equal "tt1000002", @series.catalog_metadata_snapshot.input_id("wikidata")
+  end
+
+  test "manual confirmation governs provider request and response without relinking the local title" do
+    @film.record_catalog_metadata("wikidata", { "genres" => ["Adventure"] }, input_id: "tt1000001")
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @film.id, imdb_id: "tt1000005", action: "confirm")
+    @film.reload
+    assert_equal "tt1000001", @film.local_imdb_id
+    assert_equal "tt1000005", @film.catalog_imdb_id
+    assert_not_includes @film.catalog_genres, "Adventure"
+
+    provider = Object.new
+    def provider.get(url)
+      raise "Unexpected identity: #{url}" unless url.end_with?("/meta/movie/tt1000005.json")
+
+      { "meta" => { "id" => "tt1000005", "genres" => ["Comedy"] } }
+    end
+    data = MovieCatalogMetadata.new(provider).cinemeta(@film)
+    assert_equal "tt1000005", data["imdb_id"]
+    @film.record_catalog_metadata("cinemeta", data, input_id: "tt1000001")
+    assert_not @film.reload.catalog_provider_identity_matches?("cinemeta"), "Conflicting input and response IDs are not evidence"
+    @film.record_catalog_metadata("cinemeta", data, input_id: "tt1000005")
+    assert_includes @film.reload.catalog_genres, "Comedy"
+    @film.record_catalog_metadata("wikidata", { "genres" => ["Romance"] })
+    assert_not_includes @film.reload.catalog_genres, "Romance"
+    @film.record_catalog_metadata("wikidata", { "genres" => ["Romance"] }, input_id: "tt1000005")
+    assert_includes @film.reload.catalog_genres, "Romance"
+  end
+
   test "manual series confirmation enables reliable episode binding without writing the NFO" do
     @series.update!(title: "Alias indistinto")
     review = ImdbMatchReview.new(@source)
@@ -293,6 +339,9 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
     assert_not_equal previous_cache, CommercialPosters.destination(@ambiguous.reload)
     assert_nil @ambiguous.catalog_imdb_id
+    @ambiguous.record_catalog_metadata("wikidata", { "imdb_id" => "tt1000005", "genres" => ["Romance"] })
+    assert_not @ambiguous.reload.catalog_provider_identity_matches?("wikidata")
+    assert_not_includes @ambiguous.catalog_genres, "Romance"
     importer = CommercialPosters.new(@source)
     def importer.get(*)
       raise "Rejected or heuristic identity requested"

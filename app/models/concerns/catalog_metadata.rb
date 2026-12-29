@@ -48,14 +48,7 @@ module CatalogMetadata
   def catalog_provider_identity_matches?(provider, data = catalog_metadata_snapshot.source(provider))
     return true unless %w[cinemeta wikidata].include?(provider)
 
-    canonical_id = ImdbItems.id_from(official_imdb_match&.imdb_id) || ImdbItems.id_from(local_imdb_id)
-    provider_id = ImdbItems.id_from(data["imdb_id"])
-    input_id = ImdbItems.id_from(data["input_id"])
-    return false if [provider_id, input_id].compact.any? { |id| imdb_candidate_rejected?(id) }
-    return canonical_id.nil? || canonical_id == provider_id if provider_id
-
-    manual_id = manually_confirmed_imdb_id
-    manual_id.nil? || ImdbItems.id_from(data["input_id"]) == manual_id
+    accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: data["input_id"])
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)

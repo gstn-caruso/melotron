@@ -71,6 +71,22 @@ module ScreenTitle
     id unless imdb_candidate_rejected?(id)
   end
 
+  # A provider can identify the work in its response or by the ID used
+  # for the lookup. Neither may contradict a current canonical binding.
+  # Older identity-free metadata remains useful absent a manual confirmation.
+  def accepts_catalog_provider_identity?(provider_id:, input_id:)
+    evidence = [provider_id, input_id].filter_map { |id| ImdbItems.id_from(id) }.uniq
+    return false if evidence.many? || evidence.any? { |id| imdb_candidate_rejected?(id) }
+
+    # A rejected explicit local ID does not authorize another provider to
+    # assign the work a different identity.
+    expected = ImdbItems.id_from(catalog_imdb_id || local_imdb_id)
+    return false if expected && evidence.any? && !evidence.include?(expected)
+
+    manual = manually_confirmed_imdb_id
+    manual.nil? || evidence.include?(manual)
+  end
+
   def imdb_name_match_allowed?
     current_imdb_decisions.empty? && !(kind == "episode" && media_collection&.manually_confirmed_imdb_id)
   end
