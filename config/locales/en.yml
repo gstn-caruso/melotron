@@ -1,5 +1,11 @@
 ---
 en:
+  movie_preferences:
+    hidden_movies: "Hidden movies"
+    hidden_help: "These movies are hidden from your profile only. Restore them without losing history, ratings or favorites."
+    restore: "Show again"
+    restore_title: "Show %{title} again"
+    empty: "You have no hidden movies."
   series_episodes:
     specials: "Specials"
     section_label: "Season or section"

@@ -13,6 +13,10 @@ class ProfilesController < ApplicationController
   def index
   end
 
+  def hidden_movies
+    @hidden_movies = MediaItem.where(source_key: source.key, kind: "movie", id: movie_preferences.hidden_ids.to_a).order_display_title
+  end
+
   def statistics
     unless current_profile.password_digest?
       return redirect_to profiles_path, alert: t("statistics.protect_profile")

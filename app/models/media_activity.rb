@@ -17,6 +17,7 @@ class MediaActivity < ApplicationRecord
   scope :listened, -> { with_listen_totals.having("COUNT(track_listens.id) > 0") }
 
   RATINGS = (1..10).map { |step| step / 2.0 }.freeze
+  validates :movie_reaction, inclusion: { in: %w[liked disliked] }, allow_nil: true
   validates :rating, inclusion: { in: RATINGS }, allow_nil: true
   validates :review, length: { maximum: 10_000 }, allow_nil: true
 

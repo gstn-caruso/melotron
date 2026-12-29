@@ -1,0 +1,22 @@
+<% content_for :title, t("movie_preferences.hidden_movies") %>
+<%= link_to profiles_path, class: "back-link" do %><%= icon(:left, size: 18) %> <%= t("ui.profile") %><% end %>
+<div class="page-heading"><h1><%= t("movie_preferences.hidden_movies") %></h1></div>
+<p class="muted"><%= t("movie_preferences.hidden_help") %></p>
+<% if @hidden_movies.any? %>
+  <ul class="media-grid" role="list">
+    <% @hidden_movies.each do |movie| %>
+      <li class="media-card-shell">
+        <% if movie.available? %>
+          <%= link_to movie.display_title, media_item_path(movie), class: "button button-secondary" %>
+        <% else %>
+          <p><%= movie.display_title %></p>
+        <% end %>
+        <%= button_to t("movie_preferences.restore"), movie_preference_path(movie), method: :patch,
+          params: { operation: "restore", profile_id: current_profile.id, from: "profile" }, class: "button button-secondary",
+          aria: { label: t("movie_preferences.restore_title", title: movie.display_title) } %>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p><%= t("movie_preferences.empty") %></p>
+<% end %>

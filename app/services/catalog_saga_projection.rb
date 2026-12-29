@@ -3,7 +3,7 @@
 class CatalogSagaProjection
   Card = Data.define(:saga, :members, :matching_entries)
 
-  def initialize(source_key:, items:, collections:, preload_metadata: true)
+  def initialize(source_key:, items:, collections:, preload_metadata: true, hidden_movie_ids: Set.new)
     memberships = CatalogSagaMember.where.not(decision: "excluded")
     matching = memberships.where(media_item_id: items.select(:id)).or(memberships.where(media_collection_id: collections.select(:id)))
     membership_ids = matching.pluck(:catalog_saga_id, :id).group_by(&:first).transform_values { |rows| rows.map(&:last).to_set }
@@ -20,7 +20,12 @@ class CatalogSagaProjection
     metadata_entries.uniq.group_by(&:class).each do |model, entries|
       ActiveRecord::Associations::Preloader.new(records: entries, associations: model.catalog_metadata_identity_associations).call
     end
-    @groups = groups.select { |saga, members, _| saga.qualified?(members) }
+    # Profile visibility does not redefine whether a shared saga is a saga.
+    @groups = groups.filter_map do |saga, members, entries|
+      next unless saga.qualified?(members)
+
+      [saga, members.reject { |member| hidden_movie_ids.include?(member.media_item_id) }, entries]
+    end
     @entries = @groups.flat_map(&:last).uniq
   end
 

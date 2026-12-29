@@ -3,11 +3,12 @@ class CatalogBrowse
 
   attr_reader :items, :collections
 
-  def initialize(filter, items:, collections:, activities:, source_key: nil)
+  def initialize(filter, items:, collections:, activities:, source_key: nil, hidden_movie_ids: Set.new)
     @filter = filter
     @items = filter.folder ? items.where(category: filter.folder).where("instr(relative_path, '/') > 0") : items
     @collections = filter.folder ? collections.where(category: filter.folder) : collections
     @activities = activities
+    @hidden_movie_ids = hidden_movie_ids
     @sagas = saga_projection(source_key) if source_key && filter.saga_surface?
   end
 
@@ -67,7 +68,7 @@ class CatalogBrowse
     else %w[movie episode video]
     end
     series = @filter.tab.in?([nil, "series"]) ? collections.where(kind: "series") : collections.none
-    CatalogSagaProjection.new(source_key: source_key, items: items.where(kind: kinds), collections: series)
+    CatalogSagaProjection.new(source_key: source_key, items: items.where(kind: kinds), collections: series, hidden_movie_ids: @hidden_movie_ids)
   end
 
   def browse_facets
