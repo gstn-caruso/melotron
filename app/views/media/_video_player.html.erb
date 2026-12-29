@@ -108,7 +108,7 @@
         <% end %>
         <%= render "shared/favorite_button", entry: item, style: :video %>
         <% if item.kind == "movie" %>
-          <%= link_to media_item_path(item, **saga_context, anchor: "resena"), class: "video-icon video-text-control",
+          <%= link_to media_item_path(item, **saga_context, anchor: "comunidad"), class: "video-icon video-text-control",
             aria: { label: t("player.rate_film") }, title: t("player.rate_film"),
             hidden: !(entry&.completed? || entry&.completed_at), data: { after_playback: true } do %>
             <%= icon(:star, size: 22) %><span><%= t("player.rate_film") %></span>

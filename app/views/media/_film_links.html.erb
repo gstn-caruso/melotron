@@ -27,13 +27,6 @@
     </p>
   <% end %>
   <div class="film-links">
-    <% if item.kind == "movie" %>
-      <% if LetterboxdApi.connected?(current_profile) %>
-        <%= link_to t("reviews.read_letterboxd"), film_letterboxd_path(item), class: "button button-secondary" %>
-      <% elsif !letterboxd&.rating %>
-        <%= link_to t("reviews.view_letterboxd"), letterboxd&.url || letterboxd_film_url(item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
-      <% end %>
-    <% end %>
     <% if @imdb_id %>
       <%= link_to t("reviews.rate_imdb"), imdb_title_url(item, @imdb_id), class: "button button-secondary", rel: "noreferrer" %>
       <%= link_to t("reviews.read_imdb"), imdb_title_url(item, @imdb_id, reviews: true), class: "button button-secondary", rel: "noreferrer" %>

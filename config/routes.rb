@@ -44,9 +44,6 @@ Rails.application.routes.draw do
   post "titulo/:id/favorito", to: "favorites#item", as: :favorite_media
   post "coleccion/:id/favorito", to: "favorites#collection", as: :favorite_collection
   post "recital/:id/favorito", to: "favorites#concert", as: :favorite_concert
-  patch "titulo/:id/resena", to: "film_reviews#save", as: :save_film_review
-  get "titulo/:id/letterboxd", to: "film_reviews#show", as: :film_letterboxd
-  post "titulo/:id/letterboxd", to: "film_reviews#publish"
 
   scope "comunidad/:tipo/:id", constraints: { tipo: /titulo|serie/ } do
     patch "puntaje", to: "media_discussions#rate", as: :rate_media_discussion

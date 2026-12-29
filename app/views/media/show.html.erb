@@ -67,7 +67,6 @@
     <%= render "film_links", item: @item %>
     <%= render "discussion", entry: @item, discussion: @discussion %>
   <% end %>
-  <%= render "film_activity" if movie %>
   <% unless @item.audio? %>
     <section class="catalog-section screen-file-details" aria-labelledby="screen-file-heading">
       <h2 id="screen-file-heading"><%= t("screen_details.technical") %></h2>

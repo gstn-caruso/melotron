@@ -212,13 +212,6 @@ module ApplicationHelper
     time_tag(timestamp, timestamp.getlocal.strftime(format))
   end
 
-  def letterboxd_film_url(item, imdb_id)
-    return "https://letterboxd.com/tmdb/#{item.tmdb_id}/" if item.tmdb_id&.positive?
-    return "https://letterboxd.com/imdb/#{imdb_id}/" if ImdbItems::ID.match?(imdb_id.to_s)
-
-    "https://letterboxd.com/search/films/#{ERB::Util.url_encode(film_lookup(item))}/"
-  end
-
   def imdb_title_url(item, imdb_id, reviews: false)
     if ImdbItems::ID.match?(imdb_id.to_s)
       return "https://www.imdb.com/title/#{imdb_id}/#{'reviews/' if reviews}"
