@@ -39,7 +39,7 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select ".hero img", count: 1
   end
 
-  test "cached backdrop takes precedence and its endpoint cannot extract new frames" do
+  test "cached backdrop is the fallback without a poster and its endpoint cannot extract new frames" do
     path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
     begin
       get media_art_path(@film, fondo: 1, cache: 1)
@@ -54,6 +54,14 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_equal "image/webp", response.media_type
       assert_equal File.binread(path), response.body.b
+      poster = CommercialPosters.destination(@film)
+      FileUtils.mkdir_p(poster.dirname)
+      File.binwrite("#{poster}.png", "synthetic poster")
+      get catalog_home_path
+      assert_select ".hero.cinema-hero-poster img[src=?]", media_art_path(@film, poster: 1), count: 1
+      assert_select ".hero img", count: 1
+      get browse_path(tipo: "movies")
+      assert_select ".hero.cinema-hero-poster img[src=?]", media_art_path(@film, poster: 1), count: 1
     ensure
       FileUtils.rm_f(path)
     end
