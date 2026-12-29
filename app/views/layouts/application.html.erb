@@ -23,7 +23,7 @@
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",
     data: { profile_id: (current_profile.id if signed_in), turbo: ("false" unless signed_in), turbo_prefetch: "false" }) %>>
     <div data-site-page data-accent-style="<%= accent_style %>"
-      <%= tag.attributes(class: class_names("site-page-with-backdrop": content_for?(:page_backdrop), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface))) %>>
+      <%= tag.attributes(class: class_names("site-page-with-backdrop": content_for?(:page_backdrop), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface), "flat-catalog-navigation": content_for?(:cinema_page) || content_for?(:flat_catalog_navigation))) %>>
       <%= yield :page_backdrop %>
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
       <% if signed_in && !content_for?(:player_layout) %>

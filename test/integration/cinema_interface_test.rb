@@ -50,11 +50,18 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "main h1.sr-only", text: "Inicio", count: 1
     assert_select ".cinema-library-heading", count: 0
     assert_select '.main-nav a[aria-current="page"]', text: "Inicio", count: 1
+    assert_select '.topbar a[href=?]', catalog_home_path, count: 1, text: "Inicio"
+    assert_select '.topbar a[href=?]', browse_path, count: 1, text: "Explorar"
+    assert_select '.topbar a[href=?] svg', browse_path(anchor: "catalog-search"), count: 1
     assert_select '#continue-title', text: "Seguí viendo"
     assert_select '[aria-labelledby="continue-title"] .media-card[href=?]', media_item_path(@film, reproducir: 1)
 
     get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es" }
-    assert_select "h1.cinema-browse-title:not(.sr-only)", text: "Películas"
+    assert_select "h1.sr-only", text: "Películas"
+    assert_select '.main-nav a[aria-current="page"]', text: "Películas", count: 1
+    @film.update!(genres: ["Drama"])
+    get browse_path(tipo: "movies", categoria: "Drama"), headers: { "Accept-Language" => "es" }
+    assert_select "h1.cinema-browse-title:not(.sr-only)", text: "Drama"
   end
 
   test "cache-only image endpoint remains safe for old clients" do

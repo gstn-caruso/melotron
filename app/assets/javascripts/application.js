@@ -36,6 +36,13 @@ function visibleControl(element) {
   return (!disclosure || disclosure.firstElementChild === element.closest("summary")) && getComputedStyle(element).visibility === "visible";
 }
 
+function revealNavigationLink(element, nav) {
+  const area = nav.getBoundingClientRect();
+  const link = element.getBoundingClientRect();
+  if (link.left < area.left) nav.scrollLeft += link.left - area.left;
+  else if (link.right > area.right) nav.scrollLeft += link.right - area.right;
+}
+
 function focusControl(element) {
   element.focus({ preventScroll: true });
   const nav = element.closest(".main-nav");
@@ -186,6 +193,9 @@ function remoteBack(event, active) {
 }
 
 function restorePageFocus() {
+  const nav = document.querySelector(".flat-catalog-navigation .main-nav");
+  const current = nav?.querySelector('[aria-current="page"], [aria-current="location"]');
+  if (current) revealNavigationLink(current, nav);
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
   const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page [data-shelf]:not([hidden]) .media-card");

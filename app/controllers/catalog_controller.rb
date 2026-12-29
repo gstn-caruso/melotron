@@ -132,7 +132,7 @@ class CatalogController < ApplicationController
     @home_category = catalog.category(params[:categoria])
     return head :not_found unless @home_category
 
-    navigate_catalog(folder: @home_category.title) if @home_category.key.to_s.start_with?("carpeta-")
+    navigate_catalog(home_category: @home_category)
     @entries = @home_category.entries
     @audio_formats = AudioFormats.for_entries(@entries, items: items)
     render :home_category
