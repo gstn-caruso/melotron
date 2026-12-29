@@ -38,8 +38,6 @@ en:
     see_all: See all
     profile_label: My profile, %{name}
     brand_label: Melotron · Home
-    shelf_previous: Go back in %{title}
-    shelf_next: Go forward in %{title}
   profiles:
     listened_tracks: Listening history
     empty_listened_tracks: No songs listened to yet
