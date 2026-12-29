@@ -34,6 +34,12 @@ Abrí [Melotron en el equipo local](http://localhost:3000) para elegir o crear u
 
 Para abrirlo desde otro dispositivo de la red, ejecutá Rails con `-b 0.0.0.0`. Para instalar la PWA en dispositivos de la red, servila mediante HTTPS con un certificado confiable. Los navegadores también permiten el service worker en `localhost`. El catálogo y la reproducción requieren conexión al servidor.
 
+## Recarga automática en desarrollo
+
+Ejecutá `bin/dev` y abrí `http://localhost:3000` (o `127.0.0.1` con el puerto de desarrollo que elijas). Al guardar vistas ERB, helpers, traducciones o archivos CSS, JavaScript e imágenes, [hotwire-livereload](https://github.com/kirillplatonov/hotwire-livereload) recibe los cambios del sistema de archivos y actualiza la página abierta por WebSocket en el mismo servidor. No necesita extensión, puerto adicional ni consultas periódicas al servidor. Se conserva el comportamiento habitual de Turbo para recargar assets modificados.
+
+La recarga está disponible únicamente en `RAILS_ENV=development`, desde orígenes de loopback. No forma parte del bundle Docker de producción ni se activa en tests. Para probar reproducción continua o formularios sin que un cambio de código interrumpa la prueba, suspendé temporalmente la recarga con `bin/rails livereload:disable` y reactivala con `bin/rails livereload:enable`, sin reiniciar Rails.
+
 ## CI y releases
 
 GitHub Actions ejecuta `bin/ci` y verifica el arranque del contenedor para los pull requests a `main` y sus merges. Usá [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en el título del PR y en los commits que lleguen a `main`.
