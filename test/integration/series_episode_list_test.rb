@@ -1,4 +1,5 @@
 require "test_helper"
+require "tmpdir"
 
 class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
   setup do
@@ -93,6 +94,28 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   ensure
     FileUtils.rm_f(file) if file
+  end
+
+  test "already numbered filenames and NFO titles keep their prefix exactly once" do
+    previous = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir("numbered-episodes") do |root|
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      folder = File.join(root, "Anime/Prueba/Temporada 1")
+      FileUtils.mkdir_p(folder)
+      File.binwrite(File.join(folder, "S01E01 - 01 - Journey.mp4"), "synthetic")
+      File.binwrite(File.join(folder, "S01E02.mp4"), "synthetic")
+      File.write(File.join(folder, "S01E02.nfo"), "<episodedetails><title>Episode 2 - Return</title></episodedetails>")
+      File.binwrite(File.join(folder, "S01E03.mp4"), "synthetic")
+      File.write(File.join(folder, "S01E03.nfo"), "<episodedetails><title>19 - Days</title></episodedetails>")
+      source = MediaSource.new
+      assert_equal 3, LibraryScan.new(source).call
+      series = MediaCollection.in_source(source).sole
+      get media_collection_path(series)
+      assert_response :success
+      assert_equal ["01 - Journey", "Episode 2 - Return", "3. 19 - Days"], css_select(".episode-title").map(&:text)
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = previous
   end
 
   private

@@ -97,7 +97,7 @@ class SeriesEpisodes
     def label
       title = meaningful_title
       return title || entry.display_title unless number
-      return title if title && generic?(title)
+      return title if title && (generic?(title) || already_numbered?(title))
       return I18n.t("series_episodes.number", number: number) unless title
 
       "#{number}. #{title}"
@@ -124,6 +124,13 @@ class SeriesEpisodes
 
     def imdb_metadata
       @imdb_metadata ||= @verified ? entry.imported_metadata.fetch("imdb", {}) : {}
+    end
+
+    def already_numbered?(title)
+      # Preserve the actual local or provider title if it already leads with
+      # this episode number; a different number can be part of the name.
+      prefix = title.match(/\A\s*(?:(?:episodio|episode|cap[ií]tulo|chapter|ep\.?)\s*#?\s*)?(\d+)(?=\s*[-–—:._]|\s+\S|\z)/i)
+      prefix && prefix[1].to_i == number
     end
 
     def generic?(title)
