@@ -53,6 +53,37 @@ class MovieDetailHierarchyTest < ActionDispatch::IntegrationTest
     assert_select ".movie-detail > .shelf:last-child[aria-labelledby=related-media-title]",count:1
   end
 
+  test "native reaction forms are scoped to profile, toggle current state and restore hidden movies" do
+    get media_item_path(@movie), headers: {"Accept-Language"=>"es"}
+    assert_response :success
+    assert_select ".movie-reactions .movie-preference-form[action=?]", movie_preference_path(@movie), count: 3 do
+      assert_select "input[name=_method][value=patch]"
+      assert_select "input[name=profile_id][value=?]", @profile.id.to_s
+    end
+    assert_select ".movie-reactions button[aria-label='Me gusta'][aria-pressed=false]"
+    assert_select ".movie-reactions button[aria-label='No me gusta'][aria-pressed=false]"
+    assert_select ".movie-reactions button[aria-label='Ocultar Faro']"
+    patch movie_preference_path(@movie), params: {operation:"like",profile_id:@profile.id}
+    follow_redirect!
+    assert_select ".movie-reactions button[aria-pressed=true]", count: 2 # includes existing favourite
+    assert_select ".movie-reactions .movie-preference-button[aria-pressed=true]", count: 1
+    patch movie_preference_path(@movie), params: {operation:"dislike",profile_id:@profile.id}
+    follow_redirect!(headers: {"Accept-Language"=>"es"})
+    assert_select ".movie-reactions button[aria-label='No me gusta'][aria-pressed=true]"
+    assert_select ".movie-reactions button[aria-label='Me gusta'][aria-pressed=false]"
+    patch movie_preference_path(@movie), params: {operation:"hide",profile_id:@profile.id}
+    assert_redirected_to catalog_home_path
+    get media_item_path(@movie), headers: {"Accept-Language"=>"es"}
+    assert_select ".movie-hidden-status", text: "Oculta de tu catálogo"
+    assert_select ".movie-reactions button[aria-label='Volver a mostrar Faro']"
+    patch movie_preference_path(@movie), params: {operation:"restore",profile_id:@profile.id}
+    assert_redirected_to media_item_path(@movie)
+    get media_item_path(@movie), headers: {"Accept-Language"=>"es"}
+    assert_select ".movie-hidden-status", count: 0
+    assert_select ".movie-reactions button[aria-label='Ocultar Faro']"
+    assert_select ".movie-reactions button[aria-label='No me gusta'][aria-pressed=true]"
+  end
+
   test "file details humanize standard resolution with proven scan type, never guessing from size or stale metadata" do
     saved=@movie.create_file_metadata!(byte_size:@movie.byte_size,file_modified_at:@movie.file_modified_at,data:{
       "streams"=>[

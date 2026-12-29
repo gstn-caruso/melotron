@@ -19,8 +19,10 @@
       <% end %>
       <div class="movie-reactions">
         <%= render "shared/favorite_button", entry: item, style: :compact %>
+        <%= render "movie_preferences", item: item, activity: @entry, context: @saga_navigation&.item_params || {} %>
       </div>
     </div>
+    <% if @entry&.movie_hidden? %><p class="movie-hidden-status"><%= t("movie_preferences.hidden_status") %></p><% end %>
     <%= render "shared/detail_synopsis", description: entry_description(item) %>
     <% if presentation.directors.present? %>
       <dl class="movie-director catalog-credits">

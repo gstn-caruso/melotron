@@ -395,6 +395,9 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-overview .detail-meta { color: #c5c6cb; }
 .movie-overview .movie-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
 .movie-reactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; min-width: 0; }
+.movie-preference-form { margin: 0; }
+.movie-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
+.movie-hidden-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
 .movie-overview .movie-primary-actions > .button-primary {
   min-height: 48px; min-width: min(100%, 150px); font-weight: 750;
 }
@@ -433,7 +436,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 @media (max-width: 640px) {
   .movie-overview { padding: 12px; border-radius: 4px; }
   .movie-overview .detail-heading { gap: 8px 12px; }
-  .movie-overview .detail-copy > :is(.movie-director, .movie-utility) { grid-column: 1 / -1; margin-top: 2px; }
+  .movie-overview .detail-copy > :is(.movie-director, .movie-utility, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
   .movie-overview .movie-primary-actions, .movie-overview #watch-status { margin-top: 0; }
   .movie-overview .movie-primary-actions { column-gap: 14px; }
   .movie-overview .movie-primary-actions > .button-primary { flex: 1 1 auto; }

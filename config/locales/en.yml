@@ -1,6 +1,10 @@
 ---
 en:
   movie_preferences:
+    like: "Like"
+    dislike: "Dislike"
+    hide_title: "Hide %{title}"
+    hidden_status: "Hidden from your catalogue"
     hidden_movies: "Hidden movies"
     hidden_help: "These movies are hidden from your profile only. Restore them without losing history, ratings or favorites."
     restore: "Show again"

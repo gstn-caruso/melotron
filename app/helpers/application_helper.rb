@@ -33,6 +33,8 @@ module ApplicationHelper
     speed: '<path d="M4.2 18a9 9 0 1 1 15.6 0zM12 15l4-5M6.5 12h.1M12 8h.1"/>',
     queue: '<path d="M4 6h16M4 11h16M4 16h8m4-1 4 2.5-4 2.5z"/>',
     clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7v5l3 2"/>',
+    thumb_up: '<path d="M7 10v10H3V10h4Zm0 9h12a2 2 0 0 0 2-1.7l1-6A2 2 0 0 0 20 9h-6l1-4a2 2 0 0 0-2-2L7 10"/>',
+    thumb_down: '<path d="M7 14V4H3v10h4Zm0-9h12a2 2 0 0 1 2 1.7l1 6A2 2 0 0 1 20 15h-6l1 4a2 2 0 0 1-2 2l-6-7"/>',
     close: '<path d="m6 6 12 12M6 18 18 6"/>',
     expand: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/>',
     collapse: '<path d="M4 9h5V4m11 5h-5V4m5 11h-5v5M4 15h5v5"/>',
