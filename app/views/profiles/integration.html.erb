@@ -9,7 +9,7 @@
       <ol class="track-list">
         <% @artists.each_with_index do |artist, rank| %>
           <li>
-            <%= link_to browse_path(q: artist), class: "track-link" do %>
+            <%= link_to catalog_search_path(q: artist), class: "track-link" do %>
               <span><%= rank + 1 %></span><strong><%= artist %></strong><%= icon(:search, size: 18) %>
             <% end %>
           </li>

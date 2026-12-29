@@ -273,7 +273,7 @@ document.addEventListener("keydown", (event) => {
   const target = active === document.body
     ? document.querySelector("[data-remote-focus]") ||
       document.querySelector(".profile-choice, .hero-actions a, .media-card, .auth-form input:not([type=hidden]), .playback-header a") ||
-      document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-browse")
+      document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search")
     : directionalTarget(active, direction);
   if (!visibleControl(target)) return;
 

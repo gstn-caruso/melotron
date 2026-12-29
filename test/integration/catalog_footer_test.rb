@@ -26,7 +26,7 @@ class CatalogFooterTest < ActionDispatch::IntegrationTest
       get favorites_path, headers: { "Accept-Language" => "es" }
       assert_response :success
       assert_select "footer.catalog-footer .catalog-footer-last-added time[datetime='2026-12-24T12:45:00-03:00']", text: "24/12/2026 12:45 ART"
-      get browse_path, headers: { "Accept-Language" => "en" }
+      get catalog_search_path, headers: { "Accept-Language" => "en" }
       assert_response :success
       assert_select "footer.catalog-footer .catalog-footer-last-added", text: /Last addition to the catalog/
     end

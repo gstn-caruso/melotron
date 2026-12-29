@@ -352,7 +352,7 @@ function initializeAlbumPlayer(session) {
     syncTimeline();
     updateOrderControls();
     if (restoreFocus) {
-      const target = albumPlay || document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-browse");
+      const target = albumPlay || document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
       target?.focus({ preventScroll: true });
     }
   }

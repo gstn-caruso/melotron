@@ -105,17 +105,18 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music"), headers: spanish
       assert_response :success
       assert_select "header.topbar" do
-        assert_select "a, button, input", count: 8
+        assert_select "a, button, input", count: 7
         assert_select "nav > a" do |links|
           assert_equal [
             catalog_home_path, browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "series", carpeta: "Series"),
             browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
-            browse_path, browse_path(anchor: "catalog-search")
+            catalog_search_path(anchor: "catalog-search")
           ], links.map { |link| link["href"] }
-          assert_equal ["Inicio", "Películas", "Series", "Documentales", "Música", "RECITALES", "Explorar", ""], links.map(&:text)
+          assert_equal ["Inicio", "Películas", "Series", "Documentales", "Música", "RECITALES", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
-        assert_select 'a[href=?]', browse_path, text: "Explorar", count: 1
+        assert_select 'a[href=?]', browse_path, count: 0
+        assert_select '#nav-browse', count: 0
         assert_select 'a[href=?]', catalog_home_path, count: 1, text: "Inicio"
         assert_select '.cinema-brand:not(a)', text: "Melotron"
         assert_select 'a[aria-label="Buscar"] > svg[aria-hidden="true"]'
@@ -142,17 +143,19 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select "main .media-series .card-title", text: "Faro"
 
       get browse_path, headers: spanish
-      assert_select '#nav-browse[aria-current="page"]'
-      assert_select "main h1.sr-only", text: "Explorar"
-      assert_select "main .catalog-section > h2", text: "Series"
-      assert_select "main form[role=search][action=?] input#catalog-search[name=q]", browse_path
-      assert_select 'main nav[aria-label="Tipo de contenido"]', count: 0
-      assert_select "main .browse-shortcuts a[data-remote-focus]", text: "Inicio"
-      assert_select "main .browse-shortcuts a" do |links|
-        assert_equal [catalog_home_path, favorites_path, history_path, profiles_path, library_path], links.map { |link| link["href"] }
+      assert_redirected_to catalog_search_path
+      follow_redirect!
+      assert_response :success
+      assert_select '#nav-browse', count: 0
+      assert_select '#nav-search[aria-current="page"]'
+      assert_select "main h1.sr-only", text: "Buscar"
+      assert_select "main .media-card", count: 0
+      assert_select "main form[role=search][action=?] input#catalog-search[name=q]", catalog_search_path
+      assert_select "footer .catalog-footer-links a" do |links|
+        assert_equal [favorites_path, history_path, profiles_path, library_path], links.map { |link| link["href"] }
       end
 
-      get browse_path(q: "Faro"), headers: spanish
+      get catalog_search_path(q: "Faro"), headers: spanish
       assert_select '#nav-search[aria-current="page"]'
       assert_select 'input#catalog-search[value="Faro"]'
       assert_select ".browse-search p", text: "Resultados para «Faro»"
@@ -174,9 +177,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       profile = Profile.create!(name: "Carpetas")
       post sign_in_path, params: { profile_id: profile.id }
-      get browse_path
+      get catalog_search_path
       assert_select ".main-nav a:not([aria-label])" do |links|
-        assert_equal %w[Anime Documental Música Películas Recitales Series], links.map(&:text)
+        assert_equal %w[Inicio Películas Series Anime Documental Música Recitales], links.map(&:text)
       end
 
       get css_select(".main-nav a").find { |link| link.text == "Anime" }["href"]
@@ -209,7 +212,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
 
       root.join("Documental").rename(root.join("No ficción"))
       LibraryScan.new.call
-      get browse_path
+      get catalog_search_path
       assert_select ".main-nav a", text: "Documental", count: 0
       assert_select ".main-nav a[href=?]", browse_path(carpeta: "No ficción"), text: "No ficción"
       get browse_path(carpeta: "Documental")
@@ -450,11 +453,10 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select 'a.back-link[href=?]', catalog_home_path
       assert_select ".pagination", count: 0
 
-      get browse_path
-      assert_select ".media-grid .media-card", count: 41
-      assert_select ".media-grid .media-series", count: 1
-      assert_select ".media-grid .media-video", count: 1
-      assert_select ".more-link, .pagination", count: 0
+      get catalog_search_path
+      assert_response :success
+      assert_select "main .media-card", count: 0
+      assert_select "main #catalog-search", count: 1
 
       MediaItem.in_source(MediaSource.new).where(kind: "movie", category: "Películas").update_all(genres: ["Drama"])
       get browse_path(tipo: "movies", categoria: "Drama", pagina: 2)
@@ -462,7 +464,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-grid .card-title", text: "Faro", count: 0
       assert_select ".pagination", count: 0
 
-      get browse_path(q: "Título")
+      get catalog_search_path(q: "Título")
       assert_select ".media-grid .media-card", count: 38
       assert_select ".media-grid .media-card[data-remote-focus]", count: 1
       assert_select ".pagination", count: 0

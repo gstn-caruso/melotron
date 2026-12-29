@@ -9,7 +9,6 @@ en:
     last_catalog_addition: Last addition to the catalog
     no_catalog_additions: No additions
     home: Home
-    browse: Browse
     movies: Films
     series: Series
     music: Music
@@ -35,7 +34,6 @@ en:
     favorite_error: Couldn’t update Favorites. Try again.
     profile: My profile
     open_library: Open library
-    explore_library: Browse library
     progress: Progress
     see_all: See all
     profile_label: My profile, %{name}

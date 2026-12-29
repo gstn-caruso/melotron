@@ -24,9 +24,11 @@ class CatalogController < ApplicationController
   end
 
   def browse
-    @browse_filter = CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
-      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders)
+    @browse_filter = browse_filter
     return head :not_found unless @browse_filter.valid?
+    if @browse_filter.searching? || (@browse_filter.tab.nil? && @browse_filter.folder.nil?)
+      return redirect_to catalog_search_path(**params.permit(:q, :tipo, :carpeta, :categoria, :orden).to_h.symbolize_keys)
+    end
 
     @folder = @browse_filter.folder
     catalog = CatalogBrowse.new(@browse_filter, items: items, collections: collections,
@@ -37,9 +39,20 @@ class CatalogController < ApplicationController
     end
     return browse_concerts(catalog) if @browse_filter.concerts?
 
-    navigate_catalog(folder: @folder, tab: @browse_filter.tab, search: @browse_filter.searching?, browsing: true)
+    navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
     @recommended_entries = browse_recommendations(catalog, tab: @browse_filter.tab) if @browse_favorites
     @listing = catalog.listing
+  end
+
+  def search
+    @browse_filter = browse_filter
+    return head :not_found unless @browse_filter.valid?
+
+    navigate_catalog(search: true)
+    if @browse_filter.searching?
+      @listing = CatalogBrowse.new(@browse_filter, items: items, collections: collections,
+        activities: current_profile.media_activities).listing
+    end
   end
 
   def artist
@@ -100,6 +113,11 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  def browse_filter
+    CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
+      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders)
+  end
 
   def browse_concerts(catalog)
     @concert_view = @browse_filter.concert_view
