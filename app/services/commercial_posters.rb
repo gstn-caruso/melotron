@@ -24,6 +24,13 @@ class CommercialPosters
   def self.destination(entry)
     identity = [entry.source_key, entry.relative_path, entry.kind, entry.title, entry.original_title, entry.year,
       entry.imdb_id, entry.artwork_path]
+    manual_id = entry.manually_confirmed_imdb_id
+    if manual_id
+      identity << ["manual_imdb", manual_id]
+    else
+      rejected = entry.current_imdb_decisions.reject(&:confirmed?).map(&:imdb_id).sort
+      identity << ["rejected_imdb", rejected] if rejected.any?
+    end
     Rails.root.join("storage", "posters", entry.source_key, Digest::SHA256.hexdigest(identity.to_json))
   end
 
@@ -39,8 +46,8 @@ class CommercialPosters
     FileUtils.mkdir_p(directory)
     File.open(directory.join("import.lock"), "a") do |lock|
       lock.flock(File::LOCK_EX)
-      films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match)
-      series = MediaCollection.in_source(@source).where(kind: "series")
+      films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
+      series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
       films.find_each.count { |film| import_entry(film, directory) } +
         series.find_each.count { |show| import_entry(show, directory) }
     end
@@ -55,14 +62,12 @@ class CommercialPosters
     return true if local_path && store_poster(entry, directory) { |file| IO.copy_stream(local_path, file) }
     return false if @provider_unavailable
 
-    id = ImdbItems.id_from(entry.imdb_id) || ImdbItems.id_from(entry.relative_path)
+    id = ImdbItems.id_from(entry.catalog_imdb_id)
     return download_poster(entry, directory, id) if id
-
-    matched_id = entry.official_imdb_match&.imdb_id if entry.is_a?(MediaItem)
-    return true if matched_id && download_poster(entry, directory, matched_id)
+    return false unless entry.imdb_name_match_allowed?
 
     id = search(entry)
-    id && id != matched_id && download_poster(entry, directory, id)
+    id && download_poster(entry, directory, id)
   rescue Timeout::Error, SocketError, EOFError, OpenSSL::SSL::SSLError, SystemCallError => error
     Rails.logger.warn("Importación de pósters: #{error.class}") unless @provider_unavailable
     false

@@ -25,13 +25,13 @@
       <% entry = membership.title_entry %>
       <li class="personal-collection-member">
         <%= render "catalog/card", entry: entry, show_posters: true, focus_prefix: "personal_collection", compact_movie: true, focus_first: true, entry_counter: index %>
-        <div class="personal-collection-controls" role="group" aria-label="<%= t("personal_collections.manage", title: entry.title) %>">
+        <div class="personal-collection-controls" role="group" aria-label="<%= t("personal_collections.manage", title: entry.display_title) %>">
           <%= button_to personal_collection_entry_path(@personal_collection, membership), method: :patch, params: { direction: "up" },
-            class: "button button-secondary", disabled: index.zero?, aria: { label: t("personal_collections.move_up", title: entry.title) } do %>↑<% end %>
+            class: "button button-secondary", disabled: index.zero?, aria: { label: t("personal_collections.move_up", title: entry.display_title) } do %>↑<% end %>
           <%= button_to personal_collection_entry_path(@personal_collection, membership), method: :patch, params: { direction: "down" },
-            class: "button button-secondary", disabled: index == @memberships.size - 1, aria: { label: t("personal_collections.move_down", title: entry.title) } do %>↓<% end %>
+            class: "button button-secondary", disabled: index == @memberships.size - 1, aria: { label: t("personal_collections.move_down", title: entry.display_title) } do %>↓<% end %>
           <%= button_to t("personal_collections.remove"), personal_collection_entry_path(@personal_collection, membership), method: :delete,
-            class: "button button-secondary", aria: { label: t("personal_collections.remove_title", title: entry.title) } %>
+            class: "button button-secondary", aria: { label: t("personal_collections.remove_title", title: entry.display_title) } %>
         </div>
       </li>
     <% end %>

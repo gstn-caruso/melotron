@@ -49,6 +49,23 @@ class ConcertCatalog
   end
 
   Concert = Data.define(:identity, :title, :artist, :year, :recordings, :known_video_ids) do
+    def display_year
+      year
+    end
+
+    def catalog_countries
+      recordings.flat_map { |recording| recording.video.catalog_countries }
+    end
+
+    def catalog_details
+      details = recordings.map { |recording| recording.video.catalog_details[:credits] }
+      credits = CatalogMetadata::CREDIT_GROUPS.to_h do |group|
+        [group, details.flat_map { |entry| entry[group] }]
+      end
+      credits["artist"] += [{ "name" => artist }] if artist.present?
+      { credits: credits }
+    end
+
     def first_video
       recordings.first.video
     end
@@ -90,9 +107,10 @@ class ConcertCatalog
     end
   end
 
-  def sections(view)
+  def sections(view, facets: nil)
     by_year = view == "year"
-    groups = @concerts.group_by { |concert| by_year ? concert.year : artist_key(concert.artist) }
+    entries = facets ? @concerts.select { |concert| facets.include?(concert) } : @concerts
+    groups = entries.group_by { |concert| by_year ? concert.year : artist_key(concert.artist) }
     keys = groups.keys.compact.sort
     keys.reverse! if by_year
     keys << nil if groups.key?(nil)

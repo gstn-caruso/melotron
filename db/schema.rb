@@ -54,6 +54,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "film_sources_one_title"
   end
 
+  create_table "imdb_match_decisions", force: :cascade do |t|
+    t.integer "media_item_id"
+    t.integer "media_collection_id"
+    t.string "media_identity", null: false
+    t.string "imdb_id", null: false
+    t.string "status", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_collection_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_collection", unique: true
+    t.index ["media_collection_id", "media_identity"], name: "imdb_match_decisions_confirmed_collection", unique: true, where: "status = 'confirmed' AND media_collection_id IS NOT NULL"
+    t.index ["media_collection_id"], name: "index_imdb_match_decisions_on_media_collection_id"
+    t.index ["media_item_id", "media_identity", "imdb_id"], name: "imdb_match_decisions_unique_item", unique: true
+    t.index ["media_item_id", "media_identity"], name: "imdb_match_decisions_confirmed_item", unique: true, where: "status = 'confirmed' AND media_item_id IS NOT NULL"
+    t.index ["media_item_id"], name: "index_imdb_match_decisions_on_media_item_id"
+    t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "imdb_match_decisions_one_title"
+    t.check_constraint "status IN ('confirmed', 'rejected')", name: "imdb_match_decisions_status"
+  end
+
   create_table "imdb_rating_observations", force: :cascade do |t|
     t.string "imdb_id", null: false
     t.date "observed_on", null: false
@@ -91,6 +109,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.datetime "updated_at", null: false
     t.index ["profile_id", "provider", "occurred_at"], name: "idx_on_profile_id_provider_occurred_at_7e0bdffd6b"
     t.index ["profile_id", "provider", "origin"], name: "index_integration_items_on_profile_id_and_provider_and_origin"
+  end
+
+  create_table "library_audit_observations", force: :cascade do |t|
+    t.integer "media_item_id", null: false
+    t.bigint "byte_size", null: false
+    t.datetime "file_modified_at", null: false
+    t.string "status"
+    t.datetime "checked_at"
+    t.string "sha256"
+    t.datetime "checksum_checked_at"
+    t.datetime "playback_failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_item_id"], name: "index_library_audit_observations_on_media_item_id", unique: true
+  end
+
+  create_table "library_audit_runs", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "status", default: "queued", null: false
+    t.bigint "requested_item_id"
+    t.boolean "verify_checksum", default: false, null: false
+    t.integer "checked_count", default: 0, null: false
+    t.string "error_code"
+    t.string "active_job_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "id"], name: "index_library_audit_runs_on_source_key_and_id"
+    t.index ["source_key"], name: "one_active_library_audit_per_source", unique: true, where: "status IN ('queued', 'running')"
   end
 
   create_table "library_indexes", force: :cascade do |t|
@@ -160,8 +206,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
     t.string "artist_key"
+    t.json "manual_metadata", default: {}, null: false
+    t.text "manual_search_text", default: "", null: false
+    t.string "manual_artist_key"
     t.index ["source_key", "artist_key"], name: "index_media_collections_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_collections_on_source_key_and_available_and_kind"
+    t.index ["source_key", "manual_artist_key"], name: "index_media_collections_on_source_key_and_manual_artist_key"
     t.index ["source_key", "relative_path"], name: "index_media_collections_on_source_key_and_relative_path", unique: true
   end
 
@@ -222,9 +272,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.json "nfo_metadata", default: {}, null: false
     t.json "catalog_metadata", default: {}, null: false
     t.string "artist_key"
+    t.json "manual_metadata", default: {}, null: false
+    t.text "manual_search_text", default: "", null: false
+    t.string "manual_artist_key"
     t.index ["media_collection_id"], name: "index_media_items_on_media_collection_id"
     t.index ["source_key", "artist_key"], name: "index_media_items_on_source_key_and_artist_key"
     t.index ["source_key", "available", "kind"], name: "index_media_items_on_source_key_and_available_and_kind"
+    t.index ["source_key", "manual_artist_key"], name: "index_media_items_on_source_key_and_manual_artist_key"
     t.index ["source_key", "relative_path"], name: "index_media_items_on_source_key_and_relative_path", unique: true
   end
 
@@ -239,6 +293,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.index ["media_item_id", "profile_id"], name: "index_media_ratings_on_media_item_id_and_profile_id", unique: true
     t.index ["profile_id"], name: "index_media_ratings_on_profile_id"
     t.check_constraint "(media_item_id IS NULL) <> (media_collection_id IS NULL)", name: "media_ratings_one_title"
+  end
+
+  create_table "music_playlist_entries", force: :cascade do |t|
+    t.integer "music_playlist_id", null: false
+    t.integer "media_item_id", null: false
+    t.integer "position", null: false
+    t.index ["media_item_id"], name: "index_music_playlist_entries_on_media_item_id"
+    t.index ["music_playlist_id", "position"], name: "index_music_playlist_entries_on_music_playlist_id_and_position", unique: true
+    t.index ["music_playlist_id"], name: "index_music_playlist_entries_on_music_playlist_id"
+    t.check_constraint "position > 0", name: "music_playlist_entries_positive_position"
+  end
+
+  create_table "music_playlists", force: :cascade do |t|
+    t.integer "profile_id", null: false
+    t.string "source_key", null: false
+    t.string "title", null: false
+    t.binary "cover_data"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id", "source_key"], name: "index_music_playlists_on_profile_id_and_source_key"
+    t.index ["profile_id"], name: "index_music_playlists_on_profile_id"
   end
 
   create_table "personal_collection_entries", force: :cascade do |t|
@@ -265,6 +340,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
     t.datetime "updated_at", null: false
     t.index "profile_id, lower(name)", name: "index_personal_collections_on_profile_and_name", unique: true
     t.index ["profile_id"], name: "index_personal_collections_on_profile_id"
+  end
+
+  create_table "playback_consumptions", force: :cascade do |t|
+    t.integer "media_activity_id", null: false
+    t.string "playback_id", null: false
+    t.date "month", null: false
+    t.bigint "milliseconds", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_activity_id", "playback_id", "month"], name: "idx_playback_consumptions_identity", unique: true
   end
 
   create_table "profiles", force: :cascade do |t|
@@ -317,9 +402,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
   add_foreign_key "concert_favorites", "profiles"
   add_foreign_key "film_sources", "media_collections"
   add_foreign_key "film_sources", "media_items"
+  add_foreign_key "imdb_match_decisions", "media_collections"
+  add_foreign_key "imdb_match_decisions", "media_items"
   add_foreign_key "imdb_title_matches", "media_collections"
   add_foreign_key "imdb_title_matches", "media_items"
   add_foreign_key "integration_items", "profiles"
+  add_foreign_key "library_audit_observations", "media_items", on_delete: :cascade
   add_foreign_key "media_activities", "media_items"
   add_foreign_key "media_activities", "profiles"
   add_foreign_key "media_comments", "media_collections"
@@ -330,10 +418,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_145000) do
   add_foreign_key "media_ratings", "media_collections"
   add_foreign_key "media_ratings", "media_items"
   add_foreign_key "media_ratings", "profiles"
+  add_foreign_key "music_playlist_entries", "media_items", on_delete: :cascade
+  add_foreign_key "music_playlist_entries", "music_playlists", on_delete: :cascade
+  add_foreign_key "music_playlists", "profiles", on_delete: :cascade
   add_foreign_key "personal_collection_entries", "media_collections", on_delete: :cascade
   add_foreign_key "personal_collection_entries", "media_items", on_delete: :cascade
   add_foreign_key "personal_collection_entries", "personal_collections", on_delete: :cascade
   add_foreign_key "personal_collections", "profiles", on_delete: :cascade
+  add_foreign_key "playback_consumptions", "media_activities"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"
 end

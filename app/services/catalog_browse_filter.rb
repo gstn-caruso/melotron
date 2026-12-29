@@ -5,15 +5,16 @@ class CatalogBrowseFilter
   }.freeze
   MUSIC_VIEWS = %w[artist year recent].freeze
 
-  attr_reader :tab, :query, :folder, :category
+  attr_reader :tab, :query, :folder, :category, :advanced
 
-  def initialize(tab:, query:, folder:, category:, order:, view:, folders:)
+  def initialize(tab:, query:, folder:, category:, order:, view:, folders:, advanced: {})
     @tab = tab.presence_in(TABS.keys)
     @query = query.to_s.strip.first(120)
     @folder = folder.presence_in(folders)
     @category = category.presence
     @order = order
     @view = view
+    @advanced = advanced
     @valid = folder.blank? || @folder.present?
   end
 
@@ -43,11 +44,11 @@ class CatalogBrowseFilter
   end
 
   def cinema_landing?
-    cinema? && category.blank? && sort.nil? && @view != "all"
+    cinema? && category.blank? && sort.nil? && advanced.values.all?(&:blank?) && @view != "all"
   end
 
   def catalog_landing?
-    cinema_surface? && !concerts? && category.blank? && sort.nil? && @view != "all"
+    cinema_surface? && !concerts? && category.blank? && sort.nil? && advanced.values.all?(&:blank?) && @view != "all"
   end
 
   def title

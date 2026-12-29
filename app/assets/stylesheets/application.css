@@ -818,6 +818,37 @@ img { display: block; width: 100%; }
 .imdb-metadata h3 { margin-block: 0 8px; font-size: 1rem; }
 .catalog-footer-imdb a { text-decoration: underline; }
 
+/* Library diagnostics can contain long relative paths. */
+.administration-audit { overflow-wrap: anywhere; }
+.administration-audit .track-list li { padding-block: 12px; }
+.administration-audit .favorite-row { gap: 12px; }
+.administration-audit .track-list p { color: var(--muted); margin: 4px 0; }
+.administration-audit .favorite-row .button { white-space: normal; text-align: center; }
+@media (max-width: 520px) {
+  .administration-audit .favorite-row { grid-template-columns: minmax(0, 1fr); }
+  .administration-audit .favorite-row form { padding-bottom: 4px; }
+}
+
+.manual-metadata-form { display: grid; gap: 20px; max-width: 780px; }
+.manual-metadata-field { display: grid; gap: 6px; min-width: 0; }
+.manual-metadata-field textarea, .manual-metadata-field input:not([type=checkbox]) { width: 100%; min-width: 0; box-sizing: border-box; }
+.manual-metadata-field label { font-weight: 600; }
+.manual-metadata-field small { color: var(--muted); }
+.manual-metadata-source { flex-basis: 100%; }
+.manual-original-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.profile-statistics { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.statistics-totals, .statistics-rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+.statistics-totals dd { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.statistics-rankings ol, #completed-titles ul { padding-inline-start: 1.25rem; }
+.statistics-rankings li, #completed-titles li { margin-block: .5rem; overflow-wrap: anywhere; }
+.statistics-table { overflow-x: auto; max-width: 100%; }
+.statistics-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.statistics-table th, .statistics-table td { padding: .5rem; border-block-end: 1px solid currentColor; text-align: start; }
+.statistics-table td { min-width: 6rem; }
+.statistics-table meter { display: block; width: 100%; }
+.statistics-table:focus-visible { outline: 2px solid currentColor; }
+
 .personal-collection-editor { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-block: 18px 30px; }
 .personal-collection-form { flex: 1 1 280px; max-width: 560px; }
 .personal-collection-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; padding: 0; list-style: none; }

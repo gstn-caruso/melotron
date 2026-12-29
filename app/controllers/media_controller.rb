@@ -1,6 +1,7 @@
 class MediaController < ApplicationController
   before_action :load_media, except: :collection_art
   before_action :load_favorite_selection, only: :show
+  rescue_from MediaSource::Unavailable, with: :record_source_failure
 
   def show
     @entry = current_profile.media_activities.find_by(media_item: @item)
@@ -12,6 +13,9 @@ class MediaController < ApplicationController
   end
 
   def art
+    manual = ManualArtwork.path(@item)
+    return serve_file(manual, type: "image/webp") if manual
+
     return serve_poster(@item) if params[:poster] == "1"
 
     file = params[:cache] == "1" && params[:fondo] == "1" ? @files.cached_backdrop : @files.artwork(backdrop: params[:fondo] == "1")
@@ -20,6 +24,9 @@ class MediaController < ApplicationController
 
   def collection_art
     collection = collections.find(params[:id])
+    manual = ManualArtwork.path(collection)
+    return serve_file(manual, type: "image/webp", entry: collection) if manual
+
     return serve_poster(collection) if params[:poster] == "1"
 
     if collection.artwork_path.present? && params[:fondo] != "1"
@@ -113,11 +120,17 @@ class MediaController < ApplicationController
     return head :unprocessable_content unless revision.match?(/\A\d+\z/)
     revision = Integer(revision, 10)
 
+    consumption = if params.key?(:playback_consumption)
+      return head :forbidden unless params[:playback_profile_id].to_s == current_profile.id.to_s
+
+      ConsumptionObservation.parse(params[:playback_consumption]) || (return head :unprocessable_content)
+    end
+
     result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision)
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption)
 
     if result.listen_count
       count = result.listen_count
@@ -128,6 +141,13 @@ class MediaController < ApplicationController
   end
 
   private
+
+  def record_source_failure(error)
+    if @item && (%w[stream playback adapted_stream prepare status].include?(action_name) || (action_name == "show" && @playing))
+      LibraryAuditObservation.record_playback_failure(@item, revision: MediaFileRevision.of(@item))
+    end
+    render plain: error.message, status: :not_found
+  end
 
   def playback_description(track)
     playback = MediaPlayback.new(@item, @files)

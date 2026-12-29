@@ -1,5 +1,5 @@
 class CatalogBrowse
-  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves)
+  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves, :facets)
 
   attr_reader :items, :collections
 
@@ -18,13 +18,14 @@ class CatalogBrowse
       category = categories.find { |genre| MediaText.normalize(genre) == MediaText.normalize(category) }
     end
 
+    facets = browse_facets unless @filter.searching?
     if @filter.music?
       music = MusicCatalog.new(items: items, collections: collections, activities: @activities,
-        genres: genres, genre: category).listing(@filter.music_view)
+        genres: genres, genre: category, facets: facets).listing(@filter.music_view)
       sections = music.sections
       music_plays = music.played_at
     else
-      sections = title_sections(genres, category)
+      sections = title_sections(genres, category, facets)
       if CatalogScores::ORDERS.include?(@filter.sort)
         scores = CatalogScores.for(sections.flat_map(&:second), @filter.sort)
         sections = sort_by_score(sections, scores)
@@ -35,7 +36,7 @@ class CatalogBrowse
     genre_shelves = @filter.cinema_landing? && genres ? genres.shelves(entries) : []
     Listing.new(sections: sections, categories: categories, category: category,
       genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats,
-      genre_shelves: genre_shelves)
+      genre_shelves: genre_shelves, facets: facets)
   end
 
   def concerts
@@ -43,14 +44,36 @@ class CatalogBrowse
     ConcertCatalog.new(items: category ? items.where(category: category) : items)
   end
 
+  def concert_facets(catalog)
+    recordings = catalog.concerts.flat_map { |concert| concert.recordings.map(&:video) }
+    ActiveRecord::Associations::Preloader.new(records: recordings,
+      associations: MediaItem.catalog_metadata_identity_associations).call
+    CatalogFacets.new(entries: catalog.concerts, requested: @filter.advanced, music: true)
+  end
+
   private
 
-  def title_sections(genres, category)
+  def browse_facets
+    scopes = if @filter.music?
+      [collections.where(kind: "album"), items.where(kind: "track", media_collection_id: nil)]
+    else
+      section_scopes.map(&:last)
+    end
+    entries = Enumerator.new do |enumerator|
+      scopes.each do |scope|
+        scope.with_catalog_metadata_identities.find_each { |entry| enumerator << entry }
+      end
+    end
+    CatalogFacets.new(entries: entries, requested: @filter.advanced, music: @filter.music?)
+  end
+
+  def title_sections(genres, category, facets)
     section_scopes.map do |label, scope|
       scope = genres ? genres.filter(scope, category) : scope.where(category: category) if category
+      scope = facets.filter(scope) if facets
       scope = scope.matching(@filter.query) if @filter.searching?
-      scope = scope.order(year: :desc) if @filter.sort == "year"
-      [I18n.t(label), scope.order(:title, :id).to_a]
+      scope = scope.order_display_year if @filter.sort == "year"
+      [I18n.t(label), scope.with_catalog_metadata_identities.order_display_title.to_a]
     end
   end
 

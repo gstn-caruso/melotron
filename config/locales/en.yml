@@ -1,5 +1,8 @@
 ---
 en:
+  screen_details:
+    technical: "File details"
+    format: "Format"
   time:
     formats:
       catalog_footer: "%Y-%m-%d %H:%M ART"
@@ -124,6 +127,18 @@ en:
       one: "%{count} title imported."
       other: "%{count} titles imported."
   catalog:
+    advanced_filters: Advanced filters
+    all_values: All
+    clear_advanced_filters: Clear advanced filters
+    facets:
+      decada: Decade
+      anio: Year
+      pais: Country
+      director: Director
+      elenco: Cast
+      artista: Artist
+      compositor: Composer
+      interprete: Performer
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"
     dismiss_continue_title: "Remove %{title} from Continue watching"
@@ -573,6 +588,171 @@ en:
     heading: Melotron is offline
     help: Reconnect to your server’s network to access your library.
     retry: Try again
+  administration:
+    title: Administration
+    summary: Library diagnostics without modifying or deleting original files.
+    audit: Library inspection
+    coverage: "%{checked} of %{total} files inspected for their current revision"
+    last_index: Last index
+    status:
+      queued: Pending
+      running: Inspecting
+      completed: Completed
+      failed: Failed
+    checked:
+      one: 1 file checked
+      other: "%{count} files checked"
+    errors:
+      enqueue_failed: The inspection could not start.
+      interrupted: The inspection was interrupted; you can repeat it.
+      source_unavailable: Source unavailable; previous results are preserved.
+      source_changed: The source changed; no files were checked.
+    source_unconfigured: No source is configured.
+    batch_help: "Inspect up to %{count} files per batch, beginning with unchecked and oldest results. Opening this panel does not traverse the NAS."
+    check_batch: Inspect next batch
+    check_item: Inspect again
+    missing:
+      one: 1 missing file confirmed by the index
+      other: "%{count} missing files confirmed by the index"
+    missing_help: Only a completed index confirms missing files; inspecting a file again does not change the index.
+    incidents:
+      one: 1 observed incident
+      other: "%{count} observed incidents"
+    incident_help: An inaccessible file during inspection is not necessarily missing. Recorded playback errors are server-observed file access failures.
+    observation:
+      ok: Inspection successful
+      inaccessible: Access failed (possibly temporary)
+      changed: File changed since indexing
+      inspection_failed: FFprobe failed or exceeded its limit
+    playback_failure: Last file access failure during playback
+    candidates:
+      one: 1 possible duplicate group
+      other: "%{count} possible duplicate groups"
+    candidate_help: "Equal size does not mean identical content. Explicit SHA-256 verification is limited to files up to %{max}; larger files remain unverified candidates."
+    files:
+      one: 1 file
+      other: "%{count} files"
+    checksum_saved: SHA-256 verified for this file revision
+    checksum_unverified: SHA-256 unverified
+    verify_checksum: Check SHA-256
+    exact:
+      one: 1 verified exact duplicate group
+      other: "%{count} verified exact duplicate groups"
+    exact_help: All files in each group have the same size and verified SHA-256 for their indexed revision.
+    group_limit: "Showing the first %{count} files of the group."
+    pagination: Diagnostic pages
+    previous: Previous
+    next: Next
+    all_groups: All groups by size
+    view_group: View every file in the group
+    identity_candidates:
+      one: 1 group of movies with the same IMDb identity
+      other: "%{count} groups of movies with the same IMDb identity"
+    identity_help: The same identity can represent different editions; it does not mean that the files are identical.
+  manual_metadata:
+    edit: Edit
+    edit_title: "Edit · %{title}"
+    edit_help: Change the fields you want and save. Other values are preserved; Cancel discards changes.
+    manual_source: Manual correction
+    original_source: Local or provider source
+    original_value: View original value
+    reset_field: Restore original value
+    list_help: One value per line.
+    credits_help: One person per line; optional Name | Role.
+    artwork_help: Choose a JPEG, PNG or WebP up to 8 MB. Stored in Melotron, not on the NAS.
+    save: Save
+    cancel: Cancel
+    saved: Corrections saved.
+    invalid_field: "Invalid value: %{field}."
+    invalid_artwork: Invalid, oversized or unsupported image.
+    conflict: The record changed or the edit expired. Reopen Edit before saving.
+    manual_fields: "Manual corrections: %{fields}."
+    fields:
+      title: Display title
+      year: Year
+      synopsis: Synopsis
+      genres: Genres
+      countries: Countries
+      director: Director
+      cast: Cast
+      artist: Artist
+      performer: Performer
+      composer: Composer
+      conductor: Conductor
+      arranger: Arranger
+      producer: Producer
+      artwork: Cover
+
+
+  statistics:
+    title: "My statistics"
+    protect_profile: "Protect your profile with a password to see your private statistics."
+    verify_profile: "Sign in again with your password to view your private statistics."
+    all_time: "Recorded activity (available history)"
+    completed_movies: "Completed movies"
+    completed_episodes: "Completed episodes"
+    started_series: "Series with completed episodes"
+    recent_completed: "Recently completed titles"
+    top_tracks: "Most listened tracks"
+    top_artists: "Most listened artists"
+    measured_listening: "Measured listening time"
+    measured_watching: "Measured viewing time"
+    history_help: "History records each title's first completion and full listens. Manual watched markers are not playbacks."
+    measurement_help: "Measured time counts only observed advancement during playback, excluding seeks, pauses and waiting. It may be incomplete. It is not inferred from file durations or retroactively estimated."
+    coverage: "First stored measurement: %{date} (UTC)."
+    monthly: "Last 12 months (UTC)"
+    monthly_help: "First completions, full listens and measured time. No data means no records for that metric in the month, not zero consumption."
+    month: "Month"
+    listens: "Listens"
+    no_data: "No data"
+    duration: "%{hours} h %{minutes} min %{seconds} s"
+
+  playlists:
+    title: "My playlists"
+    playlist: "Playlist"
+    manage: "View and manage"
+    empty: "You have not created any music playlists yet."
+    new: "New playlist"
+    name: "Title"
+    cover: "Cover"
+    cover_help: "JPEG, PNG or WebP image, up to 5 MB. Stored in Melotron."
+    remove_cover: "Remove cover"
+    save: "Save"
+    saved: "Playlist saved."
+    edit: "Edit playlist"
+    view: "View playlist"
+    play: "Play playlist"
+    no_tracks: "This playlist has no tracks yet."
+    track_unavailable: "Unavailable"
+    add_tracks: "Add tracks"
+    search_tracks: "Search tracks in your library"
+    search_help: "Up to 60 matches are shown; refine the search to find more tracks."
+    add: "Add"
+    add_title: "Add %{title}"
+    remove: "Remove"
+    remove_title: "Remove %{title}"
+    move_up: "Move up"
+    move_up_title: "Move %{title} up"
+    move_down: "Move down"
+    move_down_title: "Move %{title} down"
+    delete: "Delete playlist"
+    confirm_delete: "Delete this playlist? Music files will not be changed."
+    import: "Import M3U8"
+    file: "M3U8 file"
+    import_help: "Use paths relative to your library root. External paths and uncataloged tracks are skipped."
+    imported:
+      one: "1 track imported."
+      other: "%{count} tracks imported."
+    skipped:
+      one: "1 line without a valid track (line %{lines}%{suffix})."
+      other: "%{count} lines without a valid track (lines %{lines}%{suffix})."
+    export: "Download M3U8"
+    export_help: "Save the file at the root of your library to use relative paths. The cover is stored separately in Melotron."
+    invalid_cover: "The image could not be processed. Choose JPEG, PNG or WebP within the stated limits."
+    invalid_export: "This playlist cannot be exported because a path is not compatible with M3U8."
+    invalid_import: "Invalid or oversized M3U8 file. Limit: 1 MB and 1000 tracks."
+    track_limit: "The playlist can hold up to %{count} tracks."
+
   personal_collections:
     title: My collections
     help: Group titles your way, without changing My list.

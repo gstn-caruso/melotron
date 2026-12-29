@@ -181,6 +181,127 @@ class ImdbCatalogTest < ActiveSupport::TestCase
     assert_equal 0, ImdbTitleMatch.count
   end
 
+  test "dry run reports ambiguous candidates and missing identifiers without deciding" do
+    catalog = ImdbCatalog.new(@source)
+    catalog.refresh(directory: @folder, dry_run: true)
+    pending = catalog.pending.find { |entry| entry.fetch(:local_id) == @ambiguous.id && entry.fetch(:kind) == "movie" }
+
+    assert_equal "ambiguous", pending.fetch(:reason)
+    assert_equal %w[tt1000004 tt1000005], pending.fetch(:candidates).map { |row| row.fetch(:imdb_id) }
+    assert_equal "Ambigua", pending.fetch(:candidates).first.fetch(:title)
+    assert_equal 2021, pending.fetch(:candidates).first.fetch(:year)
+    assert_equal 0, ImdbMatchDecision.count
+    assert_equal 0, ImdbTitleMatch.count
+  end
+
+  test "rejecting a candidate does not turn a remaining ambiguous title into an automatic match" do
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_nil @ambiguous.reload.official_imdb_match
+    assert @ambiguous.imdb_candidate_rejected?("tt1000004")
+    assert_equal 1, ImdbMatchDecision.count
+  end
+
+  test "manual confirmation is verified against the dataset and survives future imports" do
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000005", action: "confirm")
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    assert_equal "tt1000005", @ambiguous.imdb_history_id
+    assert_equal ["Drama"], @ambiguous.catalog_genres
+    assert_equal "tt1000005", @ambiguous.manually_confirmed_imdb_id
+    assert_equal 4, ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    assert_equal 1, ImdbMatchDecision.count
+    assert_equal 1, ImdbTitleMatch.where(media_item: @ambiguous).count
+
+    assert_raises(ArgumentError) do
+      review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000002", action: "confirm")
+    end
+    assert_equal "tt1000005", @ambiguous.reload.official_imdb_match.imdb_id
+    @ambiguous.update!(title: "Otra identidad")
+    assert_nil @ambiguous.manually_confirmed_imdb_id
+    assert_nil @ambiguous.official_imdb_match
+  end
+
+  test "manual series confirmation enables reliable episode binding without writing the NFO" do
+    @series.update!(title: "Alias indistinto")
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "series", local_id: @series.id, imdb_id: "tt1000002", action: "confirm")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000002", @series.reload.official_imdb_match.imdb_id
+    assert_equal "tt1000003", @episode.reload.official_imdb_match.imdb_id
+    assert_equal "Alias indistinto", @series.title
+    assert_nil @series.imdb_id
+  end
+
+  test "manual replacement of series identity invalidates previously bound episodes until reimport" do
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert @episode.reload.official_imdb_match
+    # Add another verified series and its matching episode, keeping the previous dataset rows.
+    rows = Zlib::GzipReader.open(@folder.join(ImdbCatalog::BASICS), &:read).lines.map(&:chomp)
+    rows << ["tt1000006", "tvSeries", "Estación", "Station II", "0", "2020", "2022", "45", "Drama"].join("\t")
+    rows << ["tt1000007", "tvEpisode", "Arribo II", "Arribo II", "0", "2020", "\\N", "45", "Drama"].join("\t")
+    write(ImdbCatalog::BASICS, rows)
+    relations = Zlib::GzipReader.open(@folder.join(ImdbCatalog::EPISODES), &:read).lines.map(&:chomp)
+    relations << "tt1000007\ttt1000006\t1\t2"
+    write(ImdbCatalog::EPISODES, relations)
+    ImdbMatchReview.new(@source).decide(directory: @folder, kind: "series", local_id: @series.id, imdb_id: "tt1000006", action: "confirm")
+    @episode.update!(imdb_rating: 9.7)
+    assert_nil @episode.reload.official_imdb_match
+    assert_nil @episode.imdb_score
+    assert_not @episode.imported_metadata.key?("imdb")
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal "tt1000007", @episode.reload.official_imdb_match.imdb_id
+  end
+
+  test "a confirmed title without a rating never inherits a conflicting local rating" do
+    @film.update!(imdb_rating: 9.8)
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @film.id, imdb_id: "tt1000005", action: "confirm")
+    assert_nil @film.reload.imdb_score
+    assert_empty CatalogScores.for([@film], "imdb")
+    assert_equal 9.8, @film.imdb_rating
+    ratings = Zlib::GzipReader.open(@folder.join(ImdbCatalog::RATINGS), &:read).lines.map(&:chomp)
+    ratings << "tt1000005\t6.2\t100"
+    write(ImdbCatalog::RATINGS, ratings)
+    ImdbCatalog.new(@source).refresh(directory: @folder)
+    assert_equal 6.2, @film.reload.imdb_score
+  end
+
+  test "rejecting a known provider IMDb ID excludes its metadata and prevents fetching it again" do
+    data = { "imdb_id" => "tt1000004", "url" => "https://www.imdb.com/title/tt1000004/", "genres" => ["Drama"] }
+    @ambiguous.record_catalog_metadata("cinemeta", data)
+    @ambiguous.record_catalog_metadata("wikidata", data)
+    ImdbMatchReview.new(@source).decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    assert_empty @ambiguous.reload.imported_metadata
+    provider = Object.new
+    def provider.get(url)
+      raise "Rejected identity was fetched" if url.include?("/meta/movie/tt1000004")
+
+      { "metas" => [{ "id" => "tt1000004", "name" => "Ambigua", "type" => "movie", "releaseInfo" => "2021" }] }
+    end
+    assert_empty MovieCatalogMetadata.new(provider).cinemeta(@ambiguous)
+    @ambiguous.record_catalog_metadata("wikidata", { "url" => "https://www.wikidata.org/wiki/Q1", "genres" => ["Drama"] })
+    assert_equal ["Drama"], @ambiguous.reload.catalog_genres
+  end
+
+  test "rejecting an ID changes the remote poster cache key and prevents heuristic requests" do
+    @ambiguous.update!(imdb_id: "tt1000004")
+    previous_cache = CommercialPosters.destination(@ambiguous)
+    review = ImdbMatchReview.new(@source)
+    review.decide(directory: @folder, kind: "movie", local_id: @ambiguous.id, imdb_id: "tt1000004", action: "reject")
+    assert_not_equal previous_cache, CommercialPosters.destination(@ambiguous.reload)
+    assert_nil @ambiguous.catalog_imdb_id
+    importer = CommercialPosters.new(@source)
+    def importer.get(*)
+      raise "Rejected or heuristic identity requested"
+    end
+    MediaItem.in_source(@source).where.not(id: @ambiguous.id).update_all(available: false)
+    @series.update!(available: false)
+    assert_equal 0, importer.import
+  end
+
   private
 
   def imdb_data(entry)

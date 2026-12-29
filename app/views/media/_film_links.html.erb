@@ -4,25 +4,10 @@
     <p><%= t("reviews.imdb_your_score") %> <strong><%= @imdb["rating"].to_i %>/10</strong></p>
   <% end %>
   <% observation = @imdb_rating_history&.latest %>
-  <% community_rating = observation&.rating || item.imdb_score || @imdb&.fetch("community_rating", nil) %>
   <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
   <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
-  <% if community_rating || rotten_tomatoes&.rating %>
+  <% if rotten_tomatoes&.rating %>
     <div class="film-scores">
-      <% if community_rating %>
-        <p class="film-score">
-          <span class="imdb-mark" aria-hidden="true">IMDb</span>
-          <span class="sr-only"><%= t("reviews.imdb_score") %></span>
-          <strong><%= number_with_precision(community_rating, precision: 1) %>/10</strong>
-          <% if observation %>
-            <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(observation.votes), count: observation.votes) %></small>
-            <small class="imdb-observed"><%= t("reviews.imdb_history.observed_on") %> <%= time_tag(observation.observed_on, format: t("catalog.date_format")) %></small>
-          <% elsif @official_imdb&.rating && @imdb_metadata&.key?("num_votes") %>
-            <small class="imdb-votes"><%= t("reviews.imdb_votes", votes: number_with_delimiter(@imdb_metadata.fetch("num_votes")), count: @imdb_metadata.fetch("num_votes")) %></small>
-          <% end %>
-        </p>
-      <% end %>
-      <% if rotten_tomatoes&.rating %>
         <p class="film-score">
           <%= link_to rotten_tomatoes.url, class: "film-score-link", title: t("reviews.rotten_tomatoes_score"), rel: "noreferrer" do %>
             <span class="film-score-tomato" aria-hidden="true">🍅</span>
@@ -31,7 +16,6 @@
           <% end %>
           <% if rotten_tomatoes.rating_date %><small><%= time_tag(rotten_tomatoes.rating_date, format: t("catalog.date_format")) %></small><% end %>
         </p>
-      <% end %>
     </div>
   <% end %>
   <%= render "media/imdb_rating_history", history: @imdb_rating_history if @imdb_rating_history %>

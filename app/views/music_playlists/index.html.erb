@@ -1,0 +1,18 @@
+<% content_for :title, t("playlists.title") %>
+<% content_for :cinema_page, "true" %>
+<div class="page-heading">
+  <h1><%= t("playlists.title") %></h1>
+  <%= link_to t("playlists.new"), new_music_playlist_path, class: "button button-primary", data: { remote_focus: true } %>
+</div>
+<%= render "cards", playlists: @music_playlists %>
+<section class="catalog-section" aria-labelledby="playlist-import-title">
+  <h2 id="playlist-import-title"><%= t("playlists.import") %></h2>
+  <p class="muted"><%= t("playlists.import_help") %></p>
+  <%= form_with url: import_music_playlists_path, multipart: true, local: true, class: "settings-form playlist-form" do |form| %>
+    <%= form.label :title, t("playlists.name") %>
+    <%= form.text_field :title, maxlength: 120, required: true %>
+    <%= form.label :playlist_file, t("playlists.file") %>
+    <%= form.file_field :playlist_file, accept: ".m3u8,.m3u,audio/x-mpegurl", required: true %>
+    <%= form.submit t("playlists.import"), class: "button button-secondary" %>
+  <% end %>
+</section>

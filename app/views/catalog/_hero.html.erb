@@ -4,11 +4,11 @@
     <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
     <div class="hero-content">
       <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
-      <%= tag.public_send(local_assigns.fetch(:heading, :h1), entry.title, id: title_id, class: "hero-title") %>
+      <%= tag.public_send(local_assigns.fetch(:heading, :h1), entry.display_title, id: title_id, class: "hero-title") %>
       <% if featured_movie %>
-        <%= tag.p entry.year, class: "hero-meta" if entry.year %>
+        <%= tag.p entry.display_year, class: "hero-meta" if entry.display_year %>
       <% else %>
-        <p class="hero-meta"><%= [t("home.kinds.#{entry.kind}"), entry.year].compact.join(" · ") %></p>
+        <p class="hero-meta"><%= [t("home.kinds.#{entry.kind}"), entry.display_year].compact.join(" · ") %></p>
       <% end %>
       <% if (description = featured.description) %>
         <%= tag.p description_preview(description.fetch("text")), class: "hero-description", lang: description["language"] %>

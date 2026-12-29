@@ -38,7 +38,9 @@ class WatchActivitiesTest < ActionDispatch::IntegrationTest
     assert_select '#continue-watching .media-card', count: 0
     get media_item_path(@movie)
     assert_select 'a[href=?]', media_item_path(@movie, reproducir: 1), text: /Continuar|Continue/
-    assert_select '#watch-status[data-watched=false] [data-watch-toggle]'
+    assert_select '.screen-overview #watch-status[data-watched=false] [data-watch-toggle]'
+    assert_select '.screen-overview a[href="#comunidad"]'
+    assert_select '.screen-overview .detail-actions a[href=?]', media_item_path(@movie, reproducir: 1)
     post sign_in_path, params: { profile_id: @other.id }
     get catalog_home_path
     assert_select '#continue-watching .media-card[href=?]', media_item_path(@movie)

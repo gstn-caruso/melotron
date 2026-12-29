@@ -2,11 +2,11 @@ class MusicCatalog
   Listing = Data.define(:sections, :played_at)
   Artist = Data.define(:name, :albums, :tracks, :album_tracks, :available_tracks, :progress) do
     def decades
-      albums.group_by { |album| album.year ? album.year / 10 * 10 : nil }
+      albums.group_by { |album| album.display_year ? album.display_year / 10 * 10 : nil }
     end
 
     def release_years
-      (albums + tracks).filter_map(&:year).minmax.compact.uniq
+      (albums + tracks).filter_map(&:display_year).minmax.compact.uniq
     end
 
     def genres
@@ -28,10 +28,11 @@ class MusicCatalog
     end
   end
 
-  def initialize(items:, collections:, activities:, genres: nil, genre: nil)
+  def initialize(items:, collections:, activities:, genres: nil, genre: nil, facets: nil)
     @tracks = items.where(kind: "track")
     @scopes = { album: collections.where(kind: "album"), track: @tracks.where(media_collection_id: nil) }
     @scopes.transform_values! { |scope| genres.filter(scope, genre) } if genre
+    @scopes.transform_values! { |scope| facets.filter(scope) } if facets
     @activities = activities
   end
 
@@ -60,7 +61,7 @@ class MusicCatalog
     available_tracks = album_tracks.values.flatten + tracks
     progress = @activities.where(media_item_id: available_tracks.map(&:id)).with_listen_totals.index_by(&:media_item_id)
 
-    Artist.new(name: first.artist_credit.display_name, albums: albums, tracks: tracks, album_tracks: album_tracks,
+    Artist.new(name: ArtistCredit.new(first.display_artist).display_name, albums: albums, tracks: tracks, album_tracks: album_tracks,
       available_tracks: available_tracks, progress: progress)
   end
 
@@ -68,9 +69,9 @@ class MusicCatalog
 
   def grouped_sections(view)
     by_year = view == "year"
-    entries = @scopes.values.flat_map { |scope| scope.order(:id).to_a }
+    entries = @scopes.values.flat_map { |scope| scope.with_catalog_metadata_identities.order(:id).to_a }
     groups = entries.group_by do |entry|
-      by_year ? entry.year : entry.artist_key
+      by_year ? entry.display_year : entry.display_artist_key
     end
     keys = groups.keys.compact
     keys = by_year ? keys.sort.reverse : keys.sort_by { |artist| [MediaText.normalize(artist), artist] }
@@ -78,7 +79,7 @@ class MusicCatalog
 
     keys.map do |key|
       group = groups.fetch(key)
-      label = by_year ? key : group.first.artist_credit.display_name
+      label = by_year ? key : ArtistCredit.new(group.first.display_artist).display_name
       label ||= I18n.t(by_year ? "catalog.unknown_year" : "catalog.unknown_artist")
       ordered = if by_year
         group.sort_by { |entry| title_order(entry) }
@@ -91,11 +92,11 @@ class MusicCatalog
   end
 
   def album_order(album)
-    [album.year || Float::INFINITY, *title_order(album)]
+    [album.display_year || Float::INFINITY, *title_order(album)]
   end
 
   def title_order(entry)
-    [MediaText.normalize(entry.title), entry.title, entry.kind, entry.id]
+    [MediaText.normalize(entry.display_title), entry.display_title, entry.kind, entry.id]
   end
 
   def recent_listing
@@ -105,7 +106,7 @@ class MusicCatalog
     track_plays = listens.merge(@scopes.fetch(:track)).group(:media_item_id).maximum(:played_at)
 
     played_at = { album: album_plays, track: track_plays }.each_with_object({}) do |(kind, plays), timestamps|
-      @scopes.fetch(kind).where(id: plays.keys).each do |entry|
+      @scopes.fetch(kind).where(id: plays.keys).with_catalog_metadata_identities.each do |entry|
         timestamps[entry] = plays.fetch(entry.id)
       end
     end

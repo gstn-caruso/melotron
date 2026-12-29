@@ -1,5 +1,8 @@
 ---
 es:
+  screen_details:
+    technical: "Detalles del archivo"
+    format: "Formato"
   errors:
     format: "%{attribute} %{message}"
     messages:
@@ -145,6 +148,18 @@ es:
       one: "%{count} título importado."
       other: "%{count} títulos importados."
   catalog:
+    advanced_filters: Filtros avanzados
+    all_values: Todos
+    clear_advanced_filters: Limpiar filtros avanzados
+    facets:
+      decada: Década
+      anio: Año
+      pais: País
+      director: Dirección
+      elenco: Elenco
+      artista: Artista
+      compositor: Composición
+      interprete: Intérprete
     featured: Destacado de tu biblioteca
     dismiss_continue: "Quitar de Seguí viendo"
     dismiss_continue_title: "Quitar %{title} de Seguí viendo"
@@ -602,6 +617,171 @@ es:
     format:
       delimiter: "."
       separator: ","
+  administration:
+    title: Administración
+    summary: Diagnóstico de la biblioteca sin modificar ni borrar archivos originales.
+    audit: Comprobación de la biblioteca
+    coverage: "%{checked} de %{total} archivos comprobados en su revisión actual"
+    last_index: Último indexado
+    status:
+      queued: Pendiente
+      running: Comprobando
+      completed: Completado
+      failed: Fallido
+    checked:
+      one: 1 archivo comprobado
+      other: "%{count} archivos comprobados"
+    errors:
+      enqueue_failed: No se pudo iniciar la comprobación.
+      interrupted: La comprobación se interrumpió; podés repetirla.
+      source_unavailable: Origen no disponible; se conservan los resultados anteriores.
+      source_changed: Cambió el origen; no se comprobó ningún archivo.
+    source_unconfigured: No hay un origen configurado.
+    batch_help: "Comprobá hasta %{count} archivos por lote, empezando por los pendientes y los más antiguos. No se recorre el NAS al consultar este panel."
+    check_batch: Comprobar siguiente lote
+    check_item: Volver a comprobar
+    missing:
+      one: 1 archivo faltante confirmado por el índice
+      other: "%{count} archivos faltantes confirmados por el índice"
+    missing_help: Sólo un indexado completo confirma faltantes; volver a comprobar un archivo no cambia el índice.
+    incidents:
+      one: 1 incidencia observada
+      other: "%{count} incidencias observadas"
+    incident_help: Un archivo inaccesible durante una comprobación no implica que falte. Los errores de reproducción registrados son los de acceso al archivo observados por el servidor.
+    observation:
+      ok: Inspección correcta
+      inaccessible: Acceso fallido (posiblemente temporal)
+      changed: El archivo cambió desde el indexado
+      inspection_failed: La inspección FFprobe falló o excedió su límite
+    playback_failure: Último fallo de acceso durante reproducción
+    candidates:
+      one: 1 grupo de posibles duplicados
+      other: "%{count} grupos de posibles duplicados"
+    candidate_help: "Mismo tamaño no significa contenido idéntico. La comprobación explícita SHA-256 se limita a archivos de hasta %{max}; los demás permanecen como candidatos no verificados."
+    files:
+      one: 1 archivo
+      other: "%{count} archivos"
+    checksum_saved: SHA-256 comprobado para esta revisión del archivo
+    checksum_unverified: SHA-256 no comprobado
+    verify_checksum: Comprobar SHA-256
+    exact:
+      one: 1 grupo de duplicados exactos comprobados
+      other: "%{count} grupos de duplicados exactos comprobados"
+    exact_help: Todos los archivos de cada grupo tienen mismo tamaño y SHA-256 comprobado para su revisión indexada.
+    group_limit: "Se muestran los primeros %{count} archivos del grupo."
+    pagination: Páginas del diagnóstico
+    previous: Anterior
+    next: Siguiente
+    all_groups: Todos los grupos por tamaño
+    view_group: Ver todos los archivos del grupo
+    identity_candidates:
+      one: 1 grupo de películas con la misma identidad IMDb
+      other: "%{count} grupos de películas con la misma identidad IMDb"
+    identity_help: Una misma identidad puede corresponder a distintas ediciones; no significa que los archivos sean idénticos.
+  manual_metadata:
+    edit: Editar
+    edit_title: "Editar · %{title}"
+    edit_help: Modificá los datos que quieras y guardá. Los demás valores se conservarán; Cancelar descarta los cambios.
+    manual_source: Corrección manual
+    original_source: Origen local o proveedor
+    original_value: Ver dato original
+    reset_field: Restablecer dato original
+    list_help: Un valor por línea.
+    credits_help: Una persona por línea; opcionalmente Nombre | Rol.
+    artwork_help: Elegí JPEG, PNG o WebP de hasta 8 MB. Se conserva en Melotron, no en el NAS.
+    save: Guardar
+    cancel: Cancelar
+    saved: Correcciones guardadas.
+    invalid_field: "Valor inválido: %{field}."
+    invalid_artwork: Imagen inválida, demasiado grande o no admitida.
+    conflict: La ficha fue modificada o la edición venció. Volvé a abrir Editar antes de guardar.
+    manual_fields: "Correcciones manuales: %{fields}."
+    fields:
+      title: Título visible
+      year: Año
+      synopsis: Sinopsis
+      genres: Géneros
+      countries: Países
+      director: Dirección
+      cast: Reparto
+      artist: Artista
+      performer: Intérprete
+      composer: Compositor
+      conductor: Dirección musical
+      arranger: Arreglista
+      producer: Productor
+      artwork: Carátula
+
+
+  statistics:
+    title: "Mis estadísticas"
+    protect_profile: "Protegé tu perfil con una contraseña para ver tus estadísticas privadas."
+    verify_profile: "Volvé a ingresar con tu contraseña para ver tus estadísticas privadas."
+    all_time: "Actividad registrada (histórico disponible)"
+    completed_movies: "Películas completadas"
+    completed_episodes: "Episodios completados"
+    started_series: "Series con episodios completados"
+    recent_completed: "Últimos títulos completados"
+    top_tracks: "Canciones más escuchadas"
+    top_artists: "Artistas más escuchados"
+    measured_listening: "Tiempo de escucha medido"
+    measured_watching: "Tiempo de visualización medido"
+    history_help: "El historial registra la primera finalización de cada título y las escuchas completas. Las marcas de visto manuales no son reproducciones."
+    measurement_help: "El tiempo medido cuenta sólo avances observados durante la reproducción; excluye saltos, pausas y espera. Puede ser incompleto. No se calcula a partir de la duración de archivos ni se estima retrospectivamente."
+    coverage: "Primera medición guardada: %{date} (UTC)."
+    monthly: "Últimos 12 meses (UTC)"
+    monthly_help: "Primeras finalizaciones, escuchas completas y tiempo medido. Sin datos significa que no hay registros para esa métrica en el mes, no que el consumo haya sido cero."
+    month: "Mes"
+    listens: "Escuchas"
+    no_data: "Sin datos"
+    duration: "%{hours} h %{minutes} min %{seconds} s"
+
+  playlists:
+    title: "Mis playlists"
+    playlist: "Playlist"
+    manage: "Ver y administrar"
+    empty: "Todavía no creaste playlists musicales."
+    new: "Nueva playlist"
+    name: "Título"
+    cover: "Carátula"
+    cover_help: "Imagen JPEG, PNG o WebP, hasta 5 MB. Se guarda en Melotron."
+    remove_cover: "Quitar carátula"
+    save: "Guardar"
+    saved: "Playlist guardada."
+    edit: "Editar playlist"
+    view: "Ver playlist"
+    play: "Reproducir playlist"
+    no_tracks: "Todavía no hay canciones en esta playlist."
+    track_unavailable: "No disponible"
+    add_tracks: "Agregar canciones"
+    search_tracks: "Buscar canciones de tu biblioteca"
+    search_help: "Se muestran hasta 60 coincidencias; refiná la búsqueda para encontrar más canciones."
+    add: "Agregar"
+    add_title: "Agregar %{title}"
+    remove: "Quitar"
+    remove_title: "Quitar %{title}"
+    move_up: "Subir"
+    move_up_title: "Subir %{title}"
+    move_down: "Bajar"
+    move_down_title: "Bajar %{title}"
+    delete: "Eliminar playlist"
+    confirm_delete: "¿Eliminar esta playlist? Los archivos de música no se modifican."
+    import: "Importar M3U8"
+    file: "Archivo M3U8"
+    import_help: "Usá rutas relativas a la raíz de tu biblioteca. Se omiten rutas externas y pistas que no estén catalogadas."
+    imported:
+      one: "1 pista importada."
+      other: "%{count} pistas importadas."
+    skipped:
+      one: "1 línea sin pista válida (línea %{lines}%{suffix})."
+      other: "%{count} líneas sin pista válida (líneas %{lines}%{suffix})."
+    export: "Descargar M3U8"
+    export_help: "Guardá el archivo en la raíz de tu biblioteca para utilizar las rutas relativas. La carátula se conserva por separado en Melotron."
+    invalid_cover: "No se pudo procesar la imagen. Elegí JPEG, PNG o WebP dentro de los límites indicados."
+    invalid_export: "No se puede exportar esta lista: hay una ruta que no es compatible con M3U8."
+    invalid_import: "Archivo M3U8 inválido o demasiado grande. Límite de 1 MB y 1000 pistas."
+    track_limit: "La playlist admite hasta %{count} pistas."
+
   personal_collections:
     title: Mis colecciones
     help: Agrupá títulos a tu manera, sin cambiar Mi lista.

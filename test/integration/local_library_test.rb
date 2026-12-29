@@ -307,11 +307,11 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
 
       get media_item_path(aurora), headers: { "Accept-Language" => "en-US" }
       assert_select ".detail-meta", text: /2020/
-      assert_select ".detail-meta + .detail-description[lang='en']", text: "An astronomer searches for a signal."
+      assert_select ".screen-overview .detail-description[lang='en']", text: "An astronomer searches for a signal."
       assert_select ".film-synopsis", count: 0
 
       get media_item_path(aurora), headers: { "Accept-Language" => "es-AR" }
-      assert_select ".detail-meta + .film-synopsis" do
+      assert_select ".screen-overview .film-synopsis" do
         assert_select ".synopsis-preview[lang='es']", text: spanish_preview
         assert_select "details:not([open]) > summary .synopsis-more", text: "Ver más"
         assert_select "details > summary .synopsis-less", text: "Ver menos"
@@ -490,7 +490,8 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
       get media_item_path(film)
       assert_response :success
-      assert_select ".film-score .imdb-mark[aria-hidden='true']", text: "IMDb"
+      assert_select ".screen-overview .film-score .imdb-mark[aria-hidden='true']", text: "IMDb"
+      assert_select ".film-score .imdb-mark", count: 1
       assert_select ".film-score strong", text: "7,8/10"
       assert_select ".film-rating strong", text: "3,8/5"
       assert_select '.film-score a[href="https://www.rottentomatoes.com/m/aurora"]' do

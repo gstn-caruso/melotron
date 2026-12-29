@@ -3,6 +3,19 @@ module CatalogMetadata
 
   CREDIT_GROUPS = %w[director cast artist performer conductor composer arranger producer].freeze
 
+  included do
+    scope :with_catalog_metadata_identities, -> { preload(*model.catalog_metadata_identity_associations) }
+  end
+
+  class_methods do
+    def catalog_metadata_identity_associations
+      identity = [:imdb_title_match, :imdb_match_decisions]
+      return identity unless reflect_on_association(:media_collection)
+
+      [*identity, { media_collection: identity }]
+    end
+  end
+
   def catalog_identity
     [kind, title, original_title, artist, year, imdb_id]
   end
@@ -23,7 +36,12 @@ module CatalogMetadata
 
     canonical_id = ImdbItems.id_from(official_imdb_match&.imdb_id) || ImdbItems.id_from(local_imdb_id)
     provider_id = ImdbItems.id_from(data["imdb_id"])
-    canonical_id.nil? || provider_id.nil? || canonical_id == provider_id
+    input_id = ImdbItems.id_from(data["input_id"])
+    return false if [provider_id, input_id].compact.any? { |id| imdb_candidate_rejected?(id) }
+    return canonical_id.nil? || canonical_id == provider_id if provider_id
+
+    manual_id = manually_confirmed_imdb_id
+    manual_id.nil? || ImdbItems.id_from(data["input_id"]) == manual_id
   end
 
   def record_catalog_metadata(provider, data, input_id: nil)
@@ -38,14 +56,33 @@ module CatalogMetadata
   end
 
   def catalog_genres
+    manual_metadata.fetch("genres") { original_catalog_genres }
+  end
+
+  def original_catalog_genres
     genres_from(metadata_entries(imported_metadata))
   end
 
+  def catalog_countries
+    manual_metadata.fetch("countries") { original_catalog_countries }
+  end
+
+  def original_catalog_countries
+    countries_from(metadata_entries(imported_metadata))
+  end
+
   def catalog_topics
-    topics_from(metadata_entries(imported_metadata))
+    topics_from(metadata_entries(imported_metadata)).merge(genres: catalog_genres)
   end
 
   def catalog_details
+    details = original_catalog_details
+    details.merge(genres: manual_metadata.fetch("genres", details[:genres]),
+      countries: manual_metadata.fetch("countries", details[:countries]),
+      credits: details[:credits].merge(manual_metadata.fetch("credits", {})))
+  end
+
+  def original_catalog_details
     sources = imported_metadata
     data = metadata_entries(sources)
     credits = CREDIT_GROUPS.to_h do |group|
@@ -60,6 +97,7 @@ module CatalogMetadata
 
     {
       **topics_from(data),
+      countries: countries_from(data),
       credits: credits,
       sources: sources.filter_map do |provider, entry|
         next if provider == "imdb" && entry["genres"].blank?
@@ -73,6 +111,11 @@ module CatalogMetadata
 
   def metadata_entries(sources)
     [nfo_metadata, sources["cinemeta"], *sources.except("cinemeta").values].compact
+  end
+
+  def countries_from(data)
+    data.flat_map { |entry| Array(entry["countries"]) }
+      .filter_map { |name| name.squish.presence if name.is_a?(String) }.uniq { |name| MediaText.normalize(name) }
   end
 
   def topics_from(data)

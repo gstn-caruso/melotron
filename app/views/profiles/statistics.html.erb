@@ -1,0 +1,75 @@
+<% content_for :title, t("statistics.title") %>
+<%= link_to t("ui.profile"), profiles_path, class: "back-link" %>
+<div class="page-heading"><h1><%= t("statistics.title") %></h1></div>
+<p class="muted"><%= t("statistics.history_help") %></p>
+<div class="profile-statistics">
+<section class="settings-panel">
+  <h2><%= t("statistics.all_time") %></h2>
+  <dl class="statistics-totals">
+    <% { completed_movies: @statistics.completed_movies, started_series: @statistics.started_series, completed_episodes: @statistics.completed_episodes }.each do |key, count| %>
+      <div><dt><%= t("statistics.#{key}") %></dt><dd id="<%= key.to_s.dasherize %>"><%= count.positive? ? count : t("statistics.no_data") %></dd></div>
+    <% end %>
+    <% { measured_listening: @statistics.listening_ms, measured_watching: @statistics.watching_ms }.each do |key, milliseconds| %>
+      <div><dt><%= t("statistics.#{key}") %></dt><dd id="<%= key.to_s.dasherize %>"><%= consumption_time(milliseconds) %></dd></div>
+    <% end %>
+  </dl>
+  <p class="muted"><%= t("statistics.measurement_help") %>
+    <% if (coverage = @statistics.coverage_since) %>
+      <%= t("statistics.coverage", date: coverage.utc.strftime("%d/%m/%Y")) %>
+    <% end %>
+  </p>
+</section>
+<section class="settings-panel" id="completed-titles">
+  <h2><%= t("statistics.recent_completed") %></h2>
+  <% completed = @statistics.completed_titles %>
+  <% if completed.any? %>
+    <ul>
+      <% completed.each do |activity| %>
+        <li><%= activity.media_item.media_collection.title + " · " if activity.media_item.kind == "episode" && activity.media_item.media_collection %><%= activity.media_item.title %> · <%= activity.completed_at.utc.strftime("%d/%m/%Y") %></li>
+      <% end %>
+    </ul>
+  <% else %><p><%= t("statistics.no_data") %></p><% end %>
+</section>
+<section class="statistics-rankings">
+  <% { top_tracks: @statistics.top_tracks, top_artists: @statistics.top_artists }.each do |key, rows| %>
+    <article class="settings-panel" id="<%= key.to_s.dasherize %>">
+      <h2><%= t("statistics.#{key}") %></h2>
+      <% if rows.any? %>
+        <ol>
+          <% rows.each do |title, count| %>
+            <li><strong><%= title %></strong> · <%= t("player.listen_count", count: count) %></li>
+          <% end %>
+        </ol>
+      <% else %><p><%= t("statistics.no_data") %></p><% end %>
+    </article>
+  <% end %>
+</section>
+<section class="settings-panel">
+  <h2><%= t("statistics.monthly") %></h2>
+  <p class="muted"><%= t("statistics.monthly_help") %></p>
+  <% months = @statistics.months %>
+  <% maximum = months.flat_map { |month| [month.listening_ms, month.watching_ms] }.compact.max || 1 %>
+  <div class="statistics-table" role="region" aria-label="<%= t("statistics.monthly") %>" tabindex="0">
+    <table>
+      <caption class="sr-only"><%= t("statistics.monthly") %></caption>
+      <thead><tr>
+        <% %w[month completed_movies completed_episodes listens measured_listening measured_watching].each do |key| %><th scope="col"><%= t("statistics.#{key}") %></th><% end %>
+      </tr></thead>
+      <tbody>
+        <% months.each do |month| %>
+          <tr><th scope="row"><%= l(month.date, format: "%m/%Y") %></th>
+            <% [month.films, month.episodes, month.listens].each do |count| %><td><%= count || t("statistics.no_data") %></td><% end %>
+            <% [month.listening_ms, month.watching_ms].each do |milliseconds| %>
+              <td>
+                <span><%= consumption_time(milliseconds) %></span>
+                <% if milliseconds %><meter min="0" max="<%= maximum %>" value="<%= milliseconds %>" aria-hidden="true"></meter><% end %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</div>

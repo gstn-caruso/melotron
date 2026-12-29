@@ -30,10 +30,10 @@ class HomeCatalog
 
   def featured
     @items.where(kind: "movie").order(Arel.sql("artwork_path IS NULL"), file_modified_at: :desc, id: :asc).first ||
-      @collections.where(kind: "series").order(Arel.sql("artwork_path IS NULL"), :title, :id).first ||
+      @collections.where(kind: "series").order(Arel.sql("artwork_path IS NULL")).order_display_title.first ||
       @items.where(kind: %w[episode video]).order(file_modified_at: :desc, id: :asc).first ||
-      @collections.where(kind: "album").order(Arel.sql("artwork_path IS NULL"), :title, :id).first ||
-      @items.where(kind: "track").order(:title, :id).first
+      @collections.where(kind: "album").order(Arel.sql("artwork_path IS NULL")).order_display_title.first ||
+      @items.where(kind: "track").order_display_title.first
   end
 
   def editorial_previews
@@ -86,8 +86,8 @@ class HomeCatalog
   def folder_shelves(name:)
     collections = @collections.where(category: name)
     items = standalone_items.where(category: name)
-    rows = collections.pluck(:id, :title, :kind, :category).map { |row| [:collection, *row] } +
-      items.pluck(:id, :title, :kind, :category).map { |row| [:item, *row] }
+    rows = collections.pluck(:id, MediaCollection.display_title_expression, :kind, :category).map { |row| [:collection, *row] } +
+      items.pluck(:id, MediaItem.display_title_expression, :kind, :category).map { |row| [:item, *row] }
 
     groups = Hash.new { |categories, key| categories[key] = [] }
     rows.sort_by { |_, id, title, kind, category| [MediaText.normalize(category), category, MediaText.normalize(title), kind, id] }
@@ -100,9 +100,11 @@ class HomeCatalog
 
   def editorial_shelves(limit: nil, target: nil)
     groups = Hash.new { |categories, key| categories[key] = [] }
-    @items.where(kind: "movie").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category, :year).each do |id, genres, category, year|
+    @items.where(kind: "movie").order(file_modified_at: :desc, id: :asc).pluck(:id, :genres, :category, MediaItem.display_year_expression, :manual_metadata).each do |id, genres, category, year, manual|
+      genres = manual.fetch("genres", genres)
       keys = GenreVocabulary.editorial_keys(genres)
-      keys << :argentine_cinema if MediaText.normalize(category) == "cine argentino"
+      argentine = manual.key?("countries") ? manual.fetch("countries").any? { |country| MediaText.normalize(country) == "argentina" } : MediaText.normalize(category) == "cine argentino"
+      keys << :argentine_cinema if argentine
       keys << (year < 1980 ? :classics : year - year % 10) if year
       add_to_categories(groups, Reference.new(:item, id), keys.presence || [:movies], limit: limit, target: target)
     end
@@ -110,8 +112,8 @@ class HomeCatalog
     episode_genres = @items.where(kind: "episode").where.not(media_collection_id: nil)
       .distinct.pluck(:media_collection_id, :genres)
       .group_by(&:first)
-    @collections.where(kind: "series").order(:title, :id).pluck(:id, :category).each do |id, category|
-      genres = episode_genres.fetch(id, []).flat_map(&:last)
+    @collections.where(kind: "series").order_display_title.pluck(:id, :category, :manual_metadata).each do |id, category, manual|
+      genres = manual.fetch("genres") { episode_genres.fetch(id, []).flat_map(&:last) }
       keys = [series_key(category), *GenreVocabulary.editorial_keys(genres)]
       add_to_categories(groups, Reference.new(:collection, id), keys, limit: limit, target: target)
     end
@@ -128,7 +130,7 @@ class HomeCatalog
       add_to_categories(groups, Reference.new(:item, id), keys, limit: limit, target: target)
     end
 
-    albums = @collections.where(kind: "album", year: ...1980).order(year: :desc, title: :asc, id: :asc)
+    albums = @collections.where(kind: "album").where(MediaCollection.display_year_expression.lt(1980)).order_display_year.order_display_title
     albums = albums.limit(limit) if limit
     albums.ids.each do |id|
       add_to_categories(groups, Reference.new(:collection, id), [:vintage_albums], limit: limit, target: target)
@@ -150,7 +152,7 @@ class HomeCatalog
   end
 
   def alphabetically(entries)
-    entries.sort_by { |entry| [MediaText.normalize(entry.title), entry.kind, entry.id] }
+    entries.sort_by { |entry| [MediaText.normalize(entry.display_title), entry.kind, entry.id] }
   end
 
   def series_key(category)

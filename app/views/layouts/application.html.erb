@@ -4,7 +4,8 @@
 <html <%= tag.attributes(lang: I18n.locale, style: accent_style) %>>
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <%# Let the browser inset the viewport; do not opt into obscured display edges. %>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=auto">
     <meta name="theme-color" content="<%= signed_in && !content_for?(:player_layout) ? "#141414" : "#110f14" %>">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
@@ -17,7 +18,7 @@
       <meta name="turbo-visit-control" content="reload">
     <% end %>
     <%= stylesheet_link_tag :application, "album_player", "video_player", "catalog_cards", "cinema", data: { turbo_track: "reload" } %>
-    <%= javascript_include_tag "adapted_playback", "progress_delivery", "playback_queue", "album_player", "video_player", "site_page", "application", defer: true, data: { turbo_track: "reload" } %>
+    <%= javascript_include_tag "adapted_playback", "progress_delivery", "playback_consumption", "playback_queue", "album_player", "video_player", "site_page", "application", defer: true, data: { turbo_track: "reload" } %>
     <%= javascript_include_tag "turbo.min", type: "module", data: { turbo_track: "reload" } %>
   </head>
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",

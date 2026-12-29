@@ -42,7 +42,7 @@ class CatalogBrowseFiltersTest < ActionDispatch::IntegrationTest
       assert_select "header.topbar nav.main-nav", count: 1
       assert_select ".catalog-filter-row", count: 1
       assert_select "details.cinema-filter", count: 0
-      assert_select "select[data-catalog-filter]", count: 2
+      assert_select ".catalog-filter-row > form select[data-catalog-filter]", count: 2
       assert_equal ["Órbita"], css_select(".media-grid .card-title").map(&:text)
       assert_select 'form[action=?]', browse_path do |forms|
         form = forms.find { |candidate| candidate.at_css("select#browse-sort") }

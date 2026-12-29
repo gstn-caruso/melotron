@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status
+  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status, :administration_allowed?
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -31,9 +31,18 @@ class ApplicationController < ActionController::Base
     redirect_to sign_in_path
   end
 
-  def start_profile_session(profile)
+  def start_profile_session(profile, password_authenticated: false)
     reset_session
     session[:profile_id] = profile.id
+    session[:admin_password_proof] = AdminAccess.password_proof(profile) if password_authenticated
+  end
+
+  def profile_password_verified?
+    ProfilePasswordProof.valid?(current_profile, session[:admin_password_proof])
+  end
+
+  def administration_allowed?
+    AdminAccess.new(profile: current_profile, password_proof: session[:admin_password_proof]).allowed?
   end
 
   def source
@@ -87,10 +96,10 @@ class ApplicationController < ActionController::Base
   def load_external_scores(title)
     @official_imdb = title.official_imdb_match
     @imdb_rating_history = ImdbRatingHistory.for(title)
-    @imdb_id = @official_imdb&.imdb_id || title.local_imdb_id
+    @imdb_id = title.catalog_imdb_id
     metadata = title.imported_metadata.fetch("imdb", {})
     @imdb_metadata = metadata if @official_imdb && metadata["input_id"] == @official_imdb.imdb_id
-    @imdb = ImdbItems.match(title, current_profile.imdb_import, imdb_id: @imdb_id)
+    @imdb = ImdbItems.match(title, current_profile.imdb_import, imdb_id: @imdb_id) if @imdb_id || title.imdb_name_match_allowed?
     @imdb_id ||= @imdb&.fetch("id")
     @film_sources = title.external_film_sources
   end

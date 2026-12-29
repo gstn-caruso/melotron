@@ -5,7 +5,18 @@ Rails.application.routes.draw do
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
   get "coleccion/:id", to: "catalog#collection", as: :media_collection
+  get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
+  patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art
+  resources :music_playlists, path: "listas-musicales" do
+    collection { post :import, path: "importar" }
+    member do
+      get :cover, path: "portada"
+      get :export, path: "exportar"
+    end
+    resources :entries, controller: "music_playlist_entries", path: "pistas", only: [:create, :update, :destroy]
+  end
+
   resources :personal_collections, path: "colecciones-personales", only: %i[index show create update destroy] do
     resources :entries, controller: "personal_collection_entries", path: "entradas", only: %i[update destroy]
   end
@@ -13,6 +24,8 @@ Rails.application.routes.draw do
   get "mi-lista", to: "catalog#favorites", as: :favorites
   get "historial", to: "catalog#history", as: :history
   get "titulo/:id", to: "media#show", as: :media_item
+  get "titulo/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "item" }, as: :edit_item_metadata
+  patch "titulo/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "item" }
   get "titulo/:id/portada", to: "media#art", as: :media_art
   get "titulo/:id/stream", to: "media#stream", as: :media_stream
   get "titulo/:id/reproduccion", to: "media#playback", as: :media_playback
@@ -36,6 +49,9 @@ Rails.application.routes.draw do
     delete "comentarios/:comment_id", to: "media_discussions#destroy", as: :media_discussion_comment
   end
 
+  get "administracion", to: "administration#show", as: :administration
+  post "administracion/auditoria", to: "administration#audit", as: :audit_library
+
   get "biblioteca", to: "library#show", as: :library
   post "biblioteca/actualizar", to: "library#scan", as: :scan_library
   get "ingresar", to: "sessions#new", as: :sign_in
@@ -45,6 +61,7 @@ Rails.application.routes.draw do
   post "registrarse", to: "registrations#create"
   resources :profiles, path: "perfiles", only: [:index] do
     collection do
+      get "estadisticas", action: :statistics, as: :statistics
       post :lastfm
       patch :lastfm_credentials
       patch :avatar

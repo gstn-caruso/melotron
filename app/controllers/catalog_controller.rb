@@ -31,6 +31,9 @@ class CatalogController < ApplicationController
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)
     @listing = catalog.listing
+    if @browse_filter.music? && @listing.category.blank?
+      @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
+    end
   end
 
   def search
@@ -75,7 +78,7 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
-      @entries = @collection.available_items.includes(:imdb_title_match, :media_collection).load
+      @entries = @collection.available_items.includes(:imdb_title_match, media_collection: :imdb_match_decisions).load
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @first = @entries.first
@@ -107,7 +110,8 @@ class CatalogController < ApplicationController
 
   def browse_filter
     CatalogBrowseFilter.new(tab: params[:tipo], query: params[:q], folder: params[:carpeta],
-      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders)
+      category: params[:categoria], order: params[:orden], view: params[:vista], folders: library_folders,
+      advanced: params.permit(*CatalogFacets::PARAMETERS).to_h.symbolize_keys)
   end
 
   def browse_concerts(catalog)
@@ -122,7 +126,8 @@ class CatalogController < ApplicationController
       render :concert
     else
       navigate_catalog(folder: @folder || @category, tab: @browse_filter.tab, browsing: true)
-      @concert_sections = concerts.sections(@concert_view)
+      @concert_facets = catalog.concert_facets(concerts)
+      @concert_sections = concerts.sections(@concert_view, facets: @concert_facets)
       render :concerts
     end
   end
