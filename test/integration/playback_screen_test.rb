@@ -32,6 +32,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       get media_item_path(first)
       assert_response :success
       assert_select "h1", text: "Inicio"
+      assert_select ".detail-overview > .back-link", count: 1
       assert_select "a[href=?]", media_item_path(first, reproducir: 1), text: /Continuar/
       assert_select "[data-album-player]", count: 0
 
@@ -45,6 +46,9 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       get media_collection_path(first.media_collection)
       assert_response :success
       assert_select ".album-view h1", text: "Disco"
+      assert_select ".album-view .detail-overview > .back-link", count: 0
+      assert_select ".album-view a[data-remote-back-fallback][hidden][href=?]", browse_path(tipo: "music"), count: 1
+      assert_select ".album-view .detail-actions button[data-album-play][data-remote-focus]", count: 1
       assert_select "a[data-audio-track]", count: 2
       assert_select "#album-track-#{first.id} [data-track-time]", text: "1:00"
       assert_select "[data-audio-track][data-start-track]", count: 0

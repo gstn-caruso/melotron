@@ -185,7 +185,8 @@ function remoteBack(event, active) {
     return;
   }
 
-  const fallback = Array.from(document.querySelectorAll("a[data-remote-return][href]")).find(visibleControl);
+  const fallback = Array.from(document.querySelectorAll("a[data-remote-return][href]")).find(visibleControl) ||
+    document.querySelector("a[data-remote-back-fallback][href]");
   if (fallback) {
     event.preventDefault();
     if (!event.repeat) fallback.click();
@@ -198,7 +199,7 @@ function restorePageFocus() {
   if (current) revealNavigationLink(current, nav);
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
-  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page [data-shelf]:not([hidden]) .media-card");
+  const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-shelf]:not([hidden]) .media-card");
   const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
     (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
   if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);

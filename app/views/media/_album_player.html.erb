@@ -12,8 +12,8 @@ end %>
 <% discs = tracks.group_by { |track| track.disc.presence || 1 } %>
 <% genres = tracks.flat_map(&:genres).uniq %>
 <article class="album-view" data-album-player <%= tag.attributes(data: audio_release_data(album)) %> aria-labelledby="album-title">
+  <%= link_to t("ui.music"), browse_path(tipo: "music"), hidden: true, data: { remote_back_fallback: true } %>
   <%= render layout: "shared/detail_overview", locals: {
-    back_path: browse_path(tipo: "music"), back_label: t("ui.music"),
     cover_icon: :music, cover_url: cover, cover_decoding: "async", title: album.title, title_id: "album-title"
   } do %>
     <p class="detail-meta album-meta">
@@ -23,13 +23,12 @@ end %>
       <% if total_duration %><span><%= playback_time(total_duration) %></span><% end %>
       <% if genres.present? %><span><%= genres.join(" · ") %></span><% end %>
     </p>
-    <%= render "shared/detail_synopsis", description: entry_description(album) %>
     <div class="detail-actions album-actions">
       <% if tracks.any? %>
         <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
           <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
         <% end %>
-        <%= render "media/album_play", label: t("player.play_album"), additional_classes: "button button-primary" %>
+        <%= render "media/album_play", label: t("player.play_album"), remote_focus: true, additional_classes: "button button-primary" %>
         <% enqueue_label = t("player.enqueue_at_end") %>
         <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
             aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
@@ -39,6 +38,7 @@ end %>
       <% end %>
       <%= render "shared/favorite_button", entry: album, style: :album %>
     </div>
+    <%= render "shared/detail_synopsis", description: entry_description(album) %>
   <% end %>
   <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
     <% if tracks.any? %>

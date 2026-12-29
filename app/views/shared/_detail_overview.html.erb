@@ -1,8 +1,10 @@
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
 <header class="detail-overview">
-  <%= link_to back_path, class: "back-link", data: { remote_return: true } do %>
-    <%= icon(:left, size: 19) %> <%= back_label %>
+  <% if local_assigns[:back_path] %>
+    <%= link_to back_path, class: "back-link", data: { remote_return: true } do %>
+      <%= icon(:left, size: 19) %> <%= back_label %>
+    <% end %>
   <% end %>
   <div class="detail-heading" <%= tag.attributes(data: heading_data) if local_assigns[:heading_data] %>>
     <div class="<%= class_names('detail-cover', 'detail-poster': local_assigns[:poster], 'detail-landscape': local_assigns[:landscape]) %>">

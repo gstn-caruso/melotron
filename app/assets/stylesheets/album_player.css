@@ -21,6 +21,7 @@
 .album-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; }
 .album-meta strong { font-weight: 800; }
 .album-meta span::before { content: "·"; margin-inline-end: 9px; }
+.album-actions + :is(.detail-description, .film-synopsis) { margin-top: 14px; }
 
 .album-play {
   display: inline-flex;
