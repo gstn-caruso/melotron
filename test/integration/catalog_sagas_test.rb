@@ -158,7 +158,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     patch media_watch_activity_path(second, **context), params: { operation: "watched" }
     assert_redirected_to media_item_path(second, **context, anchor: "watch-status")
     assert @reader.media_activities.find_by!(media_item: second).watched?
-    patch rate_media_discussion_path(tipo: "titulo", id: second.id, **context), params: { rating: { value: "4.5" } }
+    post media_discussion_comments_path(tipo: "titulo", id: second.id, **context), params: { feedback: { rating: "4" } }
     assert_redirected_to media_item_path(second, **context, anchor: "comunidad")
     get media_collection_path(series, **context)
     assert_response :success

@@ -525,17 +525,23 @@ es:
     show_spoilers: Mostrar reseña con spoilers
     read_comments: Ver comentarios
   community:
-    title: Comentarios y puntajes de los perfiles
+    rating_help: Elegí un puntaje opcional; activá de nuevo la última estrella seleccionada para quitarlo.
+    rating_cleared: Sin puntaje seleccionado.
+    feedback_saved: Se publicó tu aporte.
+    feedback_empty: Elegí un puntaje o escribí un comentario.
+    rating_invalid: Elegí de una a cinco estrellas.
+    stars:
+      one: "%{count} estrella"
+      other: "%{count} estrellas"
+    saved_rating: "Puntaje actual: %{value}/5"
+    publish: Publicar
+    title: Comentarios y puntajes
     your_rating: Tu puntaje
-    save_rating: Guardar puntaje
-    rating_saved: Se actualizó tu puntaje.
     no_ratings: Todavía no hay puntajes de los perfiles.
     rating_count:
       one: "%{count} puntaje"
       other: "%{count} puntajes"
-    write_comment: Escribí un comentario
-    post_comment: Publicar comentario
-    comment_saved: Se publicó tu comentario.
+    write_comment: Dejá tu comentario
     comment_invalid: Escribí un comentario de hasta %{limit} caracteres.
     show_spoilers: Mostrar comentario con spoilers
     delete_comment: Eliminar comentario

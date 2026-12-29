@@ -1,0 +1,31 @@
+<%= form_with url: media_discussion_comments_path(**route), scope: :feedback, class: "discussion-composer" do |form| %>
+  <%= form.label :body, t("community.write_comment") %>
+  <%= form.text_area :body, rows: 3, maxlength: MediaComment::MAX_LENGTH %>
+  <%= tag.fieldset class: "discussion-rating", aria: { describedby: ["discussion-rating-help", ("discussion-saved-rating" if rating)].compact.join(" ") } do %>
+    <legend class="sr-only"><%= t("community.your_rating") %></legend>
+    <div class="discussion-rating-controls">
+      <span class="discussion-rating-label" aria-hidden="true"><%= t("community.your_rating") %></span>
+      <%= form.hidden_field :rating, value: "", data: { discussion_rating_clear: true } %>
+      <div class="discussion-stars" data-discussion-stars data-saved-rating="<%= (rating.to_i == rating ? rating.to_i : rating) if rating %>">
+        <% MediaFeedback::RATINGS.each do |value| %>
+          <%= tag.label class: "discussion-star", data: { saved_star: (value <= rating if rating && rating.to_i == rating) } do %>
+            <%= form.radio_button :rating, value, aria: { label: t("community.stars", count: value) }, data: { discussion_rating_option: true } %>
+            <%= icon(:star, size: 28) %>
+          <% end %>
+        <% end %>
+      </div>
+      <% if rating && rating.to_i != rating %>
+        <span class="discussion-legacy-rating" aria-hidden="true"><%= number_with_precision(rating, precision: 1, strip_insignificant_zeros: true) %></span>
+      <% end %>
+      <% if rating %>
+        <span id="discussion-saved-rating" class="sr-only discussion-saved-rating"><%= t("community.saved_rating", value: number_with_precision(rating, precision: 1, strip_insignificant_zeros: true)) %></span>
+      <% end %>
+      <span class="sr-only" role="status" data-discussion-rating-status data-clear-message="<%= t("community.rating_cleared") %>"></span>
+    </div>
+    <span id="discussion-rating-help" class="sr-only"><%= t("community.rating_help") %></span>
+  <% end %>
+  <div class="discussion-comment-controls">
+    <label class="review-checkbox"><%= form.check_box :spoilers %> <%= t("reviews.spoilers") %></label>
+    <%= form.submit t("community.publish"), class: "button button-primary" %>
+  </div>
+<% end %>
