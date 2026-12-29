@@ -36,6 +36,9 @@ class CatalogSagaCoverImportTest < ActiveSupport::TestCase
     posters = @posters
     job = ImportCommercialPostersJob.new(@source.key, [@saga.id])
     job.define_singleton_method(:poster_importer) { |_source| posters }
+    fresh = MediaItem.find(@main.id)
+    assert_nil CommercialPosters.path(fresh)
+    assert_not fresh.association(:imdb_title_match).loaded?, "unnecessary verified identity query on a pre-import card"
     assert_equal 1, job.perform_now
     assert_equal [["images.metahub.space", "/poster/medium/tt1000002/img"]], @calls
     assert CommercialPosters.path(@main)
@@ -76,6 +79,26 @@ class CatalogSagaCoverImportTest < ActiveSupport::TestCase
     end
     assert_nil ImportCommercialPostersJob.perform_now("other-key", [@saga.id])
     assert_empty @calls
+  end
+
+  test "an identity change during a scoped download does not publish an obsolete cover" do
+    poster_bytes = File.binread(File.join(@root, "portrait.png"))
+    main = @main
+    @posters.define_singleton_method(:get) do |_host, _resource|
+      main.imdb_title_match.update!(imdb_id: "tt1000009")
+      ["200", poster_bytes]
+    end
+    assert_equal 0, import([@saga.id])
+    assert_nil CommercialPosters.path(@main.reload)
+  end
+
+  test "a scoped cache for a formerly verified ID cannot represent a replacement verified ID" do
+    assert_equal 1, import([@saga.id])
+    stale = CommercialPosters.path(@main.reload)
+    assert stale
+    @main.imdb_title_match.update!(imdb_id: "tt1000009")
+    assert_nil CommercialPosters.path(@main.reload)
+    assert File.file?(stale)
   end
 
   test "a rejected verified identity is never requested even when the original match still exists" do

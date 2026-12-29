@@ -14,11 +14,30 @@ class CommercialPosters
 
   def self.path(entry)
     base = destination(entry)
-    IMAGE_EXTENSIONS.each_value do |extension|
-      path = "#{base}#{extension}"
-      return path if File.file?(path)
+    # The extra association lookup is needed only for an entry that already
+    # has a scoped-cache directory, not every ordinary catalogue card.
+    verified = verified_imdb_id(entry) if File.directory?("#{base}-verified")
+    bases = [(verified_destination(entry, verified) if verified), base].compact
+    bases.each do |base|
+      IMAGE_EXTENSIONS.each_value do |extension|
+        path = "#{base}#{extension}"
+        return path if File.file?(path)
+      end
     end
     nil
+  end
+
+  def self.verified_imdb_id(entry)
+    return unless %w[movie series].include?(entry.kind)
+
+    id = entry.official_imdb_match&.imdb_id || entry.manually_confirmed_imdb_id
+    id if ImdbItems::ID.match?(id.to_s) && entry.catalog_imdb_id == id
+  end
+
+  # Existing global cache files keep their legacy lookup. New scoped imports
+  # additionally bind the filename to the exact currently verified IMDb ID.
+  def self.verified_destination(entry, id)
+    "#{destination(entry)}-verified/#{id}"
   end
 
   def self.destination(entry)
@@ -58,8 +77,8 @@ class CommercialPosters
         next false unless eligible?(entry)
         next false if CatalogSagaArtwork.new(entry).route_params
 
-        id = entry.official_imdb_match&.imdb_id || entry.manually_confirmed_imdb_id
-        next false unless ImdbItems::ID.match?(id.to_s) && entry.catalog_imdb_id == id
+        id = self.class.verified_imdb_id(entry)
+        next false unless id
 
         import_entry(entry, directory, verified_id: id)
       rescue ActiveRecord::RecordNotFound
@@ -95,7 +114,7 @@ class CommercialPosters
     return false if @provider_unavailable
 
     id = verified_id || ImdbItems.id_from(entry.catalog_imdb_id)
-    return download_poster(entry, directory, id) if id
+    return download_poster(entry, directory, id, verified: verified_id.present?) if id
     return false unless entry.imdb_name_match_allowed?
 
     id = search(entry)
@@ -114,16 +133,17 @@ class CommercialPosters
     nil
   end
 
-  def download_poster(entry, directory, id)
+  def download_poster(entry, directory, id, verified: false)
     return false unless ImdbItems::ID.match?(id.to_s)
 
+    target = self.class.verified_destination(entry, id) if verified
     image_path = "/poster/medium/#{id}/img"
     status, image = get(POSTER_HOST, image_path)
     _, image = get(LIVE_POSTER_HOST, image_path) if status&.start_with?("3")
-    image && store_poster(entry, directory) { |file| file.write(image) }
+    image && store_poster(entry, directory, verified_id: (id if verified), target: target) { |file| file.write(image) }
   end
 
-  def store_poster(entry, directory)
+  def store_poster(entry, directory, verified_id: nil, target: nil)
     Tempfile.create("poster-", directory) do |file|
       file.binmode
       yield file
@@ -131,7 +151,13 @@ class CommercialPosters
       extension = portrait_format(file.path)
       return false unless extension
 
-      File.rename(file.path, "#{self.class.destination(entry)}#{extension}")
+      if verified_id
+        entry.reload
+        return false unless eligible?(entry) && self.class.verified_imdb_id(entry) == verified_id &&
+          self.class.verified_destination(entry, verified_id) == target
+        FileUtils.mkdir_p(File.dirname(target))
+      end
+      File.rename(file.path, "#{target || self.class.destination(entry)}#{extension}")
     end
     true
   end
