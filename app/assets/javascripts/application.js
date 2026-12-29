@@ -149,6 +149,15 @@ function remoteBack(event, active) {
     return;
   }
 
+  // An explicit saga or playback destination is not browser history: the
+  // previous history entry can be another player or a different season.
+  const exactReturn = Array.from(document.querySelectorAll("a[data-remote-return-exact][href]")).find(visibleControl);
+  if (exactReturn) {
+    event.preventDefault();
+    if (!event.repeat) exactReturn.click();
+    return;
+  }
+
   if (hasPreviousAppPage()) {
     event.preventDefault();
     if (!event.repeat) history.back();
@@ -193,7 +202,7 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href]");
   if (!link || link.origin !== location.origin || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
 
-  if (link.matches("[data-remote-return]") && history.state?.remoteReturnToCard && hasPreviousAppPage()) {
+  if (link.matches("[data-remote-return]:not([data-remote-return-exact])") && history.state?.remoteReturnToCard && hasPreviousAppPage()) {
     event.preventDefault();
     history.back();
     return;

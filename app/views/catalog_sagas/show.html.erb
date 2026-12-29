@@ -3,7 +3,7 @@
 <% content_for :catalog_detail_page, "true" %>
 <% grouped = @members.group_by(&:role) %>
 <header class="detail-overview saga-overview">
-  <%= link_to (@saga_navigation.origin || catalog_sagas_path), class: "back-link", data: { remote_return: true } do %>
+  <%= link_to (@saga_navigation.origin || catalog_sagas_path), class: "back-link", data: { remote_return: true, remote_return_exact: true } do %>
     <%= icon(:left, size: 19) %> <%= t(@saga_navigation.origin ? "sagas.back" : "sagas.title") %>
   <% end %>
   <div class="detail-heading">

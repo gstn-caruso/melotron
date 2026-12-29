@@ -77,11 +77,11 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select "main.playback-page"
       assert_select "[data-site-page].catalog-detail-page, .topbar", count: 0
       assert_select ".video-tools > a[href=?]", media_item_path(next_episode, reproducir: 1)
-      assert_select ".playback-header [data-remote-return][href=?]", media_item_path(episode)
+      assert_select ".playback-header [data-remote-return-exact][href=?]", media_item_path(episode)
 
       get media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist", categoria: "Rock")
       assert_response :success
-      assert_select ".playback-header [data-remote-return][href=?]", browse_path(tipo: "concerts", vista: "artist", categoria: "Rock", recital: concert.id, anchor: "recording_media_item_#{concert.id}")
+      assert_select ".playback-header [data-remote-return-exact][href=?]", browse_path(tipo: "concerts", vista: "artist", categoria: "Rock", recital: concert.id, anchor: "recording_media_item_#{concert.id}")
 
       post sign_in_path, params: { profile_id: other.id }
       get media_item_path(first, reproducir: 1)
