@@ -148,7 +148,7 @@ class MediaController < ApplicationController
     # A late report must never update a different active profile. Legacy
     # progress clients without an identity remain supported, but consumption
     # and any explicit identity must match the authenticated session.
-    if params.key?(:playback_profile_id) || params.key?(:playback_consumption)
+    if params.key?(:playback_profile_id) || params.key?(:playback_consumption) || params.key?(:playback_coverage)
       return head :forbidden unless params[:playback_profile_id].to_s == current_profile.id.to_s
     end
 
@@ -163,11 +163,18 @@ class MediaController < ApplicationController
       ConsumptionObservation.parse(params[:playback_consumption]) || (return head :unprocessable_content)
     end
 
+    coverage = if params.key?(:playback_coverage)
+      parsed = PlaybackCoverage.parse(params[:playback_coverage])
+      return head :unprocessable_content unless parsed&.consistent_with?(consumption)
+
+      parsed
+    end
+
     result = MediaActivity.record_progress(profile: current_profile, media_item: @item,
       position: Float(params[:position], exception: false),
       duration: Float(params[:duration], exception: false),
       completed: params[:completed] == true,
-      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption)
+      playback_id: params[:playback_id].to_s[/\A[0-9a-f]{32}\z/], stamp: stamp, revision: revision, consumption: consumption, coverage: coverage)
 
     if result.listen_count
       count = result.listen_count

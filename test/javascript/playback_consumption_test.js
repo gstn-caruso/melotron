@@ -29,3 +29,16 @@ test("cumulative snapshots are independent and a UTC month boundary divides capt
   assert.equal(monitor.payload(new Date(Date.UTC(2027, 0, 1))).months["2026-12-01"], 1000);
   assert.equal(monitor.payload(new Date(Date.UTC(2027, 0, 1))).months["2027-01-01"], 2000);
 });
+
+test("covered media ranges merge overlap, exclude seeks, and count speed-adjusted media time not wall clock", () => {
+  const monitor = new PlaybackConsumption("fixture");
+  const sample = (position, clock, rate = 2) => monitor.observe({ position, clock, rate, date: Date.UTC(2026, 11, 29) });
+  sample(0, 0); sample(2, 1000); sample(4, 2000);
+  monitor.discontinue();
+  sample(80, 3000); sample(82, 4000);
+  monitor.discontinue();
+  sample(1, 5000); sample(3, 6000);
+  const ranges = JSON.parse(JSON.stringify(monitor.coverage().ranges));
+  assert.deepEqual(ranges, [[0, 4000], [80000, 82000]]);
+  assert.equal(monitor.payload(new Date(Date.UTC(2027, 0, 1))).months["2026-12-01"], 4000);
+});

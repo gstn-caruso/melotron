@@ -19,7 +19,7 @@ class MediaProbe
   def audio_durations(tracks, cached_only: false)
     tracks.to_h do |track|
       data = cached_only ? cached_metadata(track) : read(track)
-      [track.id, audio_duration(data)]
+      [track.id, self.class.audio_duration(data)]
     end
   end
 
@@ -47,14 +47,7 @@ class MediaProbe
     nil
   end
 
-  private
-
-  def cached_metadata(item)
-    saved = item.file_metadata
-    saved.data if saved&.current_for?(item)
-  end
-
-  def audio_duration(data)
+  def self.audio_duration(data)
     return unless data
 
     duration = positive_duration(data.dig("format", "duration"))
@@ -65,9 +58,17 @@ class MediaProbe
     end.max
   end
 
-  def positive_duration(value)
+  def self.positive_duration(value)
     duration = Float(value, exception: false)
     duration if duration&.finite? && duration.positive?
+  end
+  private_class_method :positive_duration
+
+  private
+
+  def cached_metadata(item)
+    saved = item.file_metadata
+    saved.data if saved&.current_for?(item)
   end
 
   def probe(path)
