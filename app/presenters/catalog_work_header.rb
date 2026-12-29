@@ -28,9 +28,14 @@ class CatalogWorkHeader
   def known_original(entry, routes)
     return unless entry
 
-    options = CatalogSagaArtwork.new(entry).route_params
+    options = CatalogSagaArtwork.new(entry).route_params || cached_artwork_params(entry)
     return unless options
 
     entry.is_a?(MediaCollection) ? routes.collection_art_path(entry, **options) : routes.media_art_path(entry, **options)
+  end
+
+  def cached_artwork_params(entry)
+    item = entry.is_a?(MediaCollection) ? entry.representative : entry
+    { cache: 1 } if item && MediaFiles.new(item).cached_artwork
   end
 end

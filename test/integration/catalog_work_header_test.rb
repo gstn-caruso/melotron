@@ -109,7 +109,61 @@ class CatalogWorkHeaderTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "cached normal embedded album art and cached video art remain available without extracting media" do
+    album = MediaCollection.in_source(@source).find_by!(kind: "album")
+    video = MediaItem.in_source(@source).find_by!(category: "Recitales")
+    assert_nil album.artwork_path
+    assert_nil video.artwork_path
+    [album, video].each do |entry|
+      item = entry.is_a?(MediaCollection) ? entry.representative : entry
+      art = synthetic_cached_art(item)
+      assert_nil MediaFiles.new(item, @source).cached_backdrop
+      design = publish(entry, "editorial")
+      original = entry.is_a?(MediaCollection) ? collection_art_path(entry, cache: 1) : media_art_path(entry, cache: 1)
+      page = entry.is_a?(MediaCollection) ? media_collection_path(entry) : media_item_path(entry)
+      # Remove just the synthetic recording: no NAS access/extraction can be
+      # needed for a previously verified cache hit or for a subsequent miss.
+      FileUtils.rm_f(File.join(@root, item.relative_path))
+      assert_no_enqueued_jobs { get page }
+      assert_response :success
+      assert_select "header img[src=?]", catalog_work_design_cover_path(design)
+      assert_select "button[data-cover-original=?]", original
+      get original
+      assert_response :success
+      assert_equal "image/webp", response.media_type
+      assert_equal art.binread, response.body.b
+      post sign_out_path
+      get original
+      assert_redirected_to sign_in_path
+      post sign_in_path, params: { profile_id: @profile.id }
+      FileUtils.rm_f(art)
+      get original
+      assert_response :not_found
+      assert_not File.exist?(art)
+      assert_no_enqueued_jobs { get page }
+      assert_response :success
+      assert_select "button[data-cover-original]", count: 0
+    end
+  end
+
   private
+
+  def synthetic_cached_art(item)
+    png = CatalogCoverRenderer.new(title: "Arte previo", year: nil, kind: "album", reference: "fixture:cache",
+      spec: { "palette" => "mono", "motif" => "waves", "typography" => "classic" }).render.bytes
+    path = File.join(@root, "upload-cache.png")
+    File.binwrite(path, png)
+    digest = ManualArtwork.new(item).store(Rack::Test::UploadedFile.new(path, "image/png"))
+    original = ManualArtwork.directory(item).join("#{digest}.webp")
+    @artifacts << original
+    bytes = original.binread
+    # Seed the real revision-keyed cache through the production cache builder,
+    # substituting only the extraction of our deliberately synthetic file.
+    files = Class.new(MediaFiles) do
+      define_method(:ffmpeg) { |*args| File.binwrite(args.last, bytes) }
+    end.new(item, @source)
+    files.artwork.tap { |art| @artifacts << art }
+  end
 
   def publish(entry, variant)
     input = CatalogWorkDesignInput.new(entry, locale: :es)
