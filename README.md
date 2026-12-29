@@ -6,7 +6,7 @@ Melotron está pensado para usarse desde el sillón, con la cruceta de un contro
 
 ## Puesta en marcha
 
-Se necesita Ruby 4.0, SQLite y FFmpeg, incluido `ffprobe`. Para un NAS, el proceso de Rails también necesita acceso a la carpeta compartida.
+Se necesita Ruby 4.1.0 (fijado en `.ruby-version` y `.tool-versions` para asdf), SQLite y FFmpeg, incluido `ffprobe`. Para un NAS, el proceso de Rails también necesita acceso a la carpeta compartida.
 
 ```sh
 bundle install
