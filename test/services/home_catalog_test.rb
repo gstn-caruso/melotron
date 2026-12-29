@@ -46,4 +46,49 @@ class HomeCatalogTest < ActiveSupport::TestCase
     assert_equal 12, catalog.editorial_previews.sole.preview_entries.size
     assert_not catalog.editorial_previews.sole.more_entries?
   end
+  test "effective classifications preload identity in batches independently of shelf size" do
+    source = MediaSource.new(location: "editorial-classification-volume")
+    items = MediaItem.in_source(source)
+    collections = MediaCollection.in_source(source)
+    timestamps = Time.utc(2026, 12, 21)
+    create_entry = lambda do |index|
+      entry = items.create!(title: "Movie #{index}", relative_path: "Películas/#{index}.mp4", kind: "movie", category: "Películas",
+        search_text: "movie #{index}", imdb_id: format("tt%07d", index), byte_size: 1,
+        file_modified_at: timestamps - index.days, scan_token: "test")
+      entry.record_catalog_metadata("cinemeta", { "genres" => ["Drama"], "imdb_id" => entry.imdb_id })
+      entry
+    end
+
+    2.times { |index| create_entry.call(index + 1) }
+    query_count = lambda do
+      count = 0
+      listener = lambda do |*args|
+        payload = args.last
+        count += 1 unless payload[:cached] || payload[:name].in?(%w[SCHEMA TRANSACTION])
+      end
+      previews = ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+        HomeCatalog.new(items: items, collections: collections).editorial_previews.tap do |shelves|
+          shelves.flat_map(&:preview_entries).each(&:catalog_genres)
+        end
+      end
+      [count, previews.sole]
+    end
+
+    small_count, shelf = query_count.call
+    assert_equal :drama, shelf.key
+    assert_equal 2, shelf.preview_entries.size
+    18.times { |index| create_entry.call(index + 3) }
+    large_count, shelf = query_count.call
+    assert_equal 12, shelf.preview_entries.size
+    assert shelf.more_entries?
+    assert_equal small_count, large_count, "Queries grew from #{small_count} to #{large_count}"
+
+    stale = items.find_by!(title: "Movie 1")
+    stale.update!(title: "Corrected identity")
+    rejected = items.find_by!(title: "Movie 2")
+    rejected.record_catalog_metadata("cinemeta", { "genres" => ["Drama"], "imdb_id" => "tt9999999" })
+    assert_equal 18, HomeCatalog.new(items: items, collections: collections).category("drama").entries.size
+    assert_equal ["Corrected identity", "Movie 2"], HomeCatalog.new(items: items, collections: collections).category("movies").entries.map(&:title)
+  end
+
 end

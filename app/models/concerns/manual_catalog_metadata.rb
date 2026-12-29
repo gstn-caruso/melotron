@@ -41,6 +41,10 @@ module ManualCatalogMetadata
     manual_metadata.key?("genres")
   end
 
+  def manual_countries?
+    manual_metadata.key?("countries")
+  end
+
   def manual_fields
     manual_metadata.except("credits").keys + manual_metadata.fetch("credits", {}).keys
   end

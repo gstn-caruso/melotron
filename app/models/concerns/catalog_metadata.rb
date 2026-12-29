@@ -8,6 +8,20 @@ module CatalogMetadata
   end
 
   class_methods do
+    # The scan columns already describe an entry that has no classification
+    # data from any other source. Only rows with such data need a metadata-aware
+    # projection; the actual precedence and identity checks stay on the entry.
+    def catalog_classification_metadata_expression
+      Arel.sql(<<~SQL.squish)
+        json_type(manual_metadata, '$.genres') IS NOT NULL OR json_type(manual_metadata, '$.countries') IS NOT NULL OR
+        json_type(nfo_metadata, '$.genres') IS NOT NULL OR json_type(nfo_metadata, '$.countries') IS NOT NULL OR
+        EXISTS (SELECT 1 FROM json_each(catalog_metadata, '$.sources') AS provider
+          WHERE CASE WHEN provider.type = 'object' THEN
+            json_type(provider.value, '$.genres') IS NOT NULL OR json_type(provider.value, '$.countries') IS NOT NULL
+          END)
+      SQL
+    end
+
     def catalog_metadata_identity_associations
       identity = [:imdb_title_match, :imdb_match_decisions]
       return identity unless reflect_on_association(:media_collection)
