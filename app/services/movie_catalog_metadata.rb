@@ -9,9 +9,12 @@ class MovieCatalogMetadata
   end
 
   def wikidata(films)
-    ids, unlinked = films.partition { |film| imdb_id(film).present? }
-    identifiers = ids.map { |film| "(#{film.id} #{imdb_id(film).to_json})" }
-    entities = wikipedia_entities(unlinked).map { |id, entity| "(#{id} wd:#{entity})" }
+    input_ids = films.filter_map do |film|
+      id = imdb_id(film)
+      [film.id, id] if id
+    end.to_h
+    identifiers = input_ids.map { |local_id, id| "(#{local_id} #{id.to_json})" }
+    entities = wikipedia_entities(films.reject { |film| input_ids.key?(film.id) }).map { |id, entity| "(#{id} wd:#{entity})" }
     branches = []
     branches << "{ VALUES (?localId ?identifier) { #{identifiers.join(' ')} } ?film wdt:P345 ?identifier. }" if identifiers.any?
     branches << "{ VALUES (?localId ?film) { #{entities.join(' ')} } }" if entities.any?
@@ -48,13 +51,17 @@ class MovieCatalogMetadata
     rows = response.fetch("results").fetch("bindings").map { |row| row.transform_values { |value| value.fetch("value") } }
     resolve_labels(rows)
     by_id = films.index_by(&:id)
-    rows.group_by { |row| row.fetch("localId").to_i }.filter_map do |id, matches|
+    # Record the actual lookup identity even when Wikidata returned no unique
+    # IMDb ID (or no metadata at all). Wikipedia-only requests have no IMDb input.
+    results = input_ids.transform_values { |id| { "input_id" => id } }
+    rows.group_by { |row| row.fetch("localId").to_i }.each do |id, matches|
       film = by_id[id]
       next unless film
 
       data = matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) } ? {} : wikidata_details(matches)
-      [id, data]
-    end.to_h
+      results[id] = data.merge(results.fetch(id, {}))
+    end
+    results
   end
 
   # Targeted initial enrichment: only the canonical public IMDb IDs and the
@@ -92,7 +99,7 @@ class MovieCatalogMetadata
     id = imdb_id(film) || search_cinemeta(film)
     return {} unless id && !film.imdb_candidate_rejected?(id)
 
-    cinemeta_by_id(id)
+    cinemeta_by_id(id).merge("input_id" => id)
   end
 
   def cinemeta_series(id)

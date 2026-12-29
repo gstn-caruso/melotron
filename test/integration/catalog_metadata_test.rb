@@ -205,6 +205,109 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "film provider input is the actual lookup identity even without a unique IMDb response field" do
+    with_source do |root, source|
+      root.join("Faro (2020).mp4").write("video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).sole
+      catalog = ImdbCatalog.new(source)
+      catalog.publish_verified_match(film, ImdbCatalog::Match.new("tt1234567", 7.1, {}))
+      queries = []
+      transport = Object.new
+      transport.define_singleton_method(:get) do |url, **params|
+        if (id = url[%r{/meta/movie/(tt[0-9]+)\.json}, 1])
+          next { "meta" => { "id" => id } }
+        end
+        raise "Unexpected lookup" unless url == MovieCatalogMetadata::WIKIDATA
+        id = params.fetch(:query)[/tt[0-9]+/]
+        queries << id
+        name = id == "tt1234567" ? "Former director" : "New director"
+        rows = [id, "tt9999999"].map do |alias_id|
+          { "localId" => film.id.to_s, "film" => "https://www.wikidata.org/entity/Q42", "imdb" => alias_id,
+            "field" => "director", "value" => "https://www.wikidata.org/entity/Q43", "valueLabel" => name }
+            .transform_values { |value| { "value" => value } }
+        end
+        { "results" => { "bindings" => rows } }
+      end
+      importer = CatalogMetadataImport.new(source, movies: MovieCatalogMetadata.new(transport))
+      assert_equal 1, importer.refresh("films", limit: 1).fetch(:updated)
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Former director"
+      assert_nil film.reload.imported_metadata.dig("wikidata", "imdb_id")
+
+      catalog.publish_verified_match(film.reload, ImdbCatalog::Match.new("tt7654321", 8.2, {}))
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "Former director", count: 0
+      assert_equal "tt1234567", film.reload.catalog_metadata_snapshot.input_id("wikidata")
+      assert_equal ["tt1234567"], queries
+      assert_equal 1, importer.refresh("films", limit: 1).fetch(:updated)
+      get media_item_path(film)
+      assert_response :success
+      assert_select ".catalog-credits dd", text: "New director"
+      assert_select ".catalog-credits dd", text: "Former director", count: 0
+      assert_equal "tt7654321", film.reload.catalog_metadata_snapshot.input_id("wikidata")
+      assert_equal ["tt1234567", "tt7654321"], queries
+      assert_equal 0, importer.refresh("films", limit: 1).fetch(:updated)
+    end
+  end
+
+  test "lookup provenance distinguishes Cinemeta fallback, Wikipedia evidence and empty IMDb attempts" do
+    with_source do |root, source|
+      root.join("Faro (2020).mp4").write("video")
+      root.join("Isla.mp4").write("video")
+      root.join("Puerto (2021).mp4").write("video")
+      LibraryScan.new(source).call
+      items = MediaItem.in_source(source).index_by(&:title)
+      fallback, wikipedia, empty = items.values_at("Faro", "Isla", "Puerto")
+      wikipedia.update!(wikipedia_synopses: { "identity" => wikipedia.imdb_identity, "translations" => {
+        "es" => { "language" => "es", "article" => "Isla (película)", "text" => "Sinopsis" }
+      } })
+      empty.update!(imdb_id: "tt7654321")
+      calls = []
+      transport = Object.new
+      transport.define_singleton_method(:get) do |url, **params|
+        calls << url
+        case url
+        when %r{/catalog/movie/top/search=}
+          { "metas" => [{ "id" => "tt1234567", "name" => "Faro", "type" => "movie", "releaseInfo" => "2020" }] }
+        when %r{/meta/movie/tt1234567}
+          { "meta" => { "id" => "tt1234567", "genres" => ["Drama"] } }
+        when %r{/meta/movie/tt7654321}
+          { "meta" => {} }
+        when "https://es.wikipedia.org/w/api.php"
+          { "query" => { "pages" => [{ "title" => "Isla (película)", "pageprops" => { "wikibase_item" => "Q99" } }] } }
+        when MovieCatalogMetadata::WIKIDATA
+          query = params.fetch(:query)
+          raise "Wrong input" unless query.include?("tt1234567") && query.include?("tt7654321") && query.include?("wd:Q99")
+          rows = [[fallback, "Q42"], [wikipedia, "Q99"]].map do |entry, id|
+            { "localId" => entry.id.to_s, "film" => "https://www.wikidata.org/entity/#{id}",
+              "field" => "genre", "value" => "https://www.wikidata.org/entity/Q43", "valueLabel" => "Adventure" }
+              .transform_values { |value| { "value" => value } }
+          end
+          { "results" => { "bindings" => rows } }
+        else
+          raise "Unexpected request: #{url}"
+        end
+      end
+      importer = CatalogMetadataImport.new(source, movies: MovieCatalogMetadata.new(transport))
+      assert_equal 2, importer.refresh("films").fetch(:updated)
+      assert_nil fallback.reload.catalog_imdb_id, "Provider provenance is not a canonical match"
+      assert_equal "tt1234567", fallback.catalog_metadata_snapshot.input_id("cinemeta")
+      assert_equal "tt1234567", fallback.catalog_metadata_snapshot.input_id("wikidata")
+      assert_includes fallback.catalog_genres, "Adventure"
+      assert_nil wikipedia.reload.catalog_metadata_snapshot.input_id("wikidata")
+      assert_includes wikipedia.catalog_genres, "Adventure"
+      assert_equal "tt7654321", empty.reload.catalog_metadata_snapshot.input_id("cinemeta")
+      assert_equal "tt7654321", empty.catalog_metadata_snapshot.input_id("wikidata")
+      assert_empty empty.catalog_genres
+      checked = calls.size
+      assert_equal 0, importer.refresh("films").fetch(:updated)
+      assert_equal checked, calls.size
+    end
+  end
+
   test "music and series also advance over pending entries under a limit" do
     with_source do |root, source|
       %w[Bruma Oleaje].each do |title|

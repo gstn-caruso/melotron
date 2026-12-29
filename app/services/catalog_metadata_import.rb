@@ -85,22 +85,16 @@ class CatalogMetadataImport
       lookup = batch.reject { |film| fresh?(film, "wikidata") }
       batch.reject { |film| fresh?(film, "cinemeta") }.each do |film|
         previous_id = film.imported_metadata.dig("cinemeta", "imdb_id")
-        input_id = film.manually_confirmed_imdb_id
         cinemeta = fetch { @movies.cinemeta(film) }
         next unless cinemeta
 
-        saved = film.record_catalog_metadata("cinemeta", cinemeta, input_id: input_id)
-        updated << film if saved && cinemeta.present?
+        updated << film if record_screen_metadata(film, "cinemeta", cinemeta)
         lookup |= [film] if cinemeta["imdb_id"].present? && cinemeta["imdb_id"] != previous_id
       end
-      input_ids = lookup.to_h { |film| [film.id, film.manually_confirmed_imdb_id] }
       matches = fetch { @movies.wikidata(lookup) }
       if matches
         lookup.each do |film|
-          data = matches.fetch(film.id, {})
-          CatalogSagaRelationship.retain_provider_evidence(film, data)
-          saved = film.record_catalog_metadata("wikidata", data, input_id: input_ids.fetch(film.id))
-          updated << film if saved && data.present?
+          updated << film if record_screen_metadata(film, "wikidata", matches.fetch(film.id, {}))
         end
         CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
       end
@@ -125,20 +119,28 @@ class CatalogMetadataImport
         details = fetch { @movies.cinemeta_series(id) }
         next unless details
 
-        updated << show if show.record_catalog_metadata("cinemeta", details, input_id: id) && details.present?
+        updated << show if record_screen_metadata(show, "cinemeta", details, input_id: id)
       end
       lookup = selected.reject { |show| series_provider_fresh?(show, "wikidata", ids.fetch(show)) }
       if lookup.any? && (matches = fetch { @movies.wikidata(lookup) })
         lookup.each do |show|
-          details = matches.fetch(show.id, {})
-          CatalogSagaRelationship.retain_provider_evidence(show, details)
-          saved = show.record_catalog_metadata("wikidata", details, input_id: ids.fetch(show))
-          updated << show if saved && details.present?
+          updated << show if record_screen_metadata(show, "wikidata", matches.fetch(show.id, {}), input_id: ids.fetch(show))
         end
         CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
       end
       updated.size
     end
+  end
+
+  # The adapter reports the input when it chose the lookup path. Keep that
+  # provenance separate from content so an empty attempt isn't a new result.
+  def record_screen_metadata(entry, provider, result, input_id: nil)
+    input_id = result.fetch("input_id", input_id)
+    data = result.except("input_id")
+    if provider == "wikidata" && entry.accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: input_id)
+      CatalogSagaRelationship.retain_provider_evidence(entry, data)
+    end
+    entry.record_catalog_metadata(provider, data, input_id: input_id) && data.present?
   end
 
   def series_provider_fresh?(show, provider, id)
