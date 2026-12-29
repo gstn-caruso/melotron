@@ -28,6 +28,8 @@ class CatalogBrowseFiltersTest < ActionDispatch::IntegrationTest
       headers = { "Accept-Language" => "es" }
 
       get browse_path(q: "  orbita  ", tipo: "movies", carpeta: "Películas"), headers: headers
+      assert_redirected_to catalog_search_path(q: "  orbita  ", tipo: "movies", carpeta: "Películas")
+      follow_redirect!
       assert_response :success
       assert_select "input#catalog-search[value=orbita]"
       assert_equal ["Órbita"], css_select(".media-grid .card-title").map(&:text)

@@ -268,7 +268,7 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
         assert_select ".card-audio-meta", count: 2
       end
 
-      get browse_path(q: "Suelta"), headers: { "Accept-Language" => "es" }
+      get catalog_search_path(q: "Suelta"), headers: { "Accept-Language" => "es" }
       assert_select ".media-track[href=?] .card-audio-meta", media_item_path(standalone), text: "MP3"
     end
   end

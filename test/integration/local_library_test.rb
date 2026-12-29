@@ -298,7 +298,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select ".media-poster .card-description", count: 0
       assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), text: "2021"
 
-      [browse_path, browse_path(tipo: "movies", categoria: "Drama"), catalog_home_path(categoria: "2020")].each do |path|
+      [catalog_search_path(q: "Aurora"), browse_path(tipo: "movies", categoria: "Drama"), catalog_home_path(categoria: "2020")].each do |path|
         get path, headers: { "Accept-Language" => "es-AR" }
         assert_response :success
         assert_select ".media-poster[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
@@ -412,7 +412,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       series = MediaCollection.in_source(source).find_by!(title: "Órbita")
       video = MediaItem.in_source(source).find_by!(title: "Grabación")
       post sign_up_path, params: { profile: { name: "Julia", avatar: "fox", password: "verification-1234" } }
-      get browse_path
+      get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_select ".media-card.media-poster", count: 3
       assert_select ".media-video:not(.media-poster)", count: 2
       assert_select ".media-video:not(.media-poster) img[src=?]", media_art_path(video)

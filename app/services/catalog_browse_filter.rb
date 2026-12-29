@@ -51,7 +51,7 @@ class CatalogBrowseFilter
   end
 
   def title
-    searching? ? I18n.t("catalog.search") : folder || I18n.t(TABS.fetch(tab, "ui.browse"))
+    searching? ? I18n.t("catalog.search") : folder || I18n.t(TABS.fetch(tab, "catalog.search"))
   end
 
   def sort_orders

@@ -13,7 +13,6 @@
     <% links.each do |link| %>
       <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.name), navigation.active_section, current: category_context) %>
     <% end %>
-    <%= navigation_link("browse", t("ui.browse"), browse_path, navigation.active_section, symbol: (:grid unless flat_navigation)) %>
-    <%= navigation_link("search", t("ui.search_hint"), browse_path(anchor: "catalog-search"), navigation.active_section, symbol: :search) %>
+    <%= navigation_link("search", t("ui.search_hint"), catalog_search_path(anchor: "catalog-search"), navigation.active_section, symbol: :search) %>
   </nav>
 </header>

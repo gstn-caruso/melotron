@@ -15,6 +15,6 @@
     <%= icon(:star, size: 30) %>
     <h2><%= t("catalog.empty_favorites") %></h2>
     <p><%= t("catalog.favorite_help") %></p>
-    <%= link_to t("ui.explore_library"), browse_path, class: "button button-primary" %>
+    <%= link_to t("ui.search_hint"), catalog_search_path(anchor: "catalog-search"), class: "button button-primary" %>
   </section>
 <% end %>

@@ -46,7 +46,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       2.times { post favorite_media_path(track), params: { favorite: false }, as: :json }
       assert_equal({ "favorite" => false }, response.parsed_body)
       assert_equal 12, profile.media_activities.find_by!(media_item: track).position
-      get browse_path(q: track.title)
+      get catalog_search_path(q: track.title)
       assert_select ".media-track[href=?] .card-title", media_item_path(track), text: track.title
       assert_select ".media-track .card-favorite-indicator", count: 0
 

@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   root "sessions#new"
   get "inicio", to: "catalog#index", as: :catalog_home
   get "explorar", to: "catalog#browse", as: :browse
+  get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
   get "coleccion/:id", to: "catalog#collection", as: :media_collection
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art

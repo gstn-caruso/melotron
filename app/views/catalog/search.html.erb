@@ -1,0 +1,21 @@
+<% content_for :title, t("catalog.search") %>
+<% content_for :cinema_page, "true" %>
+<h1 class="sr-only"><%= t("catalog.search") %></h1>
+<div class="browse-search">
+  <%= form_with url: catalog_search_path, method: :get, class: "catalog-search", html: { role: "search" }, local: true do |form| %>
+    <%= form.hidden_field :orden, value: @browse_filter.sort if @browse_filter.sort %>
+    <%= form.hidden_field :tipo, value: @browse_filter.tab if @browse_filter.tab %>
+    <%= form.hidden_field :carpeta, value: @browse_filter.folder if @browse_filter.folder %>
+    <%= form.hidden_field :categoria, value: @browse_filter.category if @browse_filter.category %>
+    <%= form.label :q, t("ui.search_library"), for: "catalog-search", class: "sr-only" %>
+    <%= form.search_field :q, id: "catalog-search", value: @browse_filter.query, placeholder: t("ui.search_hint"), maxlength: 120, autocomplete: "off", data: { remote_focus: (!@listing || @listing.sections.none? { |_, entries| entries.present? }) } %>
+    <%= form.button type: "submit", name: nil, aria: { label: t("ui.search_hint") } do %>
+      <%= icon(:search, size: 22) %>
+    <% end %>
+  <% end %>
+  <% if @browse_filter.searching? %><p class="muted"><%= t("catalog.search_results", query: @browse_filter.query) %></p><% end %>
+</div>
+<% if @listing %>
+  <%= render "browse_sort" %>
+  <%= render "browse_results" %>
+<% end %>
