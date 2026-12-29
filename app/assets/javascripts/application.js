@@ -46,11 +46,7 @@ function focusControl(element) {
   element.focus({ preventScroll: true });
   const nav = element.closest(".main-nav");
   if (nav) {
-    const area = nav.getBoundingClientRect();
-    const link = element.getBoundingClientRect();
-    if (link.left < area.left || link.right > area.right) {
-      element.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    revealNavigationLink(element, nav);
   } else {
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -80,6 +76,19 @@ function directionalTarget(active, direction) {
     return active;
   }
 
+  if (grid && card && direction[1]) {
+    const start = card.getBoundingClientRect();
+    const candidates = Array.from(grid.querySelectorAll(".media-card")).filter(visibleControl)
+      .map(element => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ rect }) => (rect.top - start.top) * direction[1] > 1);
+    if (candidates.length) {
+      const rowTop = direction[1] > 0 ? Math.min(...candidates.map(({ rect }) => rect.top)) : Math.max(...candidates.map(({ rect }) => rect.top));
+      const center = start.left + start.width / 2;
+      return candidates.filter(({ rect }) => Math.abs(rect.top - rowTop) < 1)
+        .sort((a, b) => Math.abs(a.rect.left + a.rect.width / 2 - center) - Math.abs(b.rect.left + b.rect.width / 2 - center))[0].element;
+    }
+  }
+
   const start = active.getBoundingClientRect();
   const primaryCenter = direction[0] ? start.x + start.width / 2 : start.y + start.height / 2;
   const crossCenter = direction[0] ? start.y + start.height / 2 : start.x + start.width / 2;
@@ -90,7 +99,7 @@ function directionalTarget(active, direction) {
   const scope = active.closest("dialog[open], .video-options[open]") || document;
   scope.querySelectorAll(focusable).forEach((element) => {
     if (element === active || element.getAttribute("tabindex") === "-1" || element.classList.contains("skip-link") || !visibleControl(element)) return;
-    if (direction[0] && grid?.contains(element)) return;
+    if (grid?.contains(element)) return;
     const rectangle = element.getBoundingClientRect();
     if (navigationBottom && rectangle.bottom <= navigationBottom) return;
 
@@ -147,6 +156,14 @@ function remoteBack(event, active) {
   }
 }
 
+let catalogFilterFocusId;
+document.addEventListener("change", (event) => {
+  const select = event.target;
+  if (!select.matches?.("select[data-catalog-filter]") || !select.form) return;
+  catalogFilterFocusId = select.id;
+  select.form.requestSubmit();
+});
+
 function restorePageFocus() {
   const nav = document.querySelector(".flat-catalog-navigation .main-nav");
   const current = nav?.querySelector('[aria-current="page"], [aria-current="location"]');
@@ -154,9 +171,11 @@ function restorePageFocus() {
   const previous = document.getElementById(history.state?.remoteFocus || "");
   const anchor = document.getElementById(location.hash.slice(1));
   const initial = document.querySelector("[data-remote-focus]") || document.querySelector(".cinema-page:not(.catalog-detail-page) [data-remote-grid] .media-card");
-  const target = [previous, anchor, initial].find((element) => visibleControl(element) &&
+  const filterControl = catalogFilterFocusId && document.getElementById(catalogFilterFocusId);
+  catalogFilterFocusId = undefined;
+  const target = [previous, anchor, filterControl, initial].find((element) => visibleControl(element) &&
     (element.matches(focusable) || (element === anchor && element.matches('[tabindex="-1"]'))));
-  if (target && (document.activeElement === document.body || target === previous || target === anchor)) focusControl(target);
+  if (target && (document.activeElement === document.body || target === previous || target === anchor || target === filterControl)) focusControl(target);
 }
 
 window.addEventListener("pageshow", restorePageFocus);
@@ -193,6 +212,19 @@ document.addEventListener("keydown", (event) => {
   const direction = directions[event.key];
   const onVideoTimeline = active?.matches("[data-video-timeline]");
   const leaveVideoTimeline = onVideoTimeline && (direction?.[1] || remoteBackKeys.includes(event.key));
+  if (active?.matches("select[data-catalog-filter]")) {
+    // Native pickers keep their own arrows, selection and Escape while open.
+    const pickerOpen = window.CSS?.supports("selector(select:open)") && active.matches("select:open");
+    if (!remoteBackKeys.includes(event.key) || pickerOpen) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const result = Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
+    const navigation = document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
+    const target = result || navigation;
+    if (visibleControl(target)) focusControl(target);
+    else active.blur();
+    return;
+  }
   if (active?.matches(singleLineInput)) {
     if (remoteBackKeys.includes(event.key)) {
       event.preventDefault();
@@ -423,6 +455,7 @@ document.addEventListener("turbo:before-render", (event) => {
 
 document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
   restoringVisit = action === "restore";
+  if (restoringVisit) catalogFilterFocusId = undefined;
   cardVisitUrl = undefined;
   if (action !== "advance" || url === location.href) return;
 
