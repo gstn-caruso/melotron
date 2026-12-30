@@ -6,33 +6,26 @@
   </div>
   <ul class="external-discovery-list">
     <% cards.each do |card| %>
-      <li class="external-discovery-item" data-external-discovery-id="<%= card.fetch("canonical_id") %>">
-        <article>
-          <div class="external-discovery-heading">
-            <h3><%= card.fetch("title") %></h3>
-            <p class="muted"><%= [t("external_discoveries.kinds.#{card.fetch('kind')}"), card["year"]].compact.join(" · ") %></p>
-          </div>
-          <p class="external-discovery-reason"><%= safe_join(card.fetch("evidence").map { |fact| t("external_discoveries.reasons.#{fact.fetch('relation')}", label: fact.fetch("label")) }, " ") %></p>
-          <div class="external-discovery-sources">
-            <% if local %>
-              <% target = card.fetch("local_entry") %>
-              <% path = if card["kind"] == "artist"
-                music_artist_path(nombre: target.display_artist)
-              elsif target.is_a?(MediaCollection)
-                media_collection_path(target)
-              else
-                media_item_path(target)
-              end %>
-              <%= link_to t("external_discoveries.open_local"), path, data: { remote_focus: true } %>
-            <% else %>
-              <%= link_to t("external_discoveries.discover"), card.fetch("external_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
-            <% end %>
-            <%= link_to t("external_discoveries.seed_evidence"), card.fetch("evidence").first.fetch("sources").first,
-              rel: "noopener noreferrer", data: { remote_focus: true } %>
-            <%= link_to t("external_discoveries.evidence"), card.fetch("source_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
-          </div>
-        </article>
-      </li>
+      <% metadata = [t("external_discoveries.kinds.#{card.fetch('kind')}"), card["year"]].compact.join(" · ") %>
+      <% reason = safe_join(card.fetch("evidence").map { |fact| t("external_discoveries.reasons.#{fact.fetch('relation')}", label: fact.fetch("label")) }, " ") %>
+      <%= render layout: "shared/external_discovery_card", locals: { title: card.fetch("title"), metadata: metadata, reason: reason, canonical_id: card.fetch("canonical_id") } do %>
+      <% if local %>
+        <% target = card.fetch("local_entry") %>
+        <% path = if card["kind"] == "artist"
+          music_artist_path(nombre: target.display_artist)
+        elsif target.is_a?(MediaCollection)
+          media_collection_path(target)
+        else
+          media_item_path(target)
+        end %>
+        <%= link_to t("external_discoveries.open_local"), path, data: { remote_focus: true } %>
+      <% else %>
+        <%= link_to t("external_discoveries.discover"), card.fetch("external_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
+      <% end %>
+      <%= link_to t("external_discoveries.seed_evidence"), card.fetch("evidence").first.fetch("sources").first,
+        rel: "noopener noreferrer", data: { remote_focus: true } %>
+      <%= link_to t("external_discoveries.evidence"), card.fetch("source_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
+      <% end %>
     <% end %>
   </ul>
 </section>
