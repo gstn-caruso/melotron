@@ -857,3 +857,66 @@ es:
     invalid_export: "No se puede exportar esta lista: hay una ruta que no es compatible con M3U8."
     invalid_import: "Archivo M3U8 inválido o demasiado grande. Límite de 1 MB y 1000 pistas."
     track_limit: "La playlist admite hasta %{count} pistas."
+  performance:
+    title: Rendimiento
+    scope: Métricas del proceso web actual · últimos %{minutes} minutos
+    refresh: Actualizar
+    export: Métricas Prometheus
+    observed: Observados %{seconds} s desde inicio o dentro de la ventana
+    bucket_note: Percentiles aproximados por límites de histograma
+    request_metrics: Métricas HTTP
+    requests: Peticiones
+    active: "%{count} activas"
+    http_p50: Latencia p50
+    http_p95: Latencia p95
+    server_latency: Hasta cierre de respuesta Rack
+    errors: Errores HTTP 5xx
+    errors_note: Respuestas medidas
+    routes: Rutas con más peticiones
+    route: Ruta
+    database: Base de datos
+    db_operations: Operaciones SQL
+    db_p95: Operación SQL p95
+    action_db_p95: Tiempo BD por acción p95
+    queries_p95: Consultas por acción p95
+    queries_total: Consultas por acción, total
+    db_note: Operaciones SQL reales sin caché de consulta; el tiempo y número por acción son los informados por Rails.
+    cache: Caché Rails
+    hit_rate: Tasa de aciertos
+    hits: Aciertos
+    misses: Fallos
+    store: Almacén
+    cache_note: Lecturas observadas en este proceso, no la caché del navegador ni otros procesos.
+    process: Recursos del proceso
+    rss: Memoria residente
+    cpu: CPU acumulada
+    threads: Hilos del sistema operativo
+    process_note: CPU de usuario y sistema acumulada desde el inicio; no equivale al uso total del contenedor.
+    jobs: Cola de trabajos
+    queue_states:
+      ready: Listos
+      claimed: Reclamados
+      blocked: Bloqueados
+      scheduled: Programados
+      failed: Fallidos
+    oldest_ready: Mayor espera lista
+    oldest_claimed: Reclamado más antiguo
+    finished: Finalizados en última hora
+    finish_p95: Tiempo hasta finalizar p95
+    samples: Muestras de finalización
+    queue_note: Datos persistidos de Solid Queue. El tiempo hasta finalizar incluye espera y ejecución desde programación o creación; hasta 1000 muestras.
+    queue_unavailable: La cola persistida no está disponible en este entorno.
+    local_jobs: Ejecuciones observadas aquí
+    job_note: El worker separado no comparte métricas en memoria con el proceso web.
+    research: Investigación y uso del modelo
+    research_states:
+      idle: Pendientes
+      running: En curso
+      completed: Publicadas
+      failed: Fallidas
+    official_quota: Cuota oficial de Codex
+    official_tokens: Tokens oficiales consumidos
+    unverified: No verificado
+    research_note: Estados persistidos, no consumo facturado. No se consulta el proveedor desde este panel; las cifras oficiales requieren una medición autorizada.
+    no_sample: Sin muestras
+    unavailable: No disponible

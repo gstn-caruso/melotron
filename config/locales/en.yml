@@ -831,3 +831,66 @@ en:
     invalid_export: "This playlist cannot be exported because a path is not compatible with M3U8."
     invalid_import: "Invalid or oversized M3U8 file. Limit: 1 MB and 1000 tracks."
     track_limit: "The playlist can hold up to %{count} tracks."
+  performance:
+    title: Performance
+    scope: Current web process metrics · past %{minutes} minutes
+    refresh: Refresh
+    export: Prometheus metrics
+    observed: Observed %{seconds} s since startup or within the window
+    bucket_note: Approximate percentile bucket bounds
+    request_metrics: HTTP metrics
+    requests: Requests
+    active: "%{count} active"
+    http_p50: Latency p50
+    http_p95: Latency p95
+    server_latency: Through Rack response close
+    errors: HTTP 5xx errors
+    errors_note: Measured responses
+    routes: Most requested routes
+    route: Route
+    database: Database
+    db_operations: SQL operations
+    db_p95: SQL operation p95
+    action_db_p95: DB time per action p95
+    queries_p95: Queries per action p95
+    queries_total: Queries per action, total
+    db_note: Actual SQL operations excluding query cache; per-action values are reported by Rails.
+    cache: Rails cache
+    hit_rate: Hit rate
+    hits: Hits
+    misses: Misses
+    store: Store
+    cache_note: Reads observed in this process, not browser cache or other processes.
+    process: Process resources
+    rss: Resident memory
+    cpu: Cumulative CPU
+    threads: OS threads
+    process_note: Cumulative user and system CPU time since startup; not total container utilization.
+    jobs: Job queue
+    queue_states:
+      ready: Ready
+      claimed: Claimed
+      blocked: Blocked
+      scheduled: Scheduled
+      failed: Failed
+    oldest_ready: Oldest ready wait
+    oldest_claimed: Oldest claim
+    finished: Finished in past hour
+    finish_p95: Time to completion p95
+    samples: Completion samples
+    queue_note: Persisted Solid Queue data. Time to completion includes waiting and execution since scheduling or creation; up to 1000 samples.
+    queue_unavailable: Persistent queue unavailable in this environment.
+    local_jobs: Executions observed here
+    job_note: The separate worker does not share in-memory metrics with the web process.
+    research: Research and model usage
+    research_states:
+      idle: Pending
+      running: Running
+      completed: Published
+      failed: Failed
+    official_quota: Official Codex quota
+    official_tokens: Official tokens consumed
+    unverified: Unverified
+    research_note: Persisted states, not billed usage. This page does not contact the provider; official values require an authorized measurement.
+    no_sample: No samples
+    unavailable: Unavailable

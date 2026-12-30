@@ -76,6 +76,8 @@ Rails.application.routes.draw do
   end
 
   get "administracion", to: "administration#show", as: :administration
+  get "administracion/rendimiento", to: "administration#performance", as: :administration_performance
+  get "administracion/metricas", to: "administration#metrics", as: :administration_metrics
   post "administracion/auditoria", to: "administration#audit", as: :audit_library
 
   get "recomendaciones", to: "music_recommendations#show", as: :music_recommendations
