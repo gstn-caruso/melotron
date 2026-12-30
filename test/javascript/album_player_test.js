@@ -33,7 +33,9 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
       this.listeners.get(event).push(action);
     }
     fire(event, args = {}) { this.listeners.get(event)?.forEach((action) => action(args)); }
-    matches() { return false; }
+    matches(selector) { return selector === "[data-queue-action='move'][aria-pressed='true']" && this.dataset.queueAction === "move" && this.getAttribute("aria-pressed") === "true"; }
+    closest() { return null; }
+    setPointerCapture() {}
     contains() { return false; }
     replaceChildren(...children) { this.children = children; }
   }
@@ -48,6 +50,8 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
   const template = new Control();
   template.cloneNode = () => {
     const entry = new Control();
+    entry.closest = (selector) => selector === ".album-queue-entry" ? entry : null;
+    entry.getBoundingClientRect = () => ({ top: 0, height: 50 });
     const baseQuery = entry.querySelector.bind(entry);
     entry.querySelector = (selector) => {
       if (selector.includes(":not(:disabled)")) {
@@ -57,13 +61,24 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
       const action = selector.match(/data-queue-action=['"]([^'"]+)['"]/);
       const control = baseQuery(action ? action[1] : selector);
       if (action) control.dataset.queueAction = action[1];
-      control.closest = (target) => target === ".album-queue-entry" ? entry : control;
+      control.closest = (target) => {
+        if (target === ".album-queue-entry") return entry;
+        if (target === "[data-queue-action='move']") return control.dataset.queueAction === "move" ? control : null;
+        return control;
+      };
       return control;
     };
     return entry;
   };
   queue.querySelector("[data-queue-entry-template]").content = { firstElementChild: template };
   const queueTracks = queue.querySelector("[data-queue-tracks]");
+  const queueQuery = queueTracks.querySelector.bind(queueTracks);
+  queueTracks.querySelector = (selector) => selector === "[data-queue-action='move'][aria-pressed='true']"
+    ? queueTracks.children.map((entry) => entry.querySelector("[data-queue-action='move']")).find((grip) => grip.matches(selector))
+    : queueQuery(selector);
+  queueTracks.contains = (entry) => queueTracks.children.includes(entry);
+  document.elementFromPoint = () => queueTracks.children[1];
+  session.querySelector("[data-queue-status]").dataset.movedLabel = "Moved %{title} to position %{position}";
   const view = new Control();
   view.dataset.playlistId = "playlist";
   const tracks = ["A", "B", "C"].map((title, index) => {
@@ -98,7 +113,7 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
   const source = ["playback_queue.js", "album_player.js"].map((file) => fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts", file), "utf8")).join("\n");
   const initialize = vm.runInNewContext(source + "\ninitializeAlbumPlayer", {
     document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
-    trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
+    clearTimeout() {}, trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
   });
   const player = initialize(session, { reload });
   const showPage = (page, video = false) => player.showPage(page, { video, autoplay: false });
@@ -163,22 +178,54 @@ test("manual next cancels one-shot; queue repeats whole list and video hides/pau
   assert.equal(f.audio.paused, true);
 });
 
-test("queue reorder and remove buttons use ordered upcoming tracks and preserve focus at boundaries", () => {
+test("the grip reorders by keyboard, announces position and keeps focus at boundaries", () => {
   const f = playerFixture();
   f.showPage(f.view);
   f.click(f.albumPlay);
   f.click(f.dock.querySelector("[data-queue-toggle]"));
   const titles = () => f.queueTracks.children.map((entry) => entry.querySelector("[data-queue-title]").textContent);
+  const key = (name) => f.queueTracks.fire("keydown", { target: f.document.activeElement, key: name, preventDefault() {} });
   assert.deepEqual(titles(), ["B", "C"]);
-  assert.equal(f.queueTracks.children[0].querySelector("[data-queue-action='move-up']").disabled, true);
-  assert.equal(f.queueTracks.children[1].querySelector("[data-queue-action='move-down']").disabled, true);
-  f.queueAction(1, "move-up");
+  f.queueAction(1, "move");
+  key("ArrowUp");
   assert.deepEqual(titles(), ["C", "B"]);
-  assert.equal(f.document.activeElement.dataset.queueAction, "move-down");
-  f.queueAction(1, "remove");
+  assert.equal(f.document.activeElement.dataset.queueAction, "move");
+  assert.equal(f.document.activeElement.getAttribute("aria-pressed"), "true");
+  assert.equal(f.session.querySelector("[data-queue-status]").textContent, "Moved C to position 1");
+  key("ArrowUp");
+  assert.deepEqual(titles(), ["C", "B"]);
+  key("ArrowDown");
+  assert.deepEqual(titles(), ["B", "C"]);
+  f.queueAction(0, "remove");
   assert.deepEqual(titles(), ["C"]);
   f.end();
   assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "C");
+});
+
+test("touch movement starts on a grip, commits only on release, and cancellation preserves order", () => {
+  const f = playerFixture();
+  f.showPage(f.view);
+  f.click(f.albumPlay);
+  f.click(f.dock.querySelector("[data-queue-toggle]"));
+  const titles = () => f.queueTracks.children.map((entry) => entry.querySelector("[data-queue-title]").textContent);
+  const grip = () => f.queueTracks.children[0].querySelector("[data-queue-action='move']");
+  const gesture = (type, target, y) => f.queueTracks.fire(type, { target, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: 10, clientY: y, preventDefault() {} });
+  gesture("pointerdown", f.queueTracks.children[0].querySelector("[data-queue-action='play']"), 0);
+  gesture("pointermove", grip(), 45);
+  gesture("pointerup", grip(), 45);
+  assert.deepEqual(titles(), ["B", "C"]);
+  gesture("pointerdown", grip(), 0);
+  gesture("pointermove", grip(), 45);
+  assert.deepEqual(titles(), ["B", "C"]);
+  gesture("pointercancel", grip(), 45);
+  gesture("pointerup", grip(), 45);
+  assert.deepEqual(titles(), ["B", "C"]);
+  gesture("pointerdown", grip(), 0);
+  gesture("pointermove", grip(), 45);
+  gesture("pointerup", grip(), 45);
+  assert.deepEqual(titles(), ["C", "B"]);
+  assert.equal(f.session.querySelector("[data-queue-status]").textContent, "Moved B to position 2");
+  assert.equal(f.document.activeElement, f.queueTracks.children[1].querySelector("[data-queue-action='move']"));
 });
 
 function tabStorage() {

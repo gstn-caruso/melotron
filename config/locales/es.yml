@@ -503,8 +503,7 @@ es:
     playlist_added_to_queue: Se agregaron todos los temas de «%{title}» a la cola.
     remove_from_queue: Quitar de la cola
     move_track: Mover canción
-    move_track_up: Subir canción
-    move_track_down: Bajar canción
+    track_moved_in_queue: «%{title}» se movió a la posición %{position}.
     move_track_hint: Usá ↑ y ↓ para mover. Presioná OK para terminar.
   films:
     synopsis_source: Extracto de Wikipedia
@@ -545,6 +544,7 @@ es:
       cinemeta: IMDb vía Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz
+      metal_archives: Metal Archives
   reviews:
     imdb_votes:
       one: "%{votes} voto"

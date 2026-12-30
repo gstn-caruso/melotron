@@ -17,51 +17,58 @@ class MusicBrainzCatalogMetadata
 
   def album_groups(albums, embedded, strict: false)
     clauses = albums.filter_map do |album|
-      group_id = embedded.fetch(album)["release_group_id"]
-      if musicbrainz_id?(group_id)
-        "rgid:#{group_id}"
-      elsif album.artist.present?
+      tags = embedded.fetch(album)
+      next if musicbrainz_id?(tags["release_group_id"]) || musicbrainz_id?(tags["musicbrainz_id"])
+
+      if album.artist.present?
         "(releasegroup:#{phrase(album.title)} AND artist:#{phrase(album.artist)})"
       end
     end
     return {} if clauses.empty?
 
     results = Array(request("release-group/", query: clauses.uniq.join(" OR "), limit: 100)&.fetch("release-groups", []))
-    indexed = results.index_by { |group| group.fetch("id") }
     albums.to_h do |album|
-      id = embedded.fetch(album)["release_group_id"]
-      [album, indexed[id] || (match(album, results, strict: strict) unless strict && musicbrainz_id?(id))]
+      tags = embedded.fetch(album)
+      [album, (match(album, results, strict: strict) unless musicbrainz_id?(tags["release_group_id"]) || musicbrainz_id?(tags["musicbrainz_id"]))]
     end
   end
 
   def details(entry, embedded, group: nil, strict: false)
     id = embedded["musicbrainz_id"]
-    entry.kind == "album" ? album_details(id, group) : track_details(entry, id, strict: strict)
+    entry.kind == "album" ? album_details(id, group, embedded_group_id: embedded["release_group_id"]) : track_details(entry, id, strict: strict)
   end
 
   def album_with_tracks(entry, embedded, group: nil)
     track_rows = []
-    details = album_details(embedded["musicbrainz_id"], group, track_rows: track_rows)
+    details = album_details(embedded["musicbrainz_id"], group, embedded_group_id: embedded["release_group_id"], track_rows: track_rows)
     [details, track_rows]
   end
 
   private
 
-  def album_details(id, group, track_rows: nil)
-    release = request("release/#{id}", inc: RELEASE_INCLUDES) if id
-    return {} if release && release["id"] != id
-    if release
+  def album_details(id, group, embedded_group_id: nil, track_rows: nil)
+    embedded_group_id = nil unless musicbrainz_id?(embedded_group_id)
+    if id
+      release = request("release/#{id}", inc: RELEASE_INCLUDES)
+      return {} unless release && release["id"] == id
+
       group_id = release.dig("release-group", "id")
-      if musicbrainz_id?(group_id) && group_id != group&.fetch("id", nil)
-        group = request("release-group/#{group_id}", inc: "genres+tags+artist-credits")
-        group = nil unless group&.fetch("id", nil) == group_id
-      end
-    else
+      return {} if embedded_group_id && embedded_group_id != group_id
+
+      group = release_group(group_id)
+    elsif embedded_group_id || group
+      group_id = embedded_group_id || group["id"]
+      group = release_group(group_id)
       return {} unless group
 
-      edition = Array(group["releases"]).find { |release| release["status"] == "Official" && musicbrainz_id?(release["id"]) }
-      release = request("release/#{edition.fetch('id')}", inc: RELEASE_INCLUDES) if edition
-      return {} if release && release["id"] != edition.fetch("id")
+      # A group may contain different recordings, personnel and editions.
+      # Only a unique official release is safe without an embedded release ID.
+      editions = Array(group["releases"]).select { |record| record["status"] == "Official" && musicbrainz_id?(record["id"]) }
+      if editions.one?
+        edition_id = editions.first.fetch("id")
+        release = request("release/#{edition_id}", inc: RELEASE_INCLUDES)
+        return {} if release && (release["id"] != edition_id || release.dig("release-group", "id") != group_id)
+      end
     end
     group ||= {}
     release ||= {}
@@ -90,6 +97,13 @@ class MusicBrainzCatalogMetadata
     group_id = release.dig("release-group", "id") || group["id"]
     data["release_group_id"] = group_id if musicbrainz_id?(group_id)
     data
+  end
+
+  def release_group(id)
+    return unless musicbrainz_id?(id)
+
+    group = request("release-group/#{id}", inc: "releases+genres+tags+artist-credits")
+    group if group&.fetch("id", nil) == id
   end
 
   def track_details(entry, id, strict: false)

@@ -112,6 +112,108 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "embedded metadata catches up even after public provider succeeds and changes only with the file revision" do
+    with_source do |source|
+      album = MediaCollection.create!(kind:"album",source_key:source.key,relative_path:"album",category:"Música",title:"Disco",artist:"Artista",year:1994,search_text:"disco",scan_token:"scan")
+      track = MediaItem.create!(kind:"track",source_key:source.key,media_collection:album,relative_path:"album/track.flac",category:"Música",title:"Tema",artist:"Artista",disc:1,track:1,byte_size:1,file_modified_at:Time.current,search_text:"tema",scan_token:"scan")
+      file = MediaFileMetadata.create!(media_item:track,byte_size:track.byte_size,file_modified_at:track.file_modified_at,
+        data:{"format"=>{"tags"=>{"GENRE"=>"Rock","PERFORMER"=>"Intérprete"}}})
+      album.store_manual_metadata!({"genres"=>["Manual"],"credits"=>{"performer"=>[{"name"=>"Persona manual"}]}})
+      [album,track].each { |entry| assert CatalogEnrichmentProgress.new(entry).record("musicbrainz",{"url"=>"https://musicbrainz.org/release/example"},outcome:"found") }
+      music = Music.new
+      result = runner(source,music:music).call
+      assert_empty music.calls
+      assert_equal ["Rock"],album.reload.imported_metadata.dig("embedded","genres")
+      assert_equal [{"name"=>"Intérprete"}],album.imported_metadata.dig("embedded","credits","performer")
+      assert_equal ["Manual"],album.catalog_genres
+      assert_equal [{"name"=>"Persona manual"}],album.catalog_details[:credits]["performer"]
+      assert_equal ["Rock"],track.reload.catalog_genres
+      assert_equal 2,result[:inspected]
+      stable = album.catalog_metadata
+      assert_equal 0,runner(source,music:music).call[:inspected]
+      assert_equal stable,album.reload.catalog_metadata
+      file.update!(data:{"format"=>{"tags"=>{"GENRE"=>"Jazz"}}})
+      runner(source,music:music).call
+      assert_equal ["Jazz"],album.reload.imported_metadata.dig("embedded","genres")
+      assert_empty album.imported_metadata.dig("embedded","credits","performer")
+      assert_equal ["Manual"],album.catalog_genres
+    end
+  end
+
+  test "local embedded evidence advances even while MusicBrainz cooldown blocks external lookup" do
+    with_source do |source|
+      album = MediaCollection.create!(kind:"album",source_key:source.key,relative_path:"album",category:"Música",title:"Disco",artist:"Artista",year:1994,search_text:"disco",scan_token:"scan")
+      track = MediaItem.create!(kind:"track",source_key:source.key,media_collection:album,relative_path:"album/track.flac",category:"Música",title:"Tema",artist:"Artista",disc:1,track:1,byte_size:1,file_modified_at:Time.current,search_text:"tema",scan_token:"scan")
+      MediaFileMetadata.create!(media_item:track,byte_size:track.byte_size,file_modified_at:track.file_modified_at,data:{"format"=>{"tags"=>{"GENRE"=>"Metal"}}})
+      budget = Budget.new
+      def budget.available?(_) = false
+      music = Music.new
+      result = DailyCatalogEnrichment.new(source,budget:budget,music:music).call
+      assert_equal 2,result[:inspected]
+      assert_empty music.calls
+      assert_equal ["Metal"],album.reload.catalog_genres
+      assert_equal ["Metal"],track.reload.catalog_genres
+      assert_equal 0,DailyCatalogEnrichment.new(source,budget:budget,music:music).call[:inspected]
+      assert_empty music.calls
+    end
+  end
+
+  test "verified same-group downgrade and exact embedded correction replace stale edition evidence" do
+    with_source do |source|
+      group = "10000000-0000-4000-8000-000000000001"
+      old_release = "10000000-0000-4000-8000-000000000002"
+      corrected = "10000000-0000-4000-8000-000000000003"
+      album = MediaCollection.create!(kind:"album",source_key:source.key,relative_path:"album",category:"Música",title:"Disco",artist:"Artista",year:1994,search_text:"disco",scan_token:"scan")
+      old = {"url"=>"https://musicbrainz.org/release/#{old_release}","release_group_id"=>group,"credits"=>{"performer"=>[{"name"=>"Stale"}]}}
+      assert CatalogEnrichmentProgress.new(album).record("musicbrainz",old,outcome:"found")
+      current = {"url"=>"https://musicbrainz.org/release-group/#{group}","release_group_id"=>group,"genres"=>["Rock"]}
+      assert CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",current,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert_empty album.catalog_details[:credits]["performer"]
+      different = {"url"=>"https://musicbrainz.org/release-group/#{corrected}","release_group_id"=>corrected}
+      refute CatalogEnrichmentProgress.new(album).record("musicbrainz",different,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert CatalogEnrichmentProgress.new(album).record("embedded",{"release_group_id"=>corrected},outcome:"found")
+      refute CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",old,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      refute CatalogEnrichmentProgress.new(album).record("musicbrainz",different.merge("url"=>"https://musicbrainz.org/release-group/#{group}"),outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",different,outcome:"found")
+      assert_equal different,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+    end
+  end
+
+  test "targeted album enrichment inspects only that album and matching tracks, without moving cursor" do
+    with_source do |source|
+      albums = %w[Uno Dos].map do |title|
+        MediaCollection.create!(kind:"album",source_key:source.key,relative_path:title,category:"Música",title:title,artist:"Artista",year:1994,search_text:title,scan_token:"scan")
+      end
+      tracks = albums.map do |album|
+        MediaItem.create!(kind:"track",source_key:source.key,media_collection:album,relative_path:"#{album.title}/track.flac",category:"Música",title:"Tema",artist:"Artista",disc:1,track:1,byte_size:1,file_modified_at:Time.current,search_text:"tema",scan_token:"scan")
+      end
+      other_film = film(source,"Faro","tt1234567")
+      state_file = Rails.root.join("storage","catalog-enrichment-#{source.key}.json")
+      cursor = {"next_slot"=>2,"identity_mode"=>true}
+      File.write(state_file,cursor.to_json)
+      music = Music.new
+      CatalogProviderLookupLock.synchronize do
+        assert runner(source,music:music).call(album_id:albums.last.id)[:busy]
+      end
+      assert_empty music.calls
+      result = runner(source,music:music).call(album_id:albums.last.id)
+      assert_equal [albums.last.id],music.calls
+      assert_equal 1,result[:inspected]
+      assert_equal cursor,JSON.parse(File.read(state_file))
+      assert_empty albums.first.reload.imported_metadata
+      assert_empty tracks.first.reload.imported_metadata
+      assert_empty other_film.reload.imported_metadata
+      assert_equal ["Rock"],albums.last.reload.catalog_genres
+      assert_equal "https://musicbrainz.org/recording/de305d54-75b4-431b-adb2-eb6b9e546014",tracks.last.reload.imported_metadata.dig("musicbrainz","url")
+      assert_equal 0,runner(source,music:music).call(album_id:albums.last.id)[:inspected]
+      assert_equal [albums.last.id],music.calls
+    end
+  end
+
   test "failed and absent attempts rotate behind never-inspected works" do
     with_source do |source|
       failed = film(source, "Faro", "tt1234567")

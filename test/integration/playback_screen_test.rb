@@ -46,8 +46,9 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select ".album-dock > .album-dock-body", count: 1
       assert_select ".album-dock-body.glass-surface", count: 0
       assert_select "button[data-audio-stop-after][aria-pressed=false][disabled]", count: 1
-      assert_select "template[data-queue-entry-template] [data-queue-action=move-up]", count: 1
-      assert_select "template[data-queue-entry-template] [data-queue-action=move-down]", count: 1
+      assert_select "template[data-queue-entry-template] [data-queue-action=move-up], template[data-queue-entry-template] [data-queue-action=move-down], template[data-queue-entry-template] [data-queue-index]", count: 0
+      assert_select "template[data-queue-entry-template] button[data-queue-action=move][draggable=true][aria-pressed=false]", count: 1
+      assert_select "template[data-queue-entry-template] button[data-queue-action=remove]", count: 1
 
       get media_collection_path(first.media_collection)
       assert_response :success

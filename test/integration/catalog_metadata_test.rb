@@ -109,6 +109,31 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "daily targeted album displays current embedded tags and attributed researched credits in the player" do
+    with_source do |root, source|
+      folder = root.join("Música","Artista","Disco")
+      folder.mkpath
+      folder.join("01 Tema.flac").write("audio")
+      LibraryScan.new(source).call
+      track = MediaItem.in_source(source).find_by!(kind:"track")
+      album = track.media_collection
+      MediaFileMetadata.create!(media_item:track,byte_size:track.byte_size,file_modified_at:track.file_modified_at,
+        data:{"format"=>{"tags"=>{"GENRE"=>"Metal"},"duration"=>"120"}})
+      assert CatalogEnrichmentProgress.new(album).record("musicbrainz",{"url"=>"https://musicbrainz.org/release-group/example"},outcome:"found")
+      assert CatalogEnrichmentProgress.new(album.reload).record("metal_archives",{"url"=>"https://www.metal-archives.com/albums/Artist/Disco/123","credits"=>{"performer"=>[{"name"=>"Ana","role"=>"guitarra"}]}},outcome:"found")
+      provider = Object.new
+      provider.define_singleton_method(:album_groups) { |*| raise "already fresh" }
+      result = DailyCatalogEnrichment.new(source,music:provider).call(album_id:album.id)
+      assert_equal 1,result[:inspected]
+      get media_item_path(track,reproducir:1),headers:{"Accept-Language"=>"es"}
+      assert_response :success
+      assert_select ".catalog-credits dd",text:"Metal"
+      assert_select ".catalog-credits dd",text:"Ana (guitarra)"
+      assert_select ".catalog-credit-sources a[href=?]","https://www.metal-archives.com/albums/Artist/Disco/123",text:"Metal Archives"
+      assert_equal 0,DailyCatalogEnrichment.new(source,music:provider).call(album_id:album.id)[:inspected]
+    end
+  end
+
   test "continuation can pass a failing first title without clearing its error or pretending it is fresh" do
     with_source do |root, source|
       %w[Faro Costa Puerto].each { |name| root.join("#{name} (2020).mp4").write("video") }
