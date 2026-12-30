@@ -189,6 +189,30 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".episode-card[href=?]", media_item_path(@extra, temporada: "extra")
   end
 
+  test "extra detail uses the shared overview, cached frame and compact watch control without IMDb lookup" do
+    file = MediaFiles.new(@extra).send(:artifact_path, "extra-first-frame.webp")
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
+    get media_item_path(@extra, temporada: "extra")
+    assert_response :success
+    assert_select ".extra-overview .detail-cover img[src=?]", media_art_path(@extra, extra_thumbnail: 1)
+    assert_select ".extra-overview h1", text: "Material adicional"
+    assert_select ".extra-primary-actions #watch-status-heading", count: 0
+    assert_select ".extra-primary-actions [data-watch-toggle][aria-pressed=false]"
+    assert_select ".extra-primary-actions .favorite-button"
+    assert_select ".extra-detail .discussion-composer"
+    assert_select ".extra-detail .screen-file-details, .extra-detail .film-links", count: 0
+    patch media_watch_activity_path(@extra, temporada: "extra"), params: { operation: "watched" }
+    assert_redirected_to media_item_path(@extra, temporada: "extra", anchor: "watch-status")
+    follow_redirect!
+    assert_select ".extra-primary-actions [data-watch-toggle][aria-pressed=true]"
+    assert_not @other.media_activities.exists?(media_item: @extra)
+    get media_item_path(@first)
+    assert_select ".extra-overview", count: 0
+  ensure
+    FileUtils.rm_f(file) if file
+  end
+
   test "cached thumbnail is local and missing thumbnails never probe the original" do
     file = MediaFiles.new(@first).send(:artifact_path, "art.webp")
     FileUtils.mkdir_p(file.dirname)

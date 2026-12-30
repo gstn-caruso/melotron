@@ -8,6 +8,8 @@
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
   <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation, series_context: @series_playback_context %>
+<% elsif @extra_detail %>
+  <%= render "extra_detail", item: @item, activity: @entry, discussion: @discussion, navigation: @saga_navigation, series_context: @series_playback_context %>
 <% elsif @item.kind == "movie" %>
   <%= render "movie_detail", item: @item %>
 <% else %>

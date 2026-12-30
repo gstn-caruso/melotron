@@ -1,6 +1,7 @@
 # A direct play from a series list returns to the actual section and row,
 # not to a caller-supplied URL. An episode-detail play retains its section.
 class SeriesPlaybackContext
+  attr_reader :section
   def self.for(item, params)
     from_list = params[:desde_serie] == "1"
     return unless from_list || SeriesEpisodes.valid_section_key?(params[:temporada])

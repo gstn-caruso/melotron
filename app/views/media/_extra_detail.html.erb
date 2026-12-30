@@ -1,0 +1,23 @@
+<%# locals: (item:, activity:, discussion:, navigation:, series_context:) %>
+<% context = navigation&.item_params || series_context&.playback_params || {} %>
+<% back_path = navigation&.return_path(self) || (item.media_collection ? media_collection_path(item.media_collection, temporada: "extra", anchor: "episode-#{item.id}") : catalog_home_path) %>
+<% frame = extra_thumbnail_url(item) %>
+<article class="extra-detail">
+  <%= render layout: "shared/detail_overview", locals: {
+    overview_class: "extra-overview", back_path: back_path, return_exact: true, hide_back: true,
+    back_label: t("sagas.roles.extra"), cover_url: frame, cover_icon: :film, landscape: true, poster: false,
+    title: item.display_title, screen: true
+  } do %>
+    <p class="detail-meta"><%= item.extension.delete_prefix(".").upcase %></p>
+    <%= render "screen_score", item: item if discussion && (item.imdb_score || @imdb&.fetch("community_rating", nil)) %>
+    <div class="detail-actions extra-primary-actions" id="watch-status">
+      <%= link_to media_item_path(item, reproducir: 1, **context), class: "button button-primary", data: { remote_focus: true } do %>
+        <%= icon(:play, size: 18) %> <%= t(activity&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
+      <% end %>
+      <%= render "shared/favorite_button", entry: item, style: :compact %>
+      <%= render "media/watch_toggle", item: item, entry: activity, context: context %>
+    </div>
+    <%= render "shared/detail_synopsis", description: entry_description(item) %>
+  <% end %>
+  <%= render "discussion", entry: item, discussion: discussion if discussion %>
+</article>

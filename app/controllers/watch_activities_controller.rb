@@ -23,7 +23,8 @@ class WatchActivitiesController < ApplicationController
       end
     else
       navigation = SagaNavigation.for_item(item, params, hidden_ids: movie_preferences.hidden_ids)
-      redirect_to media_item_path(item, **(navigation&.item_params || {}), anchor: "watch-status"), status: :see_other
+      context = SeriesPlaybackContext.for(item, params) unless navigation
+      redirect_to media_item_path(item, **(navigation&.item_params || context&.playback_params || {}), anchor: "watch-status"), status: :see_other
     end
   end
 end

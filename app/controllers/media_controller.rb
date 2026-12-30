@@ -237,6 +237,10 @@ class MediaController < ApplicationController
 
   def prepare_detail_screen
     @series_playback_context = SeriesPlaybackContext.for(@item, params) unless @saga_navigation
+    @extra_detail = @saga_navigation&.member&.role == "extra" ||
+      @series_playback_context&.section == "extra" ||
+      CatalogSagaMember.joins(:catalog_saga).where(media_item_id: @item.id, role: "extra",
+        catalog_sagas: { source_key: @item.source_key }).where.not(decision: "excluded").exists?
     if MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
       load_external_scores(@item)
