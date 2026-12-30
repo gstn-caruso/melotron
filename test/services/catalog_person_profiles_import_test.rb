@@ -12,7 +12,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
     def initialize
       @calls = []
       @license = "CC BY-SA 4.0"
-      @image_url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Example.png/480px-Example.png"
+      @image_url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png"
     end
 
     def get(url, **parameters)

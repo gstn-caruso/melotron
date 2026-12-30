@@ -368,6 +368,76 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
   end
 
+  test "one explicit portrait repair reads P18 only, preserves fresh biography and checkpoint, no repeated call" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654323")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Repair director").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    old_at = 2.hours.ago.change(usec: 0)
+    facts = { "descriptions" => { "es" => "Biografía existente" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
+    assert profile.store(facts, at: old_at)
+    calls = []
+    client = Object.new
+    filename = "Example.png"
+    thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png"
+    client.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      if url.include?("www.wikidata.org")
+        { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P18" => [{ "rank" => "normal", "mainsnak" => { "snaktype" => "value", "datavalue" => { "value" => filename } } }] } } } }
+      else
+        { "query" => { "pages" => [{ "title" => "File:#{filename}", "ns" => 6, "imageinfo" => [{ "mime" => "image/png", "thumburl" => thumb,
+          "extmetadata" => { "LicenseShortName" => { "value" => "Public domain" }, "Copyrighted" => { "value" => "False" }, "Artist" => { "value" => "Fixture author" } } }] }] } }
+      end
+    end
+    Tempfile.create(["repair-synthetic", ".png"]) do |image|
+      assert system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=blue:size=16x24", "-frames:v", "1", "-threads", "1", image.path, out: File::NULL, err: File::NULL)
+      client.define_singleton_method(:get_image) { |url| calls << [url, :image]; File.binread(image.path) }
+      checkpoint = Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json")
+      prior = { "next_slot" => 3, "identity_mode" => true, "musicbrainz" => 1.hour.from_now.to_i }
+      checkpoint.write(prior.to_json)
+      repair = -> { DailyCatalogEnrichment.new(@source, client: client).call(person_portrait_retry: [identity.id, "Q9999999"], requests: 6, seconds: 60) }
+      result = repair.call
+      assert_equal({ attempted: 1, recovered: 1, skipped: 1, stopped: false }, result.fetch(:portrait_retry))
+      assert_equal({ "wikidata" => 3 }, result.fetch(:requests))
+      assert_equal 0, result.fetch(:inspected)
+      assert_equal "claims", calls.first.last.fetch(:props)
+      assert_equal identity.id, calls.first.last.fetch(:ids)
+      assert_equal :image, calls.last.last
+      assert_equal old_at.to_i, profile.details.fetch("checked_at")
+      assert_equal facts, profile.details.slice("descriptions", "citizenships")
+      assert_equal CatalogPersonProfile::PORTRAIT_RETRY_VERSION, profile.details.fetch("portrait_retry_version")
+      assert profile.portrait
+      assert_equal prior, JSON.parse(checkpoint.read)
+      assert_equal({ attempted: 0, recovered: 0, skipped: 2, stopped: false }, repair.call.fetch(:portrait_retry))
+      assert_equal 3, calls.size
+      assert_raises(ArgumentError) { DailyCatalogEnrichment.new(@source, client: client).call(person_portrait_retry: [identity.id], requests: 19) }
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_select "#home-directors img[src=?]", catalog_person_portrait_path(provider: "wikidata", id: identity.id)
+    ensure
+      FileUtils.rm_f(checkpoint) if checkpoint
+    end
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
+  test "explicit portrait repair preserves no-result marker and never retries absent P18" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654324")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "No image director").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    assert profile.store({ "descriptions" => { "es" => "Existing" }, "citizenships" => {} })
+    calls = []
+    client = Object.new
+    def client.available?(_) = true
+    client.define_singleton_method(:get) { |url, **params| calls << [url, params]; { "entities" => { identity.id => { "id" => identity.id, "claims" => {} } } } }
+    importer = CatalogPersonProfilesImport.new(@source, client: client)
+    assert_equal({ attempted: 1, recovered: 0, skipped: 0, stopped: false }, importer.retry_portraits([identity.id]))
+    assert_equal CatalogPersonProfile::PORTRAIT_RETRY_VERSION, profile.details.fetch("portrait_retry_version")
+    assert_equal({ attempted: 0, recovered: 0, skipped: 1, stopped: false }, importer.retry_portraits([identity.id]))
+    assert_equal 1, calls.size
+    assert_equal "Existing", profile.description(locale: "es")
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
   private
 
   def film(title, **attributes)

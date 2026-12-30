@@ -6,6 +6,7 @@ class CatalogPersonProfilesImport
   WIKIDATA = "https://www.wikidata.org/w/api.php".freeze
   COMMONS = "https://commons.wikimedia.org/w/api.php".freeze
   MAX_PEOPLE = 2
+  MAX_RETRY_PEOPLE = 6
 
   def initialize(source, client:, portrait: CatalogPersonPortrait.new, cache_factory: ->(identity) { CatalogPersonProfile.new(identity) })
     @source, @client, @portrait, @cache_factory = source, client, portrait, cache_factory
@@ -26,6 +27,47 @@ class CatalogPersonProfilesImport
     imported
   rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
     imported
+  end
+
+  def self.valid_retry_qids?(qids)
+    qids.is_a?(Array) && qids.size.between?(1, MAX_RETRY_PEOPLE) && qids.uniq == qids && qids.all? do |qid|
+      ScreenPersonIdentity.parse("provider" => "wikidata", "id" => qid)
+    end
+  end
+
+  # One explicit recovery for profiles affected by the old thumbnail-host
+  # rejection. A durable marker prevents repeated operator refreshes; existing
+  # biography and its original checked_at are never rewritten from Wikidata.
+  def retry_portraits(qids)
+    raise ArgumentError, "Invalid portrait retry QIDs" unless self.class.valid_retry_qids?(qids)
+    result = { attempted: 0, recovered: 0, skipped: 0, stopped: false }
+    eligible = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors.map(&:identity)
+    qids.each do |qid|
+      identity = eligible.find { |person| person.id == qid }
+      cache = identity && @cache_factory.call(identity)
+      profile = cache&.details
+      unless cache && cache.biography_fresh?(profile) && !profile["portrait"] && !profile["portrait_file"] && !profile["portrait_retry_version"]
+        result[:skipped] += 1
+        next
+      end
+      unless @client.available?("wikidata")
+        result[:stopped] = true
+        break
+      end
+      at = Time.at(profile.fetch("checked_at"))
+      next unless cache.store(profile.merge("portrait_retry_version" => CatalogPersonProfile::PORTRAIT_RETRY_VERSION), at: at)
+      result[:attempted] += 1
+      data = entity_data(qid, "claims")
+      filenames = claims(data, "P18").grep(String).uniq if data
+      next unless filenames&.one? && CatalogPersonProfile.valid_filename?(filenames.first)
+      pending = cache.details.merge("portrait_file" => filenames.first, "portrait_retry_at" => 1.day.from_now.to_i)
+      next unless cache.store(pending, at: at)
+      refresh_portrait(cache, cache.details, propagate_failure: true)
+      result[:recovered] += 1 if cache.portrait
+    end
+    result
+  rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
+    result.merge(stopped: true)
   end
 
   def import(identity)
@@ -58,7 +100,7 @@ class CatalogPersonProfilesImport
   # The biography is durable before a separate Commons request. A temporary
   # outage keeps that data and any valid same-file portrait, and retries only
   # the portrait on a later ordinary daily run after the stored delay/cooldown.
-  def refresh_portrait(cache, profile)
+  def refresh_portrait(cache, profile, propagate_failure: false)
     filename = profile.fetch("portrait_file")
     at = Time.at(profile.fetch("checked_at"))
     return false unless cache.store(profile.merge("portrait_retry_at" => 1.day.from_now.to_i), at: at)
@@ -67,6 +109,7 @@ class CatalogPersonProfilesImport
     complete["portrait"] = photo if photo && image
     cache.store(complete, image: image, at: at)
   rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
+    raise if propagate_failure
     true # Facts and a pending retry have already been committed.
   end
 
@@ -112,18 +155,11 @@ class CatalogPersonProfilesImport
     link = meta.dig("LicenseUrl", "value").to_s.sub(%r{\Ahttp://}, "https://")
     return unless link == CatalogPersonProfile::LICENSES[license] || (license == "Public domain" && link.blank? && meta.dig("Copyrighted", "value") == "False")
     uri = URI.parse(info.fetch("thumburl", ""))
-    return unless thumbnail?(uri, filename)
+    return unless CommonsThumbnail.valid?(uri, filename: filename)
     photo = { "author" => author, "license" => license, "file" => filename }
     [photo, @portrait.render(@client.get_image(uri.to_s))]
   rescue URI::InvalidURIError
     nil
-  end
-
-  def thumbnail?(uri, filename)
-    return false unless uri.is_a?(URI::HTTPS) && uri.host == "upload.wikimedia.org" && uri.port == 443 && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
-    segments = URI::DEFAULT_PARSER.unescape(uri.path).split("/")
-    segments.size == 8 && segments[1..3] == %w[wikipedia commons thumb] && segments[4].match?(/\A[0-9a-f]\z/) &&
-      segments[5].match?(/\A[0-9a-f]{2}\z/) && segments[6] == filename.tr(" ", "_") && segments[7] == "480px-#{segments[6]}"
   end
 
   def plain(value, max, html: false)

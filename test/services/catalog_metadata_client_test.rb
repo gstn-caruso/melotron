@@ -64,7 +64,7 @@ class CatalogMetadataClientTest < ActiveSupport::TestCase
   end
 
   test "portrait transfer is host restricted, raster MIME and bounded, no redirects" do
-    url = "https://upload.wikimedia.org/wikipedia/commons/thumb/test"
+    url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png"
     client = CatalogMetadataClient.new(http: Transport.new(ImageResponse.new("image/png", "fixture")))
     assert_equal "fixture", client.get_image(url)
     assert_raises(CatalogMetadataClient::Unavailable) { client.get_image("https://example.test/file") }

@@ -45,11 +45,12 @@ class CatalogLookupBudgetTest < ActiveSupport::TestCase
     client = Client.new
     budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 3 }, seconds: 30, monotonic: -> { time }, sleeper: ->(delay) { time += delay })
     budget.get("https://commons.wikimedia.org/w/api.php")
-    budget.get_image("https://upload.wikimedia.org/wikipedia/commons/thumb/test")
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png") }
+    budget.get_image("https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png")
     assert_equal 2, budget.counts.fetch("wikidata")
     assert_operator time, :>=, 1.1
     client.error = CatalogMetadataClient::Unavailable.new("limit", status: 503, retry_after: "3600")
-    assert_raises(CatalogLookupBudget::Deferred) { budget.get_image("https://upload.wikimedia.org/wikipedia/commons/thumb/test") }
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get_image("https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Example.png/500px-Example.png") }
     assert_not budget.available?("wikidata")
     assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://www.wikidata.org/w/api.php") }
     assert_equal 3, client.calls.size

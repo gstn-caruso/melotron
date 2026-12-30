@@ -15,6 +15,7 @@ class CatalogPersonProfile
   }.freeze
   LOCALES = %w[es en].freeze
   MAX_MANIFEST = 16.kilobytes
+  PORTRAIT_RETRY_VERSION = "thumb-host-v1".freeze
 
   def initialize(identity, root: Rails.root.join("storage", "person-profiles"))
     @identity = identity
@@ -110,13 +111,14 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
         country.is_a?(Hash) && country.keys.sort == %w[name qid] && qid?(country["qid"]) && text?(country["name"], 100)
       end }
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
+    return false if data.key?("portrait_retry_version") && data["portrait_retry_version"] != PORTRAIT_RETRY_VERSION
     if data.key?("portrait_file") || data.key?("portrait_retry_at")
       return false unless self.class.valid_filename?(data["portrait_file"]) && data["portrait_retry_at"].is_a?(Integer) &&
         data["portrait_retry_at"].positive? && data["portrait_retry_at"] <= 2.days.from_now.to_i
