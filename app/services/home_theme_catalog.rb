@@ -50,6 +50,7 @@ class HomeThemeCatalog
     raise ArgumentError, "invalid preview limit" unless (HomeCatalog::SHELF_SIZE..HomeCatalog::DESIGN_CANDIDATE_LIMIT).cover?(limit)
 
     refs = groups(exclude: @pinned)
+    refs[ArgentineCinema::KEY] = ArgentineCinema.rank(@items, refs.fetch(ArgentineCinema::KEY))
     records = load_records(refs.values.flat_map { |entries| entries.first(limit) })
     refs.filter_map do |key, entries|
       next if entries.empty?
@@ -65,6 +66,7 @@ class HomeThemeCatalog
     refs = groups
     entries = key == HomeCatalog::ALL_KEY ? refs.values.flatten : refs[key]
     return unless entries
+    entries = ArgentineCinema.rank(@items, entries) if key == ArgentineCinema::KEY
 
     records = load_records(entries)
     heading = key == HomeCatalog::ALL_KEY ? I18n.t("home.all_catalog") : title(key)
@@ -74,7 +76,8 @@ class HomeThemeCatalog
   private
 
   def groups(exclude: Set.new)
-    buckets = HomeTheme::KEYS.index_with { [] }
+    argentine_ids = ArgentineCinema.ids(@items).to_set
+    buckets = [ArgentineCinema::KEY, *HomeTheme::KEYS].index_with { [] }
     [[@items, :item], [@collections, :collection]].each do |scope, type|
       model = scope.model
       scope.order(model.display_title_expression, :id).pluck(:id, :kind, :title, :original_title, :artist,
@@ -82,13 +85,14 @@ class HomeThemeCatalog
         reference = HomeCatalog::Reference.new(type, id)
         next if exclude.include?(reference) || HomeTheme.excluded?(identity, theme)
 
-        buckets.fetch(HomeTheme.key(identity, theme)) << reference
+        key = type == :item && argentine_ids.include?(id) ? ArgentineCinema::KEY : HomeTheme.key(identity, theme)
+        buckets.fetch(key) << reference
       end
     end
     buckets
   end
 
-  def title(key) = I18n.t("home.themes.#{key}")
+  def title(key) = I18n.t(key == ArgentineCinema::KEY ? "home.categories.argentine_cinema" : "home.themes.#{key}")
 
   def load_records(references)
     items, collections = references.partition { |reference| reference.kind == :item }

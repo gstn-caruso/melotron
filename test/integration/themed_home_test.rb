@@ -58,6 +58,42 @@ class ThemedHomeTest < ActionDispatch::IntegrationTest
     assert_select ".media-card[href=?]", media_item_path(film), count: 1
   end
 
+  test "Argentine cinema is a ranked special section alongside themes, without repeated cards" do
+    high = item("movie", "Películas", "High")
+    high.record_catalog_metadata("wikidata", { "countries" => ["Argentina"] })
+    high.update!(imdb_rating: 9.1)
+    low = item("movie", "Cine Argentino", "Low")
+    low.update!(imdb_rating: 6.1)
+    tie = item("movie", "Cine Argentino", "A tie")
+    tie.update!(imdb_rating: 6.1)
+    unknown = item("movie", "Cine Argentino", "Unknown")
+    spanish = item("movie", "Películas", "En español")
+    spanish.update!(nfo_metadata: { "countries" => ["Spain"] })
+    corrected = item("movie", "Cine Argentino", "Corrected")
+    corrected.store_manual_metadata!("countries" => ["Chile"])
+    excluded = item("movie", "Cine Argentino", "Excluded")
+    HomeTheme.exclude(excluded, reason: "bonus", source: "editorial_review")
+    hidden = item("movie", "Cine Argentino", "Hidden")
+    ProfileMoviePreferences.new(@profile).update!(hidden, "hide")
+    pinned = item("movie", "Cine Argentino", "Pinned")
+    @profile.media_activities.create!(media_item: pinned, position: 12, duration: 100, played_at: Time.current)
+    [high, low, tie, unknown, spanish, corrected].each { |entry| HomeTheme.record(entry, key: "power", source: "editorial_review") }
+    get catalog_home_path
+    assert_response :success
+    assert_equal ["High", "A tie", "Low", "Unknown"], css_select('[aria-labelledby="category-argentine_cinema-title"] .card-title').map(&:text)
+    assert_select '[aria-labelledby="category-power-title"] .card-title', text: "En español"
+    assert_select '[aria-labelledby="category-power-title"] .card-title', text: "Corrected"
+    assert_select ".home-catalog .media-card[href=?]", media_item_path(high), count: 1
+    assert_select "#continue-watching .media-card[href=?]", media_item_path(pinned), count: 1
+    assert_select ".home-catalog .media-card[href=?]", media_item_path(pinned), count: 0
+    assert_select "a#category-argentine_cinema-all[href=?]", catalog_home_path(categoria: "argentine_cinema")
+    get catalog_home_path(categoria: "argentine_cinema")
+    assert_response :success
+    assert_equal ["High", "A tie", "Low", "Pinned", "Unknown"], css_select(".media-grid .card-title").map(&:text)
+    get catalog_home_path(categoria: "todo")
+    assert_select ".media-card[href=?]", media_item_path(high), count: 1
+  end
+
   private
 
   def item(kind, category, title, collection: nil)

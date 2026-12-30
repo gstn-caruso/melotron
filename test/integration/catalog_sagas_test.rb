@@ -56,7 +56,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     assert card
     get card["href"]
     assert_response :success
-    assert_select '.main-nav [aria-current="location"]', text: "Inicio", count: 1
+    assert_select '.topbar .cinema-brand[aria-current="location"]', text: "Melotron", count: 1
     assert_select ".saga-overview .back-link[href=?]", "#{catalog_home_path}#catalog_saga_#{@saga.id}"
     get media_collection_path(series)
     assert_response :success
@@ -75,7 +75,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     get catalog_saga_path(@saga, return_url: "/explorar?carpeta=Inventada")
     assert_select ".main-nav [aria-current]", text: "Series", count: 1
     get catalog_saga_path(@saga, return_url: "/inicio?categoria=2020", nav_section: HomeCatalog.folder_key("Inventada"))
-    assert_select ".main-nav [aria-current]", text: "Inicio", count: 1
+    assert_select ".topbar .cinema-brand[aria-current]", text: "Melotron", count: 1
   end
 
   test "the saga route is local, available, grouped by recorded roles and contains no duplicate works or new inference" do

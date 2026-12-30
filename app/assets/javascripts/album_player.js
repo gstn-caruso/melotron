@@ -418,7 +418,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     syncTimeline();
     updateOrderControls();
     if (restoreFocus) {
-      const target = albumPlay || document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
+      const target = albumPlay || document.querySelector(".topbar [aria-current]") || document.getElementById("nav-search");
       target?.focus({ preventScroll: true });
     }
   }

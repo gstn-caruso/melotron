@@ -30,7 +30,7 @@ class CatalogIndexResourceTest < ActionDispatch::IntegrationTest
     get catalog_home_path
     assert_response :success
     assert_select "main.page-home", count: 1
-    assert_select ".main-nav a[aria-current=page][href='/inicio']", count: 1
+    assert_select ".topbar a.cinema-brand[aria-current=page][href='/inicio']", count: 1
     assert_select ".main-nav a[href^='/explorar']", count: 0
     get browse_path(tipo: "movies")
     assert_response :success

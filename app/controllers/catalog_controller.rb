@@ -18,7 +18,8 @@ class CatalogController < ApplicationController
 
     @continue = ContinueWatching.new(profile: current_profile, items: visible_items).entries if @cinema_home
     payload = published_section_plan("home")
-    @home_categories = catalog.editorial_previews(limit: payload ? CatalogSectionShelves::CANDIDATE_LIMIT : HomeCatalog::SHELF_SIZE)
+    pinned = Array(@continue).map { |activity| HomeThemeCatalog.reference_for(activity.media_item) }
+    @home_categories = catalog.editorial_previews(limit: payload ? CatalogSectionShelves::CANDIDATE_LIMIT : HomeCatalog::SHELF_SIZE, pinned: pinned)
     if payload
       shelves = CatalogSectionShelves.home(catalog: catalog, sagas: @home_sagas, previews: @home_categories)
       compose_sections(shelves, payload, pinned: Array(@continue).map { |activity| CatalogSectionShelves.reference(activity.media_item) })

@@ -45,9 +45,9 @@ class HomeCatalog
     saga_projection.cards
   end
 
-  def editorial_previews(limit: SHELF_SIZE)
+  def editorial_previews(limit: SHELF_SIZE, pinned: [])
     raise ArgumentError, "invalid preview limit" unless (SHELF_SIZE..DESIGN_CANDIDATE_LIMIT).cover?(limit)
-    shelves = editorial_shelves(limit: limit + 1)
+    shelves = editorial_shelves(limit: limit + 1, pinned: pinned.to_set)
     visible = shelves.flat_map { |shelf| shelf.references.first(limit) }
     records = load_records(visible)
 
@@ -113,14 +113,20 @@ class HomeCatalog
     groups.map { |folder, references| Shelf.new(self.class.folder_key(folder), folder, references) }
   end
 
-  def editorial_shelves(limit: nil, target: nil, items: @items, collections: @collections)
+  def editorial_shelves(limit: nil, target: nil, items: @items, collections: @collections, pinned: Set.new)
     groups = Hash.new { |categories, key| categories[key] = [] }
     HomeEditorialEntries.for(items.where(kind: "movie").order(file_modified_at: :desc, id: :asc)).each do |entry|
+      reference = Reference.new(:item, entry.id)
+      if entry.argentine?
+        add_to_categories(groups, reference, [:argentine_cinema], limit: nil, target: target) unless pinned.include?(reference)
+        # The special shelf owns its Home preview. Genre destinations retain
+        # the film in their full catalogue, rather than mutating its genres.
+        next unless target && target != ArgentineCinema::KEY
+      end
       keys = entry.genre_keys
       keys << :anime if CatalogClassification.anime_folder?(entry.category) || GenreVocabulary.names(entry.genres).include?("anime")
-      keys << :argentine_cinema if entry.argentine?
       keys << (entry.year < 1980 ? :classics : entry.year - entry.year % 10) if entry.year
-      add_to_categories(groups, Reference.new(:item, entry.id), keys.presence || [:movies], limit: limit, target: target)
+      add_to_categories(groups, reference, keys.presence || [:movies], limit: limit, target: target)
     end
 
     series = collections.where(kind: "series").order_display_title
@@ -153,6 +159,10 @@ class HomeCatalog
       add_to_categories(groups, Reference.new(:collection, id), [:vintage_albums], limit: limit, target: target)
     end
 
+    if groups.key?(:argentine_cinema)
+      ranked = ArgentineCinema.rank(items, groups.fetch(:argentine_cinema))
+      groups[:argentine_cinema] = limit ? ranked.first(limit) : ranked
+    end
     decades = groups.keys.grep(Integer).sort.reverse
     order = [:argentine_cinema, :live_music, :vintage_albums, :talks, :series, :anime,
       *GenreVocabulary::SCREEN.keys, :classics, *decades, :movies]

@@ -42,6 +42,7 @@ en:
     formats:
       catalog_footer: "%Y-%m-%d %H:%M ART"
   ui:
+    brand_home: "Melotron, go to Home"
     view_original_cover: "View original artwork"
     view_designed_cover: "View designed cover"
     original_cover_unavailable: "Original artwork unavailable"

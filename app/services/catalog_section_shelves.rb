@@ -15,7 +15,8 @@ class CatalogSectionShelves
   def self.home(catalog:, sagas: nil, previews: nil)
     sagas ||= catalog.saga_cards
     previews ||= catalog.editorial_previews(limit: CANDIDATE_LIMIT)
-    new([saga_shelf(sagas), *previews.map { |preview| Shelf.new(key: home_key(preview.key), title: preview.title, entries: preview.preview_entries) }])
+    editorial = previews.reject { |preview| preview.key.to_s == ArgentineCinema::KEY }
+    new([saga_shelf(sagas), *editorial.map { |preview| Shelf.new(key: home_key(preview.key), title: preview.title, entries: preview.preview_entries) }])
   end
 
   def self.browse(listing:, filter:)

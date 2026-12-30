@@ -48,11 +48,14 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select "[aria-labelledby='continue-title'] a[href=?]", media_item_path(@one), count: 1
-      assert_select ".home-catalog a[href=?]", media_item_path(@one), minimum: 1
+      assert_select ".home-catalog a[href=?]", media_item_path(@one), count: 0 # The pinned Argentine film stays in Seguir viendo.
       assert_select ".home-catalog a[href=?]", media_item_path(@two), minimum: 1
       assert_select ".home-catalog a[href=?]", media_collection_path(@series), minimum: 1
       assert_select "[aria-labelledby='category-1990-title'] .media-card", count: 12
       assert_select "a#category-1990-all"
+      get catalog_home_path(categoria: "argentine_cinema")
+      assert_response :success
+      assert_select "a.media-card[href=?]", media_item_path(@one), count: 1
       get catalog_home_path(categoria: "1990")
       assert_response :success
       assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
