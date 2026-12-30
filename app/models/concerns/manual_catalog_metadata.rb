@@ -52,10 +52,13 @@ module ManualCatalogMetadata
   end
 
   def store_manual_metadata!(document)
+    previous=LocalMusicRelationRequests.fingerprint(self)
     artist_names = document.dig("credits", "artist")
     update!(manual_metadata: document,
       manual_artist_key: artist_names && ArtistCredit.new(artist_names.map { |person| person.fetch("name") }.join(" · ")).key,
       manual_search_text: MediaText.normalize(document.except("artwork", "credits").values.flatten.join(" ") +
         " " + document.fetch("credits", {}).values.flatten.map { |person| person.values.join(" ") }.join(" ")))
+    LocalMusicRelationRequests.notify_entry(self,previous:previous)
+    true
   end
 end

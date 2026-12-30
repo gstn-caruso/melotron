@@ -10,6 +10,11 @@ development: &recurring
     class: ResearchCatalogEntityJob
     schedule: every minute
 <% end %>
+<% if ENV["MELOTRON_LOCAL_MUSIC_RELATIONS_ENABLED"] == "1" && ENV["MELOTRON_LOCAL_MUSIC_RELATIONS_SOCKET"].to_s.start_with?("/") %>
+  recover_local_music_relations:
+    class: RecoverLocalMusicRelationsJob
+    schedule: every 15 minutes
+<% end %>
   refresh_catalog_recommendations:
     class: RefreshCatalogRecommendationsJob
     schedule: every hour
