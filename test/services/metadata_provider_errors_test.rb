@@ -91,7 +91,7 @@ class MetadataProviderErrorsTest < ActiveSupport::TestCase
   private
 
   def recording
-    { "artist-credit" => [], "relations" => [], "genres" => [], "tags" => [] }
+    { "id" => RECORDING_ID, "artist-credit" => [], "relations" => [], "genres" => [], "tags" => [] }
   end
 
   def musicbrainz(transport)

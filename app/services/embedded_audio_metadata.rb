@@ -13,11 +13,8 @@ class EmbeddedAudioMetadata
       next unless json
 
       tags = JSON.parse(json).transform_keys { |key| key.downcase.delete("_ ") }
-      if album_id
-        @albums[album_id] << tags
-      else
-        @tracks[track_id] = [tags]
-      end
+      @albums[album_id] << tags if album_id
+      @tracks[track_id] = [tags]
     end
   end
 

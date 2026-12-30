@@ -339,6 +339,31 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "daily public synopsis and verified source appear in actual detail without overriding explicit manual view" do
+    with_source do |root, source|
+      root.join("Faro (2020).mp4").write("video")
+      LibraryScan.new(source).call
+      film = MediaItem.in_source(source).find_by!(title: "Faro")
+      film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: film.imdb_match_identity)
+      film.reload
+      progress = CatalogEnrichmentProgress.new(film)
+      assert progress.record("wikipedia", { "url" => "https://es.wikipedia.org/wiki/Faro", "translations" => {
+        "es" => { "text" => "Resumen de una obra pública", "language" => "es", "article" => "Faro" }
+      } }, outcome: "found", input_id: "tt1234567")
+      assert progress.record("wikidata", { "url" => "https://www.wikidata.org/wiki/Q123", "imdb_id" => "tt1234567", "credits" => { "director" => [{ "name" => "Ana López" }] } }, outcome: "found", input_id: "tt1234567")
+      get media_item_path(film), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select ".detail-description", text: "Resumen de una obra pública"
+      assert_select ".synopsis-source a[href=?]", "https://es.wikipedia.org/wiki/Faro"
+      assert_select ".catalog-credit-sources a[href=?]", "https://www.wikidata.org/wiki/Q123"
+      film.store_manual_metadata!({ "synopsis" => "Descripción manual" })
+      get media_item_path(film), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select ".detail-description", text: "Descripción manual"
+      assert_select ".detail-description", text: "Resumen de una obra pública", count: 0
+    end
+  end
+
   private
 
   def with_source

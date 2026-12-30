@@ -46,8 +46,11 @@ module CatalogMetadata
   end
 
   def catalog_provider_identity_matches?(provider, data = catalog_metadata_snapshot.source(provider))
-    return true unless %w[cinemeta wikidata].include?(provider)
+    return true unless %w[cinemeta wikidata wikipedia].include?(provider)
 
+    if kind == "episode" && %w[wikidata wikipedia].include?(provider) && catalog_metadata_snapshot.enrichment_attempt(provider).present?
+      return false unless data["input_id"].present? && CatalogEnrichmentIdentity.screen(self) == data["input_id"]
+    end
     accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: data["input_id"])
   end
 
@@ -60,6 +63,15 @@ module CatalogMetadata
       update_columns(catalog_metadata: document)
     end
     data.present? || input_id.present?
+  end
+
+  def catalog_wikipedia_synopsis
+    translations = imported_metadata.dig("wikipedia", "translations") || {}
+    [I18n.locale.to_s, "en"].uniq.each do |language|
+      synopsis = translations[language]
+      return synopsis if synopsis.is_a?(Hash) && synopsis["text"].present?
+    end
+    nil
   end
 
   def catalog_genres

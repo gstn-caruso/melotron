@@ -19,6 +19,17 @@ class CatalogMetadataSnapshot
     source(provider)["input_id"]
   end
 
+  def enrichment_attempt(provider)
+    @document.fetch("enrichment_attempts", {}).fetch(provider, {})
+  end
+
+  def recording_enrichment(provider, identity, outcome, at:)
+    attempts = @document.fetch("enrichment_attempts", {}).merge(provider => {
+      "identity" => identity, "outcome" => outcome, "at" => at.to_i
+    })
+    @document.merge("identity" => @identity, "sources" => sources, "enrichment_attempts" => attempts)
+  end
+
   def fresh?(provider, at:)
     data = source(provider)
     checked_at = data["checked_at"]

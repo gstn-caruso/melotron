@@ -505,6 +505,7 @@ es:
       producer: Producción
     providers:
       wikidata: Wikidata
+      wikipedia: Wikipedia
       cinemeta: IMDb vía Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz

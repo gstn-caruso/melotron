@@ -65,7 +65,9 @@ class MediaItem < ApplicationRecord
       return wikipedia[language] if wikipedia[language].present?
     end
 
-    { "text" => description } if description.present?
+    return { "text" => description } if description.present?
+
+    catalog_wikipedia_synopsis
   end
 
   def wikipedia_synopsis_current?

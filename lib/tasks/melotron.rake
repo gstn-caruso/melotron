@@ -153,6 +153,16 @@ namespace :melotron do
     abort error.message
   end
 
+  desc "Enriquece el catálogo incrementalmente, una consulta secuencial por vez; límite de obras, peticiones totales y minutos"
+  task :enrich_catalog, [:limit, :requests, :minutes] => :environment do |_task, args|
+    result = DailyCatalogEnrichment.new.call(limit: args[:limit].present? ? Integer(args[:limit], 10) : nil,
+      requests: args[:requests].present? ? Integer(args[:requests], 10) : nil,
+      seconds: args[:minutes].present? ? Integer(args[:minutes], 10) * 60 : 10.minutes.to_i)
+    puts result.to_json
+  rescue ArgumentError => error
+    abort error.message
+  end
+
   desc "Importa los pósters comerciales de los títulos ya indexados"
   task posters: :environment do
     puts "#{CommercialPosters.new.import} pósters comerciales incorporados."

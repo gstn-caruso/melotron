@@ -3,7 +3,7 @@
 <% credits = details.fetch(:credits).select { |_, people| people.present? } %>
 <% tags = (details.fetch(:tags) + details.fetch(:genres)).uniq { |name| MediaText.normalize(name) }.first(12) %>
 <% countries = details.fetch(:countries, []) %>
-<% if movie_facts.present? || movie_file_facts.present? || credits.present? || tags.present? || countries.present? %>
+<% if movie_facts.present? || movie_file_facts.present? || credits.present? || tags.present? || countries.present? || details.fetch(:sources).present? %>
   <section class="catalog-details" <%= movie_facts ? tag.attributes(aria: { label: t("metadata.movie_details") }) : tag.attributes(aria: { labelledby: "catalog-details-title" }) %>>
     <% unless movie_facts %><h2 id="catalog-details-title"><%= local_assigns[:heading] || t("metadata.credits") %></h2><% end %>
     <dl class="catalog-credits">
