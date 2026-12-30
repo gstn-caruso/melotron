@@ -657,9 +657,11 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert profile.store(facts, at: old_at)
     assert_equal ["Ciudadanía anterior"], profile.citizenships(locale: "es") # legacy cache remains readable
     stale = { "qid" => "Q30", "code" => "US", "names" => { "es" => "Ciudadanía anterior" }, "property" => "P297", "relation" => "P27" }
-    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => ["Q30"] }, "identity_facts_checked_at" => 91.days.ago.to_i,
-      "citizenship_flags" => [stale], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
-    assert_equal ["US"], profile.citizenship_flags.pluck("code")
+    current = stale.merge("qid" => "Q10", "code" => "JP", "names" => { "es" => "País uno" })
+    facts["citizenships"]["es"] << { "qid" => "Q10", "name" => "País uno" }
+    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => 91.days.ago.to_i,
+      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
+    assert_equal %w[US JP], profile.citizenship_flags.pluck("code")
     assert_nil profile.native_name
     assert_empty profile.life_dates
     assert profile.identity_facts_due?
@@ -693,11 +695,11 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_nil profile.life_date(event: :death)
     assert_equal old_at.to_i, profile.details.fetch("checked_at")
     assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
-    assert_empty profile.citizenships(locale: "es")
-    assert_empty profile.details.fetch("citizenships").fetch("es", [])
+    assert_equal ["País uno"], profile.citizenships(locale: "es")
+    assert_equal ["Q10"], profile.details.fetch("citizenships").fetch("es", []).pluck("qid")
     refute profile.identity_facts_due?
     assert profile.citizenship_flag_due?
-    assert_empty profile.citizenship_flags
+    assert_equal ["JP"], profile.citizenship_flags.pluck("code")
     assert_equal 1, runner.call.fetch(:person_profiles)
     assert_equal 2, calls.size
     assert_equal "Q10|Q20", calls.last.last.fetch(:ids)

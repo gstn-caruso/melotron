@@ -7,7 +7,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
   PNG = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=").b
   class Client
     attr_reader :calls
-    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url, :ended_citizenship, :malformed_claims
+    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url, :ended_citizenship, :malformed_claims, :portrait_claims
 
     def initialize
       @calls = []
@@ -20,7 +20,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       if url.include?("www.wikidata.org")
         if parameters[:ids] == "Q123"
           { "entities" => { "Q123" => { "id" => wrong_identity ? "Q456" : "Q123", "descriptions" => { "es" => { "value" => "Directora de cine" } },
-            "claims" => (malformed_claims ? "invalid" : { "P27" => [citizenship_claim], "P18" => [claim("Example.png")] }) } } }
+            "claims" => (malformed_claims ? "invalid" : { "P27" => [citizenship_claim], "P18" => (portrait_claims || [claim("Example.png")]) }) } } }
         else
           { "entities" => { "Q999" => { "id" => "Q999", "labels" => { "es" => { "value" => "País de prueba" } }, "claims" => { "P297" => [{ "rank" => "normal", "mainsnak" => { "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => "JP" } } }] } } } }
         end
@@ -195,6 +195,28 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       assert_equal before, profile.details.except("checked_at")
       assert_equal image, profile.portrait_bytes
       assert_equal 5, client.calls.size
+    end
+  end
+
+  test "malformed nested portrait claims preserve cached evidence; valid absence clears it" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      assert importer.import(identity)
+      assert profile.store(profile.details.merge("portrait_retry_version" => CatalogPersonProfile::PORTRAIT_RETRY_VERSION))
+      before = profile.details.fetch("portrait")
+      ["invalid", [{ "rank" => "normal", "mainsnak" => "invalid" }], [{ "rank" => "normal", "mainsnak" => { "snaktype" => "value", "datavalue" => "invalid" } }]].each do |bad|
+        client.portrait_claims = bad
+        assert importer.import(identity)
+        assert_equal before, profile.portrait
+        assert_equal CatalogPersonProfile::PORTRAIT_RETRY_VERSION, profile.details["portrait_retry_version"]
+      end
+      assert_equal 10, client.calls.size
+      client.portrait_claims = []
+      assert importer.import(identity)
+      assert_nil profile.portrait
     end
   end
 

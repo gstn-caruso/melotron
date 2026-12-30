@@ -103,4 +103,33 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     assert_equal 249, CatalogPersonIdentityFacts::ISO_ALPHA2.uniq.size
   end
 
+  test "partial country responses update independent evidence and explicit missing removes stale facts" do
+    Dir.mktmpdir do |root|
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      original = profile.with_identity_facts({ "descriptions" => { "es" => "Directora" } }, { "citizenship_qids" => %w[Q10 Q20 Q30] })
+      original = profile.with_citizenship_flags(original, {
+        "Q10" => country("Q10", "JP", label: "Anterior A"),
+        "Q20" => country("Q20", "AR", label: "Anterior B"),
+        "Q30" => country("Q30", "US", label: "Anterior C")
+      })
+      changed = profile.with_citizenship_flags(original, {
+        "Q10" => { "id" => "Q10", "missing" => "" },
+        "Q20" => country("Q20", "AR", label: "Actual B")
+      })
+      assert profile.store(changed)
+      assert_equal ["Actual B", "Anterior C"], profile.citizenships(locale: "es")
+      assert_equal %w[AR US], profile.citizenship_flags.pluck("code")
+      assert profile.citizenship_flag_due?
+      assert_equal "Directora", profile.description(locale: "es")
+      completed = profile.with_citizenship_flags(profile.details, {
+        "Q10" => { "id" => "Q10", "missing" => "" },
+        "Q20" => country("Q20", "AR", label: "Actual B"),
+        "Q30" => country("Q30", "US", label: "Actual C")
+      })
+      assert profile.store(completed)
+      assert_equal ["Actual B", "Actual C"], profile.citizenships(locale: "es")
+      refute profile.citizenship_flag_due?
+    end
+  end
+
 end

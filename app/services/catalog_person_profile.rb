@@ -78,6 +78,66 @@ class CatalogPersonProfile
     data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
   end
 
+  # A change of P27 invalidates only facts about citizenships no longer
+  # current. Previously verified facts for retained QIDs remain useful.
+  def with_identity_facts(profile, verified)
+    ids = Array(verified["citizenship_qids"])
+    names = profile.fetch("citizenships", {}).transform_values { |countries| countries.select { |country| ids.include?(country.fetch("qid")) } }
+    updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i, "citizenships" => names)
+    if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || ids.empty?
+      updated = updated.except("citizenship_flag_checked_at")
+      updated["citizenship_flags"] = Array(profile["citizenship_flags"]).select { |flag| ids.include?(flag.fetch("qid")) } if profile.key?("citizenship_flags")
+    end
+    updated
+  end
+
+  # Reconcile a possibly partial response independently for each current
+  # country. An explicit missing entity is evidence of absence; omission
+  # from a partial response is not.
+  def with_citizenship_flags(profile, entities)
+    ids = Array(profile.dig("identity_facts", "citizenship_qids"))
+    return profile unless ids.any? && entities.is_a?(Hash)
+    previous = Array(profile["citizenship_flags"]).index_by { |flag| flag.fetch("qid") }
+    names = LOCALES.to_h { |locale| [locale, Array(profile.dig("citizenships", locale)).index_by { |country| country.fetch("qid") }.slice(*ids)] }
+    complete = true
+    flags = ids.filter_map do |qid|
+      entity = entities[qid]
+      unless entity.is_a?(Hash) && entity["id"] == qid
+        complete = false
+        next previous[qid]
+      end
+      if entity.key?("missing")
+        names.each_value { |labels| labels.delete(qid) }
+        next
+      end
+      if entity["labels"].is_a?(Hash)
+        LOCALES.each do |locale|
+          label = entity["labels"][locale]
+          value = label["value"] if label.is_a?(Hash)
+          if CatalogPersonIdentityFacts.flag_name?(value)
+            names.fetch(locale)[qid] = { "qid" => qid, "name" => value }
+          elsif label.nil?
+            names.fetch(locale).delete(qid)
+          else
+            complete = false
+          end
+          value = nil
+        end
+      else
+        complete = false
+      end
+      unless entity["claims"].is_a?(Hash) && entity["labels"].is_a?(Hash)
+        complete = false
+        next previous[qid]
+      end
+      CatalogPersonIdentityFacts.flag_from(entity, qid: qid)
+    end
+    flags = flags.group_by { |flag| flag.fetch("code") }.values.filter_map { |matches| matches.first if matches.one? }
+      .sort_by { |flag| [flag.fetch("code"), flag.fetch("qid")] }
+    updated = profile.merge("citizenship_flags" => flags, "citizenships" => names.transform_values(&:values))
+    complete ? updated.merge("citizenship_flag_checked_at" => Time.current.to_i) : updated.except("citizenship_flag_checked_at")
+  end
+
   def citizenship_flags(data = details, locale: I18n.locale.to_s)
     Array(data["citizenship_flags"]).filter_map do |flag|
       name = flag.dig("names", locale) || flag.dig("names", "es") || flag.dig("names", "en")
