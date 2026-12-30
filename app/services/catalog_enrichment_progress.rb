@@ -77,7 +77,7 @@ class CatalogEnrichmentProgress
           end
         end
         data = fill_missing(old, result)
-        if provider == "wikidata" && outcome == "found" && input_id.present? && snapshot.input_id(provider) == input_id &&
+        if provider == "wikidata" && outcome == "found" && input_id.present? && snapshot.input_id(provider).in?([nil, input_id]) &&
           old["url"] == result["url"] && result["url"].to_s.match?(%r{\Ahttps://www\.wikidata\.org/wiki/Q[1-9]\d*\z})
           refresh_director_claims(data, old, result)
         end

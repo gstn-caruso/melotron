@@ -207,14 +207,15 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_HOME_THEMES_ENABLED"] = original
   end
 
-  test "daily Wikidata refresh updates and removes P21 claims for existing verified director credits" do
+  test "first verified daily Wikidata refresh updates legacy P21 claims and subsequent refresh removes them" do
     @film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: @film.imdb_match_identity)
     @film.reload
     url = "https://www.wikidata.org/wiki/Q123"
     prior = credit("Q100", "Ana López")
     assert CatalogEnrichmentProgress.new(@film).record("wikidata", {
       "url" => url, "imdb_id" => "tt1234567", "credits" => { "director" => [prior] }
-    }, outcome: "found", input_id: "tt1234567", at: 91.days.ago)
+    }, outcome: "found", at: 91.days.ago)
+    assert_nil @film.reload.catalog_metadata_snapshot.input_id("wikidata")
     get catalog_home_path
     assert_select "#home-directors", count: 0
     budget = Object.new
@@ -244,6 +245,21 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     end
   ensure
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "same Wikidata URL does not carry previous director credits across a corrected nonnil work identity" do
+    @film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: @film.imdb_match_identity)
+    @film.reload
+    url = "https://www.wikidata.org/wiki/Q123"
+    old_credit = credit("Q100", "Old credit").merge("gender_claims" => ["Q6581072"])
+    assert @film.record_catalog_metadata("wikidata", { "url" => url, "imdb_id" => "tt1234567", "credits" => { "director" => [old_credit] } }, input_id: "tt1234567")
+    @film.imdb_title_match.update!(imdb_id: "tt7654321")
+    @film.reload
+    current = credit("Q100", "Current credit")
+    assert CatalogEnrichmentProgress.new(@film).record("wikidata", { "url" => url, "imdb_id" => "tt7654321", "credits" => { "director" => [current] } }, outcome: "found", input_id: "tt7654321")
+    assert_equal [current], @film.reload.imported_metadata.dig("wikidata", "credits", "director")
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
   end
 
   test "director ranking materializes only credited movies and counts matching works without P21" do
