@@ -158,6 +158,7 @@ class CommercialPosters
         FileUtils.mkdir_p(File.dirname(target))
       end
       File.rename(file.path, "#{target || self.class.destination(entry)}#{extension}")
+      PreparePosterPaletteJob.notify(entry)
     end
     true
   end

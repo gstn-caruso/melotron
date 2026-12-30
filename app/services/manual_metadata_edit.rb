@@ -61,7 +61,9 @@ class ManualMetadataEdit
       return conflict unless entry.available? && current_baseline?(previous)
 
       if document != entry.manual_metadata
+        artwork_changed = document["artwork"] != entry.manual_metadata["artwork"]
         entry.store_manual_metadata!(document)
+        PreparePosterPaletteJob.notify(entry) if artwork_changed
         CatalogBackgroundRequests.notify(entry)
         CatalogDescriptionsPolicy.notify_source(entry.source_key) if entry.kind.in?(%w[movie series])
       end

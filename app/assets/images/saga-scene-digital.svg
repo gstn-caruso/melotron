@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" fill="none" stroke="white" stroke-width="3">
+  <!-- Original geometric network, not film art or copied imagery. -->
+  <g opacity=".45">
+    <path d="M300 610 530 390 690 490 930 210M410 610 610 410 760 510 1000 260M530 610 770 390 930 510 1000 450"/>
+    <path d="M540 620V500l170-170h120l140-140M710 620V570l90-90h110l90-90M390 620V530l75-75"/>
+  </g>
+  <g opacity=".75">
+    <path d="M610 410l100-100h100l80-80M690 490l100-100h110l100-100M760 510v110M530 390V250l100-100"/>
+    <path d="M810 310v-95h80l70-70M900 390v-70h100"/>
+    <circle cx="610" cy="410" r="9" fill="white"/><circle cx="690" cy="490" r="9" fill="white"/>
+    <circle cx="760" cy="510" r="9" fill="white"/><circle cx="810" cy="310" r="8" fill="white"/>
+    <circle cx="900" cy="390" r="8" fill="white"/>
+  </g>
+  <path opacity=".25" d="M720 620 1000 340M830 620 1000 450M910 620 1000 530" stroke-width="14"/>
+</svg>
