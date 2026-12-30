@@ -120,6 +120,11 @@ module MelotronCodexSaga
       # Fixed operator diagnostic; never log account details, percentages or inventory.
       warn "Melotron Codex: no inference; both quota windows must be known and below 80%."
       write_error(connection)
+    rescue EntityResearchFailure => error
+      @mutex.synchronize { @blocked = true } if error.uncertain
+      cooldown = error.cooldown && { "group" => error.cooldown.group, "seconds" => error.cooldown.seconds }
+      write_response(connection, "error" => "entity_research_failed", "attempt" => error.attempt,
+        "uncertain" => error.uncertain, "cooldown" => cooldown)
     rescue ProviderCooldown => error
       @mutex.synchronize { @blocked = true }
       write_response(connection, "error" => "provider_cooldown", "group" => error.group, "seconds" => error.seconds)

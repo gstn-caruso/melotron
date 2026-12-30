@@ -7,6 +7,7 @@ require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
 class PublicWorkResearch < ApplicationRecord
   MUSIC = MelotronCodexSaga::MusicResearchProtocol
   SCREEN = MelotronCodexSaga::ScreenResearchProtocol
+  has_many :attempts, class_name: "PublicWorkResearchAttempt", dependent: :restrict_with_exception
   validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album] }
   validates :seed_id, presence: true
   validate :public_identity
@@ -17,10 +18,12 @@ class PublicWorkResearch < ApplicationRecord
     return unless model.enabled? && model.allows?(reference)
 
     row = create_or_find_by!(seed_kind: kind, seed_id: seed_id)
+    attempt = nil
     token = row.with_lock do
       next unless row.due?(signature: signature, now: now, ttl: ttl)
       token = SecureRandom.hex(16)
       row.update!(state: "running", attempted_at: now, request_token: token, input_signature: signature)
+      attempt = row.attempts.create!(request_token: token, started_at: now) if model.respond_to?(:attempt_metrics)
       token
     end
     return unless token
@@ -29,11 +32,19 @@ class PublicWorkResearch < ApplicationRecord
       contract, input = row.contract_input
       value = contract.validate_result(input, model.generate(**input.transform_keys(&:to_sym)))
       row.with_lock do
-        next false unless row.request_token == token && row.state == "running"
+        unless row.request_token == token && row.state == "running"
+          attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
+          next false
+        end
         row.update!(state: "completed", result: value, published_at: now, request_token: nil)
+        attempt&.finish!(state: "completed", metrics: model.attempt_metrics)
+        true
       end
     rescue MelotronCodexSaga::Unavailable
-      row.with_lock { row.update!(state: "failed", request_token: nil) if row.request_token == token && row.state == "running" }
+      row.with_lock do
+        row.update!(state: "failed", request_token: nil) if row.request_token == token && row.state == "running"
+        attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
+      end
       false
     end
   end

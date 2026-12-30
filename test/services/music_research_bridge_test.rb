@@ -1,5 +1,7 @@
 require "test_helper"
 require Rails.root.join("lib/melotron_codex_saga/app_server")
+require Rails.root.join("lib/melotron_codex_saga/bridge_server")
+require Rails.root.join("lib/melotron_codex_saga/bridge_client")
 
 class MusicResearchBridgeTest < ActiveSupport::TestCase
   include MelotronCodexSaga
@@ -7,6 +9,7 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
   ARTIST = "22222222-aaaa-aaaa-aaaa-222222222222"
   TRACK = "33333333-aaaa-aaaa-aaaa-333333333333"
   Contract = MusicResearchProtocol
+  TOKENS = {"inputTokens"=>581,"cachedInputTokens"=>0,"outputTokens"=>19,"reasoningOutputTokens"=>0,"totalTokens"=>600}.freeze
 
   class Sources
     attr_reader :calls
@@ -24,8 +27,8 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
 
   class Channel
     attr_reader :messages, :requests
-    def initialize(callbacks:, selection:, secondary: { "usedPercent" => 20 })
-      @callbacks, @selection, @secondary = callbacks, selection, secondary
+    def initialize(callbacks:, selection:, secondary: { "usedPercent" => 20 }, late: [])
+      @callbacks, @selection, @secondary, @late = callbacks, selection, secondary, late
       @messages, @requests = [], []
     end
     def send_message(message)
@@ -54,9 +57,10 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
         @messages << { "method" => "item/completed", "params" => { "threadId" => "thread", "turnId" => "turn",
           "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => @selection.to_json } } }
         @messages << { "method" => "turn/completed", "params" => { "threadId" => "thread", "turn" => { "id" => "turn", "status" => "completed" } } }
+        @messages.concat(@late)
       end
     end
-    def receive = @messages.shift || raise(Unavailable)
+    def receive = @messages.shift || raise(MelotronCodexSaga::Unavailable)
     def close = nil
   end
 
@@ -114,20 +118,72 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     refute channel.requests.any? { |message| message[:method] == "thread/start" }
 
     entity = EntityResearchProtocol.inventory(EntityResearchProtocol.request(artist_id: SEED))
-    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10), callback("artist_context", {"artist_id"=>ARTIST}, 11)], selection: selection, secondary: nil)
+    channel = Channel.new(callbacks: [usage(TOKENS.merge("totalTokens"=>999), thread: "other"),
+      usage(TOKENS.merge("totalTokens"=>998), turn: "other"), usage(TOKENS.merge("inputTokens"=>"581")),
+      callback("similar_artists", {}, 10), callback("artist_context", {"artist_id"=>ARTIST}, 11), usage(TOKENS)], selection: selection, secondary: nil)
     provider = AppServer.new(quota: quota, entity_research_quota: relaxed, entity_research_enabled: true,
       research_sources_factory: -> { sources }, channel_factory: -> { channel })
-    assert_equal ARTIST, provider.generate_entity_research(entity).fetch("recommendations").sole.fetch("artist_id")
+    receipt = provider.generate_entity_research(entity)
+    assert_equal ARTIST, receipt.fetch("publication").fetch("recommendations").sole.fetch("artist_id")
+    assert_equal({"turn_started"=>true,"tokens"=>TOKENS}, receipt.fetch("attempt"))
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
 
     assert_raises(Unavailable) { AppServer.new(quota: quota, entity_research_quota: relaxed, channel_factory: -> { raise "unexpected connection" }).generate_entity_research(entity) }
     assert_raises(Unavailable) { EntityResearchProtocol.request(artist_id: SEED, reference: "movie:tt1000001") }
     assert_raises(Unavailable) { EntityResearchProtocol.inventory(EntityResearchProtocol.request(reference: "movie:tt1000001").merge("wikidata_qid"=>nil)) }
     blocked_channel = Channel.new(callbacks: [], selection: selection, secondary: nil)
-    assert_raises(UnverifiedQuotaWindow) do
+    blocked_error = assert_raises(EntityResearchFailure) do
       AppServer.new(quota: quota, entity_research_enabled: true, channel_factory: -> { blocked_channel }).generate_entity_research(entity)
     end
+    assert_equal({"turn_started"=>false,"tokens"=>nil}, blocked_error.attempt)
+    refute blocked_error.uncertain
     refute blocked_channel.requests.any? { |message| message[:method] == "thread/start" }
+  end
+
+  test "entity receipt roundtrips over private socket; late official counters are captured" do
+    sources = Sources.new
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10), callback("artist_context", {"artist_id"=>ARTIST}, 11)],
+      selection: selection, late: [usage(TOKENS)])
+    provider = AppServer.new(quota: quota, entity_research_enabled: true,
+      research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    Dir.mktmpdir do |dir|
+      path = File.join(dir,"test.sock")
+      server = Thread.new { BridgeServer.new(path: path, provider: provider).run }
+      begin
+        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
+        result = BridgeClient.new(path:path).generate(EntityResearchProtocol.request(artist_id:SEED))
+        assert_equal TOKENS, result.fetch("attempt").fetch("tokens")
+        assert_equal ARTIST, result.fetch("publication").fetch("recommendations").sole.fetch("artist_id")
+      ensure
+        server.kill
+        server.join
+      end
+    end
+  end
+
+  test "uncertain entity failure transports official usage and cooldown, and bridge stops subsequent turns" do
+    sources = ScreenSources.new
+    sources.define_singleton_method(:resolve) { |*| raise ProviderCooldown.new("wikidata", 7200) }
+    channel = Channel.new(callbacks: [usage(TOKENS), callback("related_works", {"relation"=>"director"},10)], selection: {"recommendations"=>[]})
+    provider = AppServer.new(quota: quota, entity_research_enabled: true,
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    Dir.mktmpdir do |dir|
+      path = File.join(dir,"test.sock")
+      server = Thread.new { BridgeServer.new(path:path, provider:provider).run }
+      begin
+        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
+        envelope = EntityResearchProtocol.request(reference:"movie:tt1000001")
+        error = assert_raises(EntityResearchFailure) { BridgeClient.new(path:path).generate(envelope) }
+        assert_equal TOKENS, error.attempt.fetch("tokens")
+        assert_equal ["wikidata",7200], [error.cooldown.group,error.cooldown.seconds]
+        assert error.uncertain
+        assert_raises(Unavailable) { BridgeClient.new(path:path).generate(envelope) }
+        assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+      ensure
+        server.kill
+        server.join
+      end
+    end
   end
 
   test "invalid model evidence cannot be published even after valid public research" do
@@ -227,11 +283,13 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     sources = ScreenSources.new
     sources.define_singleton_method(:resolve) { |*| raise ProviderCooldown.new("wikidata", 7200) }
     contract = EntityResearchProtocol
-    channel = Channel.new(callbacks: [callback("related_works", {"relation"=>"director"}, 10)], selection: {"recommendations"=>[]})
+    channel = Channel.new(callbacks: [usage(TOKENS), callback("related_works", {"relation"=>"director"}, 10)], selection: {"recommendations"=>[]})
     provider = AppServer.new(quota: quota, entity_research_enabled: true,
       screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
-    error = assert_raises(ProviderCooldown) { provider.generate_entity_research(contract.inventory(contract.request(reference: "movie:tt1000001"))) }
-    assert_equal ["wikidata",7200], [error.group,error.seconds]
+    error = assert_raises(EntityResearchFailure) { provider.generate_entity_research(contract.inventory(contract.request(reference: "movie:tt1000001"))) }
+    assert_equal ["wikidata",7200], [error.cooldown.group,error.cooldown.seconds]
+    assert_equal({"turn_started"=>true,"tokens"=>TOKENS}, error.attempt)
+    assert error.uncertain
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
     assert_raises(Unavailable) { ProviderCooldown.new("http://localhost", 7200) }
   end
@@ -262,6 +320,10 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
   end
 
   private
+
+  def usage(counters, thread: "thread", turn: "turn")
+    {"method"=>"thread/tokenUsage/updated", "params"=>{"threadId"=>thread,"turnId"=>turn,"tokenUsage"=>{"total"=>counters}}}
+  end
 
   def callback(tool, args, id, thread: "thread", turn: "turn")
     { "method" => "item/tool/call", "id" => id, "params" => { "threadId" => thread, "turnId" => turn,

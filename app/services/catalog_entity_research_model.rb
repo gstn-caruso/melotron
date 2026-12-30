@@ -6,6 +6,7 @@ require Rails.root.join("lib/melotron_codex_saga/entity_research_protocol")
 # The same private bridge validates the typed public identity and included
 # quota; this adapter never sends catalogue paths, titles or profile history.
 class CatalogEntityResearchModel
+  attr_reader :attempt_metrics
   def self.enabled?
     ENV["MELOTRON_ENTITY_RESEARCH_ENABLED"] == "1" && ENV["MELOTRON_ENTITY_RESEARCH_SOCKET"].to_s.start_with?("/")
   end
@@ -19,6 +20,7 @@ class CatalogEntityResearchModel
   def allows?(reference) = enabled? && reference == @seed.reference
 
   def generate(reference: nil, artist_id: nil)
+    @attempt_metrics = nil
     raise MelotronCodexSaga::Unavailable unless allows?(reference || artist_id)
     contract, input, envelope = if artist_id
       protocol = MelotronCodexSaga::MusicResearchProtocol
@@ -30,9 +32,15 @@ class CatalogEntityResearchModel
       [protocol, data, MelotronCodexSaga::EntityResearchProtocol.request(reference: reference, wikidata_qid: @seed.wikidata_qid)]
     end
     raise MelotronCodexSaga::Unavailable unless current_seed?
-    result = contract.validate_result(input, @transport.generate(envelope))
+    receipt = MelotronCodexSaga::EntityResearchProtocol.validate_result(input, @transport.generate(envelope))
+    @attempt_metrics = receipt.fetch("attempt")
+    result = contract.validate_result(input, receipt.fetch("publication"))
     raise MelotronCodexSaga::Unavailable unless current_seed?
     result
+  rescue MelotronCodexSaga::EntityResearchFailure => error
+    @attempt_metrics = error.attempt
+    CatalogResearchCooldowns.new(@source).remember(error.cooldown) if error.cooldown
+    raise
   rescue MelotronCodexSaga::ProviderCooldown => error
     CatalogResearchCooldowns.new(@source).remember(error)
     raise
