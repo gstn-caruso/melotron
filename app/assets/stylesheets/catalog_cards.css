@@ -55,3 +55,11 @@
 .thematic-card-facts { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .theme-card-genre { min-width: 0; overflow-wrap: anywhere; }
 .theme-card-duration { margin-inline-start: auto; white-space: nowrap; }
+
+/* Real person portraits remain square and keep their original proportions. */
+.director-card .card-image { aspect-ratio: 1; }
+.director-card .card-image img { object-fit: contain; }
+.director-card .person-description { display: block; overflow-wrap: anywhere; }
+.person-citizenships, .person-description { display: block; }
+.portrait-credit { display: block; font-size: 11px; line-height: 1.35; margin-top: 4px; overflow-wrap: anywhere; }
+.portrait-credit a { text-decoration: underline; }

@@ -1,5 +1,6 @@
 require "test_helper"
 require "tmpdir"
+require "base64"
 
 class CatalogPeopleTest < ActionDispatch::IntegrationTest
   setup do
@@ -23,7 +24,8 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     register(@stale, "director", "Q100", "Ana López")
     @stale.update!(title: "Nuevo título")
     @names_only.record_catalog_metadata("cinemeta", { "credits" => { "director" => [{ "name" => "Ana López" }] } })
-    post sign_in_path, params: { profile_id: Profile.create!(name: "Person profile").id }
+    @profile = Profile.create!(name: "Person profile")
+    post sign_in_path, params: { profile_id: @profile.id }
   end
 
   teardown do
@@ -140,6 +142,230 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal 100, result.works.fetch("director").size
     assert_equal 4, queries.count { |sql| sql.include?("json_tree") }
     assert_operator queries.size, :<, 18, queries.inspect
+  end
+
+  test "home presents three directors and three directoras ranked by visible films and links to direction only" do
+    8.times do |index|
+      gender = case index
+      when 6 then %w[Q6581072 Q1052281]
+      when 7 then ["Q2449503"]
+      else [index.even? ? "Q6581072" : "Q6581097"]
+      end
+      (index + 1).times do |number|
+        entry = film("Feature #{index}-#{number}")
+        entry.record_catalog_metadata("wikidata", {
+          "credits" => { "director" => [credit("Q#{1000 + index}", "Director #{index}").merge("gender_claims" => gender)] }
+        })
+      end
+    end
+    register(@film, "director", "Q1234", "Name alone")
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      credit("Q1235", "Conflicting").merge("gender_claims" => %w[Q6581072 Q6581097]) ] } })
+    register(@series, "cast", "Q1007", "Director 7")
+    get catalog_home_path
+    assert_response :success
+    expected = %w[Q1007 Q1006 Q1005 Q1004 Q1003 Q1002]
+    assert_equal expected.map { |qid| catalog_person_path(provider: "wikidata", id: qid, rol: "director") },
+      css_select("#home-directors a").map { |link| link["href"] }
+    get catalog_person_path(provider: "wikidata", id: "Q1007", rol: "director")
+    assert_response :success
+    assert_select "#person-director-title"
+    assert_select "#person-cast-title", count: 0
+    assert_select ".media-card", count: 8
+    get catalog_person_path(provider: "wikidata", id: "Q1007")
+    assert_select "#person-cast-title"
+  end
+
+  test "home excludes hidden films, stale evidence, name-only and unrelated role, keeping distinct homonyms" do
+    original = ENV["MELOTRON_HOME_THEMES_ENABLED"]
+    ENV["MELOTRON_HOME_THEMES_ENABLED"] = "1"
+    male = credit("Q3000", "Shared name").merge("gender_claims" => ["Q6581097"])
+    female = credit("Q3001", "Shared name").merge("gender_claims" => ["Q6581072"])
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [male] } })
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [female] } })
+    [@outside, @unavailable, @stale].each do |entry|
+      entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [male] } })
+    end
+    @stale.update!(title: "Changed identity")
+    @series.record_catalog_metadata("wikidata", { "credits" => { "cast" => [male] } })
+    @names_only.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      { "name" => "No identity", "gender_claims" => ["Q6581072"] }] } })
+    disputed = film("Conflict")
+    disputed.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      credit("Q4000", "Conflict").merge("gender_claims" => %w[Q6581097 Q6581072]) ] } })
+    get catalog_home_path
+    assert_select "#home-directors a", count: 2
+    assert_select "#home-directors a[href=?] .card-meta", catalog_person_path(provider: "wikidata", id: "Q3000", rol: "director"), text: /1/
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q3001", rol: "director"), count: 1
+    ProfileMoviePreferences.new(@profile).update!(@film, "hide")
+    get catalog_home_path
+    assert_select "#home-directors a", count: 1
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q3001", rol: "director"), count: 1
+    @other.store_manual_metadata!("credits" => { "director" => [{ "name" => "Corrected name" }] })
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
+  ensure
+    ENV["MELOTRON_HOME_THEMES_ENABLED"] = original
+  end
+
+  test "first verified daily Wikidata refresh updates legacy P21 claims and subsequent refresh removes them" do
+    @film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: @film.imdb_match_identity)
+    @film.reload
+    url = "https://www.wikidata.org/wiki/Q123"
+    prior = credit("Q100", "Ana López")
+    assert CatalogEnrichmentProgress.new(@film).record("wikidata", {
+      "url" => url, "imdb_id" => "tt1234567", "credits" => { "director" => [prior] }
+    }, outcome: "found", at: 91.days.ago)
+    assert_nil @film.reload.catalog_metadata_snapshot.input_id("wikidata")
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
+    budget = Object.new
+    def budget.available?(_) = true
+    def budget.counts = {}
+    def budget.cooldowns = {}
+    movies = Object.new
+    incoming = credit("Q100", "New spelling").merge("gender_claims" => ["Q6581072"])
+    movies.define_singleton_method(:wikidata) do |entries|
+      entries.to_h { |entry| [entry.id, { "url" => url, "input_id" => "tt1234567", "imdb_id" => "tt1234567", "credits" => { "director" => [incoming] } }] }
+    end
+    wiki = Object.new
+    def wiki.verified_synopses(_) = {}
+    sources = Object.new
+    def sources.verified_sources(entries) = entries.to_h { |entry| [entry.id, []] }
+    run = -> { DailyCatalogEnrichment.new(@source, budget: budget, movies: movies, wiki: wiki, film_sources: sources).call(limit: 1) }
+    assert_equal 1, run.call.fetch(:updated)
+    get catalog_home_path
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100", rol: "director"), text: /Ana López/
+    assert_equal ["Q6581072"], @film.reload.imported_metadata.dig("wikidata", "credits", "director", 0, "gender_claims")
+    travel 91.days do
+      incoming.delete("gender_claims")
+      assert_equal 1, run.call.fetch(:updated)
+      get catalog_home_path
+      assert_select "#home-directors", count: 0
+      assert_equal [prior], @film.reload.imported_metadata.dig("wikidata", "credits", "director")
+    end
+  ensure
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "same Wikidata URL does not carry previous director credits across a corrected nonnil work identity" do
+    @film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: @film.imdb_match_identity)
+    @film.reload
+    url = "https://www.wikidata.org/wiki/Q123"
+    old_credit = credit("Q100", "Old credit").merge("gender_claims" => ["Q6581072"])
+    assert @film.record_catalog_metadata("wikidata", { "url" => url, "imdb_id" => "tt1234567", "credits" => { "director" => [old_credit] } }, input_id: "tt1234567")
+    @film.imdb_title_match.update!(imdb_id: "tt7654321")
+    @film.reload
+    current = credit("Q100", "Current credit")
+    assert CatalogEnrichmentProgress.new(@film).record("wikidata", { "url" => url, "imdb_id" => "tt7654321", "credits" => { "director" => [current] } }, outcome: "found", input_id: "tt7654321")
+    assert_equal [current], @film.reload.imported_metadata.dig("wikidata", "credits", "director")
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
+  end
+
+  test "director ranking materializes only credited movies and counts matching works without P21" do
+    MediaItem.insert_all!(205.times.map do |index|
+      title = "Uncredited #{index}"
+      { source_key: @source.key, title: title, kind: "movie", category: "Películas",
+        search_text: title.downcase, relative_path: "Películas/#{title}.mp4", byte_size: 1,
+        file_modified_at: Time.current, scan_token: "test",
+        catalog_metadata: { identity: ["movie", title, nil, nil, nil, nil], sources: {
+          wikidata: { credits: { cast: [credit("Q700", "Director")] } }
+        } } }
+    end)
+    director = credit("Q700", "Director")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [director.merge("gender_claims" => ["Q6581072"])] } })
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [director] } })
+    loaded = 0
+    queries = []
+    records = ->(*args) { payload = args.last; loaded += payload[:record_count] if payload[:class_name] == "MediaItem" }
+    sql = ->(*args) { payload = args.last; queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+    result = ActiveSupport::Notifications.subscribed(records, "instantiation.active_record") do
+      ActiveSupport::Notifications.subscribed(sql, "sql.active_record") do
+        CatalogPeople.new(items: MediaItem.in_source(@source), collections: MediaCollection.in_source(@source)).featured_directors
+      end
+    end
+    assert_equal 2, result.sole.count
+    assert_operator loaded, :<, 10
+    assert_operator queries.size, :<, 12, queries.inspect
+  end
+
+  test "Inicio and person page use attributed local portrait, optional public facts and no provider image URL" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654321")
+    profile = CatalogPersonProfile.new(identity)
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Portrait Director").merge("gender_claims" => ["Q6581072"])] } })
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .director-card .card-image img", count: 0
+    image = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    assert profile.store({ "descriptions" => { "es" => "Directora de prueba" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] },
+      "portrait" => { "author" => "Autor de prueba", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: image)
+    path = catalog_person_portrait_path(provider: "wikidata", id: identity.id)
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .director-card .card-image img[src=?]", path
+    assert_select "#home-directors .person-description", text: "Directora de prueba"
+    assert_select "#home-directors .person-citizenships", text: /País/
+    assert_select "#home-directors .portrait-credit", text: /Autor de prueba.*CC BY-SA 4.0.*Wikimedia Commons/
+    get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
+    assert_select ".detail-cover img[src=?]", path
+    assert_select ".person-description", text: "Directora de prueba"
+    get path
+    assert_response :success
+    assert_equal "image/webp", response.media_type
+    assert_equal image, response.body
+    image_path = Rails.root.join("storage", "person-profiles", identity.id, "#{profile.portrait.fetch('digest')}.webp")
+    Tempfile.create("private-fixture") do |file|
+      file.binmode
+      file.write(image)
+      file.flush
+      image_path.unlink
+      File.symlink(file.path, image_path)
+      get path
+      assert_response :not_found
+      get catalog_home_path
+      assert_select "#home-directors .director-card .card-image img", count: 0
+      image_path.unlink
+      image_path.binwrite(image)
+    end
+    manifest_path = image_path.dirname.join("profile.json")
+    original = manifest_path.read
+    manifest_path.write(JSON.parse(original).merge("citizenships" => { "es" => [false] }).to_json)
+    get catalog_person_path(provider: "wikidata", id: identity.id)
+    assert_response :success
+    assert_select ".person-citizenships", count: 0
+    manifest_path.write(original)
+    ProfileMoviePreferences.new(@profile).update!(@film, "hide")
+    get path
+    assert_response :not_found
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
+  test "daily job imports due director profiles within its existing optional bounded provider run" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654322")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "New director").merge("gender_claims" => ["Q6581072"])] } })
+    calls = []
+    budget = Object.new
+    def budget.available?(_) = true
+    def budget.counts = {}
+    def budget.cooldowns = {}
+    budget.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } } } } }
+    end
+    runner = ->(enabled) { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: enabled) }
+    runner.call(false)
+    assert_empty calls
+    assert_equal 1, runner.call(true).fetch(:person_profiles)
+    assert_equal 1, calls.size
+    assert_equal identity.id, calls.first.last.fetch(:ids)
+    assert_equal 0, runner.call(true).fetch(:person_profiles)
+    assert_equal 1, calls.size
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .person-description", text: "Directora de cine"
+    assert_select "#home-directors img", count: 0
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
   end
 
   private

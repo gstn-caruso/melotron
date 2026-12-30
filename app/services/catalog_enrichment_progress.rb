@@ -77,6 +77,10 @@ class CatalogEnrichmentProgress
           end
         end
         data = fill_missing(old, result)
+        if provider == "wikidata" && outcome == "found" && input_id.present? && snapshot.input_id(provider).in?([nil, input_id]) &&
+          old["url"] == result["url"] && result["url"].to_s.match?(%r{\Ahttps://www\.wikidata\.org/wiki/Q[1-9]\d*\z})
+          refresh_director_claims(data, old, result)
+        end
         document = CatalogMetadataSnapshot.new(@entry.catalog_identity, document).recording(provider, data, input_id: input_id, at: at)
       end
       @entry.update_columns(catalog_metadata: document)
@@ -116,6 +120,25 @@ class CatalogEnrichmentProgress
     %r{\Ahttps://musicbrainz\.org/(release|release-group)/([0-9a-f-]+)\z}i.match(url.to_s)&.then do |match|
       match if EmbeddedAudioMetadata::MUSICBRAINZ_ID.match?(match[2])
     end
+  end
+
+  # The verified work's new P21 claims supersede previous claims for
+  # exactly the same director identity. Leave other credit fields intact.
+  def refresh_director_claims(data, old, result)
+    previous = old.dig("credits", "director")
+    incoming = result.dig("credits", "director")
+    return unless previous.is_a?(Array) && previous.any? && incoming.is_a?(Array)
+
+    claims = incoming.group_by { |credit| ScreenPersonIdentity.from_credit(credit) }
+    data["credits"] = data.fetch("credits").merge("director" => previous.map do |credit|
+      identity = ScreenPersonIdentity.from_credit(credit)
+      next credit unless identity&.provider == "wikidata"
+
+      refreshed = credit.except("gender_claims")
+      evidence = claims.fetch(identity, []).flat_map { |person| Array(person["gender_claims"]) }.uniq
+      refreshed["gender_claims"] = evidence if evidence.any?
+      refreshed
+    end)
   end
 
   def fill_missing(old, incoming)

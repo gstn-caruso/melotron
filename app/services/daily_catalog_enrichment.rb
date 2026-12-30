@@ -20,7 +20,7 @@ class DailyCatalogEnrichment
     @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false, person_profiles: false)
     validate!(limit, requests, seconds)
     raise ArgumentError, "Invalid music-only scope" unless [true, false].include?(music_only)
     raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit || music_only)
@@ -46,6 +46,9 @@ class DailyCatalogEnrichment
       @remaining = limit
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds if music_only
       begin
+        if person_profiles && !album_id && !music_only && @budget.available?("wikidata")
+          @result[:person_profiles] = CatalogPersonProfilesImport.new(@source, client: @budget).call
+        end
         album_id ? run_album(album_id) : run_pending(limit, music_only: music_only, deadline: deadline)
       ensure
         cursor = (album_id || music_only) ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}

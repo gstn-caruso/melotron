@@ -1,4 +1,11 @@
 class CatalogPeople
+  Director = Data.define(:identity, :name, :count)
+  # Wikidata P21: male/trans man and female/trans woman. Never infer
+  # membership from a name or expose the claims in rendered cards.
+  DIRECTOR_GENDERS = [
+    Set["Q6581097", "Q2449503"].freeze,
+    Set["Q6581072", "Q1052281"].freeze
+  ].freeze
   Person = Data.define(:identity, :name, :works)
 
   def initialize(items:, collections:)
@@ -6,11 +13,14 @@ class CatalogPeople
     @collections = collections
   end
 
-  def find(identity)
+  def find(identity, role: nil)
     return unless identity
 
     name = nil
-    works = ScreenPersonIdentity::ROLES.index_with { [] }
+    roles = role ? [role] : ScreenPersonIdentity::ROLES
+    return unless (roles - ScreenPersonIdentity::ROLES).empty?
+
+    works = roles.index_with { [] }
     scopes.each do |scope|
       candidates(scope, identity).find_each(batch_size: 100) do |entry|
         credits = entry.catalog_details.fetch(:credits)
@@ -29,11 +39,64 @@ class CatalogPeople
     Person.new(identity, name, works)
   end
 
+  # Ranking uses current, effective local credits; P21 claims must come
+  # from the identity-bound Wikidata payload, never from a name or manual guess.
+  def featured_directors
+    counts = Hash.new(0)
+    names = {}
+    claims = Hash.new { |hash, identity| hash[identity] = Set.new }
+    director_candidates.find_each(batch_size: 100) do |entry|
+      sources = entry.imported_metadata
+      directors = entry.catalog_directors(sources: sources)
+      identities = directors.filter_map do |credit|
+        identity = ScreenPersonIdentity.from_credit(credit)
+        next unless identity&.provider == "wikidata"
+
+        names[identity] ||= credit.fetch("name")
+        identity
+      end.uniq
+      identities.each { |identity| counts[identity] += 1 }
+      Array(sources.dig("wikidata", "credits", "director")).each do |credit|
+        identity = ScreenPersonIdentity.from_credit(credit)
+        next unless identities.include?(identity)
+
+        claims[identity].merge(Array(credit["gender_claims"]))
+      end
+    end
+    ranked = counts.keys.sort_by { |identity| [-counts.fetch(identity), MediaText.normalize(names.fetch(identity)), identity.id] }
+    groups = DIRECTOR_GENDERS.map do |gender|
+      ranked.select do |identity|
+        evidence = claims.fetch(identity, Set.new)
+        evidence.any? && evidence.subset?(gender)
+      end.first(3)
+    end
+    groups.first.zip(groups.last).flatten.compact.concat(groups.last.drop(groups.first.size)).map do |identity|
+      Director.new(identity, names.fetch(identity), counts.fetch(identity))
+    end
+  end
+
   private
 
   def scopes
     [@items.where(kind: "movie").with_catalog_metadata_identities,
       @collections.where(kind: "series").with_catalog_metadata_identities]
+  end
+
+  def director_candidates
+    # Include any movie with an identified director, even if P21 was absent
+    # on that work: all visible works contribute to the ranking. The entry
+    # still checks metadata identity and manual override before counting it.
+    scopes.first.where(<<~SQL)
+      EXISTS (SELECT 1 FROM json_each(nfo_metadata, '$.credits.director') AS director
+        WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END) OR
+      EXISTS (SELECT 1 FROM json_each(manual_metadata, '$.credits.director') AS director
+        WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END) OR
+      EXISTS (SELECT 1 FROM json_each(catalog_metadata, '$.sources') AS provider
+        WHERE CASE WHEN provider.type = 'object' THEN EXISTS (
+          SELECT 1 FROM json_each(provider.value, '$.credits.director') AS director
+          WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END
+        ) END)
+    SQL
   end
 
   def candidates(scope, identity)

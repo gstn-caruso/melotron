@@ -25,9 +25,21 @@ class CatalogMetadataClient
   end
 
   def get(url, **parameters)
+    fetch(url, parameters: parameters, image: false)
+  end
+
+  def get_image(url)
+    uri = URI(url)
+    raise Unavailable, "Unsupported image host" unless uri.is_a?(URI::HTTPS) && uri.host == "upload.wikimedia.org" && uri.port == 443 && uri.userinfo.nil?
+    fetch(url, parameters: {}, image: true)
+  end
+
+  private
+
+  def fetch(url, parameters:, image:)
     uri = URI(url)
     uri.query = URI.encode_www_form(parameters) if parameters.present?
-    request = Net::HTTP::Get.new(uri, "User-Agent" => USER_AGENT, "Accept" => "application/json")
+    request = Net::HTTP::Get.new(uri, "User-Agent" => USER_AGENT, "Accept" => (image ? "image/jpeg,image/png" : "application/json"))
     @http.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 18, max_retries: 0) do |http|
       http.request(request) do |response|
         return nil if response.code == "404"
@@ -38,12 +50,15 @@ class CatalogMetadataClient
           raise Unavailable.new("#{uri.host}: HTTP #{response.code}", status: response.code.to_i, location: response["location"], retry_after: response["Retry-After"])
         end
 
+        if image && !%w[image/jpeg image/png].include?(response["content-type"].to_s.split(";").first)
+          raise Unavailable, "Unsupported portrait type"
+        end
         body = "".b
         response.read_body do |chunk|
           body << chunk
-          raise Unavailable, "#{uri.host}: respuesta demasiado grande" if body.bytesize > 8.megabytes
+          raise Unavailable, "#{uri.host}: respuesta demasiado grande" if body.bytesize > (image ? CatalogPersonProfile::MAX_BYTES : 8.megabytes)
         end
-        return JSON.parse(body)
+        return image ? body : JSON.parse(body)
       end
     end
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError => error

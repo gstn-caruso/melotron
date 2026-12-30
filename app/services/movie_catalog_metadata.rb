@@ -26,11 +26,15 @@ class MovieCatalogMetadata
     return {} if branches.empty?
 
     sparql = <<~SPARQL
-      SELECT ?localId ?film ?imdb ?field ?value ?valueLabel ?billing ?role ?roleLabel ?roleName WHERE {
+      SELECT ?localId ?film ?imdb ?field ?value ?valueLabel ?billing ?role ?roleLabel ?roleName ?gender WHERE {
         { #{branches.join(' UNION ')} }
         {
-          VALUES (?field ?property) { ("genre" wdt:P136) ("tag" wdt:P921) ("director" wdt:P57) ("country" wdt:P495) }
+          VALUES (?field ?property) { ("genre" wdt:P136) ("tag" wdt:P921) ("country" wdt:P495) }
           ?film ?property ?value.
+        } UNION {
+          BIND("director" AS ?field)
+          ?film wdt:P57 ?value.
+          OPTIONAL { ?value wdt:P21 ?gender. }
         } UNION {
           BIND("franchise" AS ?field)
           ?film wdt:P8345 ?value.
@@ -180,7 +184,7 @@ class MovieCatalogMetadata
       "tags" => fields.fetch("tag", []).pluck("valueLabel").uniq,
       "genres" => fields.fetch("genre", []).pluck("valueLabel").uniq,
       "countries" => fields.fetch("country", []).pluck("valueLabel").uniq.presence,
-      "credits" => { "director" => fields.fetch("director", []).map { |row| wikidata_person(row) }.uniq, "cast" => cast.uniq } }.compact
+      "credits" => { "director" => wikidata_directors(fields.fetch("director", [])), "cast" => cast.uniq } }.compact
   end
 
   def franchise_from(rows)
@@ -196,6 +200,15 @@ class MovieCatalogMetadata
     return unless id && labels.one? && labels.first != id && CatalogSagaRelationship.valid_title?(labels.first)
 
     { "id" => id, "title" => labels.first }
+  end
+
+  def wikidata_directors(rows)
+    rows.group_by { |row| row.fetch("value") }.values.map do |variants|
+      credit = wikidata_person(variants.first)
+      claims = variants.filter_map { |row| row["gender"].to_s[ENTITY, 1] }.uniq.sort
+      credit["gender_claims"] = claims if credit["person"] && claims.any?
+      credit
+    end
   end
 
   def wikidata_person(row, role: nil)

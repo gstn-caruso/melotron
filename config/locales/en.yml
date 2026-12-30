@@ -232,6 +232,8 @@ en:
       artista: Artist
       compositor: Composer
       interprete: Performer
+    person_portrait_resized: "Resized portrait"
+    person_citizenships: "Citizenship"
     person_local_works: "Works available in your library"
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"
@@ -359,6 +361,10 @@ en:
     percent: "%{number}% played"
     date_format: "%m/%d/%Y"
   home:
+    directors: "Directors"
+    director_films:
+      one: "1 film"
+      other: "%{count} films"
     browse_categories: Browse by category
     all_catalog: Entire catalog
     more_catalog: More from the catalog
