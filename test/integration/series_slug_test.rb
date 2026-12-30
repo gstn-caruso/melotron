@@ -26,7 +26,7 @@ class SeriesSlugTest < ActionDispatch::IntegrationTest
     assert_equal "orbita", series.series_slug
     assert_equal "/series/orbita", media_collection_path(series)
     assert_nil album.series_slug
-    assert_equal "/coleccion/#{album.id}", media_collection_path(album)
+    assert_equal "/albums/#{album.id}", media_collection_path(album)
 
     get browse_path(tipo: "series")
     assert_response :success

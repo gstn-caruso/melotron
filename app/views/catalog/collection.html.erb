@@ -1,10 +1,3 @@
 <% content_for :title, @collection.display_title %>
-<% if @collection.kind == "album" %>
-  <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
-<%= render "shared/external_work_discoveries", cards: @local_research_discoveries, local: true if @local_research_discoveries.present? %>
-<%= render "shared/external_work_discoveries", cards: @external_discoveries if @external_discoveries.present? %>
-
-<% else %>
-  <%= render "catalog/series_detail", collection: @collection, episodes: @episodes, discussion: @discussion,
-    details: @catalog_details, navigation: @saga_navigation, sagas: @series_sagas, films: @saga_films, external_discoveries: @external_discoveries %>
-<% end %>
+<%= render "catalog/series_detail", collection: @collection, episodes: @episodes, discussion: @discussion,
+  details: @catalog_details, navigation: @saga_navigation, sagas: @series_sagas, films: @saga_films, external_discoveries: @external_discoveries %>

@@ -136,7 +136,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
           assert_equal ["Inicio", "Películas", "Series", "Documentales", "Música", "RECITALES", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
-        assert_select 'a[href=?]', browse_path, count: 0
+        assert_select 'a[href^=?]', legacy_browse_path, count: 0
         assert_select '#nav-browse', count: 0
         assert_select 'a[href=?]', catalog_home_path, count: 1, text: "Inicio"
         assert_select '.cinema-brand:not(a)', text: "Melotron"
@@ -163,9 +163,12 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select "main .catalog-section .media-grid[data-remote-grid]"
       assert_select "main .media-series .card-title", text: "Faro"
 
-      get browse_path, headers: spanish
-      assert_redirected_to catalog_search_path
+      get legacy_browse_path, headers: spanish
+      assert_redirected_to catalog_home_path
       follow_redirect!
+      assert_response :success
+      assert_select "#nav-search[aria-current=page]", count: 0
+      get catalog_search_path, headers: spanish
       assert_response :success
       assert_select '#nav-browse', count: 0
       assert_select '#nav-search[aria-current="page"]'

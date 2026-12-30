@@ -1,15 +1,25 @@
 Rails.application.routes.draw do
   root "sessions#new"
   get "inicio", to: "catalog#index", as: :catalog_home
-  get "explorar", to: "catalog#browse", as: :browse
+  get "explorar", to: "catalog#legacy_browse", as: :legacy_browse
+  direct :browse do |options|
+    if options[:host] || url_options[:host]
+      route_for(:catalog_home, options)
+    else
+      catalog_home_path(options)
+    end
+  end
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
   get "persona/:provider/:id", to: "catalog#person", as: :catalog_person
   get "series/:slug", to: "catalog#collection", as: :series, constraints: { slug: SeriesSlug::SEGMENT }
+  get "albums/:id", to: "catalog#album", as: :album, constraints: { id: /[1-9]\d{0,18}/ }
   get "coleccion/:id", to: "catalog#collection", as: :legacy_media_collection
   direct :media_collection do |collection, options|
     if collection.is_a?(MediaCollection) && collection.has_attribute?(:series_slug) && collection.series_slug.present? && collection.kind == "series"
       route, identifier = :series, collection.series_slug
+    elsif collection.is_a?(MediaCollection) && collection.has_attribute?(:kind) && collection.kind == "album"
+      route, identifier = :album, collection
     else
       route, identifier = :legacy_media_collection, collection
     end

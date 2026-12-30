@@ -119,6 +119,12 @@ La comprobación explícita SHA-256 se limita a archivos de hasta 128 MiB, se re
 
 > Photorealistic cinema still for a dark home cinema web app banner. Widescreen landscape 16:9 JPEG-like, quality film photography. Far above an ocean of clouds at a blazing amber-orange sunset, an enormous ringed gas giant dominates the RIGHT half, with its huge diagonal thin luminous planetary rings sweeeping from upper center across to the upper right. Dense glowing amber, smoke and soft gray clouds below, a single small full-body explorer in a dark space suit with no logos on a craggy dark ridge, standing at 72 percent from the left, low center right, looking up at the planet. Rich copper sunset and warm ivory rim light contrasted with deep ink shadows. Keep the LEFT 40 percent dark neutral twilight with very little hard detail for white text overlay. Distant rocky mountain silhouettes. Atmosphere and grain, grand scale, original sci-fi film aesthetic, editorial still shot on film. Wallpaper, edge-to-edge image, no typography, no characters in foreground left, no words, no border, no interface.
 
+### Rutas canónicas del catálogo
+`GET /inicio` es el índice global. Los enlaces de categorías y filtros usan el mismo recurso (por ejemplo, `/inicio?tipo=movies` y `/inicio?tipo=music&vista=year`); sin selección se conserva Inicio, y `categoria` sola sigue abriendo una agrupación editorial. Queda deprecado `GET /explorar`; los enlaces antiguos redirigen a `/inicio` conservando la consulta. No se ha definido fecha de retirada.
+
+### Rutas canónicas de álbumes
+La ficha de un álbum o CD se identifica por `GET /albums/:id`, donde `id` es el identificador existente de la biblioteca. No cambia su metadata ni sus pistas. Queda **deprecado sólo el GET de detalle de álbum** en `/coleccion/:id`: sigue aceptando enlaces guardados y redirige a la ficha canónica conservando la consulta, sin fecha prevista de retirada. Las demás colecciones y los endpoints auxiliares ya usados por portadas, favoritos y edición conservan sus rutas actuales, al igual que la reproducción de las pistas.
+
 ### Almacenamiento de colecciones personales retiradas
 
 La funcionalidad de colecciones personales se retiró. Las tablas históricas `personal_collections` y `personal_collection_entries` se conservan sin migración destructiva, con sus relaciones existentes, para permitir rollback. No se accede a esas tablas desde ninguna ruta ni ficha activa. Las playlists musicales, álbumes, series, sagas y favoritos son funcionalidades independientes.

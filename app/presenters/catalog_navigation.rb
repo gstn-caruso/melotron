@@ -55,14 +55,16 @@ class CatalogNavigation
       uri = URI.parse(navigation.origin)
       fields = URI.decode_www_form(uri.query.to_s).to_h
       case uri.path
-      when "/inicio"
-        key = fields["categoria"]
-        return "home" if key.blank? || key == HomeCatalog::ALL_KEY
-        folder = @folders.find { |name| HomeCatalog.folder_key(name) == key }
-        return link_for_folder(folder, tab: primary_tab(navigation))&.section if related_folder?(folder, navigation)
-        return navigation.origin_section if valid_editorial_section?(navigation)
-        return "home"
-      when "/explorar"
+      when "/inicio", "/explorar"
+        if uri.path == "/inicio" && !fields.key?("tipo") && !fields.key?("carpeta")
+          key = fields["categoria"]
+          return "home" if key.blank? || key == HomeCatalog::ALL_KEY
+          folder = @folders.find { |name| HomeCatalog.folder_key(name) == key }
+          return link_for_folder(folder, tab: primary_tab(navigation))&.section if related_folder?(folder, navigation)
+          return navigation.origin_section if valid_editorial_section?(navigation)
+          return "home"
+        end
+
         folder = fields["carpeta"]
         tab = fields["tipo"].presence_in(%w[movies series]) || primary_tab(navigation)
         return link_for_folder(folder, tab: tab)&.section if related_folder?(folder, navigation)
