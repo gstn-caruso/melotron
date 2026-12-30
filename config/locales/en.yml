@@ -387,6 +387,8 @@ en:
     cinema: Films to discover
     series: Series to start
   player:
+    seeking: Seeking…
+    back: Back
     audio_tracks: Audio tracks
     audio_track: "Track %{index}"
     adapting: Adapting the file for this browser…

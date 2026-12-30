@@ -23,6 +23,7 @@ function initializeVideoPlayer(view, player, progress, signal) {
   let hideTimer;
   let draggingTimeline = false;
   let saveAfterSeek = false;
+  let scrubbingPointer;
   let revealOnTap = false;
   let subtitleWrite = Promise.resolve();
 
@@ -58,32 +59,25 @@ function initializeVideoPlayer(view, player, progress, signal) {
     else progress.playback.pause();
   }
 
-  function canSeek() {
-    return !player.error && Number.isFinite(player.duration) && player.duration > 0;
-  }
-
   function seekTo(position) {
-    if (!canSeek()) return;
-
-    const target = Math.max(0, Math.min(player.duration, position));
-    if (target === player.currentTime) return;
-
-    saveAfterSeek = player.paused;
-    player.currentTime = target;
+    if (progress.playback.seek(position)) saveAfterSeek = true;
     syncTimeline();
   }
 
   function seekBy(seconds) {
-    seekTo(player.currentTime + seconds);
+    seekTo(progress.playback.timeline().position + seconds);
   }
 
   function syncTimeline() {
-    const seekable = canSeek();
+    const state = progress.playback.timeline();
+    const duration = state.duration;
+    const seekable = duration > 0;
     timeline.disabled = !seekable;
     skipButtons.forEach((button) => { button.disabled = !seekable; });
 
-    const duration = seekable ? player.duration : 0;
-    const position = Math.min(player.currentTime, duration);
+    // Native range input owns its thumb throughout a pointer gesture. The
+    // real player may keep playing, buffer or replace its MediaSource.
+    const position = Math.max(0, Math.min(draggingTimeline ? timeline.valueAsNumber : state.position, duration));
     let bufferedEnd = position;
     for (let index = 0; index < player.buffered.length; index += 1) {
       if (player.buffered.start(index) <= position && player.buffered.end(index) >= position) {
@@ -92,10 +86,12 @@ function initializeVideoPlayer(view, player, progress, signal) {
       }
     }
 
-    timeline.max = Math.ceil(duration);
-    timeline.value = Math.floor(position);
+    if (!draggingTimeline) {
+      timeline.max = Math.ceil(duration);
+      timeline.value = Math.floor(position);
+    }
     timeline.style.setProperty("--range-fill", (duration ? 100 * position / duration : 0) + "%");
-    timeline.style.setProperty("--range-buffer", (duration ? 100 * bufferedEnd / duration : 0) + "%");
+    timeline.style.setProperty("--range-buffer", (duration ? Math.min(100, 100 * bufferedEnd / duration) : 0) + "%");
     elapsed.textContent = playbackTime(position);
     durationText.textContent = seekable ? playbackTime(duration) : "–:––";
     timeline.setAttribute("aria-valuetext", elapsed.textContent);
@@ -176,10 +172,14 @@ function initializeVideoPlayer(view, player, progress, signal) {
   skipButtons.forEach((button) => {
     listen(button, "click", () => seekBy(Number(button.dataset.videoSeek)));
   });
-  listen(timeline, "input", () => seekTo(timeline.valueAsNumber));
-  listen(player, "seeked", () => {
-    if (saveAfterSeek && player.paused) progress.save();
+  listen(timeline, "input", () => {
+    if (draggingTimeline) syncTimeline();
+    else seekTo(timeline.valueAsNumber);
+  });
+  listen(player, "playback-seek-finished", (event) => {
+    if (event.detail.completed && saveAfterSeek && player.paused) progress.save();
     saveAfterSeek = false;
+    syncTimeline();
   });
   listen(fullscreen, "click", toggleFullscreen);
   listen(document, "fullscreenchange", syncFullscreen);
@@ -241,16 +241,27 @@ function initializeVideoPlayer(view, player, progress, signal) {
     if (event.pointerType !== "touch") showControls();
   });
   listen(view, "pointerleave", showControls);
-  listen(timeline, "pointerdown", () => {
+  listen(timeline, "pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || timeline.disabled) return;
     draggingTimeline = true;
+    scrubbingPointer = event.pointerId;
     showControls();
   });
-  ["pointerup", "pointercancel"].forEach((event) => listen(document, event, () => {
-    if (!draggingTimeline) return;
-
+  listen(document, "pointerup", (event) => {
+    if (!draggingTimeline || event.pointerId !== scrubbingPointer) return;
+    const target = timeline.valueAsNumber;
     draggingTimeline = false;
+    scrubbingPointer = undefined;
+    seekTo(target);
     showControls();
-  }));
+  });
+  listen(document, "pointercancel", (event) => {
+    if (!draggingTimeline || event.pointerId !== scrubbingPointer) return;
+    draggingTimeline = false;
+    scrubbingPointer = undefined;
+    syncTimeline();
+    showControls();
+  });
 
   const mediaActions = {
     MediaPlayPause: togglePlayback,

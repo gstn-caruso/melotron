@@ -436,7 +436,7 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
   resetProgress();
   function saveProgress(force = false, immediate = false) {
     const url = player.dataset.progressUrl;
-    if (!url || player.currentSrc !== player.src || player.readyState === 0) return;
+    if (!url || playback.seeking() || player.seeking || player.currentSrc !== player.src || player.readyState === 0) return;
     if (!Number.isFinite(player.currentTime) || !Number.isFinite(player.duration)) return;
 
     return delivery.save({
@@ -448,12 +448,12 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
   }
 
   player.addEventListener("playing", () => {
-    if (player.readyState >= 2 && !player.seeking && player.currentSrc === player.src) {
+    if (player.readyState >= 2 && !playback.seeking() && !player.seeking && player.currentSrc === player.src) {
       consumption.observe({ position: player.currentTime, clock: performance.now(), date: Date.now(), rate: player.playbackRate });
     }
   }, { signal });
   player.addEventListener("timeupdate", () => {
-    if (player.paused || player.seeking || player.readyState < 2 || player.currentSrc !== player.src) {
+    if (player.paused || playback.seeking() || player.seeking || player.readyState < 2 || player.currentSrc !== player.src) {
       consumption.discontinue();
       return;
     }
