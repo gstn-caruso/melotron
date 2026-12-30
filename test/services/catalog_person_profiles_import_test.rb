@@ -7,7 +7,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
   PNG = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=").b
   class Client
     attr_reader :calls
-    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url
+    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url, :ended_citizenship, :malformed_claims, :portrait_claims
 
     def initialize
       @calls = []
@@ -20,9 +20,9 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       if url.include?("www.wikidata.org")
         if parameters[:ids] == "Q123"
           { "entities" => { "Q123" => { "id" => wrong_identity ? "Q456" : "Q123", "descriptions" => { "es" => { "value" => "Directora de cine" } },
-            "claims" => { "P27" => [claim({ "id" => "Q999" })], "P18" => [claim("Example.png")] } } } }
+            "claims" => (malformed_claims ? "invalid" : { "P27" => [citizenship_claim], "P18" => (portrait_claims || [claim("Example.png")]) }) } } }
         else
-          { "entities" => { "Q999" => { "id" => "Q999", "labels" => { "es" => { "value" => "País de prueba" } } } } }
+          { "entities" => { "Q999" => { "id" => "Q999", "labels" => { "es" => { "value" => "País de prueba" } }, "claims" => { "P297" => [{ "rank" => "normal", "mainsnak" => { "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => "JP" } } }] } } } }
         end
       else
         raise CatalogMetadataClient::Unavailable.new("temporary", status: 503) if fail_commons
@@ -39,6 +39,11 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
     def get_unscaled_image(image)
       @calls << [image.url, :unscaled]
       PNG
+    end
+
+    def citizenship_claim
+      { "rank" => "normal", "qualifiers" => (ended_citizenship ? { "P582" => [] } : {}), "mainsnak" => { "property" => "P27", "datatype" => "wikibase-item", "snaktype" => "value",
+        "datavalue" => { "type" => "wikibase-entityid", "value" => { "id" => "Q999", "entity-type" => "item" } } } }
     end
 
     def claim(value)
@@ -67,6 +72,8 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       assert_equal "Directora de cine", profile.description(data, locale: "es")
       assert_equal ["País de prueba"], profile.citizenships(data, locale: "es")
       assert_equal "Q999", data.dig("citizenships", "es", 0, "qid")
+      assert_equal [{ "code" => "JP", "name" => "País de prueba" }], profile.citizenship_flags(locale: "es")
+      assert_equal "labels|claims", client.calls[1].last.fetch(:props)
       assert_equal "Autor de prueba", profile.portrait.fetch("author")
       assert_equal "https://commons.wikimedia.org/wiki/File:Example.png", profile.source_url(profile.portrait)
       assert CatalogPersonPortrait.valid_webp?(profile.portrait_bytes)
@@ -171,6 +178,65 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       client.license_url = "https://creativecommons.org/licenses/by/2.0/evil"
       assert importer.import(identity)
       assert_nil profile.portrait
+    end
+  end
+
+  test "malformed provider claims cannot erase existing verified facts or retrigger portrait transfer" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      assert importer.import(identity)
+      before = profile.details.except("checked_at")
+      image = profile.portrait_bytes
+      client.malformed_claims = true
+      assert importer.import(identity)
+      assert_equal before, profile.details.except("checked_at")
+      assert_equal image, profile.portrait_bytes
+      assert_equal 5, client.calls.size
+    end
+  end
+
+  test "malformed nested portrait claims preserve cached evidence; valid absence clears it" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      assert importer.import(identity)
+      assert profile.store(profile.details.merge("portrait_retry_version" => CatalogPersonProfile::PORTRAIT_RETRY_VERSION))
+      before = profile.details.fetch("portrait")
+      ["invalid", [{ "rank" => "normal", "mainsnak" => "invalid" }], [{ "rank" => "normal", "mainsnak" => { "snaktype" => "value", "datavalue" => "invalid" } }]].each do |bad|
+        client.portrait_claims = bad
+        assert importer.import(identity)
+        assert_equal before, profile.portrait
+        assert_equal CatalogPersonProfile::PORTRAIT_RETRY_VERSION, profile.details["portrait_retry_version"]
+      end
+      assert_equal 10, client.calls.size
+      client.portrait_claims = []
+      assert importer.import(identity)
+      assert_nil profile.portrait
+    end
+  end
+
+  test "full refresh excludes ended citizenship from country lookup and clears old labels and flags" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      assert importer.import(identity)
+      assert_equal ["País de prueba"], profile.citizenships(locale: "es")
+      assert_equal 1, profile.citizenship_flags.size
+      client.ended_citizenship = true
+      assert importer.import(identity)
+      assert_empty profile.citizenships(locale: "es")
+      assert_empty profile.citizenship_flags
+      assert_empty profile.details.fetch("citizenships").fetch("es", [])
+      assert_equal 7, client.calls.size # no country lookup for ended citizenship
+      assert profile.portrait
+      assert_equal "Directora de cine", profile.description(locale: "es")
     end
   end
 

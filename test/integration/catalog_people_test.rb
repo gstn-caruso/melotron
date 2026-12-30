@@ -360,7 +360,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     def budget.cooldowns = {}
     budget.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
-      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } } } } }
+      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } }, "claims" => {} } } }
     end
     runner = ->(enabled) { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: enabled) }
     runner.call(false)
@@ -597,7 +597,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     profile = CatalogPersonProfile.new(identity)
     old_at = 2.hours.ago.change(usec: 0)
     facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
-    assert profile.store(facts, at: old_at)
+    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i), at: old_at)
     excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
     calls = []
     client = Object.new
@@ -643,6 +643,84 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia", count: 1
     assert_select "a[href=?]", "https://creativecommons.org/licenses/by-sa/4.0/", text: "CC BY-SA 4.0"
     assert_equal 6, calls.size
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "daily updates native name and dates on a fresh legacy profile without repeating biography or portrait" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654326")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Identity fixture").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    old_at = 2.hours.ago.change(usec: 0)
+    facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "qid" => "Q30", "name" => "Ciudadanía anterior" }] }, "biographies" => {}, "biography_checked_at" => old_at.to_i }
+    assert profile.store(facts, at: old_at)
+    assert_equal ["Ciudadanía anterior"], profile.citizenships(locale: "es") # legacy cache remains readable
+    stale = { "qid" => "Q30", "code" => "US", "names" => { "es" => "Ciudadanía anterior" }, "property" => "P297", "relation" => "P27" }
+    current = stale.merge("qid" => "Q10", "code" => "JP", "names" => { "es" => "País uno" })
+    facts["citizenships"]["es"] << { "qid" => "Q10", "name" => "País uno" }
+    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => 91.days.ago.to_i,
+      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
+    assert_equal %w[US JP], profile.citizenship_flags.pluck("code")
+    assert_nil profile.native_name
+    assert_empty profile.life_dates
+    assert profile.identity_facts_due?
+    calls = []
+    client = Object.new
+    native = { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value",
+      "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => "架空人物" } } } }
+    birth = { "rank" => "normal", "mainsnak" => { "property" => "P569", "datatype" => "time", "snaktype" => "value",
+      "datavalue" => { "type" => "time", "value" => { "time" => "+1912-03-23T00:00:00Z", "precision" => 11,
+        "timezone" => 0, "before" => 0, "after" => 0, "calendarmodel" => "http://www.wikidata.org/entity/Q1985727" } } } }
+    citizenship = ->(qid) { { "rank" => "normal", "mainsnak" => { "property" => "P27", "datatype" => "wikibase-item", "snaktype" => "value",
+      "datavalue" => { "type" => "wikibase-entityid", "value" => { "id" => qid, "entity-type" => "item" } } } } }
+    country = ->(qid, code, name) { { "id" => qid, "labels" => { "es" => { "value" => name } }, "claims" => { "P297" => [{ "rank" => "normal", "mainsnak" => {
+      "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => code } } }] } } }
+    client.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      if params[:ids] == identity.id
+        { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P1559" => [native], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
+      else
+        { "entities" => { "Q10" => country.call("Q10", "JP", "País uno"), "Q20" => country.call("Q20", "AR", "País dos") } }
+      end
+    end
+    runner = -> { DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 1, seconds: 30) }
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 1, calls.size
+    assert_equal "claims", calls.first.last.fetch(:props)
+    assert_equal identity.id, calls.first.last.fetch(:ids)
+    assert_equal "架空人物", profile.native_name
+    assert_equal "ja", profile.native_name_language
+    assert_equal "23/03/1912", profile.life_date(event: :birth)
+    assert_nil profile.life_date(event: :death)
+    assert_equal old_at.to_i, profile.details.fetch("checked_at")
+    assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
+    assert_equal ["País uno"], profile.citizenships(locale: "es")
+    assert_equal ["Q10"], profile.details.fetch("citizenships").fetch("es", []).pluck("qid")
+    refute profile.identity_facts_due?
+    assert profile.citizenship_flag_due?
+    assert_equal ["JP"], profile.citizenship_flags.pluck("code")
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 2, calls.size
+    assert_equal "Q10|Q20", calls.last.last.fetch(:ids)
+    assert_equal "labels|claims", calls.last.last.fetch(:props)
+    assert_equal [{ "code" => "AR", "name" => "País dos" }, { "code" => "JP", "name" => "País uno" }], profile.citizenship_flags(locale: "es")
+    assert_equal ["País uno", "País dos"], profile.citizenships(locale: "es")
+    assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
+    refute profile.citizenship_flag_due?
+    assert_equal 0, runner.call.fetch(:person_profiles)
+    assert_equal 2, calls.size
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .director-card .director-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
+    assert_select "#home-directors .director-card .director-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
+    assert_select "#home-directors .director-card .director-flags .sr-only", count: 2
+    assert_select "#home-directors .director-card .person-native-name, #home-directors .director-card .person-life-date, #home-directors .director-card .person-description", count: 0
+    assert_select "#home-directors .director-card .card-meta", count: 0
+    get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
+    assert_select ".person-native-name", text: "架空人物"
+    assert_select ".person-life-date", text: "Nacimiento: 23/03/1912"
+    assert_select ".person-life-date", count: 1
+    assert_equal 2, calls.size
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))

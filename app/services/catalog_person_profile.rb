@@ -52,8 +52,110 @@ class CatalogPersonProfile
     data["biography_checked_at"].to_i <= (at - 90.days).to_i
   end
 
+  def native_name(data = details)
+    data.dig("identity_facts", "native_name", "text")
+  end
+
+  def native_name_language(data = details)
+    data.dig("identity_facts", "native_name", "language")
+  end
+
+  def life_dates(data = details)
+    data.dig("identity_facts", "life_dates") || {}
+  end
+
+  def life_date(data = details, event:)
+    date = life_dates(data)[event.to_s]
+    return unless date
+    case date.fetch("precision")
+    when 11 then format("%02d/%02d/%04d", date.fetch("day"), date.fetch("month"), date.fetch("year"))
+    when 10 then format("%02d/%04d", date.fetch("month"), date.fetch("year"))
+    when 9 then date.fetch("year").to_s
+    end
+  end
+
+  def identity_facts_due?(data = details, at: Time.current)
+    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
+  # A change of P27 invalidates only facts about citizenships no longer
+  # current. Previously verified facts for retained QIDs remain useful.
+  def with_identity_facts(profile, verified)
+    ids = Array(verified["citizenship_qids"])
+    names = profile.fetch("citizenships", {}).transform_values { |countries| countries.select { |country| ids.include?(country.fetch("qid")) } }
+    updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i, "citizenships" => names)
+    if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || ids.empty?
+      updated = updated.except("citizenship_flag_checked_at")
+      updated["citizenship_flags"] = Array(profile["citizenship_flags"]).select { |flag| ids.include?(flag.fetch("qid")) } if profile.key?("citizenship_flags")
+    end
+    updated
+  end
+
+  # Reconcile a possibly partial response independently for each current
+  # country. An explicit missing entity is evidence of absence; omission
+  # from a partial response is not.
+  def with_citizenship_flags(profile, entities)
+    ids = Array(profile.dig("identity_facts", "citizenship_qids"))
+    return profile unless ids.any? && entities.is_a?(Hash)
+    previous = Array(profile["citizenship_flags"]).index_by { |flag| flag.fetch("qid") }
+    names = LOCALES.to_h { |locale| [locale, Array(profile.dig("citizenships", locale)).index_by { |country| country.fetch("qid") }.slice(*ids)] }
+    complete = true
+    flags = ids.filter_map do |qid|
+      entity = entities[qid]
+      unless entity.is_a?(Hash) && entity["id"] == qid
+        complete = false
+        next previous[qid]
+      end
+      if entity.key?("missing")
+        names.each_value { |labels| labels.delete(qid) }
+        next
+      end
+      if entity["labels"].is_a?(Hash)
+        LOCALES.each do |locale|
+          label = entity["labels"][locale]
+          value = label["value"] if label.is_a?(Hash)
+          if CatalogPersonIdentityFacts.flag_name?(value)
+            names.fetch(locale)[qid] = { "qid" => qid, "name" => value }
+          elsif label.nil?
+            names.fetch(locale).delete(qid)
+          else
+            complete = false
+          end
+          value = nil
+        end
+      else
+        complete = false
+      end
+      unless entity["claims"].is_a?(Hash) && entity["labels"].is_a?(Hash)
+        complete = false
+        next previous[qid]
+      end
+      CatalogPersonIdentityFacts.flag_from(entity, qid: qid)
+    end
+    flags = flags.group_by { |flag| flag.fetch("code") }.values.filter_map { |matches| matches.first if matches.one? }
+      .sort_by { |flag| [flag.fetch("code"), flag.fetch("qid")] }
+    updated = profile.merge("citizenship_flags" => flags, "citizenships" => names.transform_values(&:values))
+    complete ? updated.merge("citizenship_flag_checked_at" => Time.current.to_i) : updated.except("citizenship_flag_checked_at")
+  end
+
+  def citizenship_flags(data = details, locale: I18n.locale.to_s)
+    Array(data["citizenship_flags"]).filter_map do |flag|
+      name = flag.dig("names", locale) || flag.dig("names", "es") || flag.dig("names", "en")
+      { "code" => flag.fetch("code"), "name" => name } if name
+    end
+  end
+
+  def citizenship_flag_due?(data = details, at: Time.current)
+    Array(data.dig("identity_facts", "citizenship_qids")).any? && data["citizenship_flag_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
   def citizenships(data = details, locale: I18n.locale.to_s)
-    Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en")).map { |country| country.fetch("name") }
+    labels = Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en"))
+    if data.key?("identity_facts")
+      current = Array(data.dig("identity_facts", "citizenship_qids"))
+      labels = labels.select { |country| current.include?(country.fetch("qid")) }
+    end
+    labels.map { |country| country.fetch("name") }
   end
 
   def evidence_url
@@ -128,7 +230,7 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at citizenship_flags citizenship_flag_checked_at]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
@@ -144,6 +246,21 @@ class CatalogPersonProfile
             text?(extract["title"], 250) && extract["revision"].is_a?(Integer) && extract["revision"].positive? &&
             (!extract.key?("card") || (text?(extract["card"], 200) && extract["text"].include?(extract["card"])))
         end
+    end
+    if data.key?("identity_facts") || data.key?("identity_facts_checked_at")
+      checked = data["identity_facts_checked_at"]
+      return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i &&
+        CatalogPersonIdentityFacts.valid?(data["identity_facts"])
+    end
+    if data.key?("citizenship_flags") || data.key?("citizenship_flag_checked_at")
+      if data.key?("citizenship_flag_checked_at")
+        checked = data["citizenship_flag_checked_at"]
+        return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i
+      end
+      flags = data["citizenship_flags"]
+      ids = Array(data.dig("identity_facts", "citizenship_qids"))
+      return false unless data.key?("identity_facts") && flags.is_a?(Array) && flags.size <= CatalogPersonIdentityFacts::MAX_CITIZENSHIPS &&
+        flags.all? { |flag| CatalogPersonIdentityFacts.valid_flag?(flag) && ids.include?(flag["qid"]) } && flags.map { |flag| flag["qid"] }.uniq.size == flags.size && flags.map { |flag| flag["code"] }.uniq.size == flags.size
     end
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
     return false if data.key?("portrait_retry_version") && !PORTRAIT_RETRY_VERSIONS.include?(data["portrait_retry_version"])

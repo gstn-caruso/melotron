@@ -21,13 +21,20 @@ class CatalogPersonProfilesImport
     imported = 0
     pending = directors.filter_map.with_index do |director, rank|
       profile = @cache_factory.call(director.identity)
-      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due?
+      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due? && !profile.identity_facts_due? && !profile.citizenship_flag_due?
     end
     # New biographies cannot be starved by recurring portrait-only failures.
     pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
       break unless @client.available?("wikidata")
       profile = @cache_factory.call(identity)
-      changed = !profile.fresh? && import(identity)
+      needs_full_profile = !profile.fresh?
+      changed = needs_full_profile && import(identity)
+      if @client.available?("wikidata") && profile.biography_fresh? && profile.identity_facts_due?
+        changed = enrich_identity_facts(identity, profile) || changed
+      end
+      if !needs_full_profile && @client.available?("wikidata") && profile.biography_fresh? && !profile.identity_facts_due? && profile.citizenship_flag_due?
+        changed = enrich_citizenship_flags(profile) || changed
+      end
       if @client.available?("wikidata") && @client.available?("wikipedia") && profile.biography_fresh? && profile.biography_due?
         changed = enrich_biography(identity, profile) || changed
       end
@@ -72,7 +79,7 @@ class CatalogPersonProfilesImport
       next unless cache.store(profile.merge("portrait_retry_version" => version), at: at)
       result[:attempted] += 1
       data = entity_data(qid, "claims")
-      filenames = claims(data, "P18").grep(String).uniq if data
+      filenames = portrait_filenames(data) if data
       next unless filenames&.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       pending = cache.details.merge("portrait_file" => filenames.first, "portrait_retry_at" => 1.day.from_now.to_i)
       next unless cache.store(pending, at: at)
@@ -93,22 +100,60 @@ class CatalogPersonProfilesImport
     end
     data = entity_data(identity.id, "descriptions|claims")
     return false unless data
-    descriptions = %w[es en].filter_map do |language|
-      text = plain(data.dig("descriptions", language, "value"), 180)
-      [language, text] if text
-    end.to_h
-    countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
-    names = country_names(countries)
-    facts = profile.slice("biographies", "biography_checked_at", "portrait_retry_version").merge("descriptions" => descriptions, "citizenships" => names)
-    filenames = claims(data, "P18").grep(String).uniq
-    if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
+    descriptions = if data["descriptions"].is_a?(Hash)
+      %w[es en].filter_map do |language|
+        description = data["descriptions"][language]
+        text = plain(description["value"], 180) if description.is_a?(Hash)
+        [language, text] if text
+      end.to_h
+    else
+      profile.fetch("descriptions", {})
+    end
+    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
+    if verified
+      # Clear previous citizenship labels immediately if the current P27 set
+      # changed or is empty, before any subsequent provider request can defer.
+      facts = cache.with_identity_facts(facts, verified)
+    elsif !profile.key?("identity_facts")
+      facts["citizenships"] = {}
+    end
+    filenames = portrait_filenames(data) if verified
+    if filenames&.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       facts["portrait_file"] = filenames.first
       facts["portrait_retry_at"] = 1.day.from_now.to_i
       facts["portrait"] = profile["portrait"] if profile.dig("portrait", "file") == filenames.first && cache.portrait(profile)
+    elsif filenames.nil?
+      # An invalid claims payload is not evidence of a changed photograph.
+      facts.merge!(profile.slice("portrait", "portrait_file", "portrait_retry_at"))
     end
     return false unless cache.store(facts)
-    return true unless facts["portrait_file"]
-    refresh_portrait(cache, cache.details)
+    ids = Array(verified&.fetch("citizenship_qids", nil))
+    if ids.any?
+      updated = cache.with_citizenship_flags(cache.details, country_entities(ids))
+      return false unless cache.store(updated, at: Time.at(cache.details.fetch("checked_at")))
+    end
+    current = cache.details
+    return true unless filenames&.one? && current["portrait_file"]
+    refresh_portrait(cache, current)
+  end
+
+  def enrich_identity_facts(identity, cache)
+    profile = cache.details
+    return false unless cache.biography_fresh?(profile) && cache.identity_facts_due?(profile)
+    data = entity_data(identity.id, "claims")
+    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
+    return false unless verified
+    cache.store(cache.with_identity_facts(profile, verified), at: Time.at(profile.fetch("checked_at")))
+  end
+
+  def enrich_citizenship_flags(cache)
+    profile = cache.details
+    return false unless !cache.identity_facts_due?(profile) && cache.citizenship_flag_due?(profile)
+    ids = profile.dig("identity_facts", "citizenship_qids")
+    updated = cache.with_citizenship_flags(profile, country_entities(ids))
+    return false if updated == profile
+    cache.store(updated, at: Time.at(profile.fetch("checked_at")))
   end
 
   def enrich_biography(identity, cache)
@@ -140,27 +185,36 @@ class CatalogPersonProfilesImport
   private
 
   def entity_data(qid, props)
-    entity = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")&.dig("entities", qid)
+    response = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")
+    return unless response.is_a?(Hash) && !response.key?("error") && response["entities"].is_a?(Hash)
+    entity = response["entities"][qid]
     entity if entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing")
   end
 
-  def claims(data, property)
-    rows = Array(data.dig("claims", property)).select { |row| row.is_a?(Hash) && %w[preferred normal].include?(row["rank"]) && row.dig("mainsnak", "snaktype") == "value" }
+  # nil is unknown/malformed, [] is a structurally valid absence.
+  def portrait_filenames(data)
+    return unless data.is_a?(Hash) && data["claims"].is_a?(Hash)
+    rows = data["claims"].fetch("P18", [])
+    return unless rows.is_a?(Array) && rows.all? { |row| row.is_a?(Hash) && %w[preferred normal deprecated].include?(row["rank"]) }
+    rows = rows.reject { |row| row["rank"] == "deprecated" }
     rows = rows.select { |row| row["rank"] == "preferred" } if rows.any? { |row| row["rank"] == "preferred" }
-    rows.filter_map { |row| row.dig("mainsnak", "datavalue", "value") }
+    values = []
+    rows.each do |row|
+      snak = row["mainsnak"]
+      return unless snak.is_a?(Hash)
+      next if snak["snaktype"] == "novalue"
+      return unless snak["snaktype"] == "value" && snak["datavalue"].is_a?(Hash)
+      name = snak["datavalue"]["value"]
+      return unless name.is_a?(String) && name.present?
+      values << name
+    end
+    values.uniq
   end
 
-  def country_names(ids)
+  def country_entities(ids)
     return {} if ids.empty?
-    entities = @client.get(WIKIDATA, action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "es|en", format: "json")&.fetch("entities", {}) || {}
-    %w[es en].to_h do |language|
-      [language, ids.filter_map do |id|
-        entity = entities[id]
-        next unless entity.is_a?(Hash) && entity["id"] == id
-        name = plain(entity.dig("labels", language, "value"), 100)
-        { "qid" => id, "name" => name } if name
-      end]
-    end
+    response = @client.get(WIKIDATA, action: "wbgetentities", ids: ids.join("|"), props: "labels|claims", languages: "es|en", format: "json")
+    response.is_a?(Hash) && !response.key?("error") ? response["entities"] : nil
   end
 
   def portrait_for(filename)

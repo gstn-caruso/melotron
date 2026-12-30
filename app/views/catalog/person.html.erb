@@ -7,7 +7,7 @@
   title: @person.name, title_id: "person-name", overview_class: "person-overview"
 } do %>
   <p class="detail-meta"><%= t("catalog.person_local_works") %></p>
-  <%= render "catalog/person_facts", biography: biography, facts: facts %>
+  <%= render "catalog/person_facts", biography: biography, facts: facts, display_name: @person.name %>
   <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
   <%= render "catalog/person_biography_credit", biography: biography, facts: facts %>
 <% end %>
