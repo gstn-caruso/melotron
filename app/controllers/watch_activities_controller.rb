@@ -15,6 +15,8 @@ class WatchActivitiesController < ApplicationController
     activity&.change_watch_state!(operation)
 
     if params[:from] == "home" && operation == "dismiss"
+      return redirect_to catalog_home_path, status: :see_other if HomeTheme.enabled?
+
       respond_to do |format|
         format.turbo_stream do
           render turbo_stream: turbo_stream.replace("continue-watching", partial: "catalog/continue_watching",

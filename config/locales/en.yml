@@ -376,6 +376,19 @@ en:
       album: Album
       track: Track
       video: Video
+    themes:
+      power: "Power, ambition and loyalty"
+      identity: "Identity, belonging and autonomy"
+      inequality: "Inequality, work and exclusion"
+      bonds: "Love, relationships and loss"
+      survival: "Survival and solidarity"
+      truth: "Truth, deception and perceived reality"
+      justice: "Justice, guilt and revenge"
+      memory: "Memory and historical responsibility"
+      meaning: "Mortality and meaning"
+      knowledge: "Technology and knowledge"
+      art: "Art and creation"
+      other: "Other"
     categories:
       argentine_cinema: Argentine cinema
       series: Series

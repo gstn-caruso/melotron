@@ -1,5 +1,5 @@
 <% content_for :title, t("ui.home") %>
-<div class="home-screen">
+<div class="<%= class_names("home-screen", "themed-home": HomeTheme.enabled?) %>">
 <% if @cinema_home || @section_composition&.active? %>
   <% content_for :cinema_page, "true" %>
   <h1 class="sr-only"><%= t("ui.home") %></h1>

@@ -26,7 +26,12 @@ class CatalogSectionInventory
     items = MediaItem.in_source_key(@source_key)
     collections = MediaCollection.in_source_key(@source_key)
     if @surface == "home"
-      return CatalogSectionShelves.home(catalog: HomeCatalog.new(items: items, collections: collections, source_key: @source_key))
+      catalog = if HomeTheme.enabled?
+        HomeThemeCatalog.new(items: items, collections: collections, source_key: @source_key)
+      else
+        HomeCatalog.new(items: items, collections: collections, source_key: @source_key)
+      end
+      return CatalogSectionShelves.home(catalog: catalog)
     end
 
     folders = LibraryIndex.folders_for_key(@source_key)

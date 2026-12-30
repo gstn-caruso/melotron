@@ -45,3 +45,10 @@
 .continue-dismiss-form { position: absolute; z-index: 2; inset: 6px 6px auto auto; }
 .continue-dismiss { min-height: 44px; width: 44px; padding: 0; border: 0; background: #141414d9; color: #fff; }
 .watch-status .detail-actions { margin-top: 10px; }
+
+/* Reserve a comfortable two-line title track in Home, while long titles
+   retain their natural height and artwork keeps its existing proportions. */
+.themed-home .media-card-shell { align-self: stretch; }
+.themed-home .media-card { display: flex; flex-direction: column; height: 100%; }
+.themed-home .media-card > :is(.card-heading, .card-title) { margin-top: auto; padding-top: 7px; min-height: calc(2.6em + 7px); align-self: stretch; }
+.themed-home .media-card > .card-heading { align-items: flex-start; }
