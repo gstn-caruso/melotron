@@ -1,0 +1,18 @@
+en:
+  music_recommendations:
+    title: Music recommendations
+    intro: Discover artists beyond your library, with documented connections and reasons based on your tastes.
+    empty: No recommendations yet
+    empty_help: Published research will appear here; visiting the page never starts research.
+    personal_reason: Why for you
+    similarity: What they share
+    updated: Researched on
+    open_artist: Artist details
+    reasons:
+      favorite: You favorited content by %{artist}.
+      completed: You finished listening to content by %{artist}.
+      played: You played content by %{artist}.
+    evidence:
+      listenbrainz_similar_artist: ListenBrainz identifies similarity to %{artist} from public listens. No similarity score is provided.
+      shared_genre: MusicBrainz records the genre %{genre} for both artists.
+      artist_relation: MusicBrainz records the relationship “%{relationship}” between both artists.

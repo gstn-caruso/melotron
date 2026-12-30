@@ -5,6 +5,7 @@ require_relative "protocol"
 require_relative "section_protocol"
 require_relative "work_protocol"
 require_relative "context_protocol"
+require_relative "music_research_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -114,7 +115,7 @@ module MelotronCodexSaga
           next if TEXT_EVENTS.include?(message["method"])
           raise Unavailable unless %w[item/started item/completed].include?(message["method"])
           item = params.fetch("item")
-          raise Unavailable unless TEXT_ITEMS.include?(item["type"])
+          raise Unavailable unless recognized_item?(item)
           next unless message["method"] == "item/completed"
           if item["type"] == "agentMessage" && [nil, "final_answer", "finalAnswer"].include?(item["phase"])
             text = item.fetch("text")
@@ -134,6 +135,8 @@ module MelotronCodexSaga
 
     private
 
+    def recognized_item?(item) = TEXT_ITEMS.include?(item["type"])
+
     def receive
       @channel.receive.tap do |message|
         if message.key?("id") && message.key?("method")
@@ -147,6 +150,58 @@ module MelotronCodexSaga
     def own_event?(message)
       @thread && message.dig("params", "threadId") == @thread &&
         (message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
+    end
+  end
+
+  # A dedicated client for research only. The existing editorial clients
+  # still reject every callback and every non-text item.
+  class MusicResearchClient < AppServerClient
+    def initialize(channel, research:)
+      @research = research
+      @call_ids = []
+      super(channel)
+    end
+
+    def result(turn)
+      @research_turn = turn
+      super
+    ensure
+      @research_turn = nil
+    end
+
+    private
+
+    def recognized_item?(item)
+      super || (item["type"] == "dynamicToolCall" && item["namespace"].nil? &&
+        %w[similar_artists artist_context].include?(item["tool"]))
+    end
+
+    def receive
+      loop do
+        message = @channel.receive
+        return message unless message.key?("id") && message.key?("method")
+
+        params = message["params"]
+        unless message["method"] == "item/tool/call" && params.is_a?(Hash) &&
+          @thread && @research_turn && params["threadId"] == @thread && params["turnId"] == @research_turn &&
+          params["namespace"].nil? && params["callId"].is_a?(String) && params["callId"].bytesize.between?(1, 256) &&
+          !@call_ids.include?(params["callId"]) && @call_ids.size < 4 &&
+          %w[similar_artists artist_context].include?(params["tool"])
+          @channel.send_message(id: message["id"], error: REJECTION)
+          raise Unavailable
+        end
+        @call_ids << params.fetch("callId")
+        begin
+          data = @research.call(params.fetch("tool"), params.fetch("arguments"))
+          text = JSON.generate(data)
+          raise Unavailable if text.bytesize > 16 * 1024
+          @channel.send_message(id: message["id"], result: { success: true,
+            contentItems: [{ type: "inputText", text: text }] })
+        rescue Unavailable, KeyError, JSON::GeneratorError, TypeError
+          @channel.send_message(id: message["id"], error: REJECTION)
+          raise Unavailable
+        end
+      end
     end
   end
 
@@ -188,7 +243,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], research_sources_factory: -> { MusicResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -196,6 +251,9 @@ module MelotronCodexSaga
       @work_pilot = WorkProtocol.pilot_references(work_pilot)
       @context_enabled = context_enabled
       @context_pilot = ContextProtocol.pilot_references(context_pilot)
+      @research_enabled = research_enabled
+      @research_pilot = MusicResearchProtocol.pilot_ids(research_pilot)
+      @research_sources_factory = research_sources_factory
       @channel_factory = channel_factory
       @client_factory = client_factory
     end
@@ -236,14 +294,26 @@ module MelotronCodexSaga
       generate_request(data, model: MODEL, effort: EFFORT, contract: ContextProtocol)
     end
 
+    def research_allowed?(data)
+      @research_enabled && @research_pilot.include?(data["artist_id"])
+    end
+
+    def generate_research(data)
+      MusicResearchProtocol.request(artist_id: data["artist_id"])
+      raise Unavailable unless research_allowed?(data)
+      research = MusicResearch.new(data.fetch("artist_id"), sources: @research_sources_factory.call)
+      generate_request(data, model: MusicResearchProtocol::MODEL, effort: MusicResearchProtocol::EFFORT,
+        contract: MusicResearchProtocol, research: research)
+    end
+
     private
 
-    def generate_request(data, model:, effort:, contract:)
+    def generate_request(data, model:, effort:, contract:, research: nil)
       channel = @channel_factory.call
-      client = @client_factory.call(channel)
+      client = research ? MusicResearchClient.new(channel, research: research) : @client_factory.call(channel)
       @quota.verify!(client)
-      response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: [], environments: [],
-        baseInstructions: Protocol::SECURITY, developerInstructions: "Devolvé únicamente el JSON solicitado.",
+      response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
+        baseInstructions: (research ? MusicResearchProtocol::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",
         model: model, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)
       raise Unavailable unless isolated?(response, model)
       thread = response.fetch("thread").fetch("id")
@@ -258,7 +328,7 @@ module MelotronCodexSaga
       raise Unavailable unless valid_id?(turn) && no_environment?(reply) && no_environment?(reply.fetch("turn"))
       result = client.result(turn)
       started = false
-      contract.validate_result(data, result)
+      contract.validate_result(data, research ? research.publish(result) : result)
     rescue UnverifiedQuotaWindow
       raise
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError

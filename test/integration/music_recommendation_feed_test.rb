@@ -1,0 +1,97 @@
+require "test_helper"
+require "tmpdir"
+
+class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  SEED = "11111111-aaaa-aaaa-aaaa-111111111111"
+  ARTIST = "22222222-aaaa-aaaa-aaaa-222222222222"
+  TRACK = "33333333-aaaa-aaaa-aaaa-333333333333"
+  Contract = MelotronCodexSaga::MusicResearchProtocol
+  Model = Struct.new(:result, :calls, :enabled) do
+    def enabled? = enabled
+    def allows?(id) = id == MusicRecommendationFeedTest::SEED
+    def generate(artist_id:)
+      calls << artist_id
+      raise MelotronCodexSaga::Unavailable if result.nil?
+      result
+    end
+  end
+
+  test "public research is persisted once and the route privately explains the local seed without invoking an agent" do
+    with_source do |source|
+      owner = Profile.create!(name: "Owner", avatar: "astronaut", accent_color: "#977bbf")
+      other = Profile.create!(name: "Other", avatar: "astronaut", accent_color: "#977bbf")
+      local = track(source, "A seed track", "Seed Artist", SEED)
+      owner.media_activities.create!(media_item: local, favorite: true, played_at: Time.current)
+      model = Model.new(publication, [], true)
+      assert ArtistResearch.refresh(SEED, model: model)
+      assert_nil ArtistResearch.refresh(SEED, model: model)
+      assert_equal [SEED], model.calls
+      assert_equal 1, ArtistResearch.count
+
+      post sign_in_path, params: { profile_id: owner.id }
+      assert_no_enqueued_jobs { get music_recommendations_path, headers: { "Accept-Language" => "es" } }
+      assert_response :success
+      assert_select "article.music-recommendation-card", 1 do
+        assert_select "h2", "Candidate"
+        assert_select "p", /favorito contenido de Seed Artist/
+        assert_select "li", /ListenBrainz identifica/
+        assert_select "a[href=?]", Contract.mb_url(ARTIST)
+      end
+      assert_equal [SEED], model.calls
+      assert_equal 1, MediaItem.count
+
+      post sign_in_path, params: { profile_id: other.id }
+      get music_recommendations_path
+      assert_response :success
+      assert_select "article.music-recommendation-card", count: 0
+      refute_includes response.body, "Seed Artist"
+
+      track(source, "Already in library", "Candidate", ARTIST)
+      post sign_in_path, params: { profile_id: owner.id }
+      get music_recommendations_path
+      assert_select "article.music-recommendation-card", count: 0
+    end
+  end
+
+  test "failed refresh preserves last valid research and is not automatically retried" do
+    model = Model.new(publication, [], true)
+    now = Time.utc(2026, 12, 29)
+    assert ArtistResearch.refresh(SEED, model: model, now: now)
+    persisted = ArtistResearch.find_by!(artist_id: SEED)
+    model.result = nil
+    refute ArtistResearch.refresh(SEED, model: model, now: now + 1.day)
+    assert_equal publication, persisted.reload.publication
+    assert_equal "failed", persisted.state
+    assert_nil ArtistResearch.refresh(SEED, model: model, now: now + 2.days)
+    assert_equal [SEED, SEED], model.calls
+  end
+
+  private
+
+  def with_source
+    Dir.mktmpdir do |root|
+      prior = ENV["MELOTRON_MEDIA_SOURCE"]
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      yield MediaSource.new
+    ensure
+      ENV["MELOTRON_MEDIA_SOURCE"] = prior
+    end
+  end
+
+  def track(source, title, artist, mbid)
+    item = MediaItem.create!(source_key: source.key, title: title, kind: "track", artist: artist,
+      relative_path: "#{title}.flac", category: "Música", search_text: title, scan_token: "test", byte_size: 1,
+      file_modified_at: Time.current)
+    item.record_catalog_metadata("musicbrainz", { "credits" => { "artist" => [{ "name" => artist, "musicbrainz_id" => mbid }] } })
+    item
+  end
+
+  def publication
+    { "seed_name" => "Seed Artist", "recommendations" => [{ "artist_id" => ARTIST, "name" => "Candidate",
+      "sources" => [Contract.mb_url(ARTIST), Contract.lb_url(SEED)], "evidence" => [{
+        "relation" => "listenbrainz_similar_artist", "sources" => [Contract.lb_url(SEED)],
+        "sample_recording_id" => TRACK, "sample_recording_listens" => 42
+      }] }] }
+  end
+end

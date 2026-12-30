@@ -1,0 +1,18 @@
+es:
+  music_recommendations:
+    title: Recomendaciones musicales
+    intro: Descubrí artistas que no están en tu biblioteca, con vínculos documentados y motivos basados en tus gustos.
+    empty: Todavía no hay recomendaciones
+    empty_help: Las investigaciones publicadas aparecerán aquí; no se generan al visitar esta página.
+    personal_reason: Por qué para vos
+    similarity: Qué tienen en común
+    updated: Investigado el
+    open_artist: Ficha del artista
+    reasons:
+      favorite: Marcaste como favorito contenido de %{artist}.
+      completed: Escuchaste contenido de %{artist} hasta el final.
+      played: Reprodujiste contenido de %{artist}.
+    evidence:
+      listenbrainz_similar_artist: ListenBrainz identifica una afinidad con %{artist} a partir de escuchas públicas. No informa un puntaje de similitud.
+      shared_genre: MusicBrainz registra el género %{genre} en ambos artistas.
+      artist_relation: MusicBrainz registra la relación «%{relationship}» entre ambos artistas.

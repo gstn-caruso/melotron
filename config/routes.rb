@@ -78,6 +78,7 @@ Rails.application.routes.draw do
   get "administracion", to: "administration#show", as: :administration
   post "administracion/auditoria", to: "administration#audit", as: :audit_library
 
+  get "recomendaciones", to: "music_recommendations#show", as: :music_recommendations
   get "biblioteca", to: "library#show", as: :library
   post "biblioteca/actualizar", to: "library#scan", as: :scan_library
   get "ingresar", to: "sessions#new", as: :sign_in

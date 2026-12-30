@@ -827,3 +827,9 @@ img { display: block; width: 100%; }
 .statistics-table td { min-width: 6rem; }
 .statistics-table meter { display: block; width: 100%; }
 .statistics-table:focus-visible { outline: 2px solid currentColor; }
+
+.music-recommendation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.music-recommendation-card { border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: grid; gap: .8rem; align-content: start; }
+.music-recommendation-card h3 { font-size: 1rem; }
+.music-recommendation-card ul { padding-inline-start: 1.2rem; display: grid; gap: .5rem; }
+.music-recommendation-card a:not(.button) { text-decoration: underline; }

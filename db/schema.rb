@@ -10,7 +10,19 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_160800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_160900) do
+  create_table "artist_researches", force: :cascade do |t|
+    t.string "artist_id", null: false
+    t.string "state", default: "idle", null: false
+    t.string "request_token"
+    t.datetime "attempted_at"
+    t.datetime "published_at"
+    t.json "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["artist_id"], name: "index_artist_researches_on_artist_id", unique: true
+  end
+
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
