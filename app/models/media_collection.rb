@@ -12,6 +12,8 @@ class MediaCollection < ApplicationRecord
   has_many :available_items, ->(collection) { in_source_key(collection.source_key).in_playback_order }, class_name: "MediaItem"
   has_many :collection_favorites, dependent: :delete_all
 
+  before_save :allocate_series_slug, if: -> { kind == "series" && (new_record? || series_slug.nil?) }
+
   validates :distribution, inclusion: { in: DISTRIBUTIONS }, allow_nil: true
   validate :valid_distribution
 
@@ -36,6 +38,10 @@ class MediaCollection < ApplicationRecord
   end
 
   private
+
+  def allocate_series_slug
+    self.series_slug = SeriesSlug.allocate(self)
+  end
 
   def valid_distribution
     return if distribution.nil? && distribution_source_url.nil?

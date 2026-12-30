@@ -91,7 +91,19 @@ class CatalogController < ApplicationController
   end
 
   def collection
-    @collection = collections.find(params[:id])
+    @collection = if request.path_parameters.key?(:slug)
+      slug = request.path_parameters.fetch(:slug)
+      raise ActiveRecord::RecordNotFound unless SeriesSlug.valid?(slug)
+
+      collections.where(kind: "series").find_by!(series_slug: slug)
+    else
+      collections.find(request.path_parameters.fetch(:id))
+    end
+    if request.path_parameters[:id] && @collection.kind == "series" && @collection.series_slug.present?
+      path = series_path(@collection.series_slug)
+      path += "?#{request.query_string}" if request.query_string.present?
+      return redirect_to(path, allow_other_host: false)
+    end
     if @collection.kind == "album"
       @tab = "music"
       @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
