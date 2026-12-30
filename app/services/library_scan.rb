@@ -23,12 +23,12 @@ class LibraryScan
         # Recheck the complete selected batch before publishing. A writer
         # may have resumed copying an earlier candidate during interpretation.
         interpreted = changes.files(tree).filter_map do |path, stat|
-          next unless changes.unchanged?(path, stat)
+          next unless changes.unchanged?(tree, path, stat)
 
           entry = interpreter.interpret(path, stat)
           [entry, path, stat] if entry
         end
-        interpreted.filter_map { |entry, path, stat| entry if changes.unchanged?(path, stat) }
+        interpreted.filter_map { |entry, path, stat| entry if changes.unchanged?(tree, path, stat) }
       else
         tree.each_file.filter_map { |path, stat| interpreter.interpret(path, stat) }
       end

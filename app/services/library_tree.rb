@@ -22,9 +22,23 @@ class LibraryTree
     path.delete_prefix("#{@root.chomp("/")}/")
   end
 
+  def regular_file?(path)
+    canonical?(path) && File.lstat(path).file?
+  rescue SystemCallError
+    false
+  end
+
   private
 
+  def canonical?(path)
+    (path == @root || path.start_with?("#{@root.chomp("/")}/")) && File.realpath(path) == path
+  end
+
   def walk(directory, &block)
+    # A directory replaced with a symlink while traversing is an interrupted
+    # scan, not proof that the old content was removed.
+    raise MediaSource::Unavailable, I18n.t("messages.source_scan_interrupted") unless canonical?(directory)
+
     children(directory).each do |name|
       next if name.start_with?(".")
 

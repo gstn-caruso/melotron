@@ -42,7 +42,9 @@ class StableLibraryChanges
     candidates
   end
 
-  def unchanged?(path, stat)
+  def unchanged?(tree, path, stat)
+    return false unless tree.regular_file?(path)
+
     actual = File.lstat(path)
     actual.file? && MediaFileRevision.from_stat(actual) == MediaFileRevision.from_stat(stat)
   rescue SystemCallError

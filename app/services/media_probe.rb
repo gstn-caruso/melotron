@@ -1,9 +1,13 @@
 require "json"
-require "open3"
+require "tempfile"
+require "timeout"
 
 class MediaProbe
-  def initialize(source = MediaSource.new)
-    @source = source
+  MAX_OUTPUT = 1.megabyte
+  PROBE_TIMEOUT = 10
+
+  def initialize(source = MediaSource.new, command: ["ffprobe"], timeout: PROBE_TIMEOUT)
+    @source, @command, @timeout = source, command, timeout
   end
 
   def refresh
@@ -75,13 +79,35 @@ class MediaProbe
   end
 
   def probe(path)
-    output, status = Open3.capture2("ffprobe", "-v", "error", "-protocol_whitelist", "file",
-      "-probesize", "5000000", "-analyzeduration", "5000000", "-show_format", "-show_streams",
-      "-of", "json", path, err: File::NULL)
-    return unless status.success?
+    Tempfile.create("media-probe") do |output|
+      pid = Process.spawn(*@command, "-v", "error", "-protocol_whitelist", "file",
+        "-probesize", "5000000", "-analyzeduration", "5000000", "-show_format", "-show_streams",
+        "-of", "json", path, out: output, err: File::NULL, rlimit_fsize: MAX_OUTPUT)
+      begin
+        _, status = Timeout.timeout(@timeout) { Process.wait2(pid) }
+      rescue Timeout::Error
+        terminate_probe(pid)
+        return
+      end
+      return unless status.success? && output.size <= MAX_OUTPUT
 
-    data = JSON.parse(output)
-    data["format"]&.delete("filename")
-    data
+      output.rewind
+      data = JSON.parse(output.read(MAX_OUTPUT + 1))
+      return unless data.is_a?(Hash)
+
+      data["format"]&.delete("filename")
+      data
+    end
+  end
+
+  def terminate_probe(pid)
+    Process.kill("KILL", pid)
+    Timeout.timeout(1) { Process.waitpid(pid) }
+  rescue Errno::ECHILD
+    nil
+  rescue SystemCallError, Timeout::Error
+    # An uninterruptible NAS read may delay exit despite SIGKILL. Reap it
+    # asynchronously instead of retaining the periodic worker indefinitely.
+    Process.detach(pid) rescue nil
   end
 end

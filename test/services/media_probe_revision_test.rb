@@ -105,6 +105,31 @@ class MediaProbeRevisionTest < ActiveSupport::TestCase
     assert_equal item.byte_size, item.file_metadata.byte_size
   end
 
+  test "unattended metadata probe kills and reaps a hanging subprocess without publishing" do
+    @root.join("Hanging.mp4").write("bytes")
+    LibraryScan.new(@source).call
+    item = MediaItem.in_source(@source).sole
+    pidfile = @root.join("pid")
+    command = [RbConfig.ruby, "-e", "File.write(ARGV.first, Process.pid); sleep 60", "--", pidfile.to_s]
+    probe = MediaProbe.new(@source, command: command, timeout: 0.5)
+    start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    assert_nil probe.read(item)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - start, :<, 3
+    assert_raises(Errno::ESRCH) { Process.kill(0, Integer(pidfile.read)) }
+    assert_nil item.reload.file_metadata
+  end
+
+  test "unattended metadata probe caps subprocess output and rejects oversized data" do
+    @root.join("Oversized.mp4").write("bytes")
+    LibraryScan.new(@source).call
+    item = MediaItem.in_source(@source).sole
+    command = [RbConfig.ruby, "-e", 'STDOUT.write("x" * 2_000_000)', "--"]
+
+    assert_nil MediaProbe.new(@source, command: command, timeout: 3).read(item)
+    assert_nil item.reload.file_metadata
+  end
+
   private
 
   def metadata(genre)
