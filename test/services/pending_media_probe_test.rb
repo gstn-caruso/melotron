@@ -28,10 +28,10 @@ class PendingMediaProbeTest < ActiveSupport::TestCase
       travel_to(Time.utc(2026, 12, 30, 5)) do
         assert_equal 1, scan.call
         assert_equal [three.id, two.id].sort, calls.sort
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 0, scan.call
         assert_equal 1, calls.count(three.id)
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 0, scan.call
         assert_equal 1, calls.count(three.id)
         travel 1.hour

@@ -15,20 +15,20 @@ class IncrementalLibraryScanTest < ActiveSupport::TestCase
       travel_to(Time.utc(2026, 12, 30, 5)) do
         assert_equal 0, LibraryScan.new(source).call(changes: changes)
         assert_empty MediaItem.in_source(source)
-        travel 5.minutes
+        travel 3.minutes
         file.write("copy still growing")
         assert_equal 0, LibraryScan.new(source).call(changes: changes)
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 1, LibraryScan.new(source).call(changes: changes)
         item = MediaItem.in_source(source).sole
         assert_equal file.size, item.byte_size
         assert_equal "Nueva", item.title
         old_updated_at = item.updated_at
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 0, LibraryScan.new(source).call(changes: changes)
         assert_equal old_updated_at, item.reload.updated_at
         file.delete
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 0, LibraryScan.new(source).call(changes: changes)
         assert item.reload.available?
       end
@@ -51,9 +51,9 @@ class IncrementalLibraryScanTest < ActiveSupport::TestCase
       scan = -> { LibraryScan.new(source).call(changes: StableLibraryChanges.new(source.key, state_path: state, limit: 2)) }
       travel_to(Time.utc(2026, 12, 30, 5)) do
         assert_equal 0, scan.call
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 2, scan.call
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 1, scan.call
         assert_equal %w[Film-0.mp4 Film-1.mp4 Film-2.mp4], MediaItem.in_source(source).order(:relative_path).pluck(:relative_path)
       end
@@ -77,7 +77,7 @@ class IncrementalLibraryScanTest < ActiveSupport::TestCase
       travel_to(Time.utc(2026, 12, 30, 5)) do
         assert_equal 0, scan.call
         assert old.current_for?(item.reload)
-        travel 5.minutes
+        travel 3.minutes
         assert_equal 1, scan.call
         assert_equal item.id, MediaItem.in_source(source).sole.id
         assert_equal "Título elegido", item.reload.display_title

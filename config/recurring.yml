@@ -1,6 +1,6 @@
 development: &recurring
 <% if ENV["MELOTRON_INCREMENTAL_SCAN_ENABLED"] == "1" %>
-<% scan_minutes = Integer(ENV.fetch("MELOTRON_INCREMENTAL_SCAN_MINUTES", "5"), exception: false); scan_minutes = 5 unless scan_minutes && (1..60).cover?(scan_minutes) %>
+<% scan_minutes = Integer(ENV.fetch("MELOTRON_INCREMENTAL_SCAN_MINUTES", "3"), exception: false); scan_minutes = 3 unless scan_minutes && (1..60).cover?(scan_minutes) %>
   scan_new_library_files:
     class: ScanNewLibraryFilesJob
     schedule: every <%= scan_minutes %> minutes

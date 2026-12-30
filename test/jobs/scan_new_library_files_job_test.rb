@@ -10,19 +10,19 @@ class ScanNewLibraryFilesJobTest < ActiveJob::TestCase
       travel_to(Time.utc(2026, 12, 30, 5)) do
         assert_no_enqueued_jobs(only: PrepareVideoPreviewJob) { ScanNewLibraryFilesJob.perform_now }
         assert_empty MediaItem.in_source(source)
-        travel 5.minutes
+        travel 3.minutes
         assert_enqueued_jobs(1, only: PrepareVideoPreviewJob) { ScanNewLibraryFilesJob.perform_now }
         entry = MediaItem.in_source(source).sole
         assert_enqueued_with(job: PrepareVideoPreviewJob, args: [source.key, entry.id, VideoPreviewRequests.revision(entry)])
         assert entry.file_metadata.current_for?(entry)
         assert_equal "video", entry.file_metadata.data.fetch("streams").first.fetch("codec_type")
         updated = entry.updated_at
-        travel 5.minutes
+        travel 3.minutes
         assert_no_enqueued_jobs(only: PrepareVideoPreviewJob) { ScanNewLibraryFilesJob.perform_now }
         assert_equal updated, entry.reload.updated_at
         path.delete
         Dir.rmdir(root)
-        travel 5.minutes
+        travel 3.minutes
         ScanNewLibraryFilesJob.perform_now
         assert entry.reload.available?
       end
