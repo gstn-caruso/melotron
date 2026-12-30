@@ -375,7 +375,7 @@ en:
     percent: "%{number}% played"
     date_format: "%m/%d/%Y"
   home:
-    directors: "Directors"
+    directors: "Direction"
     director_films:
       one: "1 film"
       other: "%{count} films"

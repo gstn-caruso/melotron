@@ -11,8 +11,6 @@
             <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
               image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
             <strong class="card-title"><%= director.name %></strong>
-            <span class="card-meta"><%= t("home.director_films", count: director.count) %></span>
-            <%= render "catalog/person_facts", biography: biography, facts: facts, card: true %>
             <span class="sr-only"><%= t("catalog.person_details_and_credits") %></span>
           <% end %>
         </div>

@@ -4,7 +4,7 @@
 <% portrait = biography.portrait(facts) %>
 <%= render layout: "shared/detail_overview", locals: {
   back_path: catalog_home_path, back_label: t("ui.home"), cover_icon: :user, cover_url: (catalog_person_portrait_path(provider: @person.identity.provider, id: @person.identity.id) if portrait),
-  title: @person.name, title_id: "person-name"
+  title: @person.name, title_id: "person-name", overview_class: "person-overview"
 } do %>
   <p class="detail-meta"><%= t("catalog.person_local_works") %></p>
   <%= render "catalog/person_facts", biography: biography, facts: facts %>

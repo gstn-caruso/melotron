@@ -394,7 +394,7 @@ es:
     percent: "%{number} % reproducido"
     date_format: "%d/%m/%Y"
   home:
-    directors: "Directores y directoras"
+    directors: "Dirección"
     director_films:
       one: "1 película"
       other: "%{count} películas"
