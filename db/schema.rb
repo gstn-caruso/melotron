@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_160400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_160500) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -106,6 +106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160400) do
     t.string "artifact_digest"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "poster_snapshot"
     t.index ["source_key", "reference", "locale"], name: "idx_on_source_key_reference_locale_4c257fbb9a", unique: true
   end
 

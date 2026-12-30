@@ -1,9 +1,10 @@
 # Coarse color vocabulary shared with the existing graphic design palettes.
 # Input is one already-decoded 16×16 RGB image, never a file, URL or media path.
 # This draft has no runtime caller; visual template selection is separate.
-class MoviePosterPalette
+class CatalogPosterPalette
   class Invalid < StandardError; end
 
+  VERSION = 1
   SIDE = 16
   PIXELS = SIDE * SIDE
   SAMPLE_BYTES = PIXELS * 3
