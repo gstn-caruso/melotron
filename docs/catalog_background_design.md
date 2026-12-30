@@ -13,12 +13,21 @@ CatalogWorkDesign conserva su misma identidad por obra/biblioteca/idioma. El fon
 sin texto localizable, usa el plan canónico es. Una única columna posterior
 poster_snapshot contiene digest, referencia de carátula, identidad, versión de
 extracción y paleta. Los contratos v1 de tapa existentes siguen válidos. La
-solicitud v2 incorpora únicamente poster_palette al inventario factual, y produce
+solicitud v2 incorpora poster_palette y la lista cerrada background_templates al inventario factual, y produce
 variante, tapa y fondo en una llamada a Sol. Si ya existe una tapa publicada
 válida, se conserva íntegramente su variante, tokens y archivo PNG, evitando
 otro render. Los metadatos, correcciones manuales y archivos originales no se
 alteran. El resultado se valida en ambos extremos del puente; el digest y la
 identidad almacenados en el resultado se agregan localmente, no los decide el modelo.
+Una escena específica sólo se admite con una afirmación positiva y explícita de
+ambientación en la sinopsis original o curada (no por título, género, mención
+aislada o texto editorial generado). En una saga, se requiere contexto explícito
+de todas las obras independientes o descripción manual de la saga. Si la evidencia
+no alcanza, el único fondo autorizado es neutral con la paleta del póster. Una
+respuesta que intente elegir una escena conocida pero no autorizada se reduce a
+neutral sin descartar la tapa ni pedir otra generación; al leer se comprueba que
+la evidencia siga vigente utilizando sólo el catálogo persistido. No pretende
+interpretar todas las ambientaciones posibles y preferirá neutral ante la duda.
 
 El trabajo de preparación usa las carátulas manuales o la caché comercial local,
 nunca una captura de video, descarga de proveedor ni una fuente nueva. Para saga

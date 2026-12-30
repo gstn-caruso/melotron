@@ -79,7 +79,8 @@ module MelotronCodexSaga
       allowed = %w[title kind synopsis works]
       if background?(inventory)
         return false unless COVER_CHOICES.fetch("palette").include?(inventory["poster_palette"])
-        allowed += ["poster_palette"]
+        return false unless background_templates?(inventory)
+        allowed += %w[poster_palette background_templates]
       end
       return false unless (inventory.keys - allowed).empty? &&
         optional_text?(inventory["synopsis"], 600)
@@ -95,6 +96,10 @@ module MelotronCodexSaga
       inventory.is_a?(Hash) && inventory.key?("poster_palette")
     end
 
+    def background_templates?(inventory)
+      [["neutral"], BACKGROUND_TEMPLATES].include?(inventory["background_templates"])
+    end
+
     def schema_for(data)
       background?(data["inventory"]) ? BACKGROUND_SCHEMA : SCHEMA
     end
@@ -103,7 +108,8 @@ module MelotronCodexSaga
       allowed = %w[title kind year synopsis genres artist]
       if background?(inventory)
         return false unless inventory["kind"] == "movie" && COVER_CHOICES.fetch("palette").include?(inventory["poster_palette"])
-        allowed += ["poster_palette"]
+        return false unless background_templates?(inventory)
+        allowed += %w[poster_palette background_templates]
       end
       return false unless (inventory.keys - allowed).empty? &&
         optional_text?(inventory["synopsis"], 600) && optional_text?(inventory["artist"], 120) && year?(inventory["year"])
@@ -128,7 +134,7 @@ module MelotronCodexSaga
       if background?(data["inventory"])
         return <<~TEXT
           #{Protocol::SECURITY}
-          Diseñá en una única respuesta la tapa gráfica y un fondo de ficha de película o saga. Elegí variante, paleta, motivo y tipografía de tapa según el esquema. Usá feudal_japan sólo cuando el catálogo confirme que su contexto histórico o narrativo corresponde a Japón feudal; para cualquier otro caso, neutral.
+          Diseñá en una única respuesta la tapa gráfica y un fondo de ficha de película o saga. Elegí variante, paleta, motivo y tipografía de tapa según el esquema. Elegí únicamente una de las opciones autorizadas en background_templates, derivadas de la evidencia explícita del catálogo; no deduzcas escenarios por título ni por género.
           Conservá exactamente la familia de color poster_palette. El fondo y la tapa gráfica original se aplican por separado; no reproduzcas una carátula comercial, no inventes hechos, no generes código, texto, rutas, URLs ni recursos. Devolvé sólo el JSON del esquema.
           Inventario JSON: #{JSON.generate(data.slice("locale", "inventory"))}
         TEXT
@@ -156,6 +162,10 @@ module MelotronCodexSaga
       cover = result["cover"]
       raise Unavailable unless Protocol.exact_keys?(cover, COVER_CHOICES.keys) &&
         COVER_CHOICES.all? { |key, choices| choices.include?(cover[key]) }
+
+      if background?(data["inventory"]) && !data["inventory"].fetch("background_templates").include?(result.dig("background", "template"))
+        return result.merge("background" => result.fetch("background").merge("template" => "neutral"))
+      end
 
       result
     rescue ArgumentError, TypeError

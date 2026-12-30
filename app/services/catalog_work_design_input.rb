@@ -110,7 +110,10 @@ class CatalogWorkDesignInput
         result["genres"] = entry.catalog_genres.first(10).filter_map { |value| bounded(value, 60).presence }
         result["artist"] = bounded(entry.display_artist, 120)
       end
-      result["poster_palette"] = poster_snapshot["palette"] if poster_snapshot
+      if poster_snapshot
+        result["poster_palette"] = poster_snapshot["palette"]
+        result["background_templates"] = CatalogBackgroundStyle.templates_for(entry)
+      end
       result.compact
     end
   end

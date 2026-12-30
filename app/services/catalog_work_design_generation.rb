@@ -21,6 +21,9 @@ class CatalogWorkDesignGeneration
     return fail_with(token, "invalid_response") unless result
     if input.poster_snapshot
       return fail_with(token, "invalid_response") unless result.dig("background", "palette") == input.poster_snapshot["palette"]
+      unless CatalogBackgroundStyle.templates_for(input.entry).include?(result.dig("background", "template"))
+        result.fetch("background")["template"] = "neutral"
+      end
     elsif result.key?("background")
       return fail_with(token, "invalid_response")
     end
@@ -49,8 +52,9 @@ class CatalogWorkDesignGeneration
       return @design.invalidate_poster_snapshot(token, input.poster_snapshot) unless poster_current?(input)
     elsif prior.publication_valid?(input)
       previous = CatalogWorkDesignInput.new(input.entry, locale: input.locale, poster_snapshot: prior.poster_snapshot)
-      style = CatalogBackgroundStyle.from_payload(prior.published_payload, poster: previous.poster_snapshot)
-      result["background"] = prior.published_payload.fetch("background") if style
+      style = CatalogBackgroundStyle.from_payload(prior.published_payload, poster: previous.poster_snapshot,
+        templates: CatalogBackgroundStyle.templates_for(input.entry))
+      result["background"] = prior.published_payload.fetch("background").merge("template" => style.template) if style
     end
     @design.finish(token, generation_state: "completed", generation_error: nil,
       published_identity_digest: input.identity_digest, published_signature: @design.input_signature,

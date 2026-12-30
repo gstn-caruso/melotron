@@ -19,6 +19,7 @@ class CatalogBackgroundDesignTest < ActiveSupport::TestCase
 
   setup do
     @film = film("First")
+    @film.update!(description: "Ambientada en el Japón feudal, una historia de viajeros.")
     @ref = "item:#{@film.id}"
     @model = Model.new(COVER, [], true)
     @directory = Dir.mktmpdir
@@ -43,6 +44,31 @@ class CatalogBackgroundDesignTest < ActiveSupport::TestCase
     assert_equal CatalogBackgroundStyle.new("feudal_japan", "amber"), CatalogWorkDesign.background_style_for(@film)
     assert_nil request(@film, evidence)
     assert_equal 1, CatalogWorkDesign.count
+  end
+
+  test "unrelated setting cannot publish feudal scene even when model asks for it" do
+    @film.update!(description: "A drama set in modern Buenos Aires.")
+    evidence = snapshot(@film)
+    @model.response = result(evidence)
+    token = request(@film, evidence)
+    design = CatalogWorkDesign.find_by!(reference: @ref)
+    assert generate(design, token, evidence)
+    assert_equal 1, @model.calls.size
+    assert_equal ["neutral"], @model.calls.sole.fetch(:inventory).fetch("background_templates")
+    assert_equal COVER, design.reload.published_payload.except("background")
+    assert_equal CatalogBackgroundStyle.new("neutral", "amber"), CatalogWorkDesign.background_style_for(@film)
+  end
+
+  test "removing explicit setting hides previously valid scene without changing cover or calling model" do
+    evidence = snapshot(@film)
+    @model.response = result(evidence)
+    token = request(@film, evidence)
+    design = CatalogWorkDesign.find_by!(reference: @ref)
+    assert generate(design, token, evidence)
+    @film.update!(description: "Not set in feudal Japan: a contemporary drama.")
+    assert_equal CatalogBackgroundStyle.new("neutral", "amber"), CatalogWorkDesign.background_style_for(@film)
+    assert_equal 1, @model.calls.size
+    assert_equal COVER, design.reload.published_payload.except("background")
   end
 
   test "background-only refresh of existing valid cover preserves prior pixels and variant" do
@@ -167,6 +193,22 @@ class CatalogBackgroundDesignTest < ActiveSupport::TestCase
     assert_nil design.reload.cover_path_for(saga, store: @store)
     saga.update!(manual_cover_reference: "item:#{member.id}")
     assert_nil CatalogWorkDesign.background_style_for(saga.reload, poster_entry: member)
+  end
+
+  test "saga context needs shared explicit evidence or curated summary, not agent prose" do
+    other = film("Other")
+    other.update!(description: "A contemporary story set in Buenos Aires.")
+    saga = CatalogSaga.create!(source_key: @film.source_key, root_path: "Mixed setting", title: "Mixed setting",
+      summary: "Ambientada en el Japón feudal, afirmación de un agente.")
+    saga.members.create!(media_item: @film, role: "movie", evidence: "manual")
+    saga.members.create!(media_item: other, role: "movie", evidence: "manual")
+    assert_equal ["neutral"], CatalogBackgroundStyle.templates_for(saga)
+    other.update!(description: "Set in feudal Japan, a historical tale.")
+    assert_equal %w[neutral feudal_japan], CatalogBackgroundStyle.templates_for(saga.reload)
+    other.update!(description: "This is not set in feudal Japan.")
+    assert_equal ["neutral"], CatalogBackgroundStyle.templates_for(saga.reload)
+    saga.update!(manual_summary: "Ambientada en el Japón feudal, historia de guerreros.")
+    assert_equal %w[neutral feudal_japan], CatalogBackgroundStyle.templates_for(saga.reload)
   end
 
   test "disabled automatic flag prevents queue or call even with enabled cover provider" do

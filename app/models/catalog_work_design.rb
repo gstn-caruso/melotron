@@ -71,7 +71,7 @@ class CatalogWorkDesign < ApplicationRecord
     poster = input.poster_snapshot
     return unless poster && poster["reference"] == CatalogWorkDesignInput.reference(poster_entry)
 
-    CatalogBackgroundStyle.from_payload(design.published_payload, poster: poster)
+    CatalogBackgroundStyle.from_payload(design.published_payload, poster: poster, templates: CatalogBackgroundStyle.templates_for(entry))
   end
 
   def publication_valid?(input)
