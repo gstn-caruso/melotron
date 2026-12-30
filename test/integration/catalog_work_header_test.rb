@@ -100,7 +100,7 @@ class CatalogWorkHeaderTest < ActionDispatch::IntegrationTest
     [[video, media_item_path(video), ".screen-file-details", ".detail-landscape"],
       [series, media_collection_path(series), ".series-episodes", ".detail-poster"],
       [album, media_collection_path(album), ".album-tracks", ".detail-cover"],
-      [saga, catalog_saga_path(saga), "#saga-episode-results", ".detail-poster"]].each do |entry, url, body, ratio|
+      [saga, catalog_saga_path(saga), "#saga-series-title", ".detail-poster"]].each do |entry, url, body, ratio|
       design = publish(entry, "compact")
       assert_no_enqueued_jobs { get url }
       assert_response :success

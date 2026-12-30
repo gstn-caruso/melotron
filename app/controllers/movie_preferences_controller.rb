@@ -18,7 +18,7 @@ class MoviePreferencesController < ApplicationController
         elsif operation == "restore" && params[:from] == "profile"
           hidden_movies_profiles_path
         else
-          navigation = SagaNavigation.for_item(movie, params)
+          navigation = SagaNavigation.for_item(movie, params, hidden_ids: movie_preferences.hidden_ids)
           media_item_path(movie, **(navigation&.item_params || {}))
         end
         redirect_to destination, status: :see_other

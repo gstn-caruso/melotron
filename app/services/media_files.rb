@@ -19,6 +19,10 @@ class MediaFiles
   }.freeze
   TEXT_SUBTITLES = %w[subrip ass ssa webvtt mov_text text].freeze
   CACHE_VERSION = 1
+  EXTRA_FRAME_CACHE = "extra-first-visible-frame-v2.webp"
+  EXTRA_FRAME_SAMPLE = "fps=2"
+  EXTRA_FRAME_SAMPLE_LIMIT = 20
+  EXTRA_FRAME_BYTES = 96 * 54
 
   def initialize(item, source = MediaSource.new)
     @item = item
@@ -52,6 +56,37 @@ class MediaFiles
   def cached_thumbnail
     cached_backdrop || cached_artwork
   rescue SystemCallError
+    nil
+  end
+
+  def cached_extra_thumbnail
+    path = artifact_path(EXTRA_FRAME_CACHE)
+    path if webp?(path)
+  rescue SystemCallError
+    nil
+  end
+
+  def prewarm_extra_thumbnail
+    return if @item.audio?
+    cached = cached_extra_thumbnail
+    return cached if cached
+
+    revision = MediaFileRevision.of(@item)
+    return unless current_original?(revision)
+
+    build(EXTRA_FRAME_CACHE, valid: method(:webp?)) do |target|
+      index = first_useful_extra_frame(target)
+      if index
+        filter = "#{EXTRA_FRAME_SAMPLE},select=eq(n\\,#{index}),scale='min(1080,iw)':-2"
+        extract_webp("-t", "10", "-i", original, "-map", "0:V:0", "-frames:v", "1",
+          "-fps_mode", "vfr", "-an", "-vf", filter, "-c:v", "libwebp", "-quality", "83", target)
+      else
+        extract_webp("-t", "10", "-i", original, "-map", "0:V:0", "-frames:v", "1",
+          "-an", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libwebp", "-quality", "83", target)
+      end
+      raise ConversionError unless current_original?(revision)
+    end
+  rescue MediaSource::Unavailable, SystemCallError, ConversionError
     nil
   end
 
@@ -139,6 +174,47 @@ class MediaFiles
   end
 
   private
+
+  # Sample at most 20 tiny grayscale frames across the first ten seconds.
+  # A valid frame has both some brightness and actual tonal variation.
+  # Encode the first valid sample from the same deterministic fps projection.
+  def first_useful_extra_frame(target)
+    sample = "#{target}.raw"
+    ffmpeg("-t", "10", "-i", original, "-map", "0:V:0", "-an",
+      "-vf", "#{EXTRA_FRAME_SAMPLE},scale=96:54,format=gray", "-frames:v", EXTRA_FRAME_SAMPLE_LIMIT.to_s,
+      "-f", "rawvideo", sample)
+    File.open(sample, "rb") do |io|
+      EXTRA_FRAME_SAMPLE_LIMIT.times do |index|
+        bytes = io.read(EXTRA_FRAME_BYTES)
+        break unless bytes&.bytesize == EXTRA_FRAME_BYTES
+        return index if useful_extra_frame?(bytes)
+      end
+    end
+    nil
+  rescue ConversionError
+    nil
+  ensure
+    FileUtils.rm_f(sample) if sample
+  end
+
+  def useful_extra_frame?(bytes)
+    histogram = Array.new(256, 0)
+    bytes.each_byte { |value| histogram[value] += 1 }
+    return false if histogram.take(24).sum > EXTRA_FRAME_BYTES * 0.95
+
+    low = percentile(histogram, EXTRA_FRAME_BYTES * 0.10)
+    high = percentile(histogram, EXTRA_FRAME_BYTES * 0.90)
+    high - low >= 16
+  end
+
+  def percentile(histogram, target)
+    count = 0
+    histogram.each_with_index do |frequency, value|
+      count += frequency
+      return value if count >= target
+    end
+    255
+  end
 
   def current_original?(revision)
     MediaFileRevision.from_stat(File.stat(original)) == revision

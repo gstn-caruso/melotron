@@ -1,49 +1,17 @@
 <% content_for :title, @saga.display_title %>
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
-<% grouped = @members.group_by(&:role) %>
 <% image = saga_artwork_url(@cover.entry) if @cover %>
+<%= render layout: "shared/catalog_work_background", locals: { theme: "neutral", kind: :saga, style: CatalogWorkDesign.background_style_for(@saga, poster_entry: @cover&.entry) } do %>
 <%= render layout: "shared/detail_overview", locals: {
   overview_class: "saga-overview", work: @saga, original_entry: @cover&.entry,
-  back_path: (@saga_navigation.origin || catalog_sagas_path), return_exact: true,
+  back_path: (@saga_navigation.origin || catalog_sagas_path), return_exact: true, hide_back: true,
   back_label: t(@saga_navigation.origin ? "sagas.back" : "sagas.title"),
   cover_icon: :film, cover_url: image, cover_decoding: "async", poster: true, title: @saga.display_title
 } do %>
-  <p class="detail-meta"><%= t("sagas.members", count: @members.size) %></p>
-  <% counts = @members.group_by(&:role).transform_values(&:size) %>
-  <dl class="saga-counts">
-    <% CatalogSagaMember::ROLES.each do |role| %>
-      <% next unless counts[role] %>
-      <div><dt><%= t("sagas.roles.#{role}") %></dt><dd><%= counts[role] %></dd></div>
-    <% end %>
-  </dl>
-  <div class="detail-actions saga-main-actions">
-    <% if @saga_play %>
-      <%= link_to media_item_path(@saga_play.entry, reproducir: 1, **@saga_navigation.item_params),
-        class: "button button-primary saga-play", id: "saga-primary-play", data: { remote_focus: true } do %>
-        <%= icon(:play, size: 18) %>
-        <%= t(@saga_play.resumable? ? "ui.resume" : "ui.play") %> · <%= @saga_play.label %>
-      <% end %>
-    <% end %>
-    <% if @episode_sections.selected && grouped["movie"].present? %>
-      <%= link_to t("sagas.roles.movie"), "#saga-movie-title", class: "button button-secondary" %>
-    <% end %>
-  </div>
+  <p class="detail-meta"><%= t("sagas.members", count: @saga_detail.works.size) %></p>
   <% if @saga.display_summary.present? %>
     <p class="detail-description"><%= @saga.display_summary %></p>
-  <% end %>
-  <% if grouped["series"]&.one? %>
-    <%= link_to t("sagas.series_detail"), media_collection_path(grouped["series"].first.entry, **@saga_navigation.item_params),
-      class: (@saga_play ? "subtle-link saga-series-link saga-metadata-link" : "button button-primary saga-series-link"), id: "saga-series-details",
-      data: { remote_focus: (true unless @saga_play) } %>
-  <% elsif grouped["series"].present? %>
-    <details class="saga-series-details" <%= "open" unless @saga_play %>>
-      <summary><%= t("sagas.series_details", count: grouped["series"].size) %></summary>
-      <% grouped["series"].each do |member| %>
-        <%= link_to member.entry.display_title, media_collection_path(member.entry, **@saga_navigation.item_params),
-          class: "subtle-link saga-series-link", id: dom_id(member.entry, "saga-series") %>
-      <% end %>
-    </details>
   <% end %>
   <% if administration_allowed? %>
     <div class="detail-actions">
@@ -53,20 +21,20 @@
     <p class="muted" role="status"><%= t("sagas.generation.#{@saga.generation_state}") %><%= " · #{t("sagas.errors.#{@saga.generation_error}")}" if @saga.generation_error.present? %></p>
   <% end %>
 <% end %>
-<% if (selected = @episode_sections.selected) %>
-  <section class="track-section series-episodes" id="saga-episodes" aria-labelledby="saga-episodes-title">
-    <div class="series-episode-heading">
-      <h2 id="saga-episodes-title"><%= t("catalog.episodes") %></h2>
-      <%= render "catalog/native_filter", id: "saga-episode-section", name: :seccion, label: t("series_episodes.section_label"),
-        choices: @episode_sections.sections.map { |section| [section.title, section.key] }, selected: selected.key, results_id: "saga-episode-results",
-        action: catalog_saga_path(@saga, anchor: "saga-episode-section"), context: @saga_navigation.saga_params.except(:seccion) %>
-    </div>
-    <ol id="saga-episode-results" class="season-episode-list episode-list">
-      <% selected.cards.each do |card| %>
-        <%= render "catalog/episode_row", card: card, navigation: @saga_navigation %>
-      <% end %>
-    </ol>
-  </section>
+<div class="saga-information">
+  <dl class="saga-counts catalog-credits">
+    <% @saga_detail.counts.each do |role, count| %>
+      <div><dt><%= t("sagas.roles.#{role}") %></dt><dd><%= count %></dd></div>
+    <% end %>
+  </dl>
+</div>
 <% end %>
-<%= render "work_section", id: "saga-movie", title: t("sagas.roles.movie"), members: grouped.fetch("movie", []), navigation: @saga_navigation, progress: @progress %>
+<%= render "work_section", id: "saga-series", title: t("sagas.roles.series"), members: @saga_detail.series,
+  navigation: @saga_navigation, initial_focus: true %>
+<%= render "work_section", id: "saga-movie", title: t("sagas.roles.movie"), members: @saga_detail.movies,
+  navigation: @saga_navigation, initial_focus: @saga_detail.series.blank? %>
+<%= render "work_section", id: "saga-ova", title: t("sagas.roles.ova"), members: @saga_detail.ova_series + @saga_detail.ovas,
+  navigation: @saga_navigation, initial_focus: @saga_detail.series.blank? && @saga_detail.movies.blank? %>
+<%= render "work_section", id: "saga-extra", title: t("sagas.roles.extra"), members: @saga_detail.extras,
+  navigation: @saga_navigation, initial_focus: @saga_detail.series.blank? && @saga_detail.movies.blank? && @saga_detail.ova_series.blank? && @saga_detail.ovas.blank? %>
 <% if @members.empty? %><p class="empty-state"><%= t("sagas.empty_members") %></p><% end %>

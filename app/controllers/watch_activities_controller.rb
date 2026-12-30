@@ -22,7 +22,7 @@ class WatchActivitiesController < ApplicationController
         format.html { redirect_to catalog_home_path, status: :see_other }
       end
     else
-      navigation = SagaNavigation.for_item(item, params)
+      navigation = SagaNavigation.for_item(item, params, hidden_ids: movie_preferences.hidden_ids)
       redirect_to media_item_path(item, **(navigation&.item_params || {}), anchor: "watch-status"), status: :see_other
     end
   end

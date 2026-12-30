@@ -5,9 +5,12 @@
   <%= link_to media_item_path(entry, **context), class: "episode-card", id: "episode-#{entry.id}" do %>
     <div class="episode-thumb">
       <%= icon(:tv, size: 28) %>
-      <% if entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail %>
-        <%= image_tag media_art_path(entry, thumbnail: 1), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
-      <% end %>
+      <% thumbnail = if section == "extra"
+        extra_thumbnail_url(entry)
+      elsif entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail
+        media_art_path(entry, thumbnail: 1)
+      end %>
+      <%= image_tag thumbnail, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if thumbnail %>
       <% if card.continuing? && card.activity.duration.positive? %>
         <progress value="<%= card.activity.percent %>" max="100" aria-label="<%= t("series_episodes.progress", percent: card.activity.percent) %>"></progress>
       <% end %>

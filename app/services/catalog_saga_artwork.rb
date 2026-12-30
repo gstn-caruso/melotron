@@ -15,6 +15,17 @@ class CatalogSagaArtwork
   end
 
   def route_params
-    cover_route_params || ({ fondo: 1, cache: 1 } if @entry.is_a?(MediaItem) && MediaFiles.new(@entry).cached_backdrop)
+    cover_route_params || cached_frame_route
+  end
+
+  private
+
+  def cached_frame_route
+    return unless @entry.is_a?(MediaItem)
+
+    files = MediaFiles.new(@entry)
+    return { fondo: 1, cache: 1 } if files.cached_backdrop
+    return { thumbnail: 1 } if @entry.kind == "episode" && files.cached_thumbnail
+    { cache: 1 } if !@entry.audio? && files.cached_artwork
   end
 end

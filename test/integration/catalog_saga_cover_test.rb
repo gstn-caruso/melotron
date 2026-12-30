@@ -64,6 +64,29 @@ class CatalogSagaCoverTest < ActionDispatch::IntegrationTest
     assert_equal @secondary_member.reference, @saga.reload.cover_reference
   end
 
+  test "missing collection cover checks only cached own chapters and never extracts from source" do
+    @main.update!(artwork_path: nil)
+    @spinoff.update!(artwork_path: nil)
+    items = [1, 2].map do |index|
+      MediaItem.create!(source_key: @source.key, media_collection: @main, kind: "episode",
+        category: "Series", title: "Chapter #{index}", relative_path: "Series/Franquicia/Main/#{index}.mp4",
+        search_text: "chapter", season: 1, episode: index, byte_size: 1, file_modified_at: Time.current, scan_token: "test")
+    end
+    get collection_art_path(@main, poster: 1, cache: 1)
+    assert_response :not_found
+    file = MediaFiles.new(items.last, @source).send(:artifact_path, "art.webp")
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
+    get collection_art_path(@main, poster: 1, cache: 1)
+    assert_response :success
+    assert_equal "image/webp", response.media_type
+    get catalog_saga_path(@saga)
+    assert_response :success
+    assert_select "section[aria-labelledby=saga-series-title] .media-card img[src=?]", collection_art_path(@main, poster: 1, cache: 1)
+  ensure
+    FileUtils.rm_f(file) if file
+  end
+
   test "an exact indexed original title identifies the main work without fuzzy matches" do
     @main.update!(title: "Estrella del norte", original_title: "North Star")
     assert_cover @main

@@ -68,13 +68,13 @@ function directionalTarget(active, direction) {
     if (index >= 0) return controls[index + direction[0]] || active;
   }
   const card = active.closest(".media-card-shell")?.querySelector(".media-card");
-  if (card && active.matches(".favorite-button, [data-continue-dismiss], [data-card-play]") && direction[0] < 0) return card;
+  if (card && active.matches(".favorite-button, [data-continue-dismiss]") && direction[0] < 0) return card;
 
   const grid = active.closest("[data-remote-grid]");
   if (grid && direction[0]) {
     // Card actions remain reachable by the remote before advancing to the next card.
     if (card === active && direction[0] > 0) {
-      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss], [data-card-play]");
+      const action = card.closest(".media-card-shell").querySelector(".favorite-button, [data-continue-dismiss]");
       if (visibleControl(action)) return action;
     }
     const cards = Array.from(grid.querySelectorAll(".media-card"));
@@ -517,7 +517,7 @@ document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
   if (action !== "advance" || url === location.href) return;
 
   const sourceLink = document.getElementById(history.state?.remoteFocus || "");
-  if (sourceLink?.matches(".media-card, .episode-card, .saga-series-link, .saga-play, .episode-play, [data-card-play]") && sourceLink.href === url) cardVisitUrl = url;
+  if (sourceLink?.matches(".media-card, .episode-card, .saga-series-link, .saga-play, .episode-play") && sourceLink.href === url) cardVisitUrl = url;
 });
 
 document.addEventListener("turbo:render", () => {

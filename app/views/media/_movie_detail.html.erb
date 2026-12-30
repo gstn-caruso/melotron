@@ -1,12 +1,13 @@
 <% presentation = MovieDetailPresentation.new(item, details: @catalog_details, imdb_metadata: @imdb_metadata) %>
+<% extra_video = ExtraVideo.new(item).extra? %>
 <article class="movie-detail">
   <%= render layout: "shared/catalog_work_background", locals: { theme: presentation.theme, style: presentation.background_style } do %>
     <%= render layout: "shared/detail_overview", locals: {
       back_path: (@saga_navigation&.return_path(self) || (item.media_collection ? media_collection_path(item.media_collection) : catalog_home_path)),
       return_exact: @saga_navigation.present?, hide_back: true,
       back_label: (@saga_navigation&.saga&.display_title || item.media_collection&.display_title || t("ui.home")),
-      poster: true, landscape: false, cover_icon: entry_icon(item), cover_url: poster_url(item),
-      title: item.display_title, screen: true, work: item,
+      poster: true, landscape: false, cover_icon: entry_icon(item), cover_url: (extra_video ? extra_thumbnail_url(item) : poster_url(item)),
+      title: item.display_title, screen: true, work: (item unless extra_video),
       overview_class: "movie-overview movie-theme--#{presentation.theme}"
     } do %>
       <% if presentation.metadata.present? %>

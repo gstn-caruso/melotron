@@ -275,16 +275,13 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .episode-description { font-size: 12px; }
 }
 
-/* Saga is the playable page, with original series metadata available secondarily. */
-.saga-main-actions { margin-top: 12px; gap: 8px; }
-.saga-main-actions .button { white-space: normal; }
+/* Saga is a universe index; playable members retain individual controls. */
 .saga-overview .detail-description { margin-top: 12px; }
 .saga-metadata-link { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--muted); }
 .saga-series-details { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .saga-series-details > summary { cursor: pointer; padding-block: 6px; }
 .saga-series-details a { display: flex; align-items: center; min-height: 44px; width: fit-content; }
 .episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
-.saga-film-play { width: 100%; margin-top: 6px; min-height: 44px; padding-inline: 6px; font-size: 13px; }
 @media (max-width: 640px) {
   .saga-overview .detail-copy > :is(.saga-counts, .saga-series-details, .saga-metadata-link) { grid-column: 1 / -1; }
   .episode-row:has(.episode-play) { position: relative; }
@@ -417,6 +414,35 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
   -webkit-mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
 }
+/* Sagas have the same reading plane and poster scale; only real member
+   roles (not a fabricated work score) become the information column. */
+.saga-intro .saga-overview .detail-copy { max-width: none; }
+.saga-intro .saga-overview .detail-cover:has(img:not([hidden])) {
+  aspect-ratio: auto;
+  background: transparent;
+  align-self: start;
+}
+.saga-intro .saga-overview .detail-cover:has(img:not([hidden])) > svg { display: none; }
+.saga-intro .saga-overview .detail-cover img:not([hidden]) {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+
+.saga-intro .saga-overview .detail-description { max-width: 90ch; }
+.saga-intro .saga-information .saga-counts { display: grid; gap: 0; margin: 0; }
+.saga-intro .saga-information .saga-counts > div {
+  display: grid;
+  grid-template-columns: minmax(92px, 15ch) minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+.saga-intro .saga-information .saga-counts dd { margin: 0; }
 .movie-overview .detail-heading { gap: clamp(16px, 3vw, 40px); }
 .movie-overview .detail-copy { max-width: none; }
 .movie-overview .detail-description { max-width: 90ch; }

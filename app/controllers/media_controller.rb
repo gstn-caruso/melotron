@@ -12,13 +12,18 @@ class MediaController < ApplicationController
 
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
-    @saga_navigation = SagaNavigation.for_item(@item, params)
+    @saga_navigation = SagaNavigation.for_item(@item, params, hidden_ids: movie_preferences.hidden_ids)
     @tab = catalog_section
     @playing ? prepare_playback_screen : prepare_detail_screen
     navigate_catalog(folder: @item.category, tab: @tab, saga_navigation: @saga_navigation)
   end
 
   def art
+    if params[:extra_thumbnail] == "1"
+      thumbnail = @files.cached_extra_thumbnail
+      return thumbnail ? serve_file(thumbnail, type: "image/webp") : head(:not_found)
+    end
+
     if params[:thumbnail] == "1"
       return head :not_found unless @item.kind == "episode"
 
@@ -248,6 +253,7 @@ class MediaController < ApplicationController
 
   def serve_poster(entry)
     file = CommercialPosters.path(entry) if %w[movie series].include?(entry.kind)
+    file ||= CachedWorkArtwork.new(entry, source: source).path
     file ? serve_file(file, entry: entry) : head(:not_found)
   end
 

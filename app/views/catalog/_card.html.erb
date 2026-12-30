@@ -5,8 +5,12 @@
 <% focus_prefix = local_assigns[:focus_prefix] %>
 <% initial_focus = local_assigns[:focus_first] && local_assigns.fetch(:entry_counter, 0) == 0 %>
 <% compact_movie = local_assigns[:compact_movie] && presentation.movie? %>
+<% simple_work = local_assigns[:simple_work] || (presentation.movie? && !local_assigns[:resume] &&
+  !local_assigns[:dismiss_continue] && !local_assigns[:manage_favorites]) %>
 <% metadata = local_assigns.fetch(:metadata) do
-  if poster
+  if simple_work
+    entry.media_collection&.display_title if entry.is_a?(MediaItem) && entry.media_collection&.kind == "series"
+  elsif poster
     presentation.poster_metadata
   elsif compact_movie
     presentation.year
@@ -22,14 +26,16 @@ end %>
     <div class="card-image">
       <span class="card-fallback"><%= icon(presentation.icon, size: 28) %></span>
       <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if image_url.present? %>
-      <span class="card-action" aria-hidden="true"><%= icon(local_assigns.fetch(:action_icon, :play), size: 17) %></span>
-      <% if local_assigns[:activity] && activity.percent.positive? %>
+      <% if local_assigns[:resume] && (action_icon = local_assigns.fetch(:action_icon, :play)) %>
+        <span class="card-action" aria-hidden="true"><%= icon(action_icon, size: 17) %></span>
+      <% end %>
+      <% if !simple_work && local_assigns[:activity] && activity.percent.positive? %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
     </div>
     <div class="card-heading">
       <strong class="card-title" title="<%= title %>"><%= title %></strong>
-      <% if !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
+      <% if !simple_work && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
           <%= icon(:star, size: 14) %>
           <span class="sr-only"><%= t("ui.favorite") %></span>
@@ -37,28 +43,20 @@ end %>
       <% end %>
     </div>
     <%= tag.span metadata, class: "card-meta" if metadata.present? %>
-    <% if !poster && (score = local_assigns[:scores]&.[](entry)) %>
+    <% if !simple_work && !poster && (score = local_assigns[:scores]&.[](entry)) %>
       <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
     <% end %>
     <% if (format = local_assigns[:audio_formats_by_entry]&.[](entry)) %>
       <%= tag.span format, class: "card-meta card-audio-meta" %>
     <% end %>
-    <% if (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
+    <% if !simple_work && (played_at = local_assigns[:played_at_by_entry]&.[](entry)) %>
       <%= tag.span activity_date(played_at, include_time: true), class: "card-meta" %>
     <% end %>
-    <% description = if local_assigns[:feature] || (!poster && (local_assigns[:show_description] || (!compact_movie && presentation.movie?)))
+    <% description = if !simple_work && (local_assigns[:feature] || (!poster && (local_assigns[:show_description] || (!compact_movie && presentation.movie?))))
       presentation.description
     end %>
     <% if description %>
       <%= tag.span description_preview(description.fetch("text")), class: "card-description", lang: description["language"] %>
-    <% end %>
-  <% end %>
-  <% if local_assigns[:playback_url] %>
-    <% label = "#{t(local_assigns[:activity]&.resume_position.to_f.positive? ? "ui.resume" : "ui.play")} · #{title}" %>
-    <%= link_to playback_url, class: "button button-secondary saga-film-play", data: { card_play: true },
-      aria: { label: label }, title: label, id: dom_id(entry, "saga-film-play") do %>
-      <%= icon(:play, size: 16) %>
-      <%= t(local_assigns[:activity]&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
     <% end %>
   <% end %>
   <% if local_assigns[:dismiss_continue] %>
