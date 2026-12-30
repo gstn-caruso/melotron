@@ -24,16 +24,14 @@ end unless thematic_metadata %>
 <div class="media-card-shell">
   <%= link_to destination, id: (dom_id(entry, focus_prefix) if focus_prefix), data: { remote_focus: (true if initial_focus) },
     class: class_names("media-card media-#{entry.kind}", "media-poster": poster) do %>
-    <div class="card-image">
-      <span class="card-fallback"><%= icon(presentation.icon, size: 28) %></span>
-      <%= image_tag image_url, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if image_url.present? %>
+    <%= render layout: "shared/card_artwork", locals: { fallback_icon: presentation.icon, image_url: image_url } do %>
       <% if local_assigns[:resume] && (action_icon = local_assigns.fetch(:action_icon, :play)) %>
         <span class="card-action" aria-hidden="true"><%= icon(action_icon, size: 17) %></span>
       <% end %>
       <% if !simple_work && local_assigns[:activity] && activity.percent.positive? %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
-    </div>
+    <% end %>
     <div class="card-heading">
       <strong class="card-title" title="<%= title %>"><%= title %></strong>
       <% if !simple_work && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>

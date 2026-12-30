@@ -3,11 +3,9 @@
 <div class="media-card-shell">
   <%= link_to catalog_saga_path(saga, return_url: local_assigns[:return_url], nav_section: origin_section), class: "media-card media-poster", id: dom_id(saga),
     data: { remote_focus: (true if local_assigns[:initial_focus]) } do %>
-    <div class="card-image">
-      <span class="card-fallback"><%= icon(:film, size: 28) %></span>
-      <% image = saga_artwork_url(cover.entry) if cover %>
-      <%= image_tag image, alt: "", loading: "lazy", data: { hide_on_error: true } if image %>
-    </div>
+    <% image = saga_artwork_url(cover.entry) if cover %>
+    <%= render layout: "shared/card_artwork", locals: { fallback_icon: :film, image_url: image, decode_hint: nil } do %>
+    <% end %>
     <strong class="card-title" title="<%= saga.display_title %>"><%= saga.display_title %></strong>
     <span class="card-meta"><%= t("sagas.members", count: members.size) %></span>
     <% if local_assigns[:feature] && saga.display_summary.present? %>
