@@ -117,16 +117,17 @@ module MelotronCodexSaga
           next unless own_event?(message)
 
           params = message.fetch("params")
+          if message["method"] == "turn/completed"
+            next unless params["turnId"] == turn || params.dig("turn", "id") == turn
+            raise Unavailable unless observe_terminal(message, turn) && @terminal_status == "completed" && text
+            return JSON.parse(text)
+          end
           next unless (params["turnId"] || params.dig("turn", "id")) == turn
           if message["method"] == TOKEN_EVENT
             observe_usage(message, turn)
             next
           end
 
-          if message["method"] == "turn/completed"
-            raise Unavailable unless observe_terminal(message, turn) && @terminal_status == "completed" && text
-            return JSON.parse(text)
-          end
           next if TEXT_EVENTS.include?(message["method"])
           raise Unavailable unless %w[item/started item/completed].include?(message["method"])
           item = params.fetch("item")
@@ -184,11 +185,13 @@ module MelotronCodexSaga
     end
 
     def observe_terminal(message, turn)
-      return false unless message["method"] == "turn/completed" && message.dig("params", "threadId") == @thread &&
-        message.dig("params", "turn", "id") == turn
+      return false unless message["method"] == "turn/completed" && message.dig("params", "threadId") == @thread
       explicit = message.dig("params", "turnId")
+      nested = message.dig("params", "turn", "id")
+      return false unless explicit == turn || nested == turn
+
       status = message.dig("params", "turn", "status")
-      if (explicit && explicit != turn) || !DurableTurnJournal::TERMINAL.include?(status) ||
+      if nested != turn || (explicit && explicit != turn) || !DurableTurnJournal::TERMINAL.include?(status) ||
           (@terminal_status && @terminal_status != status)
         @terminal_conflict = true
         @terminal_status = nil

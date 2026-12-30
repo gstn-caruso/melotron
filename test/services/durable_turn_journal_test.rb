@@ -109,6 +109,10 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
           "item" => {"type" => "agentMessage", "phase" => "final_answer",
             "text" => {"summary" => "Fixture", "cover" => nil, "works" => [{"ref" => "item:1", "role" => "movie"}]}.to_json} }}
         return if [:missing_terminal, :late_terminal].include?(@failure)
+        if @failure == :conflicting_terminal
+          @messages << {"method" => "turn/completed", "params" => {"threadId" => "fake-thread", "turnId" => "different-turn",
+            "turn" => {"id" => "fake-turn", "status" => "completed"}}}
+        end
         @messages << {"method" => "turn/completed", "params" => {"threadId" => "fake-thread",
           "turn" => {"id" => "fake-turn", "status" => "completed"}}}
       end
@@ -201,6 +205,19 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
       journal.close
       File.open(path, "a") { |f| f.write('{"event":"intent"') }
       assert_raises(Unavailable) { DurableTurnJournal.new(path) }
+    end
+  end
+
+  test "conflicting terminal identities cannot be cured by another completed event" do
+    with_journal do |path|
+      journal = DurableTurnJournal.new(path)
+      channel = Channel.new(path, failure: :conflicting_terminal)
+      assert_raises(Uncertain) { provider(channel, journal).generate(inventory) }
+      assert_equal %w[reviewed_start intent ack hold], File.readlines(path).map { |line| JSON.parse(line)["event"] }
+      journal.close
+      journal = DurableTurnJournal.new(path)
+      assert_raises(Unavailable) { journal.permit! }
+      journal.close
     end
   end
 
