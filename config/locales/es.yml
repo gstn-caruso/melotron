@@ -305,6 +305,7 @@ es:
     genre: Género
     all_genres: Todos los géneros
     genre_groups:
+      anime: Anime
       rock: Rock y metal
       pop: Pop
       jazz_blues: Jazz y blues

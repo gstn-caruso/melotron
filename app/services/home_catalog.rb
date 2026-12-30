@@ -46,19 +46,9 @@ class HomeCatalog
     projection.order(projection.matching_cards(entries: entries))
   end
 
-  def without_grouped(entries, cards)
-    return entries if cards.empty?
-
-    grouped = saga_projection.grouped_entries(cards)
-    entries.reject { |entry| grouped.include?(entry) }
-  end
-
   def editorial_previews(limit: SHELF_SIZE)
     raise ArgumentError, "invalid preview limit" unless (SHELF_SIZE..DESIGN_CANDIDATE_LIMIT).cover?(limit)
-    grouped = @source_key ? saga_projection.grouped_entries(saga_cards) : Set.new
-    items, collections = grouped.partition { |entry| entry.is_a?(MediaItem) }
-    shelves = editorial_shelves(limit: limit + 1, items: @items.where.not(id: items.map(&:id)),
-      collections: @collections.where.not(id: collections.map(&:id)))
+    shelves = editorial_shelves(limit: limit + 1)
     visible = shelves.flat_map { |shelf| shelf.references.first(limit) }
     records = load_records(visible)
 
@@ -128,6 +118,7 @@ class HomeCatalog
     groups = Hash.new { |categories, key| categories[key] = [] }
     HomeEditorialEntries.for(items.where(kind: "movie").order(file_modified_at: :desc, id: :asc)).each do |entry|
       keys = entry.genre_keys
+      keys << :anime if CatalogClassification.anime_folder?(entry.category) || GenreVocabulary.names(entry.genres).include?("anime")
       keys << :argentine_cinema if entry.argentine?
       keys << (entry.year < 1980 ? :classics : entry.year - entry.year % 10) if entry.year
       add_to_categories(groups, Reference.new(:item, entry.id), keys.presence || [:movies], limit: limit, target: target)
@@ -138,11 +129,13 @@ class HomeCatalog
       .group_by(&:parent_id)
     HomeEditorialEntries.for(series).each do |entry|
       genres = episode_genres.fetch(entry.id, []).flat_map(&:genres)
-      keys = [series_key(entry.category), *entry.genre_keys(genres)]
+      keys = [:series, *entry.genre_keys(genres)]
+      keys << :anime if CatalogClassification.anime_folder?(entry.category) || GenreVocabulary.names(entry.genres + genres).include?("anime")
       add_to_categories(groups, Reference.new(:collection, entry.id), keys, limit: limit, target: target)
     end
     HomeEditorialEntries.for(standalone_items(items: items).where(kind: "episode").order(:title, :id)).each do |entry|
-      keys = [series_key(entry.category), *entry.genre_keys]
+      keys = [:series, *entry.genre_keys]
+      keys << :anime if CatalogClassification.anime_folder?(entry.category) || GenreVocabulary.names(entry.genres).include?("anime")
       add_to_categories(groups, Reference.new(:item, entry.id), keys, limit: limit, target: target)
     end
 
@@ -178,10 +171,6 @@ class HomeCatalog
 
   def alphabetically(entries)
     entries.sort_by { |entry| [MediaText.normalize(entry.display_title), entry.kind, entry.id] }
-  end
-
-  def series_key(category)
-    %w[anime animes].include?(MediaText.normalize(category)) ? :anime : :series
   end
 
   def add_to_categories(groups, reference, keys, limit:, target: nil)

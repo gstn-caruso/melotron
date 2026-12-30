@@ -12,13 +12,17 @@ class CatalogGenres
     collections.find_each do |entry|
       collection_ids << entry.id
       manually_classified << entry.id if entry.manual_genres?
-      groups.keys(entry.catalog_genres).each { |key| @collection_ids[key] << entry.id }
+      keys = groups.keys(entry.catalog_genres)
+      keys << :anime if !music && CatalogClassification.anime?(entry)
+      keys.uniq.each { |key| @collection_ids[key] << entry.id }
     end
     items.find_each do |entry|
       parent_id = entry.media_collection_id
       next if manually_classified.include?(parent_id)
 
-      groups.keys(entry.catalog_genres).each do |key|
+      keys = groups.keys(entry.catalog_genres)
+      keys << :anime if !music && CatalogClassification.anime?(entry)
+      keys.uniq.each do |key|
         @member_item_ids[key] << entry.id
         @item_ids[key] << entry.id unless collection_ids.include?(parent_id)
         @collection_ids[key] << parent_id if collection_ids.include?(parent_id)

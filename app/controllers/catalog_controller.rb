@@ -28,6 +28,13 @@ class CatalogController < ApplicationController
       return redirect_to catalog_search_path(**params.permit(:q, :tipo, :carpeta, :categoria, :orden).to_h.symbolize_keys)
     end
 
+    if CatalogClassification.anime_folder?(@browse_filter.folder)
+      tab = @browse_filter.tab.presence_in(%w[movies series]) || "series"
+      canonical = catalog_navigation.folder_links.find { |link| link.tab == tab }
+      return redirect_to browse_path(**params.permit(:orden, :vista, *CatalogFacets::PARAMETERS).to_h.symbolize_keys,
+        tipo: tab, carpeta: canonical&.folder, categoria: I18n.t("catalog.genre_groups.anime"))
+    end
+
     @folder = @browse_filter.folder
     catalog = CatalogBrowse.new(@browse_filter, items: visible_items, collections: collections,
       activities: current_profile.media_activities, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
@@ -108,7 +115,7 @@ class CatalogController < ApplicationController
       load_discussion(@collection)
       load_external_scores(@collection)
     end
-    navigate_catalog(folder: @collection.category, saga_navigation: @saga_navigation)
+    navigate_catalog(folder: @collection.category, tab: @tab, saga_navigation: @saga_navigation)
   end
 
   def favorites
@@ -182,8 +189,7 @@ class CatalogController < ApplicationController
     return head :not_found unless @home_category
 
     navigate_catalog(home_category: @home_category)
-    @home_sagas = catalog.saga_cards(entries: @home_category.entries)
-    @entries = catalog.without_grouped(@home_category.entries, @home_sagas)
+    @entries = @home_category.entries
     @audio_formats = AudioFormats.for_entries(@entries, items: items)
     render :home_category
   end

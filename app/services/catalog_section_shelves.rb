@@ -21,7 +21,7 @@ class CatalogSectionShelves
   def self.browse(listing:, filter:)
     genre = listing.genre_shelves.map { |label, entries| shelf("genre", label, entries) }
     sections = listing.sections.map { |label, entries| shelf("catalog", label, entries) }
-    new([saga_shelf(listing.sagas), *genre, *sections])
+    new([*genre, *sections])
   end
 
   def self.concerts(sections:)
@@ -34,11 +34,12 @@ class CatalogSectionShelves
     tab, aliases, required = {
       "movies" => ["movies", %w[peliculas], false],
       "series" => ["series", %w[series], false],
-      "anime" => [nil, %w[anime animes], true],
       "documentaries" => [nil, %w[documental documentales], true],
       "music" => ["music", %w[musica], false],
       "concerts" => ["concerts", %w[recitales], false]
-    }.fetch(surface)
+    }[surface]
+    return unless tab || required
+
     matches = folders.select { |folder| aliases.include?(MediaText.normalize(folder)) }.uniq
     return if matches.size > 1 || (required && matches.empty?)
 
@@ -50,7 +51,7 @@ class CatalogSectionShelves
     return if filter.music? && filter.music_view != "artist"
     return if filter.concerts? && filter.concert_view != "artist"
 
-    %w[movies series anime documentaries music concerts].find do |surface|
+    %w[movies series documentaries music concerts].find do |surface|
       scope_for(surface, folders: folders) == [filter.tab, filter.folder]
     end
   end

@@ -38,7 +38,7 @@ class SagaEligibilityTest < ActionDispatch::IntegrationTest
     assert_equal ["Anime/Franchise"], CatalogSaga.in_source_key(@source.key).pluck(:root_path)
     series = MediaCollection.in_source(@source).find_by!(relative_path: "Anime/Solo")
     assert_equal 5, series.available_items.count
-    get browse_path(carpeta: "Anime")
+    get browse_path(tipo: "series", categoria: "Anime")
     assert_select ".media-card[href=?]", media_collection_path(series), count: 1
     get media_collection_path(series, temporada: "extra")
     assert_select ".episode-list .episode-card", count: 2
@@ -68,7 +68,7 @@ class SagaEligibilityTest < ActionDispatch::IntegrationTest
     @profile.collection_favorites.create!(media_collection: series)
     clear_enqueued_jobs
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
-      get browse_path(carpeta: "Anime")
+      get browse_path(tipo: "series", categoria: "Anime")
       assert_response :success
       assert_select ".media-card[href=?]", media_collection_path(series), count: 1
       assert_select ".media-card[href^=?]", "#{catalog_saga_path(legacy)}?", count: 0
@@ -83,11 +83,11 @@ class SagaEligibilityTest < ActionDispatch::IntegrationTest
       assert_redirected_to media_collection_path(series, temporada: "ova")
       follow_redirect!
       assert_select ".episode-list .episode-card", count: 1
-      assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+      assert_select ".main-nav [aria-current]", text: "Series", count: 1
       assert_select "a[href^=?]", "#{catalog_saga_path(legacy)}?", count: 0
       get media_item_path(first, saga: legacy.id, seccion: "series-#{series.id}-season-1")
       assert_select ".detail-overview .back-link[href=?]", media_collection_path(series, temporada: "1", anchor: "series-episodes")
-      assert_select ".main-nav [aria-current]", text: "Anime", count: 1
+      assert_select ".main-nav [aria-current]", text: "Series", count: 1
       assert_nil legacy.request_generation!(force: true)
       assert_nil CatalogWorkDesignInput.resolve(@source.key, "saga:#{legacy.id}")
     end
