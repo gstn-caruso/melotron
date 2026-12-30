@@ -61,8 +61,9 @@ terminales distinguibles son completed/interrupted/failed; no se confunde
 una falla terminal con una publicación exitosa.
 
 El formato de apertura revisada exige dos observaciones separadas por al
-menos dos segundos del mismo epoch, active_turns=0, queued_requests=0 y
-pending_requests=0; cada observación incluye epoch y timestamp ISO8601. Se
+menos dos y no más de treinta segundos del mismo epoch, active_turns=0,
+queued_requests=0, pending_requests=0 e in_flight_requests=1 (sólo la
+consulta de diagnóstico); cada observación incluye epoch y timestamp ISO8601. Se
 requiere `admissions_paused_attested: true` expresamente. El campo
 `historical` contiene el ID del intento previo y `outcome: "indeterminate"`
 cuando no existe recibo (sólo una instalación verdaderamente nueva tiene

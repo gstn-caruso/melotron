@@ -33,12 +33,12 @@ module MelotronCodexSaga
     def valid?(observations, admissions_paused_attested:)
       return false unless admissions_paused_attested == true && observations.is_a?(Array) && observations.size == 2
       return false unless observations.all? do |item|
-        item.is_a?(Hash) && item.keys.sort == %w[active_turns epoch observed_at pending_requests queued_requests] &&
+        item.is_a?(Hash) && item.keys.sort == %w[active_turns epoch in_flight_requests observed_at pending_requests queued_requests] &&
           ServerEpoch.valid?(item["epoch"]) && %w[active_turns pending_requests queued_requests].all? { |key| item[key] == 0 } &&
-          item["observed_at"].is_a?(String)
+          item["in_flight_requests"] == 1 && item["observed_at"].is_a?(String)
       end
       observations.first["epoch"] == observations.last["epoch"] &&
-        Time.iso8601(observations.last["observed_at"]) - Time.iso8601(observations.first["observed_at"]) >= 2
+        (Time.iso8601(observations.last["observed_at"]) - Time.iso8601(observations.first["observed_at"])).between?(2, 30)
     rescue ArgumentError
       false
     end

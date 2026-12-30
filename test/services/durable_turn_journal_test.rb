@@ -21,7 +21,7 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
 
   def observations
     [0, 2].map do |offset|
-      { "epoch" => EPOCH, "observed_at" => Time.utc(2026,12,30,20,30,offset).iso8601, "active_turns" => 0, "queued_requests" => 0, "pending_requests" => 0 }
+      { "epoch" => EPOCH, "observed_at" => Time.utc(2026,12,30,20,30,offset).iso8601, "active_turns" => 0, "queued_requests" => 0, "pending_requests" => 0, "in_flight_requests" => 1 }
     end
   end
 
@@ -29,6 +29,8 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
     refute RecoveryEvidence.valid?(observations, admissions_paused_attested: false)
     refute RecoveryEvidence.valid?([observations.first, observations.last.merge("epoch" => EPOCH.merge("pid" => 11))], admissions_paused_attested: true)
     refute RecoveryEvidence.valid?([observations.first, observations.last.merge("active_turns" => 1)], admissions_paused_attested: true)
+    refute RecoveryEvidence.valid?([observations.first, observations.last.merge("in_flight_requests" => 2)], admissions_paused_attested: true)
+    refute RecoveryEvidence.valid?([observations.first, observations.last.merge("observed_at" => Time.utc(2026,12,30,20,31,0).iso8601)], admissions_paused_attested: true)
     assert RecoveryEvidence.valid?(observations, admissions_paused_attested: true)
   end
 
