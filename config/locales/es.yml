@@ -11,6 +11,8 @@ es:
     restore_title: "Volver a mostrar %{title}"
     empty: "No tenés películas ocultas."
   series_episodes:
+    continue_playback: Continuar reproducción
+    empty: No hay episodios disponibles.
     specials: "Especiales"
     section_label: "Temporada o sección"
     season_label: Temporada

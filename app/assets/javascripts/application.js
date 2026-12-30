@@ -61,7 +61,7 @@ function directionalTarget(active, direction) {
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
   const episodeRow = active.closest(".episode-row");
-  const episodePlay = episodeRow?.querySelector(".saga-episode-play");
+  const episodePlay = episodeRow?.querySelector(".episode-play");
   if (episodePlay && direction[0]) {
     const controls = [episodeRow.querySelector(".episode-card"), episodePlay, episodeRow.querySelector(".favorite-button")].filter(visibleControl);
     const index = controls.indexOf(active);
@@ -517,7 +517,7 @@ document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
   if (action !== "advance" || url === location.href) return;
 
   const sourceLink = document.getElementById(history.state?.remoteFocus || "");
-  if (sourceLink?.matches(".media-card, .episode-card, .saga-series-link, .saga-play, .saga-episode-play, [data-card-play]") && sourceLink.href === url) cardVisitUrl = url;
+  if (sourceLink?.matches(".media-card, .episode-card, .saga-series-link, .saga-play, .episode-play, [data-card-play]") && sourceLink.href === url) cardVisitUrl = url;
 });
 
 document.addEventListener("turbo:render", () => {

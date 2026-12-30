@@ -22,6 +22,14 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
       data: { "format" => { "duration" => "1440.0" } })
     get media_collection_path(@series)
     assert_response :success
+    assert_select ".series-detail .catalog-work-background.series-intro", count: 1
+    assert_select ".series-overview h1", text: "Serie de prueba"
+    assert_select ".series-overview .detail-poster", count: 1
+    assert_select ".series-overview .back-link[hidden][data-remote-back-fallback][href=?]", browse_path(tipo: "series")
+    assert_select ".series-primary-actions > a[href=?]", media_item_path(@first, reproducir: 1), text: /Reproducir/
+    assert_select ".series-detail #comunidad .discussion-composer", count: 1
+    assert_select ".episode-row .episode-play[href=?]", media_item_path(@first, reproducir: 1), count: 1
+    assert_select ".episode-row .episode-play[href=?]", media_item_path(@second, reproducir: 1), count: 1
     assert_select 'select[name=temporada][aria-controls=series-episode-results] option[selected][value="1"]'
     assert_select 'ol#series-episode-results.episode-list', count: 1
     assert_select ".season-episode-list .episode-card", count: 2
@@ -36,6 +44,8 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select 'select[name=temporada] option[selected][value="extra"]'
     assert_select ".episode-list", count: 1
     assert_select ".episode-card[href=?]", media_item_path(@extra, temporada: "extra")
+    assert_select ".episode-row .episode-play[href=?]", media_item_path(@extra, reproducir: 1, temporada: "extra")
+    assert_select ".series-primary-actions > a[href=?]", media_item_path(@extra, reproducir: 1, temporada: "extra")
     assert_select ".episode-card[href=?]", media_item_path(@first), count: 0
     get media_collection_path(@series, temporada: 1)
     assert_select ".episode-card img", count: 0
@@ -55,6 +65,17 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".season-episode-list .episode-card[href=?]", media_item_path(@unknown)
     get media_collection_path(@series, temporada: "not-valid")
     assert_select 'select[name=temporada] option[selected][value="2"]'
+  end
+
+  test "the next available season continues real viewing, but an already watched title is replayable" do
+    [@first, @second].each do |entry|
+      @profile.media_activities.create!(media_item: entry, manual_watched: true)
+    end
+    get media_collection_path(@series)
+    assert_select ".series-primary-actions > a[href=?]", media_item_path(@later, reproducir: 1), text: /Continuar reproducción/
+    @profile.media_activities.create!(media_item: @later, manual_watched: true)
+    get media_collection_path(@series, temporada: 2)
+    assert_select ".series-primary-actions > a[href=?]", media_item_path(@later, reproducir: 1), text: /Reproducir/
   end
 
   test "a generic local title uses confirmed IMDb title and runtime only for its verified episode" do

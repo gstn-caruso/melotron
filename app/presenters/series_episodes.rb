@@ -34,6 +34,19 @@ class SeriesEpisodes
     @play_entry = next_card(@rows)
   end
 
+  def continuation?
+    return false unless @play_entry
+    return true if @play_entry.resumable?
+    return false if @play_entry.watched?
+
+    cards = EXTRA_ROLES.include?(@selected) ? @rows : @seasons.values.flatten
+    cards.any?(&:watched?)
+  end
+
+  def self.section_context(entry, section)
+    section && section != (entry.season&.to_s || UNKNOWN) ? { temporada: section } : {}
+  end
+
   def self.valid_section_key?(key)
     key.is_a?(String) && (key == UNKNOWN || EXTRA_ROLES.include?(key) || key.match?(/\A\d{1,5}\z/))
   end

@@ -283,12 +283,12 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .saga-series-details { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .saga-series-details > summary { cursor: pointer; padding-block: 6px; }
 .saga-series-details a { display: flex; align-items: center; min-height: 44px; width: fit-content; }
-.saga-episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
 .saga-film-play { width: 100%; margin-top: 6px; min-height: 44px; padding-inline: 6px; font-size: 13px; }
 @media (max-width: 640px) {
   .saga-overview .detail-copy > :is(.saga-counts, .saga-series-details, .saga-metadata-link) { grid-column: 1 / -1; }
-  .episode-row:has(.saga-episode-play) { position: relative; }
-  .saga-episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
+  .episode-row:has(.episode-play) { position: relative; }
+  .episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
 }
 
 /* Declarative editorial variations reuse the existing cards and their natural
@@ -484,3 +484,29 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 }
 
 .catalog-detail-page:has(.movie-detail) main.page { max-width: none; }
+
+/* A series owns its chapters. Its introduction uses the shared work background
+   but stays compact so the season picker and chapter list are easy to reach. */
+.series-detail .series-overview { margin: 0; }
+.series-detail .series-overview .detail-copy { max-width: none; }
+.series-detail .series-overview .back-link[hidden] { display: none !important; }
+.series-detail .series-primary-actions { gap: 8px 14px; align-items: center; }
+.series-detail .series-primary-actions > .button-primary { min-height: 48px; font-weight: 750; }
+.series-play-label { font-size: .9rem; overflow-wrap: anywhere; }
+.series-detail .series-secondary-actions .button { min-height: 44px; font-size: .9rem; }
+.series-secondary-actions:empty { display: none; }
+.series-detail .series-information { min-width: 0; }
+.series-detail .series-information > .catalog-details { border: 0; padding-top: 0; margin: 0; }
+.series-detail .series-information .catalog-credits { margin-top: 0; }
+.series-detail .catalog-work-background { min-block-size: 0; }
+.series-detail .catalog-work-background:not(:has(.series-information)) { grid-template-columns: minmax(0, 1fr); }
+.series-detail .catalog-work-background:not(:has(.series-information)) .detail-heading {
+  grid-template-columns: clamp(130px, 17vw, 224px) minmax(0, 1fr);
+}
+.catalog-detail-page:has(.series-detail) main.page { max-width: none; }
+@media (max-width: 640px) {
+  .series-detail .catalog-work-background:not(:has(.series-information)) .detail-heading {
+    grid-template-columns: clamp(72px, 23vw, 112px) minmax(0, 1fr);
+  }
+  .series-detail .series-primary-actions { gap: 8px; }
+}

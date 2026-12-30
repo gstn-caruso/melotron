@@ -10,8 +10,10 @@
     </div>
     <ol id="series-episode-results" class="season-episode-list episode-list">
       <% episodes.rows.each do |card| %>
-        <%= render "catalog/episode_row", card: card, section: episodes.selected, navigation: navigation&.for_destination(card.entry) %>
+        <%= render "catalog/episode_row", card: card, section: episodes.selected, navigation: navigation&.for_destination(card.entry), playable: true %>
       <% end %>
     </ol>
   </section>
+<% else %>
+  <p class="empty-state"><%= t("series_episodes.empty") %></p>
 <% end %>
