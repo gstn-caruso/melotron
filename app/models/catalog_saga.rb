@@ -124,7 +124,10 @@ class CatalogSaga < ApplicationRecord
           update!(generation_state: "failed", generation_error: "stale")
           return false
         end
-        publications.each { |series, data| series.update!(data) }
+        publications.each do |series, data|
+          series.update!(data)
+          PrepareBriefSynopsisJob.notify(series)
+        end
       end
       update!(attributes)
     end

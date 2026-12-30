@@ -98,6 +98,7 @@ class SeriesSynopsis
         next false
       end
       @series.update!(attributes)
+      PrepareBriefSynopsisJob.notify(@series)
       true
     end
   end
@@ -122,6 +123,7 @@ class SeriesSynopsis
       next false unless attributes
 
       @series.update!(attributes)
+      PrepareBriefSynopsisJob.notify(@series)
       true
     end
   end
