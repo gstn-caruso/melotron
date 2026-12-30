@@ -356,10 +356,10 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     runner.call(false)
     assert_empty calls
     assert_equal 1, runner.call(true).fetch(:person_profiles)
-    assert_equal 1, calls.size
+    assert_equal 2, calls.size
     assert_equal identity.id, calls.first.last.fetch(:ids)
     assert_equal 0, runner.call(true).fetch(:person_profiles)
-    assert_equal 1, calls.size
+    assert_equal 2, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .person-description", text: "Directora de cine"
     assert_select "#home-directors img", count: 0
@@ -450,6 +450,47 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     get catalog_person_path(provider: "wikidata", id: "Q8002", rol: "director")
     assert_response :success
     assert_select ".media-card", count: 3
+  end
+
+  test "daily enriches existing public person biography without repeating their portrait or citizenship and shows attributed excerpt" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654325")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Biography director").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    old_at = 2.hours.ago.change(usec: 0)
+    facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
+    assert profile.store(facts, at: old_at)
+    excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
+    calls = []
+    budget = Object.new
+    def budget.available?(_) = true
+    def budget.counts = {}
+    def budget.cooldowns = {}
+    budget.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      if url.include?("wikidata.org")
+        { "entities" => { identity.id => { "id" => identity.id, "sitelinks" => { "eswiki" => { "site" => "eswiki", "title" => "Persona fixture" } } } } }
+      else
+        { "query" => { "pages" => [{ "ns" => 0, "title" => "Persona fixture", "lastrevid" => 123456, "pageprops" => { "wikibase_item" => identity.id }, "extract" => excerpt }] } }
+      end
+    end
+    runner = -> { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: true) }
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 2, calls.size
+    assert_equal "sitelinks", calls.first.last.fetch(:props)
+    assert_equal old_at.to_i, profile.details.fetch("checked_at")
+    assert_equal facts, profile.details.slice("descriptions", "citizenships")
+    assert_equal 0, runner.call.fetch(:person_profiles)
+    assert_equal 2, calls.size
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .person-description", text: /La persona dirigió obras independientes/
+    assert_select "#home-directors a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia"
+    get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
+    assert_select ".person-description", text: excerpt
+    assert_select "a[href=?]", "https://creativecommons.org/licenses/by-sa/4.0/", text: "CC BY-SA 4.0"
+    assert_equal 2, calls.size
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
   end
 
   private

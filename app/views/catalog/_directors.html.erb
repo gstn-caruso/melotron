@@ -12,9 +12,10 @@
               image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
             <strong class="card-title"><%= director.name %></strong>
             <span class="card-meta"><%= t("home.director_films", count: director.count) %></span>
-            <%= render "catalog/person_facts", biography: biography, facts: facts %>
+            <%= render "catalog/person_facts", biography: biography, facts: facts, card: true %>
           <% end %>
           <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
+          <%= render "catalog/person_biography_credit", biography: biography, facts: facts, card: true %>
           <%= link_to "Wikidata", biography.evidence_url, class: "portrait-credit" if facts.present? && (biography.description(facts) || biography.citizenships(facts).any?) %>
         </div>
       <% end %>
