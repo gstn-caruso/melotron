@@ -33,6 +33,8 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select 'select[name=temporada][aria-controls=series-episode-results] option[selected][value="1"]'
     assert_select 'ol#series-episode-results.episode-list', count: 1
     assert_select ".season-episode-list .episode-card", count: 2
+    assert_select ".episode-row > .episode-card > svg", count: 0
+    assert_select ".episode-row > .favorite-form > button.favorite-button[aria-pressed]", count: 2
     assert_select ".season-episode-list .episode-card[href=?]", media_item_path(@later), count: 0
     assert_select ".episode-card[href=?] .episode-title", media_item_path(@first), text: "Episodio 1"
     assert_select ".episode-card[href=?] .episode-title", media_item_path(@second), text: "2. Un viaje distinto"

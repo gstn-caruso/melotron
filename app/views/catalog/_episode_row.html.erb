@@ -35,7 +35,6 @@
         <p class="episode-description"><%= description_preview(card.synopsis, length: 180) %></p>
       <% end %>
     </div>
-    <%= icon(:right, size: 15) %>
   <% end %>
   <% if playable || navigation %>
     <% label = "#{t(card.resumable? ? "ui.resume" : "ui.play")} · #{card.label}" %>

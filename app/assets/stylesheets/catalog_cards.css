@@ -1,9 +1,7 @@
 /* The same card surface is shared by the screen and music catalogues. */
 .catalog-surface { --gutter: clamp(16px, 3.5vw, 64px); }
-.catalog-surface .media-card {
-  padding: 5px 5px 8px;
-  border: 0;
-  border-radius: 7px;
+.catalog-surface .media-card { padding: 5px 5px 8px; border: 0; border-radius: 7px; }
+.catalog-surface .media-card, .episode-row {
   background: rgb(255 255 255 / 3%);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 7%), 0 0 8px rgb(230 230 230 / 7%);
   backdrop-filter: none;
@@ -20,7 +18,7 @@
 /* Muted translucent halo at rest; interaction strengthens it without
    changing layout or reducing text contrast. */
 @media (hover: hover) and (pointer: fine) {
-  .catalog-surface .media-card:hover {
+  .catalog-surface .media-card:hover, .episode-row:hover {
     background: rgb(255 255 255 / 6%);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 18%), 0 0 14px rgb(255 255 255 / 15%);
   }
@@ -28,7 +26,7 @@
     box-shadow: 0 0 0 1px rgb(255 255 255 / 22%), 0 0 14px rgb(255 255 255 / 13%);
   }
 }
-.catalog-surface .media-card:focus-visible {
+.catalog-surface .media-card:focus-visible, .episode-row:focus-within {
   background: rgb(255 255 255 / 7%);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 30%),
     0 0 18px color-mix(in srgb, var(--accent-text) 24%, transparent);
@@ -39,7 +37,7 @@
 }
 @media (forced-colors: active) {
   .catalog-surface .media-card:focus { outline-color: Highlight; }
-  .catalog-surface .media-card, .catalog-surface .media-card .card-image,
+  .catalog-surface .media-card, .catalog-surface .media-card .card-image, .episode-row, .episode-row:is(:hover, :focus-within),
   .catalog-surface .media-card:is(:hover, :focus-visible),
   .catalog-surface .media-card:is(:hover, :focus-visible) .card-image { box-shadow: none; }
 }
