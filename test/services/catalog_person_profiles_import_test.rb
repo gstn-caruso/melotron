@@ -47,8 +47,11 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
   end
 
   class Raster
-    def render(bytes)
+    attr_reader :last_expected
+    def render(bytes, expected: nil)
+      @last_expected = expected
       raise "wrong image" unless bytes == PNG
+      raise "missing size evidence" if expected && (!expected.valid? || expected.size != bytes.bytesize)
       Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
     end
   end
@@ -128,7 +131,8 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
       client = Client.new
       profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
-      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      raster = Raster.new
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: raster, cache_factory: ->(_) { profile })
       clean = "https://upload.wikimedia.org/wikipedia/commons/7/70/Example.png"
       query = "utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
       client.image_url = "#{clean}?#{query}"
@@ -141,6 +145,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       assert importer.import(identity)
       assert_equal "CC BY 2.0", profile.portrait.fetch("license")
       assert_equal [clean, :unscaled], client.calls.last
+      assert_equal [clean, PNG.bytesize, 1, 1, "image/png"], [raster.last_expected.url, raster.last_expected.size, raster.last_expected.width, raster.last_expected.height, raster.last_expected.mime]
       [
         [nil, 1, 1], [CatalogPersonProfile::MAX_BYTES + 1, 1, 1], [PNG.bytesize, 4097, 1], [PNG.bytesize, 3000, 3000],
         [PNG.bytesize.to_s, 1, 1], [PNG.bytesize, nil, 1]
@@ -260,4 +265,20 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       assert_equal "WEBP", bytes.byteslice(8, 4)
     end
   end
+  test "unscaled raster decoder validates actual input magic and exact raw geometry against the Commons descriptor" do
+    Tempfile.create(["unscaled-actual", ".png"]) do |file|
+      assert system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=blue:size=16x24", "-frames:v", "1", "-threads", "1", file.path, out: File::NULL, err: File::NULL)
+      bytes = File.binread(file.path)
+      descriptor = CommonsUnscaledImage.from_imageinfo({ "thumburl" => "https://upload.wikimedia.org/wikipedia/commons/7/70/Example.png",
+        "mime" => "image/png", "size" => bytes.bytesize, "width" => 16, "height" => 24 }, filename: "Example.png")
+      renderer = CatalogPersonPortrait.new
+      assert CatalogPersonPortrait.valid_webp?(renderer.render(bytes, expected: descriptor))
+      assert_nil renderer.render(bytes, expected: descriptor.with(mime: "image/jpeg"))
+      assert_nil renderer.render(bytes, expected: descriptor.with(width: 24, height: 16))
+      assert_nil renderer.render(bytes, expected: descriptor.with(width: 18))
+      assert_nil renderer.render(bytes, expected: descriptor.with(size: bytes.bytesize + 1))
+      assert CatalogPersonPortrait.valid_webp?(renderer.render(bytes))
+    end
+  end
+
 end

@@ -189,8 +189,12 @@ class CatalogPersonProfilesImport
     unscaled = CommonsUnscaledImage.from_imageinfo(info, filename: filename) unless uri
     return unless uri || unscaled
     photo = { "author" => author, "license" => license, "file" => filename }
-    bytes = uri ? @client.get_image(uri.to_s) : @client.get_unscaled_image(unscaled)
-    [photo, @portrait.render(bytes)]
+    image = if uri
+      @portrait.render(@client.get_image(uri.to_s))
+    else
+      @portrait.render(@client.get_unscaled_image(unscaled), expected: unscaled)
+    end
+    [photo, image]
   rescue URI::InvalidURIError
     nil
   end
