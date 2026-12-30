@@ -1,6 +1,6 @@
 <% presentation = MovieDetailPresentation.new(item, details: @catalog_details, imdb_metadata: @imdb_metadata) %>
 <article class="movie-detail">
-  <div class="movie-intro movie-theme--<%= presentation.theme %>">
+  <%= render layout: "shared/catalog_work_background", locals: { theme: presentation.theme, style: presentation.background_style } do %>
     <%= render layout: "shared/detail_overview", locals: {
       back_path: (@saga_navigation&.return_path(self) || (item.media_collection ? media_collection_path(item.media_collection) : catalog_home_path)),
       return_exact: @saga_navigation.present?, hide_back: true,
@@ -38,7 +38,7 @@
     <div class="movie-information">
       <%= render "catalog_details", details: presentation.lower_details, movie_facts: presentation.imdb_facts, movie_file_facts: presentation.file_facts %>
     </div>
-  </div>
+  <% end %>
   <div class="movie-participation">
     <%= render "discussion", entry: item, discussion: @discussion if @discussion %>
   </div>

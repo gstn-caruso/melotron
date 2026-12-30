@@ -369,7 +369,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 
 /* Movie details: one cinematic, restrained header, then readable sections.
    The palette is a fixed set keyed by the effective catalogue genre. */
-.movie-intro {
+.catalog-work-background {
   --movie-accent: #2b303a;
   --movie-base: #1c2026;
   display: grid;
@@ -377,14 +377,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   align-items: start;
   gap: clamp(18px, 2.4vw, 36px);
   background: radial-gradient(ellipse at top left, var(--movie-accent), transparent 75%),
-    repeating-linear-gradient(135deg, transparent 0 12px, rgb(255 255 255 / 1.2%) 12px 13px),
     linear-gradient(150deg, var(--movie-base), #141414 83%);
+  position: relative;
+  isolation: isolate;
   border-radius: 6px;
   padding: clamp(14px, 2.4vw, 32px);
   margin-bottom: clamp(14px, 2.2vw, 32px);
 }
-.movie-intro > .movie-overview { padding: 0; margin: 0; background: none; min-width: 0; }
-.movie-intro > .movie-information { min-width: 0; }
+.catalog-work-background > :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) { padding: 0; margin: 0; background: none; min-width: 0; }
+.catalog-work-background > :is(.movie-information,.saga-information,.series-information,.extra-information) { min-width: 0; }
 .movie-theme--action-adventure { --movie-accent: #363020; --movie-base: #27241d; }
 .movie-theme--comedy { --movie-accent: #393126; --movie-base: #26221b; }
 .movie-theme--suspense { --movie-accent: #23303b; --movie-base: #192128; }
@@ -394,6 +395,28 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-theme--horror { --movie-accent: #322636; --movie-base: #231d26; }
 .movie-theme--animation { --movie-accent: #2d3740; --movie-base: #262735; }
 .movie-theme--romance { --movie-accent: #3a2931; --movie-base: #2b2228; }
+/* Artwork is a static alpha mask tinted by a bounded palette.
+   The illustration never intercepts interaction or changes layout. */
+.movie-palette--dusk { --movie-base: #191d35; --movie-accent: #35304f; --movie-ink: #e4aba0; }
+.movie-palette--ocean { --movie-base: #102a3a; --movie-accent: #23404c; --movie-ink: #88daca; }
+.movie-palette--forest { --movie-base: #172b25; --movie-accent: #303f30; --movie-ink: #d3bd83; }
+.movie-palette--amber { --movie-base: #36251f; --movie-accent: #473127; --movie-ink: #efbf65; }
+.movie-palette--mono { --movie-base: #15171c; --movie-accent: #303237; --movie-ink: #d6d8db; }
+.movie-palette--burgundy { --movie-base: #351d31; --movie-accent: #463041; --movie-ink: #efb7a0; }
+.movie-scene--feudal-japan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  /* Keep the architecture visible in the lower negative space, not in
+     the foreground reading plane. The SVG itself already carries alpha. */
+  background: radial-gradient(ellipse at 88% 86%, var(--movie-ink), transparent 69%);
+  opacity: .42;
+  mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
+  -webkit-mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
+}
 .movie-overview .detail-heading { gap: clamp(16px, 3vw, 40px); }
 .movie-overview .detail-copy { max-width: none; }
 .movie-overview .detail-description { max-width: 90ch; }
@@ -444,15 +467,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .movie-information > :only-child, .movie-participation > :only-child { grid-column: 1 / -1; }
 }
 @media (min-width: 1100px) {
-  .movie-intro {
+  .catalog-work-background {
     grid-template-columns: minmax(0, 31fr) minmax(0, 19fr);
     min-block-size: max(0px, calc(100svh - (var(--header-tab-height) + 2 * var(--header-nav-padding) + 12px) - clamp(22px, 3vw, 42px) - 30px));
     align-content: center;
   }
-  .movie-intro .movie-overview .detail-heading { grid-template-columns: clamp(180px, min(21vw, 45svh), 330px) minmax(0, 1fr); gap: clamp(14px, 2vw, 28px); }
+  .catalog-work-background :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) .detail-heading { grid-template-columns: clamp(180px, min(21vw, 45svh), 330px) minmax(0, 1fr); gap: clamp(14px, 2vw, 28px); }
 }
 @media (max-width: 640px) {
-  .movie-intro { padding: 12px; }
+  .catalog-work-background { padding: 12px; }
   .movie-overview .detail-heading { gap: 8px 12px; }
   .movie-overview .detail-copy > :is(.movie-director, .movie-utility, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
   .movie-overview .movie-primary-actions, .movie-overview #watch-status { margin-top: 0; }

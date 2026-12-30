@@ -1,0 +1,4 @@
+<%# locals: (theme:, style: nil, kind: :movie) %>
+<div class="<%= class_names(*CatalogWorkBackground.new(theme: theme, style: style, kind: kind).classes) %>">
+  <%= yield %>
+</div>
