@@ -1,5 +1,6 @@
 require "test_helper"
 require "tmpdir"
+require "base64"
 
 class CatalogPeopleTest < ActionDispatch::IntegrationTest
   setup do
@@ -295,7 +296,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Portrait Director").merge("gender_claims" => ["Q6581072"])] } })
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .director-card .card-image img", count: 0
-    image = "RIFFfakeWEBPfixture".b
+    image = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
     assert profile.store({ "descriptions" => { "es" => "Directora de prueba" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] },
       "portrait" => { "author" => "Autor de prueba", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: image)
     path = catalog_person_portrait_path(provider: "wikidata", id: identity.id)
@@ -311,6 +312,27 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal "image/webp", response.media_type
     assert_equal image, response.body
+    image_path = Rails.root.join("storage", "person-profiles", identity.id, "#{profile.portrait.fetch('digest')}.webp")
+    Tempfile.create("private-fixture") do |file|
+      file.binmode
+      file.write(image)
+      file.flush
+      image_path.unlink
+      File.symlink(file.path, image_path)
+      get path
+      assert_response :not_found
+      get catalog_home_path
+      assert_select "#home-directors .director-card .card-image img", count: 0
+      image_path.unlink
+      image_path.binwrite(image)
+    end
+    manifest_path = image_path.dirname.join("profile.json")
+    original = manifest_path.read
+    manifest_path.write(JSON.parse(original).merge("citizenships" => { "es" => [false] }).to_json)
+    get catalog_person_path(provider: "wikidata", id: identity.id)
+    assert_response :success
+    assert_select ".person-citizenships", count: 0
+    manifest_path.write(original)
     ProfileMoviePreferences.new(@profile).update!(@film, "hide")
     get path
     assert_response :not_found

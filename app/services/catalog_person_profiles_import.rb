@@ -14,9 +14,14 @@ class CatalogPersonProfilesImport
   def call
     directors = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors
     imported = 0
-    directors.reject { |director| @cache_factory.call(director.identity).fresh? }.first(MAX_PEOPLE).each do |director|
+    pending = directors.filter_map.with_index do |director, rank|
+      profile = @cache_factory.call(director.identity)
+      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh?
+    end
+    # New biographies cannot be starved by recurring portrait-only failures.
+    pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
       break unless @client.available?("wikidata")
-      imported += 1 if import(director.identity)
+      imported += 1 if import(identity)
     end
     imported
   rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
@@ -25,6 +30,11 @@ class CatalogPersonProfilesImport
 
   def import(identity)
     return false unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity
+    cache = @cache_factory.call(identity)
+    profile = cache.details
+    if cache.biography_fresh?(profile) && profile["portrait_file"] && profile["portrait_retry_at"] <= Time.current.to_i
+      return refresh_portrait(cache, profile)
+    end
     data = entity_data(identity.id, "descriptions|claims")
     return false unless data
     descriptions = %w[es en].filter_map do |language|
@@ -33,11 +43,31 @@ class CatalogPersonProfilesImport
     end.to_h
     countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
     names = country_names(countries)
-    profile = { "descriptions" => descriptions, "citizenships" => names }
+    facts = { "descriptions" => descriptions, "citizenships" => names }
     filenames = claims(data, "P18").grep(String).uniq
-    photo, image = portrait_for(filenames.first) if filenames.one?
-    profile["portrait"] = photo if photo && image
-    @cache_factory.call(identity).store(profile, image: image)
+    if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
+      facts["portrait_file"] = filenames.first
+      facts["portrait_retry_at"] = 1.day.from_now.to_i
+      facts["portrait"] = profile["portrait"] if profile.dig("portrait", "file") == filenames.first && cache.portrait(profile)
+    end
+    return false unless cache.store(facts)
+    return true unless facts["portrait_file"]
+    refresh_portrait(cache, cache.details)
+  end
+
+  # The biography is durable before a separate Commons request. A temporary
+  # outage keeps that data and any valid same-file portrait, and retries only
+  # the portrait on a later ordinary daily run after the stored delay/cooldown.
+  def refresh_portrait(cache, profile)
+    filename = profile.fetch("portrait_file")
+    at = Time.at(profile.fetch("checked_at"))
+    return false unless cache.store(profile.merge("portrait_retry_at" => 1.day.from_now.to_i), at: at)
+    photo, image = portrait_for(filename)
+    complete = profile.except("portrait_file", "portrait_retry_at", "portrait")
+    complete["portrait"] = photo if photo && image
+    cache.store(complete, image: image, at: at)
+  rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
+    true # Facts and a pending retry have already been committed.
   end
 
   private
@@ -67,7 +97,7 @@ class CatalogPersonProfilesImport
   end
 
   def portrait_for(filename)
-    return unless filename.is_a?(String) && filename.length.between?(1, 240) && !filename.match?(/[\\\/\p{Cc}#?]/) && filename.match?(/\.(jpe?g|png)\z/i)
+    return unless CatalogPersonProfile.valid_filename?(filename)
     response = @client.get(COMMONS, action: "query", titles: "File:#{filename}", prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: 480, format: "json", formatversion: 2)
     pages = response&.dig("query", "pages")
     return unless pages.is_a?(Array) && pages.one?

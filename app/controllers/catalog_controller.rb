@@ -107,9 +107,9 @@ class CatalogController < ApplicationController
     return head :not_found unless identity&.provider == "wikidata"
     person = CatalogPeople.new(items: visible_items, collections: collections).find(identity)
     return head :not_found unless person
-    path = CatalogPersonProfile.new(identity).portrait_path
-    return head :not_found unless path
-    send_file path, type: "image/webp", disposition: "inline"
+    bytes = CatalogPersonProfile.new(identity).portrait_bytes
+    return head :not_found unless bytes
+    send_data bytes, type: "image/webp", disposition: "inline"
   end
 
   def album
