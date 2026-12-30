@@ -16,6 +16,7 @@ function initializeAlbumPlayer(session) {
   const next = dock.querySelector("[data-audio-next]");
   const shuffle = dock.querySelector("[data-audio-shuffle]");
   const repeat = dock.querySelector("[data-audio-repeat]");
+  const stopAfter = dock.querySelector("[data-audio-stop-after]");
   const seek = dock.querySelector("[data-audio-seek]");
   const positionText = dock.querySelector("[data-audio-position]");
   const durationText = dock.querySelector("[data-audio-duration]");
@@ -128,6 +129,15 @@ function initializeAlbumPlayer(session) {
       entry.querySelector("[data-queue-title]").id = trackTitleId;
       entry.querySelector("[data-queue-action='move']").setAttribute("aria-describedby", `${trackTitleId} album-queue-move-hint`);
       entry.querySelector("[data-queue-action='remove']").setAttribute("aria-describedby", trackTitleId);
+      const number = entry.querySelector("[data-queue-index]");
+      if (number) number.textContent = index + 1;
+      for (const [action, disabled] of [["move-up", index === 0], ["move-down", index === upcoming.length - 1]]) {
+        const control = entry.querySelector(`[data-queue-action='${action}']`);
+        if (control) {
+          control.disabled = disabled;
+          control.setAttribute("aria-describedby", trackTitleId);
+        }
+      }
       return entry;
     });
     resetQueueDrag();
@@ -139,7 +149,11 @@ function initializeAlbumPlayer(session) {
 
     const updatedIndex = upcoming.indexOf(focusedTrack);
     const entry = entries[updatedIndex >= 0 ? updatedIndex : Math.min(focusedIndex, entries.length - 1)];
-    const control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
+    let control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
+    if (control?.disabled) {
+      const opposite = focusedAction === "move-up" ? "move-down" : "move-up";
+      control = entry?.querySelector(`[data-queue-action="${opposite}"]:not(:disabled)`) || entry?.querySelector("[data-queue-action='remove']");
+    }
     if (moving) setMovingGrip(updatedIndex >= 0 ? control : undefined);
     focusControl(control || queueClose);
   }
@@ -176,6 +190,13 @@ function initializeAlbumPlayer(session) {
     repeat.title = repeatLabel;
     repeat.querySelector("[data-repeat-all]").hidden = playbackQueue.repeatMode === "track";
     repeat.querySelector("[data-repeat-one]").hidden = playbackQueue.repeatMode !== "track";
+    if (stopAfter) {
+      stopAfter.disabled = !playbackQueue.current;
+      stopAfter.setAttribute("aria-pressed", String(playbackQueue.stopAfterCurrent));
+      const label = playbackQueue.stopAfterCurrent ? stopAfter.dataset.disableLabel : stopAfter.dataset.enableLabel;
+      stopAfter.setAttribute("aria-label", label);
+      stopAfter.title = label;
+    }
     if (!queue.hidden) renderQueue();
   }
 
@@ -375,8 +396,15 @@ function initializeAlbumPlayer(session) {
 
   function nextTrack() {
     const nextFavorite = nextFavoriteLink();
-    if (nextFavorite) nextFavorite.click();
-    else selectTrack(playbackQueue.next());
+    if (nextFavorite) {
+      playbackQueue.cancelStopAfterCurrent();
+      updateOrderControls();
+      nextFavorite.click();
+    } else {
+      const track = playbackQueue.next();
+      if (track) playbackQueue.cancelStopAfterCurrent();
+      selectTrack(track);
+    }
   }
 
   function nextFavoriteLink() {
@@ -479,6 +507,11 @@ function initializeAlbumPlayer(session) {
     updateOrderControls();
   });
 
+  stopAfter?.addEventListener("click", () => {
+    playbackQueue.toggleStopAfterCurrent();
+    updateOrderControls();
+  });
+
   seek.addEventListener("input", () => { player.currentTime = seek.valueAsNumber; });
 
   queueToggle.addEventListener("click", () => {
@@ -505,6 +538,8 @@ function initializeAlbumPlayer(session) {
     switch (button.dataset.queueAction) {
       case "play": selectTrack(track); break;
       case "remove": removeQueueTrack(track); break;
+      case "move-up": moveQueueTrack(track, queueEntryIndex(button) - 1); break;
+      case "move-down": moveQueueTrack(track, queueEntryIndex(button) + 1); break;
       case "move":
         setMovingGrip(button.matches(movingGripSelector) ? undefined : button);
         focusControl(button);
@@ -588,6 +623,11 @@ function initializeAlbumPlayer(session) {
 
   player.addEventListener("ended", () => {
     updatePlaying();
+    if (session.hidden) return;
+    if (!playbackQueue.shouldAdvanceAfterEnd()) {
+      updateOrderControls();
+      return;
+    }
     if (playbackQueue.repeatMode === "track") selectTrack(playbackQueue.current);
     else nextTrack();
   });

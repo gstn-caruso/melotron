@@ -13,7 +13,7 @@
 
   <div class="album-dock" data-album-dock data-pause-label="<%= t("player.pause") %>" aria-label="<%= t("player.now_playing") %>" role="region" hidden>
     <%= render "media/playback_error", item: item %>
-    <div class="album-dock-body glass-surface">
+    <div class="album-dock-body">
       <div class="album-dock-track">
         <div class="album-cover">
           <%= icon(:music, size: 23) %>
@@ -53,6 +53,11 @@
       <div class="album-dock-tools">
         <button type="button" class="album-control" data-audio-stop aria-label="<%= t("player.stop") %>" title="<%= t("player.stop") %>">
           <%= icon(:stop, size: 17) %>
+        </button>
+        <button type="button" class="album-control album-toggle album-stop-after" data-audio-stop-after aria-pressed="false" disabled
+          data-enable-label="<%= t("player.stop_after_track") %>" data-disable-label="<%= t("player.cancel_stop_after_track") %>"
+          aria-label="<%= t("player.stop_after_track") %>" title="<%= t("player.stop_after_track") %>">
+          <%= icon(:clock, size: 18) %><span><%= t("player.after_track") %></span>
         </button>
         <button type="button" class="album-control" data-queue-toggle aria-label="<%= t("player.queue") %>" title="<%= t("player.queue") %>" aria-controls="album-play-queue" aria-expanded="false">
           <%= icon(:queue, size: 21) %>
