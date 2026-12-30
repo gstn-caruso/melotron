@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_160920) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161000) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -491,6 +491,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160920) do
     t.index ["name"], name: "index_profiles_on_name", unique: true
   end
 
+  create_table "public_work_research_attempts", force: :cascade do |t|
+    t.integer "public_work_research_id", null: false
+    t.string "request_token", null: false
+    t.string "state", default: "running", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.boolean "turn_started"
+    t.json "tokens"
+    t.index ["public_work_research_id"], name: "index_public_work_research_attempts_on_public_work_research_id"
+    t.index ["request_token"], name: "index_public_work_research_attempts_on_request_token", unique: true
+    t.index ["started_at"], name: "index_public_work_research_attempts_on_started_at"
+  end
+
   create_table "public_work_researches", force: :cascade do |t|
     t.string "seed_kind", null: false
     t.string "seed_id", null: false
@@ -560,6 +573,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160920) do
   add_foreign_key "personal_collection_entries", "personal_collections", on_delete: :cascade
   add_foreign_key "personal_collections", "profiles", on_delete: :cascade
   add_foreign_key "playback_consumptions", "media_activities"
+  add_foreign_key "public_work_research_attempts", "public_work_researches"
   add_foreign_key "track_listens", "media_activities"
   add_foreign_key "weekly_editions", "profiles"
 end

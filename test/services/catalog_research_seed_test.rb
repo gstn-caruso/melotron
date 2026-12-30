@@ -54,7 +54,7 @@ class CatalogResearchSeedTest < ActiveSupport::TestCase
     transport = Object.new
     transport.define_singleton_method(:generate) do |envelope|
       calls << envelope
-      {"seed_qid"=>"Q1","seed_title"=>"Public title","recommendations"=>[]}
+      {"publication"=>{"seed_qid"=>"Q1","seed_title"=>"Public title","recommendations"=>[]},"attempt"=>{"turn_started"=>true,"tokens"=>nil}}
     end
     names = %w[MELOTRON_ENTITY_RESEARCH_ENABLED MELOTRON_ENTITY_RESEARCH_SOCKET]
     old = ENV.to_h.slice(*names)

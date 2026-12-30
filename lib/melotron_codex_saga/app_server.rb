@@ -63,6 +63,8 @@ module MelotronCodexSaga
 
   class AppServerClient
     TEXT_ITEMS = %w[userMessage agentMessage reasoning].freeze
+    TOKEN_EVENT = "thread/tokenUsage/updated"
+    attr_reader :token_usage
     TEXT_EVENTS = %w[item/agentMessage/delta item/reasoning/summaryTextDelta item/reasoning/textDelta item/reasoning/summaryPartAdded].freeze
     REJECTION = { code: -32601, message: "This editorial bridge does not permit agent requests." }.freeze
 
@@ -98,6 +100,7 @@ module MelotronCodexSaga
     def observe(thread)
       @thread = thread
       @events.clear
+      @token_usage = nil
     end
 
     def result(turn)
@@ -109,6 +112,10 @@ module MelotronCodexSaga
 
           params = message.fetch("params")
           next unless (params["turnId"] || params.dig("turn", "id")) == turn
+          if message["method"] == TOKEN_EVENT
+            observe_usage(message, turn)
+            next
+          end
 
           if message["method"] == "turn/completed"
             raise Unavailable unless params.dig("turn", "status") == "completed" && text
@@ -127,6 +134,18 @@ module MelotronCodexSaga
       end
     rescue IOError, SystemCallError, JSON::ParserError, KeyError, TypeError
       raise Unavailable
+    end
+
+    # A final counter notification can arrive just after turn/completed.
+    # Reading a bounded extra window is not another turn or provider request.
+    def collect_usage(turn)
+      return @token_usage unless @thread && turn
+      @events.each { |message| observe_usage(message, turn) }
+      Timeout.timeout(0.5, Unavailable) do
+        loop { observe_usage(receive, turn) }
+      end
+    rescue Unavailable, IOError, SystemCallError, Timeout::Error, JSON::ParserError, KeyError, TypeError
+      @token_usage
     end
 
     def interrupt(thread, turn)
@@ -151,7 +170,16 @@ module MelotronCodexSaga
 
     def own_event?(message)
       @thread && message.dig("params", "threadId") == @thread &&
-        (message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
+        (message["method"] == TOKEN_EVENT || message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
+    end
+
+    def observe_usage(message, turn)
+      return unless message["method"] == TOKEN_EVENT && message.dig("params", "threadId") == @thread &&
+        message.dig("params", "turnId") == turn
+      counters = EntityResearchTelemetry.counters(message.dig("params", "tokenUsage", "total"))
+      @token_usage = counters if counters
+    rescue TypeError, NoMethodError
+      nil
     end
   end
 
@@ -345,6 +373,7 @@ module MelotronCodexSaga
     end
 
     def generate_entity_research(data)
+      attempt = { "turn_started" => false, "tokens" => nil }
       raise Unavailable unless entity_research_allowed?(data)
       contract, input = EntityResearchProtocol.contract_data(data)
       research = if contract == MusicResearchProtocol
@@ -352,13 +381,17 @@ module MelotronCodexSaga
       else
         ScreenResearch.new(input.fetch("reference"), sources: @screen_research_sources_factory.call, wikidata_qid: input["wikidata_qid"])
       end
-      generate_request(input, model: contract::MODEL, effort: contract::EFFORT,
-        contract: contract, research: research, quota: @entity_research_quota)
+      result = generate_request(input, model: contract::MODEL, effort: contract::EFFORT,
+        contract: contract, research: research, quota: @entity_research_quota, attempt: attempt)
+      EntityResearchProtocol.validate_result(data, { "publication" => result, "attempt" => attempt })
+    rescue Unavailable => error
+      raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain),
+        cooldown: (error if error.is_a?(ProviderCooldown)))
     end
 
     private
 
-    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota)
+    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil)
       channel = @channel_factory.call
       client = research ? PublicResearchClient.new(channel, research: research) : @client_factory.call(channel)
       quota.verify!(client)
@@ -372,6 +405,7 @@ module MelotronCodexSaga
 
       # A failure after this point may have consumed a turn even if delivery failed.
       started = true
+      attempt["turn_started"] = true if attempt
       reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: contract.prompt(data), text_elements: [] }],
         effort: effort, serviceTier: "default", environments: [], outputSchema: (contract.respond_to?(:schema_for) ? contract.schema_for(data) : contract::SCHEMA))
       turn = reply.fetch("turn").fetch("id")
@@ -388,6 +422,9 @@ module MelotronCodexSaga
       client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
       raise(started ? Uncertain : Unavailable)
     ensure
+      if attempt && client && valid_id?(turn)
+        attempt["tokens"] = client.collect_usage(turn)
+      end
       channel&.close
     end
 

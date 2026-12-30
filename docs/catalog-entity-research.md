@@ -52,3 +52,21 @@ Una falla ambigua no dispara reintentos ni otros turnos automáticos hasta
 inspección operativa. Un 429/503 propaga únicamente grupo y tiempo de cooldown
 al checkpoint compartido de metadatos (mínimo una hora y respeto Retry-After).
 Los resultados existentes nunca se borran al fallar una renovación.
+
+## Consumo observado
+
+Cada solicitud general reclamada crea una fila `public_work_research_attempts`.
+El recibo de Codex sólo conserva los contadores oficiales de
+`thread/tokenUsage/updated` con el thread y turn efímeros propios:
+`inputTokens`, `cachedInputTokens`, `outputTokens`,
+`reasoningOutputTokens` y `totalTokens`. Si no se emitieron, son
+`null` (no se calculan ni se estiman). El puente lee hasta 0,5 segundos
+adicionales para una notificación tardía, sin iniciar otra llamada.
+`turn_started` indica que se solicitó turn/start; puede ser desconocido
+si se pierde el transporte. Una falla después de solicitarlo puede tener
+contadores observados; se preservan sin reintentar. Un intento bloqueado
+antes del turno tiene `turn_started=false` y contadores nulos. Sólo la
+telemetría numérica, estado y tiempos locales quedan en la base; no se
+almacenan prompts, credenciales ni identificadores de cuentas o threads.
+Las investigaciones previas a esta migración no tienen contadores
+verificables y no se rellenan retroactivamente.

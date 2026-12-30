@@ -1,5 +1,6 @@
 require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
+require_relative "entity_research_telemetry"
 
 module MelotronCodexSaga
   # Distinct request kind is the only route to the operator-approved quota
@@ -47,7 +48,11 @@ module MelotronCodexSaga
 
     def validate_result(data, result)
       contract, input = contract_data(data)
-      contract.validate_result(input, result)
+      raise Unavailable unless Protocol.exact_keys?(result, %w[publication attempt])
+      EntityResearchTelemetry.validate!(result["attempt"])
+      raise Unavailable unless result["attempt"]["turn_started"]
+      contract.validate_result(input, result["publication"])
+      result
     end
   end
 end
