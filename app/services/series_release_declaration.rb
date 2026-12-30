@@ -16,35 +16,37 @@ class SeriesReleaseDeclaration
   end
 
   def call
-    validate_declaration!
-    MediaCollection.transaction do
-      @parent.lock!
-      @saga.lock!
-      invalid! unless @parent.available? && @parent.kind == "series" && @saga.source_key == @parent.source_key
-      invalid! unless @saga.members.where(role: "series", media_collection_id: @parent.id).where.not(decision: "excluded").exists?
+    LibraryScanLock.synchronize do
+      MediaCollection.transaction do
+        @parent.lock!
+        @saga.lock!
+        validate_declaration!
+        invalid! unless @parent.available? && @parent.kind == "series" && @saga.source_key == @parent.source_key
+        invalid! unless @saga.members.where(role: "series", media_collection_id: @parent.id).where.not(decision: "excluded").exists?
 
-      release = MediaCollection.find_by(source_key: @parent.source_key, relative_path: @root_path)
-      if release && (release.kind != "series" || release.distribution != @distribution || release.distribution_source_url != @source_url)
-        invalid!
-      end
-      entries = indexed_episodes
-      if release
-        # Idempotent for the declared members even if later, unreviewed files
-        # appear in that directory. A repeated declaration cannot expand it.
-        declared_ids = MediaItem.where(source_key: @parent.source_key, media_collection_id: release.id).ids
-        invalid! unless declared_ids.sort == @item_ids.sort
-        entries = entries.select { |entry| declared_ids.include?(entry.id) }
-      end
-      invalid! unless entries.map(&:id).sort == @item_ids.sort &&
-        entries.all? { |entry| [@parent.id, release&.id].compact.include?(entry.media_collection_id) }
-      invalid! unless @saga.members.where(role: "ova", media_item_id: @item_ids).where.not(decision: "excluded").pluck(:media_item_id).sort == @item_ids.sort
+        release = MediaCollection.find_by(source_key: @parent.source_key, relative_path: @root_path)
+        if release && (release.kind != "series" || release.distribution != @distribution || release.distribution_source_url != @source_url)
+          invalid!
+        end
+        entries = indexed_episodes
+        if release
+          # Idempotent for the declared members even if later, unreviewed files
+          # appear in that directory. A repeated declaration cannot expand it.
+          declared_ids = MediaItem.where(source_key: @parent.source_key, media_collection_id: release.id).ids
+          invalid! unless declared_ids.sort == @item_ids.sort
+          entries = entries.select { |entry| declared_ids.include?(entry.id) }
+        end
+        invalid! unless entries.map(&:id).sort == @item_ids.sort &&
+          entries.all? { |entry| [@parent.id, release&.id].compact.include?(entry.media_collection_id) }
+        invalid! unless @saga.members.where(role: "ova", media_item_id: @item_ids).where.not(decision: "excluded").pluck(:media_item_id).sort == @item_ids.sort
 
-      release ||= create_release!
-      existing_member = @saga.members.find_by(media_collection_id: release.id)
-      invalid! if existing_member && (existing_member.role != "series" || existing_member.decision == "excluded")
-      @saga.members.create!(media_collection: release, role: "series", evidence: "manual", decision: "included") unless existing_member
-      MediaItem.where(id: @item_ids, source_key: @parent.source_key).where.not(media_collection_id: release.id).update_all(media_collection_id: release.id)
-      release
+        release ||= create_release!
+        existing_member = @saga.members.find_by(media_collection_id: release.id)
+        invalid! if existing_member && (existing_member.role != "series" || existing_member.decision == "excluded")
+        @saga.members.create!(media_collection: release, role: "series", evidence: "manual", decision: "included") unless existing_member
+        MediaItem.where(id: @item_ids, source_key: @parent.source_key).where.not(media_collection_id: release.id).update_all(media_collection_id: release.id)
+        release
+      end
     end
   end
 

@@ -75,6 +75,33 @@ class SeriesReleaseDeclarationTest < ActiveSupport::TestCase
     end
   end
 
+  test "a scan that already captured its grouping cannot overwrite a concurrent release declaration" do
+    with_library do |root|
+      parent, saga, episodes = index_catalog(root)
+      candidate = declaration(parent, saga, episodes)
+      source = MediaSource.new
+      index_publisher = LibraryIndexPublisher.new(source.key)
+      test = self
+      publisher = Object.new
+      publisher.define_singleton_method(:publish) do |snapshot|
+        # This is exactly the interval between reading the declarations and
+        # persisting the scan snapshot, while the real scan owns its file lock.
+        test.assert_raises(LibraryScan::Busy) { candidate.call }
+        index_publisher.publish(snapshot)
+      end
+
+      assert_no_difference -> { MediaCollection.count } do
+        LibraryScan.new(source, publisher: publisher).call
+      end
+      assert_equal parent.id, episodes.first.reload.media_collection_id
+      release = candidate.call
+      assert_equal episodes.map(&:id).sort, release.available_items.ids.sort
+      LibraryScan.new(source).call
+      assert_equal episodes.map(&:id).sort, release.reload.available_items.ids.sort
+      assert release.available?
+    end
+  end
+
   private
 
   def declaration(parent, saga, episodes, source_url: "https://example.invalid/official-archive")
