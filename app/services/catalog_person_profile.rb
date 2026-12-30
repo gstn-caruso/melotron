@@ -78,6 +78,17 @@ class CatalogPersonProfile
     data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
   end
 
+  def citizenship_flags(data = details, locale: I18n.locale.to_s)
+    Array(data["citizenship_flags"]).filter_map do |flag|
+      name = flag.dig("names", locale) || flag.dig("names", "es") || flag.dig("names", "en")
+      { "code" => flag.fetch("code"), "name" => name } if name
+    end
+  end
+
+  def citizenship_flag_due?(data = details, at: Time.current)
+    Array(data.dig("identity_facts", "citizenship_qids")).any? && data["citizenship_flag_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
   def citizenships(data = details, locale: I18n.locale.to_s)
     Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en")).map { |country| country.fetch("name") }
   end
@@ -154,7 +165,7 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at citizenship_flags citizenship_flag_checked_at]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
@@ -175,6 +186,16 @@ class CatalogPersonProfile
       checked = data["identity_facts_checked_at"]
       return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i &&
         CatalogPersonIdentityFacts.valid?(data["identity_facts"])
+    end
+    if data.key?("citizenship_flags") || data.key?("citizenship_flag_checked_at")
+      if data.key?("citizenship_flag_checked_at")
+        checked = data["citizenship_flag_checked_at"]
+        return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i
+      end
+      flags = data["citizenship_flags"]
+      ids = Array(data.dig("identity_facts", "citizenship_qids"))
+      return false unless data.key?("identity_facts") && flags.is_a?(Array) && flags.size <= CatalogPersonIdentityFacts::MAX_CITIZENSHIPS &&
+        flags.all? { |flag| CatalogPersonIdentityFacts.valid_flag?(flag) && ids.include?(flag["qid"]) } && flags.map { |flag| flag["qid"] }.uniq.size == flags.size && flags.map { |flag| flag["code"] }.uniq.size == flags.size
     end
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
     return false if data.key?("portrait_retry_version") && !PORTRAIT_RETRY_VERSIONS.include?(data["portrait_retry_version"])

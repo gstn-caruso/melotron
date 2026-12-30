@@ -69,4 +69,33 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     end
   end
 
+  def citizenship(qid, rank: "normal", qualifiers: {})
+    { "rank" => rank, "qualifiers" => qualifiers, "mainsnak" => { "property" => "P27", "snaktype" => "value", "datatype" => "wikibase-item",
+      "datavalue" => { "type" => "wikibase-entityid", "value" => { "id" => qid, "entity-type" => "item" } } } }
+  end
+
+  def country(qid, code, rank: "normal", label: "Country fixture")
+    { "id" => qid, "labels" => { "es" => { "value" => label } }, "claims" => { "P297" => [{ "rank" => rank, "mainsnak" => {
+      "property" => "P297", "snaktype" => "value", "datatype" => "external-id", "datavalue" => { "type" => "string", "value" => code }
+    } }] } }
+  end
+
+  test "dual current public citizenship claims retain both, historical and unsupported are omitted" do
+    verified = facts("P27" => [citizenship("Q10", rank: "preferred"), citizenship("Q20"), citizenship("Q30", qualifiers: { "P582" => [] }), citizenship("Q40", rank: "deprecated")])
+    assert_equal %w[Q10 Q20], verified.fetch("citizenship_qids")
+    assert CatalogPersonIdentityFacts.valid?(verified)
+    assert_empty facts("P27" => 5.times.map { |index| citizenship("Q#{index + 100}") })
+    first = CatalogPersonIdentityFacts.flag_from(country("Q10", "JP"), qid: "Q10")
+    assert_equal({ "qid" => "Q10", "code" => "JP", "names" => { "es" => "Country fixture" }, "property" => "P297", "relation" => "P27" }, first)
+    assert CatalogPersonIdentityFacts.valid_flag?(first)
+    assert_nil CatalogPersonIdentityFacts.flag_from(country("Q10", "JP"), qid: "Q20")
+    assert_nil CatalogPersonIdentityFacts.flag_from(country("Q10", "ZZ"), qid: "Q10")
+    assert_nil CatalogPersonIdentityFacts.flag_from(country("Q10", "jp"), qid: "Q10")
+    conflicting = country("Q10", "JP")
+    conflicting["claims"]["P297"] += country("Q10", "AR").dig("claims", "P297")
+    assert_nil CatalogPersonIdentityFacts.flag_from(conflicting, qid: "Q10")
+    assert_nil CatalogPersonIdentityFacts.flag_from(country("Q10", "JP", rank: "deprecated"), qid: "Q10")
+    assert_equal 249, CatalogPersonIdentityFacts::ISO_ALPHA2.uniq.size
+  end
+
 end

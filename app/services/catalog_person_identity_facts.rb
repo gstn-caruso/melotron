@@ -7,6 +7,42 @@ class CatalogPersonIdentityFacts
   DATE_PROPERTIES = { "birth" => "P569", "death" => "P570" }.freeze
   LANGUAGE = /\A[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}\z/
   TEMPORAL_QUALIFIERS = %w[P580 P582 P585 P1480 P1319 P1326].freeze
+  # ISO 3166-1 alpha-2 assignments, not a name→country mapping. The actual
+  # choices still come exclusively from current P27 and each entity's P297.
+  ISO_ALPHA2 = %w[
+    AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
+    CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR
+    GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP
+    KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ
+    NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ
+    TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+  ].freeze
+
+  MAX_CITIZENSHIPS = 4
+
+  def self.qid?(value) = value.is_a?(String) && value.match?(/\AQ[1-9]\d{0,30}\z/)
+
+  def self.flag_from(entity, qid:)
+    return unless qid?(qid) && entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing") && entity["claims"].is_a?(Hash)
+    code = new(entity.fetch("claims")).country_code
+    labels = %w[es en].filter_map do |language|
+      label = entity["labels"].is_a?(Hash) ? entity["labels"][language] : nil
+      value = label.is_a?(Hash) ? label["value"] : nil
+      [language, value] if flag_name?(value)
+    end.to_h
+    flag = { "qid" => qid, "code" => code, "names" => labels, "property" => "P297", "relation" => "P27" }
+    flag if valid_flag?(flag)
+  end
+
+  def self.flag_name?(value)
+    value.is_a?(String) && value.present? && value.length <= 100 && !value.match?(/[<>\p{Cc}\p{Cf}]/)
+  end
+
+  def self.valid_flag?(flag)
+    flag.is_a?(Hash) && flag.keys.sort == %w[code names property qid relation] && qid?(flag["qid"]) &&
+      flag["property"] == "P297" && flag["relation"] == "P27" && ISO_ALPHA2.include?(flag["code"]) &&
+      flag["names"].is_a?(Hash) && flag["names"].any? && (flag["names"].keys - %w[es en]).empty? && flag["names"].values.all? { |name| flag_name?(name) }
+  end
 
   def self.from(entity, identity:)
     return unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity &&
@@ -15,8 +51,12 @@ class CatalogPersonIdentityFacts
   end
 
   def self.valid?(facts)
-    return false unless facts.is_a?(Hash) && (facts.keys - %w[native_name life_dates]).empty?
+    return false unless facts.is_a?(Hash) && (facts.keys - %w[native_name life_dates citizenship_qids]).empty?
     return false if facts.key?("native_name") && !native_name?(facts["native_name"])
+    if facts.key?("citizenship_qids")
+      ids = facts["citizenship_qids"]
+      return false unless ids.is_a?(Array) && ids.size.between?(1, MAX_CITIZENSHIPS) && ids.uniq == ids && ids.all? { |id| qid?(id) }
+    end
     dates = facts.fetch("life_dates", {})
     dates.is_a?(Hash) && (dates.keys - DATE_PROPERTIES.keys).empty? && dates.all? { |event, date| date?(date, DATE_PROPERTIES.fetch(event)) } && consistent?(dates)
   end
@@ -71,25 +111,45 @@ class CatalogPersonIdentityFacts
       [event, date] if date
     end.to_h
     dates = {} unless self.class.consistent?(dates)
-    { "native_name" => name, "life_dates" => dates.presence }.compact
+    { "native_name" => name, "life_dates" => dates.presence, "citizenship_qids" => citizenship_qids.presence }.compact
+  end
+
+  def citizenship_qids
+    # Citizenship is nonexclusive: multiple verified current statements are
+    # all shown. Ended/historical, uncertain, unknown and deprecated claims
+    # cannot establish a flag. Avoid choosing a misleading arbitrary subset.
+    ids = values("P27", "wikibase-item", value_type: "wikibase-entityid", best_rank: false).filter_map do |value|
+      value["id"] if value.is_a?(Hash) && value["entity-type"] == "item" && self.class.qid?(value["id"])
+    end.uniq.sort
+    ids.size <= MAX_CITIZENSHIPS ? ids : []
+  end
+
+  def country_code
+    unique("P297", %w[external-id string], value_type: "string") { |code| code if self.class::ISO_ALPHA2.include?(code) }
   end
 
   private
 
-  def unique(property, datatype)
+  def unique(property, datatype, value_type: datatype)
+    found = values(property, datatype, value_type: value_type).map { |value| yield value if value }.uniq
+    found.first if found.one? && found.first
+  end
+
+  def values(property, datatype, value_type:, best_rank: true)
     raw = @claims.fetch(property, [])
-    return unless raw.is_a?(Array) && raw.all? { |row| row.is_a?(Hash) && %w[preferred normal deprecated].include?(row["rank"]) }
+    return [] unless raw.is_a?(Array) && raw.all? { |row| row.is_a?(Hash) && %w[preferred normal deprecated].include?(row["rank"]) }
     rows = raw.select { |row| %w[preferred normal].include?(row["rank"]) }
-    rows = rows.select { |row| row["rank"] == "preferred" } if rows.any? { |row| row["rank"] == "preferred" }
-    values = rows.map do |row|
+    if best_rank && rows.any? { |row| row["rank"] == "preferred" }
+      rows = rows.select { |row| row["rank"] == "preferred" }
+    end
+    rows.map do |row|
       qualifiers = row.fetch("qualifiers", {})
       next unless qualifiers.is_a?(Hash) && (qualifiers.keys & TEMPORAL_QUALIFIERS).empty?
       snak = row["mainsnak"]
-      next unless snak.is_a?(Hash) && snak["property"] == property && snak["snaktype"] == "value" && snak["datatype"] == datatype && snak["datavalue"].is_a?(Hash)
-      next unless snak["datavalue"]["type"] == datatype
-      yield snak["datavalue"]["value"]
-    end.uniq
-    values.first if values.one? && values.first
+      next unless snak.is_a?(Hash) && snak["property"] == property && snak["snaktype"] == "value" && Array(datatype).include?(snak["datatype"]) && snak["datavalue"].is_a?(Hash)
+      next unless snak["datavalue"]["type"] == value_type
+      snak["datavalue"]["value"]
+    end
   end
 
   def date_fact(value, property)

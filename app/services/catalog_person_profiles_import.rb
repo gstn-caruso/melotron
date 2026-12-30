@@ -21,15 +21,19 @@ class CatalogPersonProfilesImport
     imported = 0
     pending = directors.filter_map.with_index do |director, rank|
       profile = @cache_factory.call(director.identity)
-      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due? && !profile.identity_facts_due?
+      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due? && !profile.identity_facts_due? && !profile.citizenship_flag_due?
     end
     # New biographies cannot be starved by recurring portrait-only failures.
     pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
       break unless @client.available?("wikidata")
       profile = @cache_factory.call(identity)
-      changed = !profile.fresh? && import(identity)
+      needs_full_profile = !profile.fresh?
+      changed = needs_full_profile && import(identity)
       if @client.available?("wikidata") && profile.biography_fresh? && profile.identity_facts_due?
         changed = enrich_identity_facts(identity, profile) || changed
+      end
+      if !needs_full_profile && @client.available?("wikidata") && profile.biography_fresh? && !profile.identity_facts_due? && profile.citizenship_flag_due?
+        changed = enrich_citizenship_flags(profile) || changed
       end
       if @client.available?("wikidata") && @client.available?("wikipedia") && profile.biography_fresh? && profile.biography_due?
         changed = enrich_biography(identity, profile) || changed
@@ -100,11 +104,15 @@ class CatalogPersonProfilesImport
       text = plain(data.dig("descriptions", language, "value"), 180)
       [language, text] if text
     end.to_h
+    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
     countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
-    names = country_names(countries)
-    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version").merge("descriptions" => descriptions, "citizenships" => names)
-    if (verified = CatalogPersonIdentityFacts.from(data, identity: identity))
-      facts.merge!("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i)
+    country_ids = countries | Array(verified&.fetch("citizenship_qids", nil))
+    entities = country_entities(country_ids)
+    names = country_names(country_ids, entities)
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions, "citizenships" => names)
+    if verified
+      facts = with_identity_facts(facts, verified)
+      facts = with_citizenship_flags(facts, entities) if Array(verified["citizenship_qids"]).any?
     end
     filenames = claims(data, "P18").grep(String).uniq
     if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
@@ -123,8 +131,51 @@ class CatalogPersonProfilesImport
     data = entity_data(identity.id, "claims")
     verified = CatalogPersonIdentityFacts.from(data, identity: identity)
     return false unless verified
-    cache.store(profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i),
-      at: Time.at(profile.fetch("checked_at")))
+    cache.store(with_identity_facts(profile, verified), at: Time.at(profile.fetch("checked_at")))
+  end
+
+  def enrich_citizenship_flags(cache)
+    profile = cache.details
+    return false unless !cache.identity_facts_due?(profile) && cache.citizenship_flag_due?(profile)
+    ids = profile.dig("identity_facts", "citizenship_qids")
+    updated = with_citizenship_flags(profile, country_entities(ids))
+    return false if updated == profile
+    cache.store(updated, at: Time.at(profile.fetch("checked_at")))
+  end
+
+  def with_identity_facts(profile, verified)
+    updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i)
+    if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || verified["citizenship_qids"].blank?
+      updated = updated.except("citizenship_flags", "citizenship_flag_checked_at")
+    end
+    updated
+  end
+
+  def with_citizenship_flags(profile, entities)
+    ids = Array(profile.dig("identity_facts", "citizenship_qids"))
+    return profile unless ids.any? && entities.is_a?(Hash)
+    previous = Array(profile["citizenship_flags"]).index_by { |flag| flag.fetch("qid") }
+    complete = true
+    flags = ids.filter_map do |qid|
+      entity = entities[qid]
+      unless entity.is_a?(Hash) && entity["id"] == qid && (entity.key?("missing") || entity["claims"].is_a?(Hash))
+        complete = false
+        next previous[qid]
+      end
+      CatalogPersonIdentityFacts.flag_from(entity, qid: qid)
+    end
+    # A malformed or duplicated code never becomes a second flag.
+    flags = flags.group_by { |flag| flag.fetch("code") }.values.filter_map { |matches| matches.first if matches.one? }
+      .sort_by { |flag| [flag.fetch("code"), flag.fetch("qid")] }
+    updated = profile.merge("citizenship_flags" => flags)
+    if complete
+      updated["citizenship_flag_checked_at"] = Time.current.to_i
+      names = country_names(ids, entities)
+      # Refresh the citizenship labels only when every current identity has
+      # a verified label. Partial country responses preserve previous facts.
+      updated["citizenships"] = names if names.values.flatten.pluck("qid").uniq.sort == ids.sort
+    end
+    updated
   end
 
   def enrich_biography(identity, cache)
@@ -166,14 +217,20 @@ class CatalogPersonProfilesImport
     rows.filter_map { |row| row.dig("mainsnak", "datavalue", "value") }
   end
 
-  def country_names(ids)
+  def country_entities(ids)
     return {} if ids.empty?
-    entities = @client.get(WIKIDATA, action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "es|en", format: "json")&.fetch("entities", {}) || {}
+    response = @client.get(WIKIDATA, action: "wbgetentities", ids: ids.join("|"), props: "labels|claims", languages: "es|en", format: "json")
+    response.is_a?(Hash) && !response.key?("error") ? response["entities"] : nil
+  end
+
+  def country_names(ids, entities)
+    return {} unless entities.is_a?(Hash) && ids.any?
     %w[es en].to_h do |language|
       [language, ids.filter_map do |id|
         entity = entities[id]
         next unless entity.is_a?(Hash) && entity["id"] == id
-        name = plain(entity.dig("labels", language, "value"), 100)
+        label = entity["labels"].is_a?(Hash) ? entity["labels"][language] : nil
+        name = plain(label["value"], 100) if label.is_a?(Hash)
         { "qid" => id, "name" => name } if name
       end]
     end
