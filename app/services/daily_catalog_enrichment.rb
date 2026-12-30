@@ -6,6 +6,7 @@ require "tempfile"
 class DailyCatalogEnrichment
   SCREEN_KINDS = %w[movie series episode video].freeze
   MUSIC_KINDS = %w[album track].freeze
+  KINDS = (SCREEN_KINDS + MUSIC_KINDS).freeze
   DAILY_LIMITS = { "movie" => 8, "series" => 4, "episode" => 10, "video" => 4, "album" => 6, "track" => 8 }.freeze
   DAILY_REQUESTS = { "wikidata" => 35, "wikipedia" => 35, "musicbrainz" => 30 }.freeze
   MAX_ALBUM_TRACKS = 250
@@ -24,36 +25,26 @@ class DailyCatalogEnrichment
     @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {} }
     state_file = Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json")
     FileUtils.mkdir_p(state_file.dirname)
-    File.open("#{state_file}.lock", "a") do |lock|
-      return @result.merge(busy: true) unless lock.flock(File::LOCK_EX | File::LOCK_NB)
-
+    CatalogProviderLookupLock.synchronize do
+      state = read_state(state_file)
+      @next_kind = state.fetch("next_kind", KINDS.first)
       limits = requests ? DAILY_REQUESTS.transform_values { requests } : DAILY_REQUESTS
-      @budget ||= CatalogLookupBudget.new(client: @client, limits: limits, seconds: seconds, total_limit: requests, cooldowns: read_state(state_file))
+      @budget ||= CatalogLookupBudget.new(client: @client, limits: limits, seconds: seconds, total_limit: requests, cooldowns: state.slice(*DAILY_REQUESTS.keys))
       @movies ||= MovieCatalogMetadata.new(@budget)
       @wiki ||= WikipediaFilmSynopses.new(@source, client: @budget)
       @film_sources ||= WikidataFilmSources.new(@source, client: @budget)
       @music ||= MusicBrainzCatalogMetadata.new(@budget)
       @remaining = limit
       begin
-        screen_entries.each do |kind, entries|
-          break if @remaining == 0
-          eligible = entries.select { |entry| CatalogEnrichmentIdentity.screen(entry).present? }
-          if kind == "episode"
-            conflicts = eligible.group_by { |entry| CatalogEnrichmentIdentity.screen(entry) }.filter_map do |id, variants|
-              id if variants.map { |entry| [entry.media_collection_id, entry.season, entry.episode] }.uniq.size > 1
-            end.to_set
-            eligible.reject! { |entry| conflicts.include?(CatalogEnrichmentIdentity.screen(entry)) }
-          end
-          @result[:skipped_identity] += entries.size - eligible.size
-          process_screen(eligible, kind, limit)
-        end
-        process_music(limit) unless @remaining == 0
+        run_pending(limit)
       ensure
-        persist_state(state_file, @budget.cooldowns)
+        persist_state(state_file, @budget.cooldowns.merge("next_kind" => @next_kind))
         @result[:requests] = @budget.counts.to_h
       end
     end
     @result
+  rescue CatalogProviderLookupLock::Busy
+    @result.merge(busy: true)
   end
 
   private
@@ -73,89 +64,140 @@ class DailyCatalogEnrichment
     }
   end
 
-  def process_screen(entries, kind, limit)
-    # Select by oldest due attempt, not smallest ID. A failing early title must
-    # never starve the rest of the catalogue. All requests remain sequential.
-    providers = %w[wikidata wikipedia film_sources]
-    pending = entries.filter_map do |entry|
+  def pending_screen(entries)
+    entries.filter_map do |entry|
       progress = CatalogEnrichmentProgress.new(entry)
-      due = providers.select { |provider| progress.due?(provider, now: Time.current) }
-      [entry, progress, due] if due.any?
-    end.sort_by { |entry, progress, due| [due.map { |provider| progress.attempted_at(provider) }.min, entry.id] }
-    pending.first(limit ? @remaining : DAILY_LIMITS.fetch(kind)).each do |entry, progress, due|
-      break if @remaining == 0
-      next unless due.any? { |provider| provider == "wikipedia" ? (@budget.available?("wikidata") && @budget.available?("wikipedia")) : @budget.available?("wikidata") }
-      @remaining -= 1 if @remaining
-      @result[:inspected] += 1
-      id = CatalogEnrichmentIdentity.screen(entry)
-      if due.include?("wikidata") && @budget.available?("wikidata")
-        attempt(progress, "wikidata", id: id, after: ->(stored, data) {
-          if %w[movie series].include?(stored.kind)
-            CatalogSagaRelationship.retain_provider_evidence(stored, data)
-            CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([stored.reload], schedule_editorial: false)
-          end
-        }) do
-          result = @movies.wikidata([entry]).fetch(entry.id, {})
-          data = result.except("input_id")
-          result["input_id"] == id && data["imdb_id"].in?([nil, id]) ? data : {}
+      due = screen_due(progress)
+      [entry, due.map { |provider| progress.attempted_at(provider) }.min] if due.any?
+    end.sort_by { |entry, oldest| [oldest, entry.id] }.map(&:first)
+  end
+
+  def screen_due(progress)
+    %w[wikidata wikipedia film_sources].select { |provider| progress.due?(provider, now: Time.current) }
+  end
+
+  def run_pending(limit)
+    pools = screen_entries.transform_values do |entries|
+      eligible = entries.select { |entry| CatalogEnrichmentIdentity.screen(entry).present? }
+      if entries.first&.kind == "episode"
+        conflicts = eligible.group_by { |entry| CatalogEnrichmentIdentity.screen(entry) }.filter_map do |id, variants|
+          id if variants.map { |entry| [entry.media_collection_id, entry.season, entry.episode] }.uniq.size > 1
+        end.to_set
+        eligible.reject! { |entry| conflicts.include?(CatalogEnrichmentIdentity.screen(entry)) }
+      end
+      @result[:skipped_identity] += entries.size - eligible.size
+      pending_screen(eligible)
+    end.merge(pending_music)
+    selected = Hash.new(0)
+    order = KINDS.rotate(KINDS.index(@next_kind) || 0)
+    # Interleave categories within their independent quotas. The starting
+    # category is persisted, so even a one-item interrupted bootstrap rotates.
+    loop do
+      advanced = false
+      order.each do |kind|
+        return if @remaining == 0
+        next if !limit && selected[kind] >= DAILY_LIMITS.fetch(kind)
+        group = SCREEN_KINDS.include?(kind) ? "wikidata" : "musicbrainz"
+        next unless @budget.available?(group)
+
+        while (entry = pools.fetch(kind).shift)
+          processed = SCREEN_KINDS.include?(kind) ? process_screen_entry(entry) : process_music_entry(entry)
+          next unless processed
+
+          selected[kind] += 1
+          @remaining -= 1 if @remaining
+          @result[:inspected] += 1
+          @next_kind = KINDS[(KINDS.index(kind) + 1) % KINDS.length]
+          advanced = true
+          break
         end
       end
-      if due.include?("wikipedia") && @budget.available?("wikidata") && @budget.available?("wikipedia")
-        attempt(progress, "wikipedia", id: id) { @wiki.verified_synopses(id) }
-      end
-      if due.include?("film_sources") && @budget.available?("wikidata")
-        rows = nil
-        attempt(progress, "film_sources", id: id, after: ->(stored, _) {
-          key = stored.is_a?(MediaItem) ? :media_item_id : :media_collection_id
-          rows.each do |row|
-            # Retain existing explicit source or previous nonempty evidence.
-            item = FilmSource.find_or_initialize_by(key => stored.id, provider: row.fetch(:provider), origin: "wikidata")
-            if item.new_record? || item.media_identity != row[:media_identity]
-              item.assign_attributes(row.except(:provider, :origin))
-            else
-              item.rating = row[:rating] if item.rating.nil? && item.url == row[:url] && item.origin_url == row[:origin_url]
-              item.rating_date = row[:rating_date] if item.rating.present? && item.rating_date.nil? && item.rating == row[:rating]
-            end
-            item.save! if item.changed?
-          end
-        }) do
-          rows = @film_sources.verified_sources([entry]).fetch(entry.id, [])
-          rows.present? ? { "links" => rows.pluck(:url) } : {}
-        end
-      end
+      break unless advanced
     end
   end
 
-  def process_music(limit)
-    tracks = MediaItem.in_source(@source).where(kind: "track")
-    albums = MediaCollection.in_source(@source).where(kind: "album")
-    embedded = EmbeddedAudioMetadata.new(tracks)
-    [albums, tracks].zip(MUSIC_KINDS).each do |scope, kind|
-      break if @remaining == 0 || !@budget.available?("musicbrainz")
-      pending = scope.to_a.map { |entry| [entry, CatalogEnrichmentProgress.new(entry), embedded.for(entry)] }
-        .select { |_, progress, _| progress.due?("musicbrainz", now: Time.current) }
-        .sort_by { |entry, progress, _| [progress.attempted_at("musicbrainz"), entry.id] }
-      pending.first(limit ? @remaining : DAILY_LIMITS.fetch(kind)).each do |entry, progress, tags|
-        break if @remaining == 0 || !@budget.available?("musicbrainz")
-        @remaining -= 1 if @remaining
-        @result[:inspected] += 1
-        rows = nil
-        expectations = entry.available_items.where(kind: "track").to_h { |track| [track.id, CatalogEnrichmentIdentity.for(track)] } if kind == "album"
-        attempt(progress, "musicbrainz", id: tags["musicbrainz_id"], after: ->(stored, _) { enrich_album_tracks(stored, rows, embedded, expectations) if rows.present? }) do
-          if kind == "album"
-            groups = @music.album_groups([entry], { entry => tags })
-            details, rows = @music.album_with_tracks(entry, tags, group: groups[entry])
-            details
-          else
-            @music.details(entry, tags, group: nil)
-          end
+  def process_screen_entry(entry)
+    entry.reload
+    progress = CatalogEnrichmentProgress.new(entry)
+    due = screen_due(progress)
+    return false unless entry.available? && CatalogEnrichmentIdentity.screen(entry).present? && due.any? do |provider|
+      provider == "wikipedia" ? (@budget.available?("wikidata") && @budget.available?("wikipedia")) : @budget.available?("wikidata")
+    end
+
+    id = CatalogEnrichmentIdentity.screen(entry)
+    if due.include?("wikidata") && @budget.available?("wikidata")
+      attempt(progress, "wikidata", id: id, after: ->(stored, data) {
+        if %w[movie series].include?(stored.kind)
+          CatalogSagaRelationship.retain_provider_evidence(stored, data)
+          CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([stored.reload], schedule_editorial: false)
         end
+      }) do
+        result = @movies.wikidata([entry]).fetch(entry.id, {})
+        data = result.except("input_id")
+        result["input_id"] == id && data["imdb_id"].in?([nil, id]) ? data : {}
       end
     end
+    if due.include?("wikipedia") && @budget.available?("wikidata") && @budget.available?("wikipedia")
+      attempt(progress, "wikipedia", id: id) { @wiki.verified_synopses(id) }
+    end
+    if due.include?("film_sources") && @budget.available?("wikidata")
+      rows = nil
+      attempt(progress, "film_sources", id: id, after: ->(stored, _) {
+        key = stored.is_a?(MediaItem) ? :media_item_id : :media_collection_id
+        rows.each do |row|
+          # Retain existing explicit source or previous nonempty evidence.
+          item = FilmSource.find_or_initialize_by(key => stored.id, provider: row.fetch(:provider), origin: "wikidata")
+          if item.new_record? || item.media_identity != row[:media_identity]
+            item.assign_attributes(row.except(:provider, :origin))
+          else
+            item.rating = row[:rating] if item.rating.nil? && item.url == row[:url] && item.origin_url == row[:origin_url]
+            item.rating_date = row[:rating_date] if item.rating.present? && item.rating_date.nil? && item.rating == row[:rating]
+          end
+          item.save! if item.changed?
+        end
+      }) do
+        rows = @film_sources.verified_sources([entry]).fetch(entry.id, [])
+        rows.present? ? { "links" => rows.pluck(:url) } : {}
+      end
+    end
+    true
+  end
+
+  def pending_music
+    tracks = MediaItem.in_source(@source).where(kind: "track")
+    albums = MediaCollection.in_source(@source).where(kind: "album")
+    [albums, tracks.includes(:file_metadata)].zip(MUSIC_KINDS).to_h do |scope, kind|
+      pending = scope.to_a.map { |entry| [entry, CatalogEnrichmentProgress.new(entry)] }
+        .select { |_, progress| progress.due?("musicbrainz", now: Time.current) }
+        .sort_by { |entry, progress| [progress.attempted_at("musicbrainz"), entry.id] }.map(&:first)
+      [kind, pending]
+    end
+  end
+
+  def process_music_entry(entry)
+    entry.reload
+    progress = CatalogEnrichmentProgress.new(entry)
+    return false unless entry.available? && progress.due?("musicbrainz", now: Time.current) && @budget.available?("musicbrainz")
+
+    members = entry.kind == "album" ? entry.available_items.where(kind: "track") : MediaItem.where(id: entry.id)
+    embedded = EmbeddedAudioMetadata.new(members)
+    tags = embedded.for(entry)
+    rows = nil
+    expectations = members.includes(:file_metadata).to_h { |track| [track.id, CatalogEnrichmentIdentity.for(track)] } if entry.kind == "album"
+    attempt(progress, "musicbrainz", id: tags["musicbrainz_id"], after: ->(stored, _) { enrich_album_tracks(stored, rows, embedded, expectations) if rows.present? }) do
+      if entry.kind == "album"
+        groups = @music.album_groups([entry], { entry => tags })
+        details, rows = @music.album_with_tracks(entry, tags, group: groups[entry])
+        details
+      else
+        @music.details(entry, tags, group: nil)
+      end
+    end
+    true
   end
 
   def enrich_album_tracks(album, rows, embedded, expectations)
-    tracks = album.available_items.where(kind: "track").to_a
+    tracks = album.available_items.where(kind: "track").includes(:file_metadata).to_a
     return unless tracks.size.between?(1, MAX_ALBUM_TRACKS) && tracks.size == rows.size && expectations == tracks.to_h { |track| [track.id, CatalogEnrichmentIdentity.for(track)] }
 
     positions = rows.group_by { |row| [row[:disc], row[:track]] }
@@ -196,7 +238,11 @@ class DailyCatalogEnrichment
 
   def read_state(path)
     data = JSON.parse(File.read(path)) if path.file? && path.size < 4096
-    data.is_a?(Hash) ? data.slice(*DAILY_REQUESTS.keys).select { |_, value| value.is_a?(Integer) } : {}
+    return {} unless data.is_a?(Hash)
+
+    state = data.slice(*DAILY_REQUESTS.keys).select { |_, value| value.is_a?(Integer) }
+    state["next_kind"] = data["next_kind"] if KINDS.include?(data["next_kind"])
+    state
   rescue JSON::ParserError, Errno::ENOENT
     {}
   end

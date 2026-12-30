@@ -16,6 +16,12 @@ class WikipediaFilmSynopses
   end
 
   def import
+    CatalogProviderLookupLock.synchronize { import_pending }
+  rescue CatalogProviderLookupLock::Busy => error
+    raise Unavailable, error.message
+  end
+
+  private def import_pending
     films = @films.reload
     refreshed_count = refresh_truncated_synopses(films)
     pending = films.filter_map do |film|

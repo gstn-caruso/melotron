@@ -164,6 +164,64 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "an unchanged actual library scan does not reset collection attempt cooldown" do
+    with_source do |source|
+      root = Pathname(source.root)
+      folder = root.join("Música", "Artista", "Disco")
+      folder.mkpath
+      folder.join("01 Tema.flac").write("synthetic")
+      LibraryScan.new(source).call
+      album = MediaCollection.in_source(source).find_by!(kind: "album")
+      assert CatalogEnrichmentProgress.new(album).record("musicbrainz", {}, outcome: "absent")
+      identity = CatalogEnrichmentIdentity.for(album.reload)
+      travel 2.days do
+        LibraryScan.new(source).call
+        assert_equal identity, CatalogEnrichmentIdentity.for(album.reload)
+        assert_not CatalogEnrichmentProgress.new(album).due?("musicbrainz", now: Time.current)
+        folder.join("02 Segundo.flac").write("synthetic")
+        LibraryScan.new(source).call
+        assert_not_equal identity, CatalogEnrichmentIdentity.for(album.reload)
+        assert CatalogEnrichmentProgress.new(album).due?("musicbrainz", now: Time.current)
+      end
+    end
+  end
+
+  test "one item runs rotate between categories across restarts instead of consuming only movies" do
+    with_source do |source|
+      film(source, "Faro", "tt1234567")
+      film(source, "Costa", "tt1234568")
+      series = MediaCollection.create!(kind: "series", source_key: source.key, relative_path: "series", category: "Series", title: "Serie", search_text: "serie", scan_token: "scan")
+      series.create_imdb_title_match!(imdb_id: "tt1234569", media_identity: series.imdb_match_identity)
+      movie_provider = Movies.new
+      runner(source, movies: movie_provider).call(limit: 1)
+      assert_equal 1, movie_provider.calls.size
+      assert_empty series.reload.imported_metadata
+      next_provider = Movies.new
+      runner(source, movies: next_provider).call(limit: 1)
+      assert_equal [series.id], next_provider.calls
+      assert_equal ["Drama"], series.reload.catalog_genres
+    end
+  end
+
+  test "legacy and daily imports cannot use the provider window simultaneously" do
+    with_source do |source|
+      entry = film(source, "Faro", "tt1234567")
+      movies = Movies.new
+      CatalogProviderLookupLock.synchronize do
+        denied = runner(source, movies: movies).call
+        assert denied[:busy]
+        assert_empty movies.calls
+        legacy = CatalogMetadataImport.new(source, movies: movies).refresh("films")
+        assert_equal 0, legacy[:updated]
+        assert legacy[:errors].any?
+        assert_raises(WikipediaFilmSynopses::Unavailable) { WikipediaFilmSynopses.new(source).import }
+        assert_raises(WikidataFilmSources::Unavailable) { WikidataFilmSources.new(source).refresh }
+      end
+      runner(source, movies: movies).call
+      assert_equal [entry.id], movies.calls
+    end
+  end
+
   private
 
   def with_source

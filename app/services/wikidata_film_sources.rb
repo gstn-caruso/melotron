@@ -19,7 +19,11 @@ class WikidataFilmSources
   end
 
   def refresh
-    refresh_titles(@series, :media_collection_id) + refresh_titles(@items, :media_item_id)
+    CatalogProviderLookupLock.synchronize do
+      refresh_titles(@series, :media_collection_id) + refresh_titles(@items, :media_item_id)
+    end
+  rescue CatalogProviderLookupLock::Busy => error
+    raise Unavailable, error.message
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError => error
     raise Unavailable, "No se pudieron actualizar las fuentes de Wikidata (#{error.class})."
   end

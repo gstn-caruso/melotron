@@ -1,3 +1,5 @@
+require "digest"
+
 # Daily lookup only sends verified public screen identifiers. Existing local
 # filename hints and ambiguous candidates are not authority for new enrichment.
 class CatalogEnrichmentIdentity
@@ -23,7 +25,26 @@ class CatalogEnrichmentIdentity
   end
 
   def self.for(entry)
-    revision = entry.is_a?(MediaItem) ? [entry.byte_size, entry.file_modified_at.to_f] : entry.updated_at.to_f
+    revision = if entry.is_a?(MediaItem)
+      embedded = entry.file_metadata if entry.kind == "track"
+      tags = embedded.data.dig("format", "tags") if embedded&.current_for?(entry)
+      [entry.byte_size, entry.file_modified_at.to_f, (Digest::SHA256.hexdigest(tags.to_json) if tags)]
+    else
+      collection_revision(entry)
+    end
     [entry.source_key, entry.catalog_identity, entry.imdb_match_identity, screen(entry), revision].to_json
   end
+
+  def self.collection_revision(entry)
+    members = entry.available_items.reorder(:id)
+    material = members.pluck(:id, :kind, :title, :disc, :track, :season, :episode, :byte_size, :file_modified_at)
+    # Newly indexed embedded identifiers can improve an album match, but a
+    # scan_token/updated_at bump on an unchanged library is not new evidence.
+    tags = if entry.kind == "album"
+      MediaFileMetadata.current_revision.merge(members).reorder("media_items.id").pluck("media_items.id",
+        Arel.sql("json_extract(media_file_metadata.data, '$.format.tags')"))
+    end
+    Digest::SHA256.hexdigest([entry.nfo_metadata, material, tags].to_json)
+  end
+  private_class_method :collection_revision
 end

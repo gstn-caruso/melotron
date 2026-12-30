@@ -33,7 +33,10 @@ class CatalogEnrichmentProgress
     @entry.with_lock do
       @entry.association(:imdb_title_match).reset
       @entry.association(:imdb_match_decisions).reset
-      @entry.association(:media_collection).reset if @entry.is_a?(MediaItem)
+      if @entry.is_a?(MediaItem)
+        @entry.association(:media_collection).reset
+        @entry.association(:file_metadata).reset
+      end
       return false unless @entry.available? && CatalogEnrichmentIdentity.for(@entry) == @identity
 
       snapshot = @entry.catalog_metadata_snapshot
