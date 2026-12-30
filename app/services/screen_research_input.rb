@@ -33,6 +33,14 @@ class ScreenResearchInput
     "#{kind}:#{seed_id}" if seed_id
   end
 
+  # Only the current durable provider snapshot, not manual metadata or NFO.
+  def wikidata_qid
+    data = entry.imported_metadata["wikidata"]
+    return unless seed_id && data.is_a?(Hash) && data["imdb_id"] == seed_id && data["input_id"] == seed_id &&
+      data["checked_at"].is_a?(Integer)
+    data["url"].to_s[%r{\Ahttps://www\.wikidata\.org/wiki/(Q[1-9][0-9]{0,14})\z}, 1]
+  end
+
   def signature
     source = entry.imported_metadata
     relevant = source.slice("wikidata", "cinemeta").transform_values { |data| data.slice("url", "imdb_id", "genres", "tags", "credits", "franchise") }

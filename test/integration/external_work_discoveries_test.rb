@@ -117,6 +117,29 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "verified source identity is read from matching persisted metadata only and validated in result" do
+    source = MediaSource.new
+    movie = item(source, "Seed film", SEED)
+    movie.create_imdb_title_match!(imdb_id: SEED, media_identity: movie.imdb_identity)
+    input = ScreenResearchInput.new(movie.reload)
+    assert_nil input.wikidata_qid
+    movie.record_catalog_metadata("wikidata", {"url" => "https://www.wikidata.org/wiki/Q1", "imdb_id" => SEED}, input_id: SEED)
+    input = ScreenResearchInput.new(movie.reload)
+    assert_equal "Q1", input.wikidata_qid
+    transport = Object.new
+    calls = []
+    reply = packet
+    transport.define_singleton_method(:generate) { |envelope| calls << envelope; reply }
+    model = ScreenResearchModel.new(path: "/nonexistent", enabled: true, pilot: [input.reference], transport: transport,
+      source_key: source.key, expected_signature: input.signature)
+    assert_equal packet, model.generate(reference: input.reference)
+    assert_equal "Q1", calls.sole.fetch("wikidata_qid")
+    movie.record_catalog_metadata("wikidata", {"url" => "https://evil.example/wiki/Q1", "imdb_id" => SEED}, input_id: SEED)
+    assert_nil ScreenResearchInput.new(movie.reload).wikidata_qid
+    assert_raises(MelotronCodexSaga::Unavailable) { model.generate(reference: input.reference) }
+    assert_equal 1, calls.size
+  end
+
   private
   def item(source, title, imdb)
     MediaItem.create!(source_key: source.key, title: title, year: 2020, imdb_id: imdb, kind: "movie",

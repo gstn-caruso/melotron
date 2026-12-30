@@ -161,6 +161,27 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     end
   end
 
+  test "verified persisted seed reaches the isolated tool in the same relation request and never resolves again" do
+    sources = ScreenSources.new
+    sources.define_singleton_method(:resolve) { |*| raise "redundant identity lookup" }
+    sources.define_singleton_method(:discover_verified) do |qid, imdb:, kind:, relation:|
+      @calls << [qid, imdb, kind, relation]
+      [{ "qid" => qid, "name" => "Seed" }, discover(qid, relation: relation)]
+    end
+    contract = ScreenResearchProtocol
+    data = contract.inventory(contract.request(reference: "movie:tt1000001", wikidata_qid: "Q1"))
+    channel = Channel.new(callbacks: [callback("related_works", {"relation" => "director"}, 10)],
+      selection: {"recommendations" => [{"candidate_qid" => "Q2", "evidence_refs" => ["e1"]}]})
+    provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    packet = provider.generate_screen_research(data)
+    assert_equal "Q1", packet.fetch("seed_qid")
+    assert_equal "Other film", packet.fetch("recommendations").sole.fetch("title")
+    assert_equal [["Q1", "tt1000001", "movie", "director"], ["Q1", "director"]], sources.calls
+    assert_raises(Unavailable) { contract.validate_result(data, packet.merge("seed_qid" => "Q8")) }
+    assert_raises(Unavailable) { contract.request(reference: "movie:tt1000001", wikidata_qid: "https://example.com") }
+  end
+
   test "screen tools reject free query or unauthorized reference before source calls" do
     data = ScreenResearchProtocol.inventory(ScreenResearchProtocol.request(reference: "movie:tt1000001"))
     sources = ScreenSources.new
