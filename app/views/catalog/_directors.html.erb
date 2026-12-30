@@ -10,7 +10,17 @@
           <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card media-poster", title: t("catalog.person_details_and_credits") do %>
             <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
               image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
-            <%= render layout: "shared/card_identity", locals: { title: director.name } do %><% end %>
+            <%= render layout: "shared/card_identity", locals: { title: director.name } do %>
+              <% flags = biography.citizenship_flags(facts) %>
+              <% if flags.any? %>
+                <span class="director-flags">
+                  <% flags.each do |flag| %>
+                    <%= tag.span citizenship_flag_emoji(flag.fetch("code")), class: "director-flag", title: flag.fetch("name"), aria: { hidden: true } %>
+                    <span class="sr-only"><%= t("catalog.person_citizenships") %>: <%= flag.fetch("name") %></span>
+                  <% end %>
+                </span>
+              <% end %>
+            <% end %>
             <span class="sr-only"><%= t("catalog.person_details_and_credits") %></span>
           <% end %>
         </div>

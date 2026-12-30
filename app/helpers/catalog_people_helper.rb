@@ -1,4 +1,9 @@
 module CatalogPeopleHelper
+  def citizenship_flag_emoji(code)
+    return unless CatalogPersonIdentityFacts::ISO_ALPHA2.include?(code)
+    code.bytes.map { |byte| (0x1F1E6 + byte - 65).chr(Encoding::UTF_8) }.join
+  end
+
   def screen_person_credit(person, group:)
     label = if person["role"].present?
       t("metadata.credit_role", name: person.fetch("name"), role: person.fetch("role"))

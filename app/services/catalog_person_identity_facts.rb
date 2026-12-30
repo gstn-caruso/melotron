@@ -137,19 +137,37 @@ class CatalogPersonIdentityFacts
 
   def values(property, datatype, value_type:, best_rank: true)
     raw = @claims.fetch(property, [])
-    return [] unless raw.is_a?(Array) && raw.all? { |row| row.is_a?(Hash) && %w[preferred normal deprecated].include?(row["rank"]) }
-    rows = raw.select { |row| %w[preferred normal].include?(row["rank"]) }
+    return [] unless raw.is_a?(Array)
+    valid_rows = raw.select { |row| row.is_a?(Hash) && %w[preferred normal deprecated].include?(row["rank"]) }
+    return [] if best_rank && valid_rows.size != raw.size
+    rows = valid_rows.select { |row| %w[preferred normal].include?(row["rank"]) }
     if best_rank && rows.any? { |row| row["rank"] == "preferred" }
       rows = rows.select { |row| row["rank"] == "preferred" }
     end
     rows.map do |row|
       qualifiers = row.fetch("qualifiers", {})
-      next unless qualifiers.is_a?(Hash) && (qualifiers.keys & TEMPORAL_QUALIFIERS).empty?
+      next unless current_qualifiers?(qualifiers, property: property)
       snak = row["mainsnak"]
       next unless snak.is_a?(Hash) && snak["property"] == property && snak["snaktype"] == "value" && Array(datatype).include?(snak["datatype"]) && snak["datavalue"].is_a?(Hash)
       next unless snak["datavalue"]["type"] == value_type
       snak["datavalue"]["value"]
     end
+  end
+
+  def current_qualifiers?(qualifiers, property:)
+    return false unless qualifiers.is_a?(Hash)
+    temporal = qualifiers.keys & TEMPORAL_QUALIFIERS
+    return true if temporal.empty?
+    # A citizenship with a confirmed past start and no end is still current.
+    # Other time-qualified or uncertain claims do not establish current status.
+    return false unless property == "P27" && temporal == ["P580"]
+    starts = qualifiers["P580"]
+    return false unless starts.is_a?(Array) && starts.one?
+    snak = starts.first
+    return false unless snak.is_a?(Hash) && snak["property"] == "P580" && snak["datatype"] == "time" &&
+      snak["snaktype"] == "value" && snak.dig("datavalue", "type") == "time"
+    date = date_fact(snak.dig("datavalue", "value"), "P580")
+    date && self.class.last_possible(date) <= Date.current
   end
 
   def date_fact(value, property)

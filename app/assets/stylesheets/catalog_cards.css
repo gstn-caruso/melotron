@@ -89,3 +89,9 @@
 .person-citizenships, .person-description { display: block; }
 .portrait-credit { display: block; font-size: 11px; line-height: 1.35; margin-top: 4px; overflow-wrap: anywhere; }
 .portrait-credit a { text-decoration: underline; }
+
+/* Dirección: name and verified citizenship flags occupy one shared title row. */
+.director-card .card-heading { display: flex; align-items: baseline; gap: 5px; }
+.director-card .card-title { min-width: 0; }
+.director-flags { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 3px; margin-inline-start: auto; max-width: 50%; }
+.director-flag { flex: none; font-size: .9em; line-height: 1.1; }

@@ -84,6 +84,11 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     verified = facts("P27" => [citizenship("Q10", rank: "preferred"), citizenship("Q20"), citizenship("Q30", qualifiers: { "P582" => [] }), citizenship("Q40", rank: "deprecated")])
     assert_equal %w[Q10 Q20], verified.fetch("citizenship_qids")
     assert CatalogPersonIdentityFacts.valid?(verified)
+    started = time_claim("P580", "+1999-01-01T00:00:00Z").fetch("mainsnak")
+    future = time_claim("P580", "+9999-01-01T00:00:00Z").fetch("mainsnak")
+    actual = facts("P27" => [citizenship("Q10"), citizenship("Q20", qualifiers: { "P580" => [started] }),
+      citizenship("Q30", qualifiers: { "P580" => [future] }), citizenship("Q40", qualifiers: { "P580" => [started], "P582" => [] }), { "rank" => "unknown" }])
+    assert_equal %w[Q10 Q20], actual.fetch("citizenship_qids")
     assert_empty facts("P27" => 5.times.map { |index| citizenship("Q#{index + 100}") })
     first = CatalogPersonIdentityFacts.flag_from(country("Q10", "JP"), qid: "Q10")
     assert_equal({ "qid" => "Q10", "code" => "JP", "names" => { "es" => "Country fixture" }, "property" => "P297", "relation" => "P27" }, first)

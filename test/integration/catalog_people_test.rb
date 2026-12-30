@@ -709,9 +709,11 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal 0, runner.call.fetch(:person_profiles)
     assert_equal 2, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
-    assert_select "#home-directors .person-native-name[lang=ja]", text: "架空人物"
-    assert_select "#home-directors .person-life-date", text: "Nacimiento: 23/03/1912"
-    assert_select "#home-directors .person-life-date", count: 1
+    assert_select "#home-directors .director-card .director-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
+    assert_select "#home-directors .director-card .director-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
+    assert_select "#home-directors .director-card .director-flags .sr-only", count: 2
+    assert_select "#home-directors .director-card .person-native-name, #home-directors .director-card .person-life-date, #home-directors .director-card .person-description", count: 0
+    assert_select "#home-directors .director-card .card-meta", count: 0
     get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
     assert_select ".person-native-name", text: "架空人物"
     assert_select ".person-life-date", text: "Nacimiento: 23/03/1912"
