@@ -55,6 +55,29 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   let fullscreenOpener;
   let queueOpener;
   let reloadingInterfaceAt;
+  let lastReloadCheckpointAt = -Infinity;
+
+  function clearReloadCheckpoint() {
+    lastReloadCheckpointAt = -Infinity;
+    reloadSession.clear();
+  }
+
+  function saveReloadCheckpoint({ force = false, pagehide = false, interfaceRefresh = false } = {}) {
+    const current = playbackQueue.current;
+    if (session.hidden || !current || player.error || player.readyState === 0 || player.currentSrc !== player.src ||
+        player.dataset.progressUrl !== current.progressUrl || !Number.isFinite(player.currentTime) || player.seeking || progress.playback.seeking() ||
+        (progress.playback.readySource && !progress.playback.readySource())) return false;
+    const now = Date.now();
+    if (!force && now - lastReloadCheckpointAt < 5000) return false;
+    // Small, tab-local checkpoints only. The larger bounded snapshot remains
+    // available at pagehide without repeatedly serializing a long playlist.
+    if (!pagehide && playbackQueue.length > 256) { clearReloadCheckpoint(); return false; }
+    lastReloadCheckpointAt = now;
+    reloadSession.save(playbackQueue.snapshot(), player.ended ? 0 : player.currentTime,
+      !player.paused && !player.ended && player.readyState >= 2,
+      progress.measurementFor?.(current), interfaceRefresh);
+    return true;
+  }
 
   function openFullscreen() {
     if (!canExpand || fullscreen.open) return;
@@ -68,6 +91,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
 
   function addToQueue(tracks, message, opener) {
     playbackQueue.append(tracks);
+    saveReloadCheckpoint({ force: true });
     dock.hidden = false;
     session.dataset.active = "true";
     clearTimeout(noticeTimer);
@@ -90,6 +114,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   function moveQueueTrack(track, position) {
     if (!playbackQueue.move(track, position)) return;
 
+    saveReloadCheckpoint({ force: true });
     updateOrderControls();
     clearTimeout(noticeTimer);
     queueStatus.classList.add("sr-only");
@@ -99,6 +124,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
 
   function removeQueueTrack(track) {
     playbackQueue.remove(track);
+    saveReloadCheckpoint({ force: true });
     updateOrderControls();
   }
 
@@ -302,6 +328,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
 
   function selectTrack(track) {
     if (!track) return;
+    clearReloadCheckpoint();
 
     if (track === playbackQueue.current) {
       progress.restart();
@@ -346,6 +373,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
       selectTrack(playbackQueue.first);
     } else if (!player.ended && (progress.playback.requested?.() || !player.paused)) {
       progress.playback.pause();
+      saveReloadCheckpoint({ force: true });
     } else {
       playCurrent();
     }
@@ -360,7 +388,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     delete player.dataset.progressUrl;
 
     playbackQueue.clear();
-    reloadSession.clear();
+    clearReloadCheckpoint();
     title.hidden = true;
     idle.hidden = false;
     artist.textContent = "";
@@ -418,7 +446,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     if (fullscreen.open) fullscreen.close();
     session.hidden = video;
     if (video) {
-      reloadSession.clear();
+      clearReloadCheckpoint();
       setQueueOpen(false);
       queueOpener = undefined;
       progress.playback.pause();
@@ -461,6 +489,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     syncPageTrack();
     updateMetadata();
     updateOrderControls();
+    saveReloadCheckpoint({ force: true });
     if (!albumPlay) return;
 
     const fallback = view.querySelector("[data-album-fallback]");
@@ -503,15 +532,18 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   next.addEventListener("click", nextTrack);
   shuffle.addEventListener("click", () => {
     playbackQueue.toggleShuffle();
+    saveReloadCheckpoint({ force: true });
     updateOrderControls();
   });
   repeat.addEventListener("click", () => {
     playbackQueue.cycleRepeat();
+    saveReloadCheckpoint({ force: true });
     updateOrderControls();
   });
 
   stopAfter?.addEventListener("click", () => {
     playbackQueue.toggleStopAfterCurrent();
+    saveReloadCheckpoint({ force: true });
     updateOrderControls();
   });
 
@@ -677,14 +709,24 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   }, true);
 
   player.addEventListener("ended", () => {
+    clearReloadCheckpoint();
     updatePlaying();
     if (session.hidden) return;
     if (!playbackQueue.shouldAdvanceAfterEnd()) {
+      saveReloadCheckpoint({ force: true });
       updateOrderControls();
       return;
     }
     if (playbackQueue.repeatMode === "track") selectTrack(playbackQueue.current);
     else nextTrack();
+  });
+  player.addEventListener("playing", () => saveReloadCheckpoint({ force: true }));
+  player.addEventListener("timeupdate", () => { if (!player.paused && !player.ended) saveReloadCheckpoint(); });
+  player.addEventListener("pause", () => { if (!player.ended) saveReloadCheckpoint({ force: true }); });
+  player.addEventListener("seeked", () => saveReloadCheckpoint({ force: true }));
+  player.addEventListener("error", clearReloadCheckpoint);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveReloadCheckpoint({ force: true });
   });
   ["play", "pause", "error"].forEach((event) => player.addEventListener(event, updatePlaying));
   ["timeupdate", "loadedmetadata", "durationchange"].forEach((event) => player.addEventListener(event, syncTimeline));
@@ -719,17 +761,15 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     loadTrack(playbackQueue.current, { autoplay: recovered.playing, recovering: true, measurement: recovered.measurement });
   }
   window.addEventListener?.("pagehide", (event) => {
-    reloadSession.clear();
-    if (event.persisted || session.hidden) return;
+    if (event.persisted || session.hidden) { clearReloadCheckpoint(); return; }
     const refreshAge = Date.now() - reloadingInterfaceAt;
     const interfaceRefresh = refreshAge >= 0 && refreshAge <= MusicReloadSession.MAX_AGE;
-    if (!playbackQueue.current || player.error || player.readyState === 0 || player.currentSrc !== player.src || !Number.isFinite(player.currentTime)) {
-      if (interfaceRefresh) reloadSession.save(undefined, undefined, false, undefined, true);
-      return;
+    if (!saveReloadCheckpoint({ force: true, pagehide: true, interfaceRefresh }) && interfaceRefresh) {
+      reloadSession.save(undefined, undefined, false, undefined, true);
     }
-    reloadSession.save(playbackQueue.snapshot(), player.ended ? 0 : player.currentTime,
-      !player.paused && !player.ended && !player.seeking && !progress.playback.seeking(),
-      progress.measurementFor?.(playbackQueue.current), interfaceRefresh);
+    // Some mobile browsers release the element before pagehide, or never
+    // deliver that event. Keep the last still-valid checkpoint in that case;
+    // STOP, source change, errors and video already cleared it synchronously.
   });
   expand.hidden = !canExpand;
   return { showPage, arrivedFromInterfaceRefresh: reloadSession.arrivedFromInterfaceRefresh,

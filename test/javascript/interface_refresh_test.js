@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const script = fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts/application.js"), "utf8");
 
-function fixture({ markedArrival = false, referrer = "http://melotron.test/titulo/7?reproducir=1", type = "navigate" } = {}) {
+function fixture({ markedArrival = false, referrer = "http://melotron.test/titulo/7?reproducir=1", type = "navigate", legacyType } = {}) {
   const listeners = new Map(), calls = [];
   const location = new URL("http://melotron.test/titulo/7?reproducir=1");
   const page = { dataset: { accentStyle: "" } }, session = {};
@@ -15,7 +15,7 @@ function fixture({ markedArrival = false, referrer = "http://melotron.test/titul
     querySelector(selector) { return selector === "[data-site-page]" ? page : selector === "[data-music-session]" ? session : null; },
     getElementById() { return null; }
   };
-  const window = { addEventListener() {}, performance: { getEntriesByType: () => [{ type }] },
+  const window = { addEventListener() {}, performance: { getEntriesByType: () => type === null ? [] : [{ type }], navigation: { type: legacyType } },
     Turbo: { cache: { clear() {} }, visit(url, { action }) { calls.push(["visit", url, action]); } } };
   vm.runInNewContext(script, { window, document, navigator: {}, location, URL, Element: class {}, history: { state: {} },
     progressStamps: () => () => 0,
@@ -62,4 +62,10 @@ test("marked arrival suppresses route autoplay; ordinary navigation and differin
   assert.deepEqual(different.calls, [["arrival", false, false], ["autoplay", true]]);
   const external = fixture({ markedArrival: true, referrer: "http://other.test/titulo/7?reproducir=1" });
   assert.deepEqual(external.calls, [["arrival", false, false], ["autoplay", true]]);
+});
+
+
+test("older WebKit Navigation Timing reload preserves reload-only behavior", () => {
+  const oldWebKit = fixture({ type: null, legacyType: 1 });
+  assert.deepEqual(oldWebKit.calls, [["arrival", true, false], ["autoplay", false]]);
 });

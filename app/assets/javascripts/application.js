@@ -497,7 +497,8 @@ let music;
 let restoringVisit = false;
 let cardVisitUrl;
 let initialDocument = true;
-const navigationType = window.performance?.getEntriesByType?.("navigation")?.[0]?.type;
+const navigationType = window.performance?.getEntriesByType?.("navigation")?.[0]?.type ||
+  ({ 0: "navigate", 1: "reload", 2: "back_forward" })[window.performance?.navigation?.type];
 const hardReload = navigationType === "reload";
 // When Turbo detects a tracked asset change it assigns location.href. Some
 // browsers report this as a navigation, not a reload. The one-shot handoff

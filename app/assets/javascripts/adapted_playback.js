@@ -394,7 +394,8 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal, onS
     }, { signal });
   }
   signal?.addEventListener("abort", stop, { once: true });
-  return { load, play, pause, stop, seek, timeline, seeking: () => Boolean(pendingSeek), requested: () => wantsPlayback };
+  return { load, play, pause, stop, seek, timeline, seeking: () => Boolean(pendingSeek), requested: () => wantsPlayback,
+    readySource: () => Boolean(active && !active.awaitingStart && player.currentSrc === player.src && player.readyState > 0) };
 }
 
 async function appendAdaptedMedia(mediaSource, source, player, duration) {

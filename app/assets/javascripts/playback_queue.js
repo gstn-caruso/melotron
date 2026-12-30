@@ -130,7 +130,8 @@ class PlaybackQueue {
   }
 
   snapshot() {
-    const indices = this.#unshuffledOrder.map((track) => this.#order.indexOf(track)).filter((index) => index >= 0);
+    const positions = new Map(this.#order.map((track, index) => [track, index]));
+    const indices = this.#unshuffledOrder.map((track) => positions.get(track)).filter((index) => index !== undefined);
     const unshuffled = Array.from(new Set([...indices, ...this.#order.keys()]));
     return { tracks: [...this.#order], current: this.#order.indexOf(this.#current), unshuffled,
       playlistId: this.#playlistId, shuffle: this.#shuffleEnabled, repeat: this.#repeatMode, stopAfter: this.#stopAfterCurrent };

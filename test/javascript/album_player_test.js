@@ -4,10 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function playerFixture({ storage, reload = false, sameDestinationNavigation = false, profile = "1", video = false, historicalPosition = 0 } = {}) {
+function playerFixture({ storage, reload = false, sameDestinationNavigation = false, profile = "1", video = false, historicalPosition = 0, timestamp = Date.now() } = {}) {
   const calls = [];
   const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
   const pageEvents = new Map();
+  let now = timestamp;
   class Control {
     constructor() {
       this.dataset = {};
@@ -100,19 +101,19 @@ function playerFixture({ storage, reload = false, sameDestinationNavigation = fa
   stopAfter.dataset = { enableLabel: "After track: stop playback", disableLabel: "Cancel stop after this track" };
   stopAfter.setAttribute("aria-label", stopAfter.dataset.enableLabel);
   const progress = {
-    changeSource(track, { autoplay = true } = {}) { calls.push(`source:${track.title}`); audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = Number(track.resume) || 0; audio.ended = false; audio.paused = true; if (autoplay) this.playback.play(); },
+    changeSource(track, { autoplay = true } = {}) { calls.push(`source:${track.title}`); audio.dataset.progressUrl = track.progressUrl; audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = Number(track.resume) || 0; audio.ended = false; audio.paused = true; if (autoplay) this.playback.play(); },
     restart() { calls.push("restart"); audio.ended = false; },
     save() {},
     playback: {
       seeking() { return false; },
-      play() { calls.push("play"); audio.paused = false; audio.ended = false; },
+      play() { calls.push("play"); audio.paused = false; audio.ended = false; audio.readyState = 3; },
       pause() { calls.push("pause"); audio.paused = true; },
       stop() { calls.push("stop"); audio.paused = true; }
     }
   };
   const source = ["playback_queue.js", "album_player.js"].map((file) => fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts", file), "utf8")).join("\n");
   const initialize = vm.runInNewContext(source + "\ninitializeAlbumPlayer", {
-    document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
+    document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {}, Date: class extends Date { static now() { return now; } },
     clearTimeout() {}, setTimeout() {}, trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
   });
   const player = initialize(session, { reload, sameDestinationNavigation });
@@ -124,7 +125,7 @@ function playerFixture({ storage, reload = false, sameDestinationNavigation = fa
     button.focus();
     queueTracks.fire("click", { target: button });
   };
-  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, arrival: player.arrivedFromInterfaceRefresh, markRefresh: () => player.willReloadInterface(), pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
+  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, arrival: player.arrivedFromInterfaceRefresh, advance: (ms) => now += ms, timestamp: () => now, markRefresh: () => player.willReloadInterface(), pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
 }
 
 test("stop-after is first priority on actual ended event and is one-shot; navigation retains it", () => {
@@ -336,4 +337,44 @@ test("STOP followed by an explicit asset refresh retains intent without restarti
   assert.equal(next.arrival, true);
   assert.equal(next.audio.paused, true);
   assert.deepEqual(playerFixture({ storage, sameDestinationNavigation: true }).calls, []);
+});
+
+test("a native reload can recover a recent ongoing checkpoint even without pagehide; timeupdate writes are throttled", () => {
+  const storage = tabStorage();
+  let writes = 0;
+  const write = storage.setItem;
+  storage.setItem = (key, value) => { writes++; write(key, value); };
+  const first = playerFixture({ storage });
+  first.showPage(first.view); first.click(first.albumPlay);
+  first.audio.currentTime = 10; first.audio.fire("playing");
+  const initialWrites = writes;
+  for (let i = 0; i < 10; i++) { first.audio.currentTime += 0.1; first.audio.fire("timeupdate"); }
+  assert.equal(writes, initialWrites);
+  first.advance(6000); first.audio.currentTime = 16; first.audio.fire("timeupdate");
+  assert.equal(writes, initialWrites + 1);
+  // Browser terminated/reloaded the document before pagehide could execute.
+  const restored = playerFixture({ storage, reload: true, timestamp: first.timestamp() });
+  assert.equal(restored.audio.currentTime, 16);
+  assert.equal(restored.audio.paused, false);
+});
+
+test("background checkpoint respects explicit pause/stop/skip/video and ordinary navigation without pagehide", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage });
+  first.showPage(first.view); first.click(first.albumPlay);
+  first.audio.currentTime = 24; first.audio.fire("playing");
+  first.click(first.dock.querySelector("[data-audio-play]"));
+  const paused = playerFixture({ storage, reload: true });
+  assert.equal(paused.audio.currentTime, 24);
+  assert.equal(paused.audio.paused, true);
+  first.click(first.dock.querySelector("[data-audio-play]")); first.audio.fire("playing");
+  first.click(first.dock.querySelector("[data-audio-stop]"));
+  assert.deepEqual(playerFixture({ storage, reload: true }).calls, []);
+  first.click(first.albumPlay); first.audio.fire("playing");
+  first.click(first.dock.querySelector("[data-audio-next]"));
+  assert.deepEqual(playerFixture({ storage, reload: true }).calls, []);
+  first.audio.fire("playing"); first.showPage(undefined, true);
+  assert.deepEqual(playerFixture({ storage, reload: true }).calls, []);
+  first.showPage(first.view); first.click(first.albumPlay); first.audio.fire("playing");
+  assert.deepEqual(playerFixture({ storage, reload: false }).calls, []);
 });
