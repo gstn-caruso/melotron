@@ -25,6 +25,20 @@ DailyCatalogEnrichment.new.call(
 
 Un perfil que no tenía v1, que ya tiene v2, que tiene foto o está pendiente no consume solicitudes en este modo. El marcador durable preserva el límite de una recuperación por versión incluso cuando no hay P18 o la imagen no es reutilizable. No se activa ningún barrido nuevo ni cambia la política de licencias.
 
+Commons también puede elegir el archivo original como miniatura sin escalar. Solo se acepta esa respuesta de `imageinfo` si el nombre, host `upload.wikimedia.org`, ruta original y hash MD5 son exactos; se eliminan exclusivamente `utm_source=commons.wikimedia.org`, `utm_campaign=imageinfo` y `utm_content=thumbnail_unscaled`. Los metadatos de tamaño deben declarar 12 bytes–2 MiB, dimensiones de 1–4096 por eje y hasta 4 millones de píxeles. El cliente separado confirma MIME y tamaño exacto de la respuesta, y el decodificador mantiene sus límites reales y reencodifica el raster. No se siguen redirecciones ni se habilita el acceso genérico a originales. CC BY 2.0 se admite únicamente con su URL canónica HTTPS (con o sin barra final), autor y ausencia de restricciones.
+
+Para afectados ya marcados v2 y sin retrato o pendiente, existe una recuperación explícita v3 con los mismos QIDs destacados, presupuesto y límites:
+
+```ruby
+DailyCatalogEnrichment.new.call(
+  person_portrait_retry: qids,
+  person_portrait_retry_version: CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION,
+  requests: 18, seconds: 180
+)
+```
+
+No se inicia automáticamente, no se borra ni rearma v1/v2 y no se descarga un original que excede los límites o carece de datos verificables.
+
 ## Descripciones y diversidad
 
 La elección alternada de personas para Inicio evita ocupar dos lugares con exactamente el mismo conjunto de películas dirigidas y visibles. No reúne personas por apellido ni mezcla sus fichas y créditos. Si faltan evidencias de dirección/P21, presenta menos de seis.

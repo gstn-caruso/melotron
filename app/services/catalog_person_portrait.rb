@@ -6,6 +6,7 @@ require "timeout"
 class CatalogPersonPortrait
   MAX_PIXELS = 4_000_000
   MAX_DIMENSION = 480
+  MAX_INPUT_DIMENSION = 4096
 
   # The renderer writes one lossy VP8 frame without alpha or metadata.
   # Check the RIFF envelope, exact chunk size, key-frame marker and geometry.
@@ -53,7 +54,7 @@ class CatalogPersonPortrait
         "-of", "csv=p=0", path, out: output, limit: 4096)
       next false unless success
       width, height = File.binread(output.path, 4096).strip.split(",").map { |value| Integer(value, exception: false) }
-      width && height && width.between?(1, 4096) && height.between?(1, 4096) && width * height <= MAX_PIXELS
+      width && height && width.between?(1, MAX_INPUT_DIMENSION) && height.between?(1, MAX_INPUT_DIMENSION) && width * height <= MAX_PIXELS
     end
   end
 

@@ -484,6 +484,60 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
   end
 
+  test "v3 unscaled recovery only consumes an eligible v2 marker and preserves verified biography" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654327")
+    other = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654328")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Unscaled fixture").merge("gender_claims" => ["Q6581072"])] } })
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(other.id, "Only v1 fixture").merge("gender_claims" => ["Q6581097"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    only_v1 = CatalogPersonProfile.new(other)
+    checked_at = 2.hours.ago.change(usec: 0)
+    v2 = CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION
+    v3 = CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION
+    facts = { "descriptions" => { "es" => "Biografía existente" }, "citizenships" => {},
+      "biographies" => { "es" => { "text" => "Realizó películas de prueba.", "title" => "Ficha de prueba", "revision" => 123 } },
+      "biography_checked_at" => checked_at.to_i }
+    assert profile.store(facts.merge("portrait_retry_version" => v2), at: checked_at)
+    assert only_v1.store(facts.merge("portrait_retry_version" => CatalogPersonProfile::PORTRAIT_RETRY_VERSION), at: checked_at)
+    calls = []
+    client = Object.new
+    filename = "Example.png"
+    clean = "https://upload.wikimedia.org/wikipedia/commons/7/70/Example.png"
+    query = "utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+    Tempfile.create(["unscaled-fixture", ".png"]) do |image|
+      assert system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=blue:size=16x24", "-frames:v", "1", "-threads", "1", image.path, out: File::NULL, err: File::NULL)
+      bytes = File.binread(image.path)
+      client.define_singleton_method(:get) do |url, **params|
+        calls << [url, params]
+        if url.include?("www.wikidata.org")
+          { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P18" => [{ "rank" => "normal", "mainsnak" => { "snaktype" => "value", "datavalue" => { "value" => filename } } }] } } } }
+        else
+          { "query" => { "pages" => [{ "title" => "File:#{filename}", "ns" => 6, "imageinfo" => [{ "mime" => "image/png", "thumburl" => "#{clean}?#{query}", "size" => bytes.bytesize, "width" => 16, "height" => 24,
+            "extmetadata" => { "LicenseShortName" => { "value" => "CC BY 2.0" }, "LicenseUrl" => { "value" => "https://creativecommons.org/licenses/by/2.0" },
+              "Artist" => { "value" => "Fixture author" } } }] }] } }
+        end
+      end
+      client.define_singleton_method(:get_unscaled_image) { |descriptor| calls << [descriptor.url, :unscaled]; bytes }
+      repair = ->(version) { DailyCatalogEnrichment.new(@source, client: client).call(person_portrait_retry: [identity.id, other.id, "Q9999999"], person_portrait_retry_version: version, requests: 6, seconds: 60) }
+      result = repair.call(v3)
+      assert_equal({ attempted: 1, recovered: 1, skipped: 2, stopped: false }, result.fetch(:portrait_retry))
+      assert_equal({ "wikidata" => 3 }, result.fetch(:requests))
+      assert_equal "url|mime|extmetadata|size", calls[1].last.fetch(:iiprop)
+      assert_equal [clean, :unscaled], calls.last
+      assert_equal v3, profile.details.fetch("portrait_retry_version")
+      assert_equal checked_at.to_i, profile.details.fetch("checked_at")
+      assert_equal facts, profile.details.slice("descriptions", "citizenships", "biographies", "biography_checked_at")
+      assert_equal "CC BY 2.0", profile.portrait.fetch("license")
+      assert_equal({ attempted: 0, recovered: 0, skipped: 3, stopped: false }, repair.call(v3).fetch(:portrait_retry))
+      assert_equal 3, calls.size
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_select "#home-directors img[src=?]", catalog_person_portrait_path(provider: "wikidata", id: identity.id)
+    end
+  ensure
+    [identity, other].compact.each { |person| FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", person.id)) }
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
   test "explicit portrait repair preserves no-result marker and never retries absent P18" do
     identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654324")
     @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "No image director").merge("gender_claims" => ["Q6581072"])] } })
@@ -502,6 +556,10 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION, profile.details.fetch("portrait_retry_version")
     assert_equal({ attempted: 0, recovered: 0, skipped: 1, stopped: false }, importer.retry_portraits([identity.id], version: CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION))
     assert_equal 2, calls.size
+    assert_equal({ attempted: 1, recovered: 0, skipped: 0, stopped: false }, importer.retry_portraits([identity.id], version: CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION))
+    assert_equal CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION, profile.details.fetch("portrait_retry_version")
+    assert_equal({ attempted: 0, recovered: 0, skipped: 1, stopped: false }, importer.retry_portraits([identity.id], version: CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION))
+    assert_equal 3, calls.size
     assert_equal "Existing", profile.description(locale: "es")
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity

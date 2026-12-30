@@ -50,7 +50,10 @@ class CatalogPersonProfilesImport
   def retry_portraits(qids, version: CatalogPersonProfile::PORTRAIT_RETRY_VERSION)
     raise ArgumentError, "Invalid portrait retry QIDs" unless self.class.valid_retry_qids?(qids)
     raise ArgumentError, "Invalid portrait retry version" unless CatalogPersonProfile::PORTRAIT_RETRY_VERSIONS.include?(version)
-    prior_version = CatalogPersonProfile::PORTRAIT_RETRY_VERSION if version == CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION
+    prior_version = case version
+    when CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION then CatalogPersonProfile::PORTRAIT_RETRY_VERSION
+    when CatalogPersonProfile::PORTRAIT_UNSCALED_RETRY_VERSION then CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION
+    end
     result = { attempted: 0, recovered: 0, skipped: 0, stopped: false }
     eligible = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors.map(&:identity)
     qids.each do |qid|
@@ -162,7 +165,7 @@ class CatalogPersonProfilesImport
 
   def portrait_for(filename)
     return unless CatalogPersonProfile.valid_filename?(filename)
-    response = @client.get(COMMONS, action: "query", titles: "File:#{filename}", prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: 480, format: "json", formatversion: 2)
+    response = @client.get(COMMONS, action: "query", titles: "File:#{filename}", prop: "imageinfo", iiprop: "url|mime|extmetadata|size", iiurlwidth: 480, format: "json", formatversion: 2)
     pages = response&.dig("query", "pages")
     return unless pages.is_a?(Array) && pages.one?
     page = pages.first
@@ -173,12 +176,21 @@ class CatalogPersonProfilesImport
     license = meta.dig("LicenseShortName", "value")
     author = plain(meta.dig("Artist", "value"), 220, html: true)
     return unless author && CatalogPersonProfile::LICENSES.key?(license) && meta.dig("Restrictions", "value").blank?
-    link = meta.dig("LicenseUrl", "value").to_s.sub(%r{\Ahttp://}, "https://")
-    return unless link == CatalogPersonProfile::LICENSES[license] || (license == "Public domain" && link.blank? && meta.dig("Copyrighted", "value") == "False")
+    link = meta.dig("LicenseUrl", "value").to_s
+    canonical = CatalogPersonProfile::LICENSES.fetch(license)
+    link_ok = if license == "CC BY 2.0"
+      [canonical, canonical.delete_suffix("/")].include?(link)
+    else
+      link.sub(%r{\Ahttp://}, "https://") == canonical ||
+        (license == "Public domain" && link.blank? && meta.dig("Copyrighted", "value") == "False")
+    end
+    return unless link_ok
     uri = commons_thumbnail(info["thumburl"], filename)
-    return unless uri
+    unscaled = CommonsUnscaledImage.from_imageinfo(info, filename: filename) unless uri
+    return unless uri || unscaled
     photo = { "author" => author, "license" => license, "file" => filename }
-    [photo, @portrait.render(@client.get_image(uri.to_s))]
+    bytes = uri ? @client.get_image(uri.to_s) : @client.get_unscaled_image(unscaled)
+    [photo, @portrait.render(bytes)]
   rescue URI::InvalidURIError
     nil
   end

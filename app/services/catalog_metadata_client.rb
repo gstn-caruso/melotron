@@ -33,9 +33,15 @@ class CatalogMetadataClient
     fetch(url, parameters: {}, image: true)
   end
 
+  def get_unscaled_image(image)
+    raise Unavailable, "Unsupported unscaled portrait" unless image.is_a?(CommonsUnscaledImage) && image.valid?
+
+    fetch(image.url, parameters: {}, image: true, expected_image: image)
+  end
+
   private
 
-  def fetch(url, parameters:, image:)
+  def fetch(url, parameters:, image:, expected_image: nil)
     uri = URI(url)
     uri.query = URI.encode_www_form(parameters) if parameters.present?
     request = Net::HTTP::Get.new(uri, "User-Agent" => USER_AGENT, "Accept" => (image ? "image/jpeg,image/png" : "application/json"))
@@ -49,14 +55,17 @@ class CatalogMetadataClient
           raise Unavailable.new("#{uri.host}: HTTP #{response.code}", status: response.code.to_i, location: response["location"], retry_after: response["Retry-After"])
         end
 
-        if image && !%w[image/jpeg image/png].include?(response["content-type"].to_s.split(";").first)
+        mime = response["content-type"].to_s.split(";").first
+        if image && (!%w[image/jpeg image/png].include?(mime) || (expected_image && mime != expected_image.mime))
           raise Unavailable, "Unsupported portrait type"
         end
         body = "".b
         response.read_body do |chunk|
           body << chunk
-          raise Unavailable, "#{uri.host}: respuesta demasiado grande" if body.bytesize > (image ? CatalogPersonProfile::MAX_BYTES : 8.megabytes)
+          limit = expected_image&.size || (image ? CatalogPersonProfile::MAX_BYTES : 8.megabytes)
+          raise Unavailable, "#{uri.host}: respuesta demasiado grande" if body.bytesize > limit
         end
+        raise Unavailable, "Unscaled portrait size mismatch" if expected_image && body.bytesize != expected_image.size
         return image ? body : JSON.parse(body)
       end
     end

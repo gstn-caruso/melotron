@@ -79,4 +79,29 @@ class CatalogMetadataClientTest < ActiveSupport::TestCase
     end
   end
 
+  test "unscaled image requires validated evidence, exact body size and MIME, no redirect or generic path admission" do
+    clean = "https://upload.wikimedia.org/wikipedia/commons/7/70/Example.png"
+    raw = "#{clean}?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+    bytes = "fixture pixels".b
+    image = CommonsUnscaledImage.from_imageinfo({ "thumburl" => raw, "mime" => "image/png",
+      "size" => bytes.bytesize, "width" => 1, "height" => 1 }, filename: "Example.png")
+    assert image&.valid?
+    transport = Transport.new(ImageResponse.new("image/png", bytes))
+    client = CatalogMetadataClient.new(http: transport)
+    assert_raises(CatalogMetadataClient::Unavailable) { client.get_image(clean) }
+    assert_nil transport.recorded_request
+    assert_equal bytes, client.get_unscaled_image(image)
+    assert_equal "/wikipedia/commons/7/70/Example.png", transport.recorded_request.path
+    [ImageResponse.new("image/jpeg", bytes), ImageResponse.new("image/png", bytes + "x"),
+      ImageResponse.new("image/png", bytes[0...-1]), Response.new("307", { "location" => "https://elsewhere.test/file" }, "")].each do |response|
+      assert_raises(CatalogMetadataClient::Unavailable) do
+        CatalogMetadataClient.new(http: Transport.new(response)).get_unscaled_image(image)
+      end
+    end
+    [image.with(url: clean.sub("upload.wikimedia.org", "other.invalid")), image.with(size: CatalogPersonProfile::MAX_BYTES + 1),
+      image.with(url: raw), image.with(url: clean.sub("7/70", "7/71")), image.with(width: 4097)].each do |invalid|
+      assert_raises(CatalogMetadataClient::Unavailable) { client.get_unscaled_image(invalid) }
+    end
+  end
+
 end
