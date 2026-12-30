@@ -202,7 +202,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     @saga.members.find_by!(media_item: first).update!(decision: "excluded")
     get media_collection_path(series, temporada: "1", **context)
     assert_select ".episode-card[href=?]", media_item_path(first)
-    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1)
+    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, desde_serie: 1, temporada: "1")
     assert_select ".saga-episode-play", count: 0
   end
 

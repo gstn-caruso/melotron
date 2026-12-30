@@ -15,7 +15,7 @@
       <div class="detail-actions series-primary-actions">
         <% if episodes.play_entry %>
           <% entry = episodes.play_entry.entry %>
-          <% context = navigation&.for_destination(entry)&.item_params || SeriesEpisodes.section_context(entry, episodes.selected) %>
+          <% context = navigation&.for_destination(entry)&.item_params || { desde_serie: 1, temporada: episodes.selected } %>
           <%= link_to media_item_path(entry, reproducir: 1, **context),
             class: "button button-primary", data: { remote_focus: true } do %>
             <%= icon(:play, size: 18) %> <%= t(episodes.continuation? ? "series_episodes.continue_playback" : "ui.play") %>

@@ -7,7 +7,7 @@
   <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
-  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation %>
+  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation, series_context: @series_playback_context %>
 <% elsif @item.kind == "movie" %>
   <%= render "movie_detail", item: @item %>
 <% else %>
@@ -40,7 +40,7 @@
       <%= render "screen_score", item: @item if @discussion %>
     <% end %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
-      <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
+      <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || @series_playback_context&.playback_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
         <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
       <% end %>
       <% if @item.audio? %>

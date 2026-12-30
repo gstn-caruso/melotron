@@ -33,7 +33,8 @@
   <% end %>
   <% if playable || navigation %>
     <% label = "#{t(card.resumable? ? "ui.resume" : "ui.play")} · #{card.label}" %>
-    <%= link_to media_item_path(entry, reproducir: 1, **context), class: class_names("button", "button-secondary", "episode-play", "saga-episode-play": navigation.present?),
+    <% play_context = navigation ? context : { desde_serie: 1, temporada: section }.compact %>
+    <%= link_to media_item_path(entry, reproducir: 1, **play_context), class: class_names("button", "button-secondary", "episode-play", "saga-episode-play": navigation.present?),
       aria: { label: label }, title: label, id: "#{navigation ? "saga-play" : "episode-play"}-#{entry.id}" do %>
       <%= icon(:play, size: 17) %>
     <% end %>

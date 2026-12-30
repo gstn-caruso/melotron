@@ -222,6 +222,7 @@ class MediaController < ApplicationController
       load_catalog_details(@audio_screen.catalog_entry) if @audio_screen.catalog_entry
     else
       @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites)
+      @series_playback_context = SeriesPlaybackContext.for(@item, params) unless @saga_navigation || @favorites.active?
       if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
         @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
           anchor: helpers.dom_id(@item, "recording"))
@@ -230,6 +231,7 @@ class MediaController < ApplicationController
   end
 
   def prepare_detail_screen
+    @series_playback_context = SeriesPlaybackContext.for(@item, params) unless @saga_navigation
     if MediaItem::SCREEN_KINDS.include?(@item.kind)
       load_discussion(@item)
       load_external_scores(@item)
