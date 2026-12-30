@@ -359,6 +359,10 @@ en:
     percent: "%{number}% played"
     date_format: "%m/%d/%Y"
   home:
+    directors: "Directors"
+    director_films:
+      one: "1 film"
+      other: "%{count} films"
     browse_categories: Browse by category
     all_catalog: Entire catalog
     more_catalog: More from the catalog

@@ -5,6 +5,7 @@ class CatalogController < ApplicationController
     return browse if filtered_index?
 
     @source_configured = source.configured?
+    @home_directors = CatalogPeople.new(items: visible_items, collections: collections).featured_directors unless params.key?(:categoria)
     return themed_home if HomeTheme.enabled?
     catalog = HomeCatalog.new(items: visible_items, collections: collections, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
     return render_home_category(catalog) if params.key?(:categoria)
@@ -95,7 +96,7 @@ class CatalogController < ApplicationController
 
   def person
     identity = ScreenPersonIdentity.parse("provider" => params[:provider], "id" => params[:id])
-    @person = CatalogPeople.new(items: visible_items, collections: collections).find(identity)
+    @person = CatalogPeople.new(items: visible_items, collections: collections).find(identity, role: params[:rol].presence_in(ScreenPersonIdentity::ROLES))
     return head :not_found unless @person
 
     navigate_catalog

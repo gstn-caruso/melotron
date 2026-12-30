@@ -1,0 +1,13 @@
+<% if directors.present? %>
+  <section class="shelf" id="home-directors" aria-labelledby="home-directors-title">
+    <div class="section-head"><h2 id="home-directors-title"><%= t("home.directors") %></h2></div>
+    <div class="media-grid" data-remote-grid>
+      <% directors.each do |director| %>
+        <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card" do %>
+          <strong class="card-title"><%= director.name %></strong>
+          <span class="card-meta"><%= t("home.director_films", count: director.count) %></span>
+        <% end %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

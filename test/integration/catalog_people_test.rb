@@ -23,7 +23,8 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     register(@stale, "director", "Q100", "Ana López")
     @stale.update!(title: "Nuevo título")
     @names_only.record_catalog_metadata("cinemeta", { "credits" => { "director" => [{ "name" => "Ana López" }] } })
-    post sign_in_path, params: { profile_id: Profile.create!(name: "Person profile").id }
+    @profile = Profile.create!(name: "Person profile")
+    post sign_in_path, params: { profile_id: @profile.id }
   end
 
   teardown do
@@ -140,6 +141,70 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal 100, result.works.fetch("director").size
     assert_equal 4, queries.count { |sql| sql.include?("json_tree") }
     assert_operator queries.size, :<, 18, queries.inspect
+  end
+
+  test "home presents three directors and three directoras ranked by visible films and links to direction only" do
+    8.times do |index|
+      gender = case index
+      when 6 then %w[Q6581072 Q1052281]
+      when 7 then ["Q2449503"]
+      else [index.even? ? "Q6581072" : "Q6581097"]
+      end
+      (index + 1).times do |number|
+        entry = film("Feature #{index}-#{number}")
+        entry.record_catalog_metadata("wikidata", {
+          "credits" => { "director" => [credit("Q#{1000 + index}", "Director #{index}").merge("gender_claims" => gender)] }
+        })
+      end
+    end
+    register(@film, "director", "Q1234", "Name alone")
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      credit("Q1235", "Conflicting").merge("gender_claims" => %w[Q6581072 Q6581097]) ] } })
+    register(@series, "cast", "Q1007", "Director 7")
+    get catalog_home_path
+    assert_response :success
+    expected = %w[Q1007 Q1006 Q1005 Q1004 Q1003 Q1002]
+    assert_equal expected.map { |qid| catalog_person_path(provider: "wikidata", id: qid, rol: "director") },
+      css_select("#home-directors a").map { |link| link["href"] }
+    get catalog_person_path(provider: "wikidata", id: "Q1007", rol: "director")
+    assert_response :success
+    assert_select "#person-director-title"
+    assert_select "#person-cast-title", count: 0
+    assert_select ".media-card", count: 8
+    get catalog_person_path(provider: "wikidata", id: "Q1007")
+    assert_select "#person-cast-title"
+  end
+
+  test "home excludes hidden films, stale evidence, name-only and unrelated role, keeping distinct homonyms" do
+    original = ENV["MELOTRON_HOME_THEMES_ENABLED"]
+    ENV["MELOTRON_HOME_THEMES_ENABLED"] = "1"
+    male = credit("Q3000", "Shared name").merge("gender_claims" => ["Q6581097"])
+    female = credit("Q3001", "Shared name").merge("gender_claims" => ["Q6581072"])
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [male] } })
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [female] } })
+    [@outside, @unavailable, @stale].each do |entry|
+      entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [male] } })
+    end
+    @stale.update!(title: "Changed identity")
+    @series.record_catalog_metadata("wikidata", { "credits" => { "cast" => [male] } })
+    @names_only.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      { "name" => "No identity", "gender_claims" => ["Q6581072"] }] } })
+    disputed = film("Conflict")
+    disputed.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+      credit("Q4000", "Conflict").merge("gender_claims" => %w[Q6581097 Q6581072]) ] } })
+    get catalog_home_path
+    assert_select "#home-directors a", count: 2
+    assert_select "#home-directors a[href=?] .card-meta", catalog_person_path(provider: "wikidata", id: "Q3000", rol: "director"), text: /1/
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q3001", rol: "director"), count: 1
+    ProfileMoviePreferences.new(@profile).update!(@film, "hide")
+    get catalog_home_path
+    assert_select "#home-directors a", count: 1
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q3001", rol: "director"), count: 1
+    @other.store_manual_metadata!("credits" => { "director" => [{ "name" => "Corrected name" }] })
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
+  ensure
+    ENV["MELOTRON_HOME_THEMES_ENABLED"] = original
   end
 
   private
