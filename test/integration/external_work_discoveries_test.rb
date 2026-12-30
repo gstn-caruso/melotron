@@ -13,7 +13,7 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "movie detail shows up to four varied external discoveries, hides library including hidden works and never enqueues on GET or Like" do
+  test "movie detail shows up to five varied external discoveries, hides library including hidden works and never enqueues on GET or Like" do
     source = MediaSource.new
     profile = Profile.create!(name: "Fixture")
     movie = item(source, "Seed film", SEED)
@@ -26,9 +26,9 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     post sign_in_path, params: { profile_id: profile.id }
     assert_no_enqueued_jobs(only: RefreshScreenResearchJob) { get media_item_path(movie), headers: { "Accept-Language" => "es" } }
     assert_response :success
-    assert_select "[data-external-discovery-id]", count: 4
+    assert_select "[data-external-discovery-id]", count: 5
     assert_select ".external-work-discoveries h3", text: "Documentary"
-    assert_select ".external-work-discoveries li", text: /banda sonora/
+    assert_select ".external-discovery-reason", text: /banda sonora/
     assert_select ".external-work-discoveries a[href=?]", "https://www.youtube.com/watch?v=abcdefghijk"
     assert_select ".external-work-discoveries a[href*='reproducir']", count: 0
     assert_equal 1, model.calls.size
@@ -41,13 +41,13 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
       get media_item_path(movie)
     end
     assert_select "[data-external-discovery-id='imdb:tt1000002']", count: 0
-    assert_select "[data-external-discovery-id]", count: 3
+    assert_select "[data-external-discovery-id]", count: 4
     assert_equal 1, model.calls.size
 
     hidden.update!(available: false)
     get media_item_path(movie)
     assert_select "[data-external-discovery-id='imdb:tt1000002']", count: 0
-    assert_select "[data-external-discovery-id]", count: 3
+    assert_select "[data-external-discovery-id]", count: 4
   end
 
   test "research tied to canonical identity and material source signature, not title guessing or checked_at" do
@@ -110,7 +110,8 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
       ["Q2", "movie", "Related film", "imdb:tt1000002", "director", "Q90", "Director"],
       ["Q3", "documentary", "Documentary", "imdb:tt1000003", "subject", "Q91", "History"],
       ["Q4", "music", "Soundtrack", "musicbrainz_release_group:11111111-aaaa-aaaa-aaaa-111111111111", "soundtrack", "Q4", "Soundtrack"],
-      ["Q5", "web_video", "Video analysis", "youtube:abcdefghijk", "video_about", "Q5", "Video analysis"]
+      ["Q5", "web_video", "Video analysis", "youtube:abcdefghijk", "video_about", "Q5", "Video analysis"],
+      ["Q6", "series", "Related series", "imdb:tt1000006", "subject", "Q91", "History"]
     ]
     { "seed_qid" => "Q1", "seed_title" => "Seed film", "recommendations" => rows.map do |qid, kind, title, canonical, relation, value, label|
       { "qid" => qid, "kind" => kind, "title" => title, "year" => nil, "canonical_id" => canonical,

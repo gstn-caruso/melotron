@@ -11,7 +11,7 @@ class ExternalWorkDiscoveries
     research = PublicWorkResearch.find_by(seed_kind: input.kind, seed_id: input.seed_id)
     publication = research&.publication
     return [] unless publication
-    publication.fetch("recommendations").reject { |candidate| local?(candidate) }.first(4)
+    publication.fetch("recommendations").reject { |candidate| local?(candidate) }.first(MelotronCodexSaga::ScreenResearchProtocol::MAX_RECOMMENDATIONS)
   end
 
   private
@@ -37,6 +37,7 @@ class ExternalWorkDiscoveries
     when "musicbrainz_release_group"
       scope = collections.where(kind: "album")
       scope.where("json_extract(catalog_metadata, '$.sources.embedded.release_group_id') = ?", id)
+        .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", id))
         .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.url') = ?", "https://musicbrainz.org/release-group/#{id}")).exists? ||
         owned_title?(scope, candidate)
     when "youtube"

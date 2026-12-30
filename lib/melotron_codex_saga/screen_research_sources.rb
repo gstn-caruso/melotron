@@ -11,7 +11,8 @@ module MelotronCodexSaga
     QID = /\AQ[1-9][0-9]{0,14}\z/
     MBID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
     YOUTUBE = /\A[A-Za-z0-9_-]{11}\z/
-    RELATIONS = %w[director subject franchise music video].freeze
+    RELATIONS = %w[director subject franchise adaptation collaborator music video].freeze
+    MAX_LOOKUPS = 5
     SCREEN_TYPES = { "Q11424" => "movie", "Q5398426" => "series", "Q24862" => "short", "Q93204" => "documentary" }.freeze
     MAX_CANDIDATES = 8
 
@@ -71,7 +72,7 @@ module MelotronCodexSaga
 
     def discover(seed, relation:)
       raise Unavailable unless QID.match?(seed.to_s) && RELATIONS.include?(relation)
-      if %w[director subject franchise].include?(relation)
+      if %w[director subject franchise adaptation collaborator].include?(relation)
         screen_rows(seed, relation)
       else
         ancillary_rows(seed, relation)
@@ -84,13 +85,18 @@ module MelotronCodexSaga
       pattern = case relation
       when "director" then "?seed wdt:P57 ?value. ?candidate wdt:P57 ?value."
       when "subject" then "?seed wdt:P921 ?value. ?candidate wdt:P921 ?value."
+      when "adaptation" then "?seed wdt:P144 ?value. ?candidate wdt:P144 ?value."
+      when "collaborator" then <<~SPARQL
+          VALUES (?credit ?role) { (wdt:P58 "screenwriter") (wdt:P344 "cinematographer") (wdt:P161 "cast") }
+          ?seed ?credit ?value. ?candidate ?credit ?value.
+        SPARQL
       when "franchise" then <<~SPARQL
           { ?seed wdt:P8345 ?value. ?candidate wdt:P8345 ?value. ?value wdt:P31 wd:Q196600. }
           UNION { ?seed wdt:P179 ?value. ?candidate wdt:P179 ?value. ?value wdt:P31 wd:Q24856. }
         SPARQL
       end
       data = rows(<<~SPARQL, limit: 60)
-        SELECT DISTINCT ?candidate ?candidateLabel ?class ?imdb ?year ?value ?valueLabel WHERE {
+        SELECT DISTINCT ?candidate ?candidateLabel ?class ?imdb ?year ?value ?valueLabel ?role WHERE {
           VALUES ?seed { wd:#{seed} }
           #{pattern}
           FILTER(?candidate != ?seed)
@@ -117,7 +123,9 @@ module MelotronCodexSaga
         years = matches.filter_map { |row| year(row["year"]) }.uniq
         evidence = matches.filter_map do |row|
           value = qid(row["value"])
-          { "relation" => relation, "value_id" => value, "label" => row["valueLabel"] } if value && text?(row["valueLabel"], 160)
+          role = relation == "collaborator" ? row["role"] : relation
+          next if relation == "collaborator" && !%w[screenwriter cinematographer cast].include?(role)
+          { "relation" => role, "value_id" => value, "label" => row["valueLabel"] } if value && text?(row["valueLabel"], 160)
         end.uniq.first(4)
         next if evidence.empty?
         { "qid" => id, "kind" => kind, "title" => labels.first, "imdb_id" => imdbs.first,

@@ -43,6 +43,19 @@ class ScreenResearchSourcesTest < ActiveSupport::TestCase
     assert_includes client.queries[3], "wdt:P1651"
   end
 
+  test "adaptation and collaborator lookup retain distinct documented credits, not arbitrary relation" do
+    base = { "candidate" => entity("Q2"), "candidateLabel" => "Work", "class" => entity("Q11424"),
+      "imdb" => "tt1000002", "year" => "2020", "value" => entity("Q99"), "valueLabel" => "Person or source" }
+    client = Fake.new([bindings(base), bindings(base.merge("role" => "screenwriter")),
+      bindings(base.merge("role" => "unsupported"))], [])
+    source = ScreenResearchSources.new(client)
+    assert_equal "adaptation", source.discover("Q1", relation: "adaptation").sole.fetch("evidence").sole.fetch("relation")
+    assert_equal "screenwriter", source.discover("Q1", relation: "collaborator").sole.fetch("evidence").sole.fetch("relation")
+    assert_empty source.discover("Q1", relation: "collaborator")
+    assert_includes client.queries.first, "wdt:P144"
+    assert_includes client.queries.second, "wdt:P58"
+  end
+
   private
   def entity(id) = "http://www.wikidata.org/entity/#{id}"
   def bindings(*rows) = { "results" => { "bindings" => rows.map { |row| row.transform_values { |value| { "value" => value } } } } }

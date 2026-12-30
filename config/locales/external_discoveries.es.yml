@@ -1,10 +1,10 @@
 es:
   external_discoveries:
-    title: Descubrimientos relacionados
+    title: Recomendaciones
     intro: Fuera de tu biblioteca, seleccionados por sus vínculos documentados con esta obra.
     evidence: Wikidata · descubrimiento
     seed_evidence: Wikidata · obra actual
-    discover: Explorar ficha externa
+    discover: Ficha externa
     kinds:
       movie: Película
       series: Serie
@@ -21,3 +21,7 @@ es:
       composer: Es un compositor acreditado de esta obra.
       soundtrack: Es una publicación de la banda sonora de esta obra.
       video_about: Wikidata identifica esta obra como tema principal del video.
+      adaptation: "Obra de base compartida: %{label}."
+      screenwriter: "Mismo guionista: %{label}."
+      cinematographer: "Misma dirección de fotografía: %{label}."
+      cast: "Comparte en el reparto a %{label}."

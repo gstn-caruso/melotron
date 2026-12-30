@@ -129,7 +129,9 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
           "evidence" => [{ "relation" => "subject", "value_id" => "Q98", "label" => "Topic" }] }]
       when "music"
         [{ "qid" => "Q4", "title" => "Soundtrack", "kind" => "music", "external_id" => ARTIST,
-          "evidence" => [{ "relation" => "soundtrack", "value_id" => "Q4", "label" => "Soundtrack" }] }]
+          "evidence" => [{ "relation" => "soundtrack", "value_id" => "Q4", "label" => "Soundtrack" }] },
+          { "qid" => "Q6", "title" => "Composer", "kind" => "artist", "external_id" => TRACK,
+          "evidence" => [{ "relation" => "composer", "value_id" => "Q6", "label" => "Composer" }] }]
       when "video"
         [{ "qid" => "Q5", "title" => "Video analysis", "kind" => "web_video", "external_id" => "abcdefghijk",
           "evidence" => [{ "relation" => "video_about", "value_id" => "Q5", "label" => "Video analysis" }] }]
@@ -143,17 +145,17 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     contract = ScreenResearchProtocol
     data = contract.inventory(contract.request(reference: "movie:tt1000001"))
     callbacks = %w[director subject music video].each_with_index.map { |relation, index| callback("related_works", { "relation" => relation }, 10 + index) }
-    selection = { "recommendations" => (2..5).map { |number| { "candidate_qid" => "Q#{number}", "evidence_refs" => ["e#{number - 1}"] } } }
+    selection = { "recommendations" => [2, 3, 4, 6, 5].each_with_index.map { |number, index| { "candidate_qid" => "Q#{number}", "evidence_refs" => ["e#{index + 1}"] } } }
     channel = Channel.new(callbacks: callbacks, selection: selection)
     provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
       screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
     packet = provider.generate_screen_research(data)
-    assert_equal %w[movie documentary music web_video], packet.fetch("recommendations").pluck("kind")
-    assert_equal %w[director subject soundtrack video_about], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
+    assert_equal %w[music artist web_video movie documentary], packet.fetch("recommendations").pluck("kind")
+    assert_equal %w[soundtrack composer video_about director subject], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
     assert_equal [["tt1000001", "movie"], ["Q1", "director"], ["Q1", "subject"], ["Q1", "music"], ["Q1", "video"]], sources.calls
     assert_equal ["related_works"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
-    assert_equal "https://www.youtube.com/watch?v=abcdefghijk", packet.fetch("recommendations").last.fetch("external_url")
+    assert_equal "https://www.youtube.com/watch?v=abcdefghijk", packet.fetch("recommendations").find { |row| row.fetch("kind") == "web_video" }.fetch("external_url")
     assert_raises(Unavailable) do
       contract.validate_result(data, packet.merge("recommendations" => packet.fetch("recommendations") + [packet.fetch("recommendations").first]))
     end
@@ -171,6 +173,14 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     unauthorized = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000002"],
       screen_research_sources_factory: -> { raise "should not create source" }, channel_factory: -> { raise "should not connect" })
     assert_raises(Unavailable) { unauthorized.generate_screen_research(data) }
+  end
+
+  test "expanded screen motive vocabulary does not expand lookup budget" do
+    sources = ScreenSources.new
+    research = ScreenResearch.new("movie:tt1000001", sources: sources)
+    %w[director subject franchise music video].each { |relation| research.call("related_works", { "relation" => relation }) }
+    assert_raises(Unavailable) { research.call("related_works", { "relation" => "adaptation" }) }
+    assert_equal 6, sources.calls.size
   end
 
   private

@@ -837,7 +837,13 @@ img { display: block; width: 100%; }
 .music-recommendation-card a:not(.button) { text-decoration: underline; }
 .music-recommendation-sources { display: flex; flex-wrap: wrap; gap: .35rem .7rem; font-size: .82rem; margin-top: .2rem; }
 .external-work-discoveries { margin-block-start: 2rem; }
-.external-discovery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .85rem; }
-.external-discovery-card { gap: .6rem; }
-.external-discovery-card h3 { font-size: 1.2rem; }
-.external-discovery-card .button { align-self: end; }
+.external-discovery-list { list-style: none; padding: 0; margin: 0; max-width: 88ch; }
+.external-discovery-item { border-block-start: 1px solid var(--border); padding-block: 1rem; }
+.external-discovery-item article { display: grid; gap: .4rem; }
+.external-discovery-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
+.external-discovery-heading h3 { font-size: 1.1rem; margin: 0; }
+.external-discovery-heading p { font-size: .85rem; margin: 0; }
+.external-discovery-reason { margin: 0; line-height: 1.5; }
+.external-discovery-sources { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; }
+.external-discovery-sources a { text-decoration: underline; }
+.external-discovery-sources a:first-child { font-weight: 600; }
