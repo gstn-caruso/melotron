@@ -12,6 +12,7 @@ class CatalogFooterTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "main.page footer.catalog-footer", count: 1 do
         assert_select ".catalog-footer-version", text: "Melotron · Sin versión"
+        assert_select ".catalog-footer-wikidata a[href=\"https://www.wikidata.org/\"]", text: "Datos de Wikidata", count: 1
         assert_select ".catalog-footer-last-added", text: "Última incorporación al catálogo: Sin incorporaciones"
       end
 
@@ -29,6 +30,7 @@ class CatalogFooterTest < ActionDispatch::IntegrationTest
       get catalog_search_path, headers: { "Accept-Language" => "en" }
       assert_response :success
       assert_select "footer.catalog-footer .catalog-footer-last-added", text: /Last addition to the catalog/
+      assert_select "footer.catalog-footer .catalog-footer-wikidata a", text: "Data courtesy of Wikidata", count: 1
     end
   ensure
     ENV["MELOTRON_MEDIA_SOURCE"] = previous_source

@@ -1,0 +1,6 @@
+<%# locals: (title:, subtitle: nil) %>
+<div class="card-heading">
+  <strong class="card-title" title="<%= title %>"><%= title %></strong>
+  <%= yield %>
+</div>
+<%= tag.span subtitle, class: "card-meta" if subtitle.present? %>

@@ -2,8 +2,10 @@
 <% if citizenships.any? %>
   <span class="card-meta person-citizenships"><%= t("catalog.person_citizenships") %>: <%= citizenships.join(" · ") %></span>
 <% end %>
-<% extract = biography.biography(facts) %>
-<% description = (extract && extract[local_assigns[:card] ? "card" : "text"]) || biography.description(facts) %>
-<% if description.present? %>
-  <span class="card-meta person-description"><%= description %></span>
+<% unless local_assigns[:card] %>
+  <% extract = biography.biography(facts) %>
+  <% description = extract&.fetch("text", nil) || biography.description(facts) %>
+  <% if description.present? %>
+    <p class="detail-description person-description"><%= description %></p>
+  <% end %>
 <% end %>

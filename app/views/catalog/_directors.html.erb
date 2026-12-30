@@ -7,16 +7,12 @@
         <% facts = biography.details %>
         <% portrait = biography.portrait(facts) %>
         <div class="media-card-shell director-card">
-          <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card" do %>
+          <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card media-poster", title: t("catalog.person_details_and_credits") do %>
             <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
               image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
-            <strong class="card-title"><%= director.name %></strong>
-            <span class="card-meta"><%= t("home.director_films", count: director.count) %></span>
-            <%= render "catalog/person_facts", biography: biography, facts: facts, card: true %>
+            <%= render layout: "shared/card_identity", locals: { title: director.name } do %><% end %>
+            <span class="sr-only"><%= t("catalog.person_details_and_credits") %></span>
           <% end %>
-          <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
-          <%= render "catalog/person_biography_credit", biography: biography, facts: facts, card: true %>
-          <%= link_to "Wikidata", biography.evidence_url, class: "portrait-credit" if facts.present? && (biography.description(facts) || biography.citizenships(facts).any?) %>
         </div>
       <% end %>
     </div>

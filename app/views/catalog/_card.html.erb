@@ -32,15 +32,14 @@ end unless thematic_metadata %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
     <% end %>
-    <div class="card-heading">
-      <strong class="card-title" title="<%= title %>"><%= title %></strong>
+    <%= render layout: "shared/card_identity", locals: { title: title, subtitle: (metadata unless thematic_metadata) } do %>
       <% if !simple_work && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
           <%= icon(:star, size: 14) %>
           <span class="sr-only"><%= t("ui.favorite") %></span>
         </span>
       <% end %>
-    </div>
+    <% end %>
     <% if thematic_metadata %>
       <% facts = HomeCardFacts.new(entry) %>
       <% genre, duration = facts.genre, facts.duration %>
@@ -50,8 +49,6 @@ end unless thematic_metadata %>
           <%= tag.span duration, class: "theme-card-duration" if duration.present? %>
         </span>
       <% end %>
-    <% elsif metadata.present? %>
-      <%= tag.span metadata, class: "card-meta" %>
     <% end %>
     <% if !simple_work && !poster && (score = local_assigns[:scores]&.[](entry)) %>
       <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>

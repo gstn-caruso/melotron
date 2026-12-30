@@ -8,6 +8,7 @@
 }
 /* The existing card roles determine frame proportions: square audio, portrait poster, landscape video. */
 .media-card .card-image img { object-fit: contain; object-position: center; }
+.media-card:is(.media-poster, .media-album) .card-image img { object-fit: cover; }
 .catalog-surface .media-card .card-heading { margin-top: 7px; }
 .catalog-surface .media-card .card-title { font-size: clamp(13px, 1.05vw, 16px); font-weight: 700; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .catalog-surface .media-card .card-meta { font-size: 12px; line-height: 1.35; }
@@ -56,10 +57,35 @@
 .theme-card-genre { min-width: 0; overflow-wrap: anywhere; }
 .theme-card-duration { margin-inline-start: auto; white-space: nowrap; }
 
-/* Real person portraits remain square and keep their original proportions. */
-.director-card .card-image { aspect-ratio: 1; }
-.director-card .card-image img { object-fit: contain; }
-.director-card .person-description { display: block; overflow-wrap: anywhere; }
+/* Portrait cards use one consistent frame; valid images fill it without
+   letterboxing or stretching. A missing or failed portrait keeps the fallback. */
+.director-card .card-image:has(img:not([hidden])) { background: transparent; }
+.director-card .card-image:has(img:not([hidden])) > .card-fallback { display: none; }
+.director-card .media-card .card-image img { object-position: center 20%; }
+/* On their own ficha, portraits keep the original aspect and a wider column. */
+.person-overview .detail-cover:has(img:not([hidden])) {
+  aspect-ratio: auto;
+  background: transparent;
+  align-self: start;
+}
+.person-overview .detail-cover:has(img:not([hidden])) > svg { display: none; }
+.person-overview .detail-cover img:not([hidden]) {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+.person-overview .detail-heading {
+  grid-template-columns: minmax(0, clamp(180px, 22vw, 320px)) minmax(0, 780px);
+}
+.person-overview .person-description { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .person-overview .detail-heading { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .person-overview .detail-cover { grid-row: auto; width: 100%; max-width: 260px; }
+  .person-overview .detail-copy { display: block; }
+}
 .person-citizenships, .person-description { display: block; }
 .portrait-credit { display: block; font-size: 11px; line-height: 1.35; margin-top: 4px; overflow-wrap: anywhere; }
 .portrait-credit a { text-decoration: underline; }
