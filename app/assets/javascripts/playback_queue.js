@@ -5,6 +5,7 @@ class PlaybackQueue {
   #unshuffledOrder = [];
   #shuffleEnabled = false;
   #repeatMode = "off";
+  #stopAfterCurrent = false;
   #random;
 
   constructor({ random = Math.random } = {}) {
@@ -17,6 +18,7 @@ class PlaybackQueue {
   get first() { return this.#order[0]; }
   get shuffleEnabled() { return this.#shuffleEnabled; }
   get repeatMode() { return this.#repeatMode; }
+  get stopAfterCurrent() { return this.#stopAfterCurrent; }
 
   next() {
     return this.#order[this.#order.indexOf(this.#current) + 1] ??
@@ -35,7 +37,23 @@ class PlaybackQueue {
   }
 
   select(track) {
+    if (track !== this.#current) this.cancelStopAfterCurrent();
     this.#current = track;
+  }
+
+  toggleStopAfterCurrent() {
+    this.#stopAfterCurrent = Boolean(this.#current) && !this.#stopAfterCurrent;
+    return this.#stopAfterCurrent;
+  }
+
+  cancelStopAfterCurrent() {
+    this.#stopAfterCurrent = false;
+  }
+
+  shouldAdvanceAfterEnd() {
+    if (!this.#stopAfterCurrent) return true;
+    this.cancelStopAfterCurrent();
+    return false;
   }
 
   startPlaylist(id, tracks, track, { includeExtras = false, shuffle = false } = {}) {
@@ -108,6 +126,7 @@ class PlaybackQueue {
     this.#order = [];
     this.#unshuffledOrder = [];
     this.#current = undefined;
+    this.cancelStopAfterCurrent();
   }
 
   #replaceUpcoming(tracks) {

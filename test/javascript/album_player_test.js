@@ -1,0 +1,173 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+function playerFixture() {
+  const calls = [];
+  const document = { activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
+  class Control {
+    constructor() {
+      this.dataset = {};
+      this.style = { setProperty() {} };
+      this.classList = { add() {}, remove() {} };
+      this.attributes = new Map();
+      this.listeners = new Map();
+      this.nodes = new Map();
+      this.children = [];
+    }
+    querySelector(selector) {
+      if (!this.nodes.has(selector)) this.nodes.set(selector, new Control());
+      return this.nodes.get(selector);
+    }
+    querySelectorAll() { return []; }
+    getAttribute(key) { return this.attributes.get(key); }
+    setAttribute(key, value) { this.attributes.set(key, value); }
+    removeAttribute(key) { this.attributes.delete(key); }
+    toggleAttribute() {}
+    focus() { document.activeElement = this; }
+    addEventListener(event, action) {
+      if (!this.listeners.has(event)) this.listeners.set(event, []);
+      this.listeners.get(event).push(action);
+    }
+    fire(event, args = {}) { this.listeners.get(event)?.forEach((action) => action(args)); }
+    matches() { return false; }
+    contains() { return false; }
+    replaceChildren(...children) { this.children = children; }
+  }
+  const session = new Control();
+  const dock = session.querySelector("[data-album-dock]");
+  const audio = session.querySelector("[data-music-audio]");
+  Object.assign(audio, { paused: true, ended: false, duration: 120, currentTime: 0, readyState: 1 });
+  const queue = session.querySelector("[data-album-queue]");
+  queue.hidden = true;
+  // Queue opening renders actual entry controls with stable identity.
+  const template = new Control();
+  template.cloneNode = () => {
+    const entry = new Control();
+    const baseQuery = entry.querySelector.bind(entry);
+    entry.querySelector = (selector) => {
+      if (selector.includes(":not(:disabled)")) {
+        const control = entry.querySelector(selector.replace(":not(:disabled)", ""));
+        return control.disabled ? null : control;
+      }
+      const action = selector.match(/data-queue-action=['"]([^'"]+)['"]/);
+      const control = baseQuery(action ? action[1] : selector);
+      if (action) control.dataset.queueAction = action[1];
+      control.closest = (target) => target === ".album-queue-entry" ? entry : control;
+      return control;
+    };
+    return entry;
+  };
+  queue.querySelector("[data-queue-entry-template]").content = { firstElementChild: template };
+  const queueTracks = queue.querySelector("[data-queue-tracks]");
+  const view = new Control();
+  view.dataset.playlistId = "playlist";
+  const tracks = ["A", "B", "C"].map((title) => {
+    const row = new Control();
+    Object.assign(row.dataset, { title, artist: "Synthetic", streamUrl: title, detailsUrl: `/track/${title}` });
+    row.matches = (selector) => selector === "a";
+    row.closest = () => ({ dataset: { releaseId: "playlist", releaseTitle: "Synthetic", releaseCover: "cover" } });
+    return row;
+  });
+  const albumPlay = new Control();
+  albumPlay.closest = () => view;
+  view.querySelector = (selector) => selector === "[data-album-play]" ? albumPlay : null;
+  view.querySelectorAll = (selector) => ["[data-audio-track]", "a[data-stream-url]"].includes(selector) ? tracks : [];
+  const repeat = dock.querySelector("[data-audio-repeat]");
+  repeat.dataset = { offLabel: "Repeat off", allLabel: "Repeat queue", trackLabel: "Repeat track" };
+  const stopAfter = dock.querySelector("[data-audio-stop-after]");
+  stopAfter.dataset = { enableLabel: "Stop after this track", disableLabel: "Cancel stop after this track" };
+  const progress = {
+    changeSource(track) { calls.push(`source:${track.title}`); audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = 0; audio.ended = false; },
+    restart() { calls.push("restart"); audio.ended = false; },
+    save() {},
+    playback: {
+      play() { calls.push("play"); audio.paused = false; audio.ended = false; },
+      pause() { calls.push("pause"); audio.paused = true; },
+      stop() { calls.push("stop"); audio.paused = true; }
+    }
+  };
+  const source = ["playback_queue.js", "album_player.js"].map((file) => fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts", file), "utf8")).join("\n");
+  const initialize = vm.runInNewContext(source + "\ninitializeAlbumPlayer", {
+    document, window: { matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
+    trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
+  });
+  const player = initialize(session);
+  const showPage = (page, video = false) => player.showPage(page, { video, autoplay: false });
+  const end = () => { audio.ended = true; audio.paused = true; audio.fire("ended"); };
+  const click = (control) => control.fire("click", { button: 0, preventDefault() {} });
+  const queueAction = (index, action) => {
+    const button = queueTracks.children[index].querySelector(`[data-queue-action='${action}']`);
+    button.focus();
+    queueTracks.fire("click", { target: button });
+  };
+  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document };
+}
+
+test("stop-after is first priority on actual ended event and is one-shot; navigation retains it", () => {
+  const f = playerFixture();
+  f.showPage(f.view);
+  assert.equal(f.stopAfter.disabled, true);
+  f.click(f.albumPlay);
+  assert.equal(f.stopAfter.disabled, false);
+  f.click(f.repeat);
+  f.click(f.repeat);
+  assert.equal(f.repeat.title, "Repeat track");
+  f.click(f.stopAfter);
+  assert.equal(f.stopAfter.getAttribute("aria-pressed"), "true");
+  f.showPage(undefined);
+  assert.equal(f.stopAfter.getAttribute("aria-pressed"), "true");
+  const before = f.calls.slice();
+  f.end();
+  assert.deepEqual(f.calls, before);
+  assert.equal(f.stopAfter.getAttribute("aria-pressed"), "false");
+  assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "A");
+  assert.equal(f.audio.paused, true);
+  f.click(f.dock.querySelector("[data-audio-play]"));
+  f.end();
+  assert.deepEqual(f.calls.slice(-4), ["restart", "play", "restart", "play"]);
+});
+
+test("manual next cancels one-shot; queue repeats whole list and video hides/pauses without resuming", () => {
+  const f = playerFixture();
+  f.showPage(f.view);
+  f.click(f.albumPlay);
+  f.click(f.stopAfter);
+  f.click(f.dock.querySelector("[data-audio-next]"));
+  assert.equal(f.stopAfter.getAttribute("aria-pressed"), "false");
+  assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "B");
+  f.click(f.repeat);
+  f.end();
+  assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "C");
+  f.end();
+  assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "A");
+  f.showPage(undefined, true);
+  assert.equal(f.session.hidden, true);
+  assert.equal(f.audio.paused, true);
+  const before = f.calls.slice();
+  f.end();
+  f.showPage(undefined);
+  assert.equal(f.session.hidden, false);
+  assert.deepEqual(f.calls, before);
+  assert.equal(f.audio.paused, true);
+});
+
+test("queue reorder and remove buttons use ordered upcoming tracks and preserve focus at boundaries", () => {
+  const f = playerFixture();
+  f.showPage(f.view);
+  f.click(f.albumPlay);
+  f.click(f.dock.querySelector("[data-queue-toggle]"));
+  const titles = () => f.queueTracks.children.map((entry) => entry.querySelector("[data-queue-title]").textContent);
+  assert.deepEqual(titles(), ["B", "C"]);
+  assert.equal(f.queueTracks.children[0].querySelector("[data-queue-action='move-up']").disabled, true);
+  assert.equal(f.queueTracks.children[1].querySelector("[data-queue-action='move-down']").disabled, true);
+  f.queueAction(1, "move-up");
+  assert.deepEqual(titles(), ["C", "B"]);
+  assert.equal(f.document.activeElement.dataset.queueAction, "move-down");
+  f.queueAction(1, "remove");
+  assert.deepEqual(titles(), ["C"]);
+  f.end();
+  assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "C");
+});

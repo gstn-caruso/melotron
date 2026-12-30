@@ -93,3 +93,35 @@ test("two occurrences of the same track in a saved playlist can be selected inde
   queue.select(queue.startPlaylist("playlist-1", tracks, first));
   assert.equal(queue.startPlaylist("playlist-1", tracks, { ...last }), last);
 });
+
+test("stop after current track is one-shot and takes precedence over repeat", () => {
+  const queue = new PlaybackQueue();
+  assert.equal(queue.toggleStopAfterCurrent(), false);
+  queue.select(queue.startPlaylist("album", [a, b], a));
+  queue.cycleRepeat();
+  queue.cycleRepeat();
+  assert.equal(queue.repeatMode, "track");
+  assert.equal(queue.toggleStopAfterCurrent(), true);
+  assert.equal(queue.stopAfterCurrent, true);
+  assert.equal(queue.shouldAdvanceAfterEnd(), false);
+  assert.equal(queue.stopAfterCurrent, false);
+  assert.equal(queue.current, a);
+  assert.equal(queue.next(), b);
+  assert.equal(queue.shouldAdvanceAfterEnd(), true);
+});
+
+test("manual selection and stop clear the one-shot request, while moving the queue preserves it", () => {
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album", [a, b, c], a));
+  queue.toggleStopAfterCurrent();
+  queue.move(c, 0);
+  assert.equal(queue.stopAfterCurrent, true);
+  queue.select(queue.next());
+  assert.equal(queue.current, c);
+  assert.equal(queue.stopAfterCurrent, false);
+  queue.toggleStopAfterCurrent();
+  assert.equal(queue.toggleStopAfterCurrent(), false);
+  queue.toggleStopAfterCurrent();
+  queue.clear();
+  assert.equal(queue.stopAfterCurrent, false);
+});
