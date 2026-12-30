@@ -15,7 +15,11 @@ class LibraryScan
 
       tree = LibraryTree.new(root)
       sidecars = LibrarySidecars.new(tree, metadata_reader: @metadata_reader)
-      grouping = LibraryCollectionGrouping.new(root, sidecars: sidecars)
+      declared_series_roots = MediaCollection.where(source_key: @source.key, kind: "series")
+        .where.not(distribution: nil).pluck(:id, :relative_path).to_h
+      declared_series_members = MediaItem.where(source_key: @source.key, kind: "episode", media_collection_id: declared_series_roots.keys)
+        .pluck(:relative_path, :media_collection_id).to_h { |path, id| [path, declared_series_roots.fetch(id)] }
+      grouping = LibraryCollectionGrouping.new(root, sidecars: sidecars, declared_series_members: declared_series_members)
       interpreter = LibraryEntryInterpreter.new(tree, sidecars: sidecars, grouping: grouping)
       entries = tree.each_file.filter_map { |path, stat| interpreter.interpret(path, stat) }
       snapshot = LibrarySnapshot.new(folders: tree.folders, collections: grouping.collections, entries: entries)

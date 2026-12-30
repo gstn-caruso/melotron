@@ -47,6 +47,11 @@ class SeriesEpisodes
     section && section != (entry.season&.to_s || UNKNOWN) ? { temporada: section } : {}
   end
 
+  def section_label(key)
+    return I18n.t("series_episodes.chapters") if @series.declared_release? && key == UNKNOWN
+    self.class.section_label(key)
+  end
+
   def self.valid_section_key?(key)
     key.is_a?(String) && (key == UNKNOWN || EXTRA_ROLES.include?(key) || key.match?(/\A\d{1,5}\z/))
   end
@@ -63,6 +68,8 @@ class SeriesEpisodes
   private
 
   def extra_roles(entries)
+    return {} if @series.declared_release?
+
     saga_ids = CatalogSaga.in_source_key(@series.source_key).joins(:members)
       .where(catalog_saga_members: { media_collection_id: @series.id }).where.not(catalog_saga_members: { decision: "excluded" }).select(:id)
     CatalogSagaMember.where(catalog_saga_id: saga_ids, media_item_id: entries.map(&:id), role: EXTRA_ROLES)

@@ -10,7 +10,7 @@
       poster: true, title: collection.display_title, screen: true, work: collection,
       overview_class: "series-overview"
     } do %>
-      <p class="detail-meta"><%= [entry_meta(collection), t("catalog.episode_count", count: episodes.total), *collection.catalog_genres].compact_blank.join(" · ") %></p>
+      <p class="detail-meta"><%= [(t("series_episodes.distributions.#{collection.distribution}") if collection.declared_release?), entry_meta(collection), t(collection.declared_release? ? "series_episodes.chapter_count" : "catalog.episode_count", count: episodes.total), *collection.catalog_genres].compact_blank.join(" · ") %></p>
       <%= render "media/screen_score", item: collection %>
       <div class="detail-actions series-primary-actions">
         <% if episodes.play_entry %>
@@ -20,11 +20,14 @@
             class: "button button-primary", data: { remote_focus: true } do %>
             <%= icon(:play, size: 18) %> <%= t(episodes.continuation? ? "series_episodes.continue_playback" : "ui.play") %>
           <% end %>
-          <span class="series-play-label muted"><%= SeriesEpisodes.section_label(episodes.selected) %> · <%= episodes.play_entry.label %></span>
+          <span class="series-play-label muted"><%= episodes.section_label(episodes.selected) %> · <%= episodes.play_entry.label %></span>
         <% end %>
         <%= render "shared/favorite_button", entry: collection, style: :compact %>
       </div>
       <%= render "shared/detail_synopsis", description: entry_description(collection) %>
+      <% if collection.declared_release? %>
+        <p class="muted"><%= link_to t("series_episodes.release_source"), collection.distribution_source_url, rel: "noreferrer" %></p>
+      <% end %>
       <div class="detail-actions series-secondary-actions">
         <% sagas.each do |saga| %>
           <% next if navigation&.saga == saga %>

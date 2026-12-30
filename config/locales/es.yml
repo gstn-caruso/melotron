@@ -11,6 +11,15 @@ es:
     restore_title: "Volver a mostrar %{title}"
     empty: "No tenés películas ocultas."
   series_episodes:
+    chapters: Capítulos
+    chapter_count:
+      one: "%{count} capítulo"
+      other: "%{count} capítulos"
+    distributions:
+      ova: OVA
+      oad: OAD
+      ona: ONA
+    release_source: Fuente de la edición
     continue_playback: Continuar reproducción
     empty: No hay episodios disponibles.
     specials: "Especiales"

@@ -5,10 +5,11 @@ class LibraryCollectionGrouping
     name.to_s[DISC, 1]&.to_i
   end
 
-  def initialize(root, sidecars:)
+  def initialize(root, sidecars:, declared_series_members: {})
     @root = root
     @sidecars = sidecars
     @collections = {}
+    @declared_series_members = declared_series_members
   end
 
   def collections
@@ -28,7 +29,8 @@ class LibraryCollectionGrouping
     when "episode"
       return if parts.size < 3
 
-      directory_parts = parts.first(2)
+      declared_root = @declared_series_members[File.join(*parts)]
+      directory_parts = declared_root ? declared_root.split("/") : parts.first(2)
       collection_for_path(directory_parts, category, "series", directory_parts.last, nil)
     end
   end

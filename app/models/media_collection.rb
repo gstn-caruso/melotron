@@ -1,4 +1,7 @@
+require "uri"
+
 class MediaCollection < ApplicationRecord
+  DISTRIBUTIONS = %w[ova oad ona].freeze
   include ScreenTitle
   include CatalogMetadata
   include CatalogEntry
@@ -9,6 +12,19 @@ class MediaCollection < ApplicationRecord
   has_many :available_items, ->(collection) { in_source_key(collection.source_key).in_playback_order }, class_name: "MediaItem"
   has_many :collection_favorites, dependent: :delete_all
 
+  validates :distribution, inclusion: { in: DISTRIBUTIONS }, allow_nil: true
+  validate :valid_distribution
+
+  def self.distribution_source?(url)
+    return false unless url.is_a?(String) && url.bytesize <= 2048 && url.valid_encoding?
+    uri = URI.parse(url)
+    uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
+  rescue URI::InvalidURIError
+    false
+  end
+
+  def declared_release? = distribution.present?
+
   def display_synopsis
     return super unless kind == "series" && !manual_metadata.key?("synopsis")
 
@@ -17,5 +33,12 @@ class MediaCollection < ApplicationRecord
 
   def representative
     available_items.first
+  end
+
+  private
+
+  def valid_distribution
+    return if distribution.nil? && distribution_source_url.nil?
+    errors.add(:distribution, :invalid) unless kind == "series" && DISTRIBUTIONS.include?(distribution) && self.class.distribution_source?(distribution_source_url)
   end
 end
