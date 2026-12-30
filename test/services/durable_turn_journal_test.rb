@@ -78,7 +78,10 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
 
     def send_message(message)
       @requests << message
-      return if message.key?(:error)
+      if message.key?(:error)
+        sleep(5) if @failure == :slow_callback_rejection
+        return
+      end
       method = message[:method]
       value = case method
       when "initialize" then {}
@@ -117,7 +120,7 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
         @messages << {"method" => "turn/completed", "params" => {"threadId" => "fake-thread",
           "turn" => {"id" => "fake-turn", "status" => "completed"}}}
         late_event = case @failure
-        when :late_callback
+        when :late_callback, :slow_callback_rejection
           {"id" => "callback", "method" => "item/commandExecution/requestApproval", "params" => {"threadId" => "fake-thread", "turnId" => "fake-turn"}}
         when :late_tool
           {"method" => "item/completed", "params" => {"threadId" => "fake-thread", "turnId" => "fake-turn", "item" => {"type" => "commandExecution"}}}
@@ -244,13 +247,13 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
   end
 
   test "late protocol violations or transport loss prevent publication and durable completion" do
-    [:late_callback, :late_tool, :late_malformed_terminal, :late_conflicting_terminal, :late_disconnect].each do |failure|
+    [:late_callback, :slow_callback_rejection, :late_tool, :late_malformed_terminal, :late_conflicting_terminal, :late_disconnect].each do |failure|
       with_journal do |path|
         journal = DurableTurnJournal.new(path)
         channel = Channel.new(path, failure: failure)
         assert_raises(Uncertain, failure.to_s) { provider(channel, journal).generate(inventory) }
         assert_equal %w[reviewed_start intent ack hold], File.readlines(path).map { |line| JSON.parse(line)["event"] }, failure.to_s
-        assert channel.requests.any? { |message| message[:id] == "callback" && message[:error] } if failure == :late_callback
+        assert channel.requests.any? { |message| message[:id] == "callback" && message[:error] } if [:late_callback, :slow_callback_rejection].include?(failure)
         journal.close
         journal = DurableTurnJournal.new(path)
         assert_raises(Unavailable) { journal.permit! }

@@ -152,8 +152,12 @@ module MelotronCodexSaga
     def collect_usage(turn)
       return @token_usage unless @thread && turn
       @events.each { |message| observe_late_event(message, turn) }
-      Timeout.timeout(0.5, UsageWindowElapsed) do
-        loop { observe_late_event(receive, turn) }
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 0.5
+      loop do
+        remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        raise UsageWindowElapsed unless remaining.positive?
+        message = Timeout.timeout(remaining, UsageWindowElapsed) { receive }
+        observe_late_event(message, turn)
       end
     rescue UsageWindowElapsed
       @token_usage
@@ -177,11 +181,18 @@ module MelotronCodexSaga
     def receive
       @channel.receive.tap do |message|
         if message.key?("id") && message.key?("method")
-          @channel.send_message(id: message["id"], error: REJECTION)
           # No callbacks, approvals, tool calls or other requests are permitted.
-          raise Unavailable
+          reject_callback!(message)
         end
       end
+    end
+
+    def reject_callback!(message)
+      # Rejection writes may block and exhaust the usage window. Preserve the
+      # violation before doing any transport I/O.
+      invalidate_terminal!
+      @channel.send_message(id: message["id"], error: REJECTION)
+      raise Unavailable
     end
 
     def own_event?(message)
@@ -286,8 +297,7 @@ module MelotronCodexSaga
           params["namespace"].nil? && params["callId"].is_a?(String) && params["callId"].bytesize.between?(1, 256) &&
           !@call_ids.include?(params["callId"]) && @call_ids.size < @research.max_calls &&
           @tool_names.include?(params["tool"])
-          @channel.send_message(id: message["id"], error: REJECTION)
-          raise Unavailable
+          reject_callback!(message)
         end
         @call_ids << params.fetch("callId")
         begin
