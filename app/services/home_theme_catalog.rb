@@ -76,7 +76,6 @@ class HomeThemeCatalog
   private
 
   def groups(exclude: Set.new)
-    argentine_ids = ArgentineCinema.ids(@items).to_set
     buckets = [ArgentineCinema::KEY, *HomeTheme::KEYS].index_with { [] }
     [[@items, :item], [@collections, :collection]].each do |scope, type|
       model = scope.model
@@ -90,6 +89,12 @@ class HomeThemeCatalog
       end
     end
     buckets
+  end
+
+  # Same source/profile-scoped catalogue represents one request. present?,
+  # saga_cards and editorial_previews share this classification projection.
+  def argentine_ids
+    @argentine_ids ||= ArgentineCinema.ids(@items).to_set
   end
 
   def title(key) = I18n.t(key == ArgentineCinema::KEY ? "home.categories.argentine_cinema" : "home.themes.#{key}")
