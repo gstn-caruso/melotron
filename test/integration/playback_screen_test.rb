@@ -81,6 +81,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select ".video-header a[href=?]", catalog_home_path, count: 0
       assert_select ".video-home", count: 0
       assert_select "[data-player-loading][data-seek-label=?][hidden]", "Buscando…"
+      assert_select "canvas[data-video-seek-frame][width='0'][height='0'][aria-hidden=true][hidden]", count: 1
 
       get media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist", categoria: "Rock")
       assert_response :success

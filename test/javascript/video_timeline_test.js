@@ -98,7 +98,7 @@ test("cancelled pointer gesture restores real playhead, keyboard input seeks imm
   assert.equal(fixture.saves(), 0);
 });
 
-async function adaptedFixture(direct = false, frameAware = false) {
+async function adaptedFixture(direct = false, frameAware = false, canvasOptions = {}) {
   const player = Object.assign(new EventTarget(), {
     paused: false, currentTime: 0, duration: NaN, readyState: 0, seeking: false,
     volume: 1, muted: false, buffered: { length: 0 }, src: "", currentSrc: "",
@@ -109,11 +109,20 @@ async function adaptedFixture(direct = false, frameAware = false) {
     play() { this.paused = false; return Promise.resolve(); },
     canPlayType() { return "probably"; }
   });
-  const attributes = new Set(), frames = new Map(), timers = new Map();
+  const attributes = new Set(), frames = new Map(), timers = new Map(), draws = [];
+  const seekFrame = { hidden: true, width: 0, height: 0,
+    getContext() {
+      if (canvasOptions.unsupported) return null;
+      return { drawImage(media, _, __, width, height) {
+        if (canvasOptions.failure) throw new Error("Canvas unavailable");
+        draws.push({ position: media.currentTime, width, height });
+      } };
+    }
+  };
   let frameCounter = 0, timerCounter = 0;
   const loading = { hidden: true, textContent: "Adapting", dataset: { seekLabel: "Seeking" } };
   if (frameAware) Object.assign(player, {
-    tagName: "VIDEO",
+    tagName: "VIDEO", videoWidth: 3840, videoHeight: 2160,
     toggleAttribute: (key, value) => value ? attributes.add(key) : attributes.delete(key),
     requestVideoFrameCallback(callback) { const id = ++frameCounter; frames.set(id, callback); return id; },
     cancelVideoFrameCallback(id) { frames.delete(id); }
@@ -124,9 +133,9 @@ async function adaptedFixture(direct = false, frameAware = false) {
   let counter = 0;
   const variant = { url: "/stream", type: "video/mp4", direct };
   const context = {
-    player, loading, window: { MediaSource: FakeMediaSource },
+    player, loading, seekFrame, window: { MediaSource: FakeMediaSource },
     URL: class extends URL {
-      static createObjectURL(source) { mediaSources.push(source); return "blob:" + ++counter; }
+      static createObjectURL(source) { mediaSources.push(source); return "blob:http://localhost/" + ++counter; }
       static revokeObjectURL() {}
     }, location: { href: "http://localhost" }, Event, CustomEvent, AbortController,
     fetch: async () => ({ ok: true, json: async () => ({ duration: 100, variants: [variant] }) }), sources,
@@ -135,7 +144,7 @@ async function adaptedFixture(direct = false, frameAware = false) {
   };
   const playback = vm.runInNewContext(js("adapted_playback.js") + `
     appendAdaptedMedia = async (_, source) => sources.push(source);
-    createMediaPlayback(player, { loading })
+    createMediaPlayback(player, { loading, seekFrame })
   `, context);
   playback.load("/metadata", { autoplay: true });
   await new Promise(resolve => setImmediate(resolve));
@@ -156,7 +165,7 @@ async function adaptedFixture(direct = false, frameAware = false) {
     fire(player, "seeked");
   }
   start(0);
-  return { player, playback, sources, mediaSources, start, loading,
+  return { player, playback, sources, mediaSources, start, loading, seekFrame, draws,
     masked: () => attributes.has("data-video-seeking"),
     pendingFrame: () => frames.values().next().value,
     frame(mediaTime) { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback(0, { mediaTime })); },
@@ -245,6 +254,54 @@ test("adapted restart masks preroll and a paused video only releases fallback af
   assert.equal(fixture.masked(), false);
   assert.equal(playback.seeking(), false);
   assert.equal(player.paused, true);
+});
+
+test("the last decoded frame is held once across rapid seeks and freed only at the confirmed target", async () => {
+  for (const direct of [true, false]) {
+    const fixture = await adaptedFixture(direct, true);
+    const { playback, player, seekFrame, draws } = fixture;
+    player.currentTime = 5;
+    playback.seek(60);
+    assert.equal(seekFrame.hidden, false);
+    assert.deepEqual(draws, [{ position: 5, width: 1920, height: 1080 }]);
+    assert.equal(fixture.masked(), true);
+    const obsolete = fixture.pendingFrame();
+    playback.seek(80);
+    assert.equal(seekFrame.hidden, false);
+    assert.equal(draws.length, 1);
+    obsolete(0, { mediaTime: 60 });
+    assert.equal(seekFrame.hidden, false);
+    if (!direct) fixture.start(80);
+    else fire(player, "seeked");
+    fixture.frame(80);
+    assert.equal(seekFrame.hidden, true);
+    assert.equal(seekFrame.width, 0);
+    assert.equal(seekFrame.height, 0);
+    assert.equal(fixture.masked(), false);
+    playback.seek(20);
+    assert.equal(draws.length, 2);
+    assert.equal(draws[1].position, 80);
+    playback.stop();
+    assert.equal(seekFrame.hidden, true);
+    assert.equal(seekFrame.width, 0);
+  }
+});
+
+test("unavailable canvas or an unsuitable frame safely falls back to the hidden video and clears on failure", async () => {
+  for (const canvasOptions of [{ unsupported: true }, { failure: true }, { foreign: true }, { noFrame: true }]) {
+    const fixture = await adaptedFixture(true, true, canvasOptions);
+    const { playback, player, seekFrame, draws } = fixture;
+    if (canvasOptions.foreign) player.currentSrc = player.src = "https://other.invalid/video.mp4";
+    if (canvasOptions.noFrame) player.readyState = 1;
+    playback.seek(60);
+    assert.equal(draws.length, 0);
+    assert.equal(seekFrame.hidden, true);
+    assert.equal(fixture.masked(), true);
+    fire(player, "error");
+    assert.equal(fixture.masked(), false);
+    assert.equal(seekFrame.width, 0);
+    assert.equal(seekFrame.height, 0);
+  }
 });
 
 test("failure clears a pending video seek mask and loading indicator without a successful settle", async () => {

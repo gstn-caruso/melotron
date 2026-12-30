@@ -5,6 +5,7 @@
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
   data-saved-subtitle="<%= screen.selected_subtitle %>">
   <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
+  <canvas class="video-seek-frame" data-video-seek-frame width="0" height="0" aria-hidden="true" hidden></canvas>
 
   <header class="playback-header video-header" data-video-overlay>
     <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "player.back") %>

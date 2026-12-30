@@ -1,4 +1,4 @@
-function createMediaPlayback(player, { feedback, loading, signal } = {}) {
+function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = {}) {
   const MediaSourceClass = window.MediaSource || window.ManagedMediaSource;
   let request;
   let active;
@@ -189,8 +189,38 @@ function createMediaPlayback(player, { feedback, loading, signal } = {}) {
     }
   }
 
+  function clearHeldFrame() {
+    if (!seekFrame) return;
+    seekFrame.hidden = true;
+    seekFrame.width = 0;
+    seekFrame.height = 0;
+  }
+
+  function holdVisibleFrame() {
+    if (!seekFrame || player.readyState < 2 || player.seeking || player.currentSrc !== player.src ||
+        !player.videoWidth || !player.videoHeight) return;
+
+    // Only a decoded frame from the local media origin. This canvas is
+    // ephemeral; never read back, encode or transmit its pixels.
+    try {
+      if (new URL(player.currentSrc, location.href).origin !== new URL(location.href).origin) return;
+      const width = player.videoWidth, height = player.videoHeight;
+      const maxPixels = 1920 * 1080;
+      const scale = Math.min(1, 1920 / Math.max(width, height), Math.sqrt(maxPixels / (width * height)));
+      seekFrame.width = Math.max(1, Math.floor(width * scale));
+      seekFrame.height = Math.max(1, Math.floor(height * scale));
+      const context = seekFrame.getContext("2d", { alpha: false });
+      if (!context) { clearHeldFrame(); return; }
+      context.drawImage(player, 0, 0, seekFrame.width, seekFrame.height);
+      seekFrame.hidden = false;
+    } catch {
+      clearHeldFrame();
+    }
+  }
+
   function beginSeek(position, duration) {
     if (pendingSeek) resetSeekFrame(pendingSeek);
+    else if (video) holdVisibleFrame();
     pendingSeek = { position, duration, source: active };
     if (video) showSeekIndicator(true);
   }
@@ -208,6 +238,7 @@ function createMediaPlayback(player, { feedback, loading, signal } = {}) {
     if (!pendingSeek) return;
     resetSeekFrame(pendingSeek);
     pendingSeek = undefined;
+    clearHeldFrame();
     showSeekIndicator(false);
     player.dispatchEvent(new CustomEvent("playback-seek-finished", { detail: { completed } }));
   }

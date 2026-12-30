@@ -81,6 +81,7 @@ class SitePage {
     const progress = trackPlaybackProgress(player, {
       feedback: video.querySelector("[data-player-error]"),
       loading: video.querySelector("[data-player-loading]"),
+      seekFrame: video.querySelector("[data-video-seek-frame]"),
       signal
     });
     const disposeVideo = initializeVideoPlayer(video, player, progress, signal);

@@ -406,8 +406,8 @@ function playbackTime(seconds) {
 
 const nextProgressStamp = progressStamps();
 
-function trackPlaybackProgress(player, { feedback, loading, signal, onListen } = {}) {
-  const playback = createMediaPlayback(player, { feedback, loading, signal });
+function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, onListen } = {}) {
+  const playback = createMediaPlayback(player, { feedback, loading, seekFrame, signal });
   const delivery = new ProgressDelivery({
     nextStamp: nextProgressStamp,
     send: async ({ url, csrf, ...body }) => {
