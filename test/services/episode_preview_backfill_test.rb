@@ -38,6 +38,30 @@ class EpisodePreviewBackfillTest < ActiveSupport::TestCase
     FileUtils.rm_f(frame) if frame
   end
 
+  test "failed enqueue holds cursor and persists a bounded retry instead of skipping an episode" do
+    source = MediaSource.new
+    entry = MediaItem.create!(source_key: source.key, kind: "episode", category: "Fixture", title: "Chapter",
+      relative_path: "Fixture/chapter.mp4", search_text: "fixture", scan_token: "test", byte_size: 1, file_modified_at: Time.current)
+    abort_enqueue = -> { throw :abort }
+    PrepareVideoPreviewJob.set_callback(:enqueue, :before, abort_enqueue)
+    result = VideoPreviewRequests.backfill_batch(source.key, cursor: 0, upper: entry.id, limit: 2)
+    assert_equal({ cursor: 0, queued: 0, waiting: true }, result)
+    assert_enqueued_with(job: BackfillEpisodePreviewsJob, args: [source.key, 0, entry.id, 2, nil, 1]) do
+      BackfillEpisodePreviewsJob.perform_now(source.key, 0, entry.id, 2, nil, 0)
+    end
+    assert_raises(ActiveJob::EnqueueError) do
+      BackfillEpisodePreviewsJob.perform_now(source.key, 0, entry.id, 2, nil, BackfillEpisodePreviewsJob::MAX_IDLE_CHECKS - 1)
+    end
+    assert_no_enqueued_jobs(only: PrepareVideoPreviewJob)
+    PrepareVideoPreviewJob.skip_callback(:enqueue, :before, abort_enqueue)
+    abort_enqueue = nil
+    assert_enqueued_jobs 1, only: PrepareVideoPreviewJob do
+      BackfillEpisodePreviewsJob.perform_now(source.key, 0, entry.id, 2, nil, 1)
+    end
+  ensure
+    PrepareVideoPreviewJob.skip_callback(:enqueue, :before, abort_enqueue) if abort_enqueue
+  end
+
   test "coordinator persists the cutoff and schedules a continuation only when needed" do
     source = MediaSource.new
     entries = 3.times.map do |number|

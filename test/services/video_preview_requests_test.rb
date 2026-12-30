@@ -42,6 +42,32 @@ class VideoPreviewRequestsTest < ActiveSupport::TestCase
       assert_no_enqueued_jobs(only: PrepareVideoPreviewJob) { LibraryScan.new(source).call }
     end
   end
+  test "large changed import admits twenty decodes and durably defers only remaining changed IDs" do
+    Dir.mktmpdir("video-preview-burst") do |root|
+      source = MediaSource.new(location: root)
+      paths = 25.times.map do |number|
+        path = Pathname(root).join("Documentales/Clip#{number}.mp4")
+        path.dirname.mkpath
+        path.write("synthetic")
+        path
+      end
+      assert_enqueued_jobs 20, only: PrepareVideoPreviewJob do
+        assert_enqueued_jobs 1, only: ContinueVideoPreviewImportJob do
+          LibraryScan.new(source).call
+        end
+      end
+      ids = MediaItem.in_source(source).where(kind: "video").order(:id).pluck(:id)
+      queued = enqueued_jobs.select { |job| job[:job] == PrepareVideoPreviewJob }.map { |job| job[:args][1] }
+      assert_equal 25, ids.size
+      assert_equal 20, queued.uniq.size
+      assert_enqueued_with(job: ContinueVideoPreviewImportJob, args: [source.key, ids - queued, 0])
+      result = VideoPreviewRequests.import_batch(source.key, ids - queued, source: source)
+      assert_equal 5, result[:queued]
+      assert_empty result[:remaining]
+      assert_no_enqueued_jobs(only: PrepareVideoPreviewJob) { LibraryScan.new(source).call }
+    end
+  end
+
   test "plan reports per kind and does not enqueue, apply only the bounded missing current revision" do
     source = MediaSource.new
     entries = MediaItem::VIDEO_KINDS.map do |kind|

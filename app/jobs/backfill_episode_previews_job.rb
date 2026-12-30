@@ -14,12 +14,14 @@ class BackfillEpisodePreviewsJob < ApplicationJob
     result = VideoPreviewRequests.backfill_batch(source_key, cursor: cursor, upper: upper, limit: limit, series_id: series_id)
     if result.fetch(:waiting)
       if idle_checks + 1 < MAX_IDLE_CHECKS
-        self.class.set(wait: 1.minute).perform_later(source_key, cursor, upper, limit, series_id, idle_checks + 1)
+        continuation = self.class.set(wait: 1.minute).perform_later(source_key, result.fetch(:cursor), upper, limit, series_id, idle_checks + 1)
+        raise ActiveJob::EnqueueError, "Episode preview backfill could not schedule continuation" unless continuation
       else
-        Rails.logger.warn("Episode preview backfill paused: pending queue did not drain")
+        raise ActiveJob::EnqueueError, "Episode preview backfill paused: pending queue or enqueue failure"
       end
     elsif (next_cursor = result.fetch(:cursor))
-      self.class.set(wait: 30.seconds).perform_later(source_key, next_cursor, upper, limit, series_id, 0)
+      continuation = self.class.set(wait: 30.seconds).perform_later(source_key, next_cursor, upper, limit, series_id, 0)
+      raise ActiveJob::EnqueueError, "Episode preview backfill could not schedule continuation" unless continuation
     else
       Rails.logger.info("Episode preview backfill finished scheduling the finite catalogue range")
     end

@@ -15,20 +15,48 @@ class VideoPreviewRequests
     return if ids.empty?
 
     ActiveRecord.after_all_transactions_commit do
-      with_enqueue_lock(source_key) do
-        pending = pending_revisions(source_key)
-        ids.uniq.each_slice(BATCH_SIZE) do |batch|
-          each_candidate(source_key, ids: batch, source: source || MediaSource.new, verify_index: source&.key == source_key) do |entry|
-            request = [entry.id, revision(entry)]
-            next if pending.include?(request)
+      result = import_batch(source_key, ids, source: source)
+      defer_import(source_key, result.fetch(:remaining), 0)
+    rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError, SystemCallError, IOError => error
+      Rails.logger.warn("Video preview: notification #{error.class}")
+    end
+  end
 
-            pending << request if enqueue(entry)
+  # Persist only the exact changed IDs that could not enter the source queue.
+  # A deferred import never sweeps the rest of the library.
+  def self.import_batch(source_key, ids, source: nil)
+    with_enqueue_lock(source_key) do
+      pending = pending_revisions(source_key)
+      slots = [MAX_APPLY - pending.size, 0].max
+      remaining = []
+      queued = 0
+      failed = false
+      ids.uniq.each_slice(BATCH_SIZE) do |batch|
+        each_candidate(source_key, ids: batch, source: source || MediaSource.new, verify_index: source&.key == source_key) do |entry|
+          request = [entry.id, revision(entry)]
+          next if pending.include?(request)
+
+          if slots.zero? || failed
+            remaining << entry.id
+          elsif enqueue(entry)
+            pending << request
+            queued += 1
+            slots -= 1
+          else
+            remaining << entry.id
+            failed = true
           end
         end
       end
-    rescue ActiveRecord::ActiveRecordError, SystemCallError, IOError => error
-      Rails.logger.warn("Video preview: notification #{error.class}")
+      { remaining: remaining, queued: queued }
     end
+  end
+
+  def self.defer_import(source_key, ids, idle_checks)
+    return if ids.empty?
+
+    job = ContinueVideoPreviewImportJob.set(wait: 1.minute).perform_later(source_key, ids, idle_checks)
+    raise ActiveJob::EnqueueError, "Video preview import continuation could not be queued" unless job
   end
 
   def self.report(source_key, apply: false, limit: MAX_APPLY, series_id: nil)
@@ -87,23 +115,28 @@ class VideoPreviewRequests
       slots = [limit - pending.size, 0].max
       return { cursor: cursor, queued: 0, waiting: true } if slots.zero?
 
-      attempted = queued = 0
+      queued = 0
+      last_scheduled = cursor
       next_cursor = nil
+      waiting = false
       each_candidate(source_key, series_id: series_id, verify_index: true, kind: "episode", after_id: cursor, upper_id: upper) do |entry|
         request = [entry.id, revision(entry)]
         next if pending.include?(request)
 
-        attempted += 1
-        if enqueue(entry)
-          pending << request
-          queued += 1
+        unless enqueue(entry)
+          next_cursor = last_scheduled
+          waiting = true
+          break
         end
-        if attempted >= slots
-          next_cursor = entry.id
+        pending << request
+        queued += 1
+        last_scheduled = entry.id
+        if queued >= slots
+          next_cursor = last_scheduled
           break
         end
       end
-      { cursor: next_cursor, queued: queued, waiting: false }
+      { cursor: next_cursor, queued: queued, waiting: waiting }
     end
   end
 
