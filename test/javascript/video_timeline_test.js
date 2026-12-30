@@ -365,3 +365,50 @@ test("a replaced source cannot record progress or consumed time until the actual
   assert.deepEqual(deliveries, [10, 90]);
   assert.deepEqual(observations, [10, 90]);
 });
+
+test("audio progress reload preserves actual cumulative proof and playback id, then an explicit restart gets new identifiers", () => {
+  const deliveries = [];
+  let sequence = 0;
+  const track = { progressUrl: "/titulo/7/actividad", playbackUrl: "/titulo/7/reproduccion", streamUrl: "/titulo/7/stream", resume: 0 };
+  function session() {
+    let clock = 0;
+    const player = Object.assign(new EventTarget(), { dataset: {}, readyState: 3, seeking: false,
+      paused: false, ended: false, currentTime: 0, duration: 100, playbackRate: 1 });
+    const document = { addEventListener() {}, querySelector: () => null, body: { dataset: { profileId: "1" } } };
+    const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) });
+    const context = {
+      document, window, navigator: {}, player, progressStamps: () => () => ({}),
+      randomPlaybackId: () => (++sequence).toString(16).padStart(32, "0"),
+      createMediaPlayback: () => ({ seeking: () => false, load(_, options) {
+        player.src = options.originalUrl; player.currentSrc = player.src; player.currentTime = options.position; player.paused = !options.autoplay;
+      } }),
+      ProgressDelivery: class { reset() {} save(values) { deliveries.push(JSON.parse(JSON.stringify(values))); } },
+      performance: { now: () => clock }, AbortController
+    };
+    const progress = vm.runInNewContext(js("playback_consumption.js") + "\n" + js("application.js") + "\ntrackPlaybackProgress(player, { onListen: () => {}, signal: new AbortController().signal })", context);
+    return { progress, player, observe(position, seconds) { clock = seconds * 1000; player.currentTime = position; fire(player, "timeupdate"); } };
+  }
+  const first = session();
+  first.progress.changeSource(track);
+  for (let i = 0; i <= 40; i++) first.observe(i, i);
+  const before = deliveries.at(-1);
+  const measurement = JSON.parse(JSON.stringify(first.progress.measurementFor(track)));
+  const after = session();
+  after.progress.changeSource({ ...track, resume: 40 }, { autoplay: true, recovering: true, measurement });
+  assert.equal(after.player.paused, false);
+  for (let i = 0; i <= 40; i++) after.observe(40 + i, i);
+  const continued = deliveries.at(-1);
+  assert.equal(continued.playback_id, before.playback_id);
+  assert.equal(continued.playback_consumption.id, before.playback_consumption.id);
+  assert.equal(Object.values(continued.playback_consumption.months).reduce((sum, value) => sum + value, 0), 80000);
+  assert.deepEqual(continued.playback_coverage.ranges, [[0, 80000]]);
+  after.progress.restart();
+  after.observe(0, 41); after.observe(1, 42);
+  const replay = deliveries.at(-1);
+  assert.notEqual(replay.playback_id, before.playback_id);
+  assert.notEqual(replay.playback_consumption.id, before.playback_consumption.id);
+  assert.deepEqual(replay.playback_coverage.ranges, [[0, 1000]]);
+  const invalid = session();
+  invalid.progress.changeSource({ ...track, resume: 40 }, { autoplay: true, recovering: true, measurement: { ...measurement, trackId: "8" } });
+  assert.equal(invalid.player.paused, true);
+});

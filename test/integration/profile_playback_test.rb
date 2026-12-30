@@ -45,6 +45,33 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
     assert_select "#music-session-#{second.id}[data-turbo-permanent]", count: 1
   end
 
+  test "a resumed measured listening session counts as one history event and one listen across reload" do
+    previous = ENV["MELOTRON_MEDIA_SOURCE"]
+    Dir.mktmpdir do |root|
+      ENV["MELOTRON_MEDIA_SOURCE"] = root
+      path = Pathname(root).join("Música/Artist/Album/Track.flac")
+      path.dirname.mkpath
+      path.binwrite("indexed synthetic media")
+      LibraryScan.new.call
+      track = MediaItem.in_source(MediaSource.new).sole
+      profile = Profile.create!(name: "Listener reload")
+      post sign_in_path, params: { profile_id: profile.id }
+      proof = "a" * 32
+      report = ->(position) { playback_evidence(track, profile: profile, id: proof, duration: 100, ranges: [[0, position * 1000]]).merge(position: position, playback_id: "b" * 32) }
+      post media_activity_path(track), params: report.call(40), as: :json
+      assert_response :no_content
+      entry = profile.media_activities.sole
+      assert_empty entry.track_listens
+      post media_activity_path(track), params: report.call(80), as: :json
+      assert_equal 1, response.parsed_body.fetch("listen_count")
+      assert_equal [proof], entry.track_listens.pluck(:playback_id)
+      assert_equal [proof], entry.playback_consumptions.distinct.pluck(:playback_id)
+      assert_equal 80_000, PlaybackHistory.new(profile).events.sole.measured_ms
+    end
+  ensure
+    ENV["MELOTRON_MEDIA_SOURCE"] = previous
+  end
+
   test "delayed progress cannot overwrite a newer seek but completed listens are counted once" do
     previous = ENV["MELOTRON_MEDIA_SOURCE"]
     Dir.mktmpdir do |root|

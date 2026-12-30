@@ -149,10 +149,12 @@ test("reload handoff retains exact duplicate occurrence, queue ordering and one-
   queue.toggleShuffle();
   const original = queue.snapshot();
   f.navigate("/coleccion/3");
-  f.session().save(original, 34.5, true);
-  assert.doesNotMatch(Array.from(f.values.values())[0], /PRIVATE-TOKEN|streamUrl|progressUrl|playbackUrl|detailsUrl/);
+  const measurement = { trackId: "2", playbackId: "a".repeat(32), consumption: { id: "b".repeat(32), months: {}, ranges: [] } };
+  f.session().save(original, 34.5, true, measurement);
+  assert.doesNotMatch(Array.from(f.values.values())[0], /PRIVATE-TOKEN|sound.wav|streamUrl|progressUrl|playbackUrl|detailsUrl/);
   const restored = f.session().take(true);
   assert.equal(restored.playing, true);
+  assert.equal(restored.measurement.playbackId, measurement.playbackId);
   assert.equal(f.values.size, 0);
   const copy = new PlaybackQueue();
   assert.equal(copy.restore(restored.queue), true);

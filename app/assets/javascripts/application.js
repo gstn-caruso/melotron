@@ -427,10 +427,13 @@ function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, o
   let consumption;
   const playbackProfileId = document.body.dataset.profileId;
 
-  function resetProgress() {
+  function resetProgress(measurement) {
     delivery.reset();
-    consumption = new PlaybackConsumption(randomPlaybackId());
-    playbackId = onListen ? randomPlaybackId() : undefined;
+    const continuing = onListen && measurement && typeof measurement.playbackId === "string" && /^[0-9a-f]{32}$/.test(measurement.playbackId) &&
+      PlaybackConsumption.restore(measurement.consumption);
+    consumption = continuing || new PlaybackConsumption(randomPlaybackId());
+    playbackId = onListen ? (continuing ? measurement.playbackId : randomPlaybackId()) : undefined;
+    return Boolean(continuing);
   }
 
   resetProgress();
@@ -473,9 +476,16 @@ function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, o
       saveProgress(true);
       resetProgress();
     },
-    changeSource(track, { autoplay = true } = {}) {
+    measurementFor(track) {
+      if (!onListen || !playbackId || player.ended || player.dataset.progressUrl !== track.progressUrl) return;
+      const trackId = track.progressUrl?.match(/^\/titulo\/([1-9][0-9]{0,15})\/actividad$/)?.[1];
+      if (trackId) return { trackId, playbackId, consumption: consumption.checkpoint() };
+    },
+    changeSource(track, { autoplay = true, recovering = false, measurement } = {}) {
       saveProgress(true);
-      resetProgress();
+      const trackId = track.progressUrl?.match(/^\/titulo\/([1-9][0-9]{0,15})\/actividad$/)?.[1];
+      const continuing = resetProgress(recovering && trackId && measurement?.trackId === trackId ? measurement : undefined);
+      if (recovering && !continuing) autoplay = false;
       player.dataset.progressUrl = track.progressUrl;
       playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, autoplay });
     }

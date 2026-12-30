@@ -193,13 +193,14 @@ class MusicReloadSession {
     try { this.storage?.removeItem(MusicReloadSession.key); } catch { /* optional recovery */ }
   }
 
-  save(snapshot, position, playing) {
+  save(snapshot, position, playing, measurement) {
     this.clear();
     if (!this.profile || !Number.isFinite(position) || position < 0 || snapshot.current < 0 || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
     const tracks = snapshot.tracks.map((track) => this.encodeTrack(track));
     if (tracks.some((track) => !track)) return;
     const value = JSON.stringify({ profile: this.profile, pathname: this.pathname(), time: this.clock(),
-      queue: { ...snapshot, tracks }, position, playing: playing === true });
+      queue: { ...snapshot, tracks }, position, playing: playing === true,
+      measurement: measurement?.trackId === tracks[snapshot.current]?.id ? measurement : undefined });
     if (value.length > MusicReloadSession.MAX_BYTES) return;
     try { this.storage?.setItem(MusicReloadSession.key, value); } catch { /* optional recovery */ }
   }
@@ -210,7 +211,7 @@ class MusicReloadSession {
     this.clear();
     if (!reload || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
     try {
-      const { profile, pathname, time, queue, position, playing } = JSON.parse(raw);
+      const { profile, pathname, time, queue, position, playing, measurement } = JSON.parse(raw);
       const age = this.clock() - time;
       if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(age) || age < 0 || age > MusicReloadSession.MAX_AGE ||
           !Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
@@ -220,7 +221,8 @@ class MusicReloadSession {
       if (tracks.some((track) => !track)) return;
       tracks[queue.current].resume = position;
       return { queue: { tracks, current: queue.current, unshuffled: queue.unshuffled, shuffle: queue.shuffle, repeat: queue.repeat,
-        stopAfter: queue.stopAfter, playlistId: this.text(queue.playlistId) || undefined }, playing };
+        stopAfter: queue.stopAfter, playlistId: this.text(queue.playlistId) || undefined }, playing,
+        measurement: measurement?.trackId === queue.tracks[queue.current].id ? measurement : undefined };
     } catch { return; }
   }
 
@@ -235,7 +237,7 @@ class MusicReloadSession {
   encodeTrack(track) {
     const id = typeof track.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
     if (!id || track.progressUrl !== `/titulo/${id}/actividad` || track.playbackUrl !== `/titulo/${id}/reproduccion`) return;
-    return { id, title: this.text(track.title), artist: this.text(track.artist), filename: this.text(track.filename),
+    return { id, title: this.text(track.title), artist: this.text(track.artist),
       playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) } };
   }
@@ -243,7 +245,7 @@ class MusicReloadSession {
   decodeTrack(track) {
     const id = this.id(track?.id);
     if (!id) return;
-    return { title: this.text(track.title), artist: this.text(track.artist), filename: this.text(track.filename),
+    return { title: this.text(track.title), artist: this.text(track.artist), filename: "",
       playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) },
       detailsUrl: `/titulo/${id}`, streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad` };

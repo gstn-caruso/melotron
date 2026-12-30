@@ -6,6 +6,36 @@ class PlaybackConsumption {
 
   constructor(id) { this.#id = id; }
 
+  // Restore only accumulated observations, never the previous clock sample:
+  // a document reload is a discontinuity, not evidence of played media.
+  checkpoint(current = new Date()) {
+    return { ...this.payload(current), ranges: this.coverage().ranges };
+  }
+
+  static restore(checkpoint, current = new Date()) {
+    if (!checkpoint || typeof checkpoint.id !== "string" || !/^[0-9a-f]{32}$/.test(checkpoint.id) ||
+        !checkpoint.months || typeof checkpoint.months !== "object" || Array.isArray(checkpoint.months) ||
+        !Array.isArray(checkpoint.ranges) || checkpoint.ranges.length > 128) return;
+    const monthStart = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1));
+    const previousStart = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 1));
+    const followingStart = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + 1, 1));
+    const limits = { [monthStart.toISOString().slice(0, 10)]: followingStart - monthStart,
+      [previousStart.toISOString().slice(0, 10)]: monthStart - previousStart };
+    const entries = Object.entries(checkpoint.months);
+    if (entries.length > 2 || entries.some(([month, ms]) => !Object.hasOwn(limits, month) || !Number.isSafeInteger(ms) || ms <= 0 || ms > limits[month])) return;
+    const maximum = 30 * 24 * 60 * 60 * 1000;
+    if (checkpoint.ranges.some((range) => !Array.isArray(range) || range.length !== 2 ||
+        !range.every((point) => Number.isSafeInteger(point) && point >= 0 && point <= maximum) || range[0] >= range[1])) return;
+    const consumption = new PlaybackConsumption(checkpoint.id);
+    consumption.#months = Object.fromEntries(entries);
+    checkpoint.ranges.forEach(([start, end]) => consumption.#cover(start, end));
+    const measured = entries.reduce((sum, [, ms]) => sum + ms, 0);
+    const covered = consumption.#ranges.reduce((sum, [start, end]) => sum + end - start, 0);
+    const tolerance = Math.max(Math.floor(measured / 20), Math.min(500, Math.floor(measured / 2)));
+    if (covered > measured * 2 + tolerance) return;
+    return consumption;
+  }
+
   discontinue() { this.#previous = undefined; }
 
   observe(sample) {

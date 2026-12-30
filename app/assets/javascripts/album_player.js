@@ -322,7 +322,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     loadTrack(track);
   }
 
-  function loadTrack(track, { autoplay = true } = {}) {
+  function loadTrack(track, { autoplay = true, recovering = false, measurement } = {}) {
     title.textContent = track.title;
     title.href = track.detailsUrl;
     title.hidden = false;
@@ -333,7 +333,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     fullscreenAlbum.hidden = !track.release.title;
     fullscreenAlbum.textContent = track.release.title || "";
     displayCover(cover, track.release.cover);
-    progress.changeSource(track, { autoplay });
+    progress.changeSource(track, { autoplay, recovering, measurement });
     dock.hidden = false;
     session.dataset.active = "true";
     syncPageTrack();
@@ -668,14 +668,15 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   if (recovered && playbackQueue.restore(recovered.queue)) {
     delete player.dataset.progressUrl;
     player.preload = "metadata";
-    loadTrack(playbackQueue.current, { autoplay: recovered.playing });
+    loadTrack(playbackQueue.current, { autoplay: recovered.playing, recovering: true, measurement: recovered.measurement });
   }
   window.addEventListener?.("pagehide", (event) => {
     reloadSession.clear();
     if (event.persisted || session.hidden || !playbackQueue.current || player.error || player.readyState === 0 ||
         player.currentSrc !== player.src || !Number.isFinite(player.currentTime)) return;
     reloadSession.save(playbackQueue.snapshot(), player.ended ? 0 : player.currentTime,
-      !player.paused && !player.ended && !player.seeking && !progress.playback.seeking());
+      !player.paused && !player.ended && !player.seeking && !progress.playback.seeking(),
+      progress.measurementFor?.(playbackQueue.current));
   });
   expand.hidden = !canExpand;
   return { showPage };
