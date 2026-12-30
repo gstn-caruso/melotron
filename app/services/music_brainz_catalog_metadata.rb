@@ -15,7 +15,7 @@ class MusicBrainzCatalogMetadata
     @client = client
   end
 
-  def album_groups(albums, embedded)
+  def album_groups(albums, embedded, strict: false)
     clauses = albums.filter_map do |album|
       group_id = embedded.fetch(album)["release_group_id"]
       if musicbrainz_id?(group_id)
@@ -30,13 +30,13 @@ class MusicBrainzCatalogMetadata
     indexed = results.index_by { |group| group.fetch("id") }
     albums.to_h do |album|
       id = embedded.fetch(album)["release_group_id"]
-      [album, indexed[id] || match(album, results)]
+      [album, indexed[id] || (match(album, results, strict: strict) unless strict && musicbrainz_id?(id))]
     end
   end
 
-  def details(entry, embedded, group: nil)
+  def details(entry, embedded, group: nil, strict: false)
     id = embedded["musicbrainz_id"]
-    entry.kind == "album" ? album_details(id, group) : track_details(entry, id)
+    entry.kind == "album" ? album_details(id, group) : track_details(entry, id, strict: strict)
   end
 
   def album_with_tracks(entry, embedded, group: nil)
@@ -92,12 +92,12 @@ class MusicBrainzCatalogMetadata
     data
   end
 
-  def track_details(entry, id)
+  def track_details(entry, id, strict: false)
     input_id = id
     if !id && entry.artist.present?
       query = "recording:#{phrase(entry.title)} AND artist:#{phrase(entry.artist)}"
       recordings = Array(request("recording/", query: query, limit: 25)&.fetch("recordings", []))
-      id = match(entry, recordings)&.fetch("id", nil)
+      id = match(entry, recordings, strict: strict)&.fetch("id", nil)
     end
     return {} unless musicbrainz_id?(id)
 
@@ -108,7 +108,7 @@ class MusicBrainzCatalogMetadata
     metadata("recording", id, [recording], credits, input_id).merge("recording_id" => id)
   end
 
-  def match(entry, results)
+  def match(entry, results, strict: false)
     return if entry.artist.blank?
 
     matches = results.select do |record|
@@ -119,6 +119,7 @@ class MusicBrainzCatalogMetadata
     end
     same_year = matches.select { |record| MediaText.year(record["first-release-date"]) == entry.year } if entry.year
     return same_year.first if same_year&.one?
+    return if strict
 
     matches.first if matches.one? && (!entry.year || MediaText.year(matches.first["first-release-date"]).nil?)
   end

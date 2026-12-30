@@ -13,8 +13,12 @@ class SeriesEpisodes
     roles = extra_roles(entries)
     @extras = []
     @seasons = {}
+    if entries.any? { |entry| entry.catalog_metadata_snapshot.source("public_identity").present? }
+      public_parent = CatalogPublicIdentity.reference(series)
+      public_parent_imdb = CatalogPublicIdentity.imdb_reference(series)
+    end
     entries.each do |entry|
-      card = Episode.new(entry, progress[entry.id], verified[entry.id])
+      card = Episode.new(entry, progress[entry.id], verified[entry.id], public_parent: public_parent, public_parent_imdb: public_parent_imdb)
       if (role = roles[entry.id] || folder_role(entry))
         @extras << [role, card]
       elsif entry.kind == "episode"
@@ -114,7 +118,9 @@ class SeriesEpisodes
   class Episode
     attr_reader :entry, :activity
 
-    def initialize(entry, activity, verified)
+    def initialize(entry, activity, verified, public_parent: nil, public_parent_imdb: nil)
+      @public_parent = public_parent
+      @public_parent_imdb = public_parent_imdb
       @entry = entry
       @activity = activity
       @verified = verified
@@ -132,7 +138,7 @@ class SeriesEpisodes
       title = entry.display_title
       return title if entry.manual_metadata.key?("title") || !generic?(title)
 
-      primary = imdb_metadata["primary_title"]
+      primary = imdb_metadata["primary_title"].presence || public_metadata["primary_title"]
       primary if primary.present? && !generic?(primary)
     end
 
@@ -146,7 +152,7 @@ class SeriesEpisodes
     end
 
     def synopsis
-      entry.display_synopsis&.fetch("text", nil)
+      entry.display_synopsis&.fetch("text", nil) || public_metadata["description"]
     end
 
     def duration_minutes
@@ -166,6 +172,10 @@ class SeriesEpisodes
     def watched? = activity&.watched? || false
 
     private
+
+    def public_metadata
+      @public_metadata ||= CatalogPublicIdentity.current(entry, parent: @public_parent, parent_imdb: @public_parent_imdb) || {}
+    end
 
     def imdb_metadata
       @imdb_metadata ||= @verified ? entry.imported_metadata.fetch("imdb", {}) : {}

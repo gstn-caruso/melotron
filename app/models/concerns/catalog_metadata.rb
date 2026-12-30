@@ -46,10 +46,12 @@ module CatalogMetadata
   end
 
   def catalog_provider_identity_matches?(provider, data = catalog_metadata_snapshot.source(provider))
+    return CatalogPublicIdentity.current(self).present? if provider == "public_identity"
     return true unless %w[cinemeta wikidata wikipedia].include?(provider)
 
-    if kind == "episode" && %w[wikidata wikipedia].include?(provider) && catalog_metadata_snapshot.enrichment_attempt(provider).present?
-      return false unless data["input_id"].present? && CatalogEnrichmentIdentity.screen(self) == data["input_id"]
+    if catalog_metadata_snapshot.enrichment_attempt(provider).present?
+      ref = CatalogPublicIdentity.reference(self)
+      return false unless ref.present? && ref == data["input_id"]
     end
     accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: data["input_id"])
   end
@@ -118,16 +120,18 @@ module CatalogMetadata
     end
     credits["artist"] = [{ "name" => artist }] if credits["artist"].empty? && artist.present?
 
+    links = sources.filter_map do |provider, entry|
+      next if provider == "imdb" && entry["genres"].blank?
+      [provider, entry["url"]] if entry["url"].present?
+    end.to_h
+    if (identity = CatalogPublicIdentity.current(self))
+      provider = identity["provider"] == "wikidata" ? "wikidata" : "cinemeta_public"
+      links[provider] ||= identity["entity_url"]
+    end
     {
-      **topics_from(data),
-      countries: countries_from(data),
-      credits: credits, screen_people: screen_people,
-      sources: sources.filter_map do |provider, entry|
-        next if provider == "imdb" && entry["genres"].blank?
-
-        [provider, entry["url"]] if entry["url"].present?
-      end.to_h
+      **topics_from(data), countries: countries_from(data), credits: credits, screen_people: screen_people, sources: links
     }
+
   end
 
   private

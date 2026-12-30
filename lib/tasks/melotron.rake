@@ -154,10 +154,12 @@ namespace :melotron do
   end
 
   desc "Enriquece el catálogo incrementalmente, una consulta secuencial por vez; límite de obras, peticiones totales y minutos"
-  task :enrich_catalog, [:limit, :requests, :minutes] => :environment do |_task, args|
+  task :enrich_catalog, [:limit, :requests, :minutes, :identities] => :environment do |_task, args|
+    abort "Usá discover o vacío." unless [nil, "", "discover"].include?(args[:identities])
     result = DailyCatalogEnrichment.new.call(limit: args[:limit].present? ? Integer(args[:limit], 10) : nil,
       requests: args[:requests].present? ? Integer(args[:requests], 10) : nil,
-      seconds: args[:minutes].present? ? Integer(args[:minutes], 10) * 60 : 10.minutes.to_i)
+      seconds: args[:minutes].present? ? Integer(args[:minutes], 10) * 60 : 10.minutes.to_i,
+      discover_identities: args[:identities] == "discover")
     puts result.to_json
   rescue ArgumentError => error
     abort error.message

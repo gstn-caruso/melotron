@@ -198,7 +198,11 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
       assert_empty series.reload.imported_metadata
       next_provider = Movies.new
       runner(source, movies: next_provider).call(limit: 1)
-      assert_equal [series.id], next_provider.calls
+      assert_equal 1, next_provider.calls.size
+      assert_empty series.reload.imported_metadata
+      third_provider = Movies.new
+      runner(source, movies: third_provider).call(limit: 1)
+      assert_equal [series.id], third_provider.calls
       assert_equal ["Drama"], series.reload.catalog_genres
     end
   end
@@ -219,6 +223,33 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
       end
       runner(source, movies: movies).call
       assert_equal [entry.id], movies.calls
+    end
+  end
+
+  test "discovery mode persists a pending reason and later enriches an exact QID without claiming an IMDb match" do
+    with_source do |source|
+      entry = film(source, "Faro", nil)
+      identity = Object.new
+      identity.define_singleton_method(:discover) do |_entry|
+        CatalogIdentityDiscovery::Result.new({ "provider" => "wikidata", "qid" => "Q123", "entity_url" => "https://www.wikidata.org/wiki/Q123", "evidence" => "exact_title_type_year" }, nil)
+      end
+      movies = Movies.new
+      def movies.wikidata(entries, references:)
+        entry = entries.first
+        @calls << [entry.id, references[entry.id]]
+        { entry.id => { "input_id" => "Q123", "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Drama"] } }
+      end
+      first = DailyCatalogEnrichment.new(source, budget: Budget.new, identity_discovery: identity, movies: movies, wiki: Wiki.new, film_sources: Sources.new, music: Music.new).call(discover_identities: true)
+      assert_equal 1, first[:identities_found]
+      assert_equal "Q123", CatalogPublicIdentity.reference(entry.reload)
+      assert_nil entry.official_imdb_match
+      assert_nil entry.imdb_score
+      assert_empty movies.calls
+      second = DailyCatalogEnrichment.new(source, budget: Budget.new, identity_discovery: identity, movies: movies, wiki: Wiki.new, film_sources: Sources.new, music: Music.new).call(discover_identities: true)
+      assert_equal [[entry.id, "Q123"]], movies.calls
+      assert_operator second[:updated], :>=, 1
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      assert_nil entry.catalog_imdb_id
     end
   end
 

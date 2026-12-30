@@ -23,10 +23,10 @@ class CatalogMetadataSnapshot
     @document.fetch("enrichment_attempts", {}).fetch(provider, {})
   end
 
-  def recording_enrichment(provider, identity, outcome, at:)
+  def recording_enrichment(provider, identity, outcome, at:, reason: nil)
     attempts = @document.fetch("enrichment_attempts", {}).merge(provider => {
-      "identity" => identity, "outcome" => outcome, "at" => at.to_i
-    })
+      "identity" => identity, "outcome" => outcome, "at" => at.to_i, "reason" => reason
+    }.compact)
     @document.merge("identity" => @identity, "sources" => sources, "enrichment_attempts" => attempts)
   end
 

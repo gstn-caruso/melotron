@@ -1,5 +1,5 @@
 class CatalogMetadataCoverage
-  PROVIDERS = %w[nfo embedded imdb cinemeta wikidata wikipedia musicbrainz manual].freeze
+  PROVIDERS = %w[nfo embedded imdb cinemeta wikidata wikipedia musicbrainz public_identity manual].freeze
 
   def initialize(source = MediaSource.new)
     @source = source

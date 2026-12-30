@@ -59,9 +59,9 @@ class WikipediaFilmSynopses
   end
 
   def verified_synopses(id, articles: nil)
-    return {} unless ImdbItems::ID.match?(id.to_s)
+    return {} unless ImdbItems::ID.match?(id.to_s) || CatalogPublicIdentity::QID.match?(id.to_s)
 
-    articles ||= verified_article_links([id]).fetch(id, [])
+    articles ||= CatalogPublicIdentity::QID.match?(id) ? entity_articles(id) : verified_article_links([id]).fetch(id, [])
     translations = articles.filter_map do |language, title|
       synopsis = article_synopsis(language, title)
       [language, synopsis.stringify_keys] if synopsis
@@ -102,6 +102,24 @@ class WikipediaFilmSynopses
   def save_synopses(film, data)
     MediaItem.where(id: film.id, available: true, kind: "movie", title: film.title,
       original_title: film.original_title, year: film.year, imdb_id: film.imdb_id).update_all(wikipedia_synopses: data)
+  end
+
+  def entity_articles(qid)
+    query = <<~SPARQL
+      SELECT DISTINCT ?film ?es ?en WHERE {
+        BIND(wd:#{qid} AS ?film)
+        OPTIONAL { ?es schema:about ?film; schema:isPartOf <https://es.wikipedia.org/>. }
+        OPTIONAL { ?en schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>. }
+      }
+    SPARQL
+    bindings = json("https://query.wikidata.org/sparql", query: query, format: "json").dig("results", "bindings")
+    return [] unless bindings.is_a?(Array) && bindings.one? && bindings.first.dig("film", "value").to_s.match?(%r{\Ahttps?://www\.wikidata\.org/entity/#{qid}\z})
+
+    LANGUAGES.filter_map do |language|
+      prefix = "https://#{language}.wikipedia.org/wiki/"
+      link = bindings.first.dig(language, "value").to_s
+      [language, URI::DEFAULT_PARSER.unescape(link.delete_prefix(prefix))] if link.start_with?(prefix)
+    end
   end
 
   def article_links(imdb_ids)

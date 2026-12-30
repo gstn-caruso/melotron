@@ -52,7 +52,7 @@ class MovieDetailPresentation
   def lower_details
     seen = genres.map { |genre| MediaText.normalize(genre) }
     @details.merge(credits: @details.fetch(:credits).except("director"), genres: [],
-      sources: @details.fetch(:sources).slice("wikidata", "wikipedia"),
+      sources: @details.fetch(:sources).slice("wikidata", "wikipedia", "cinemeta_public"),
       tags: @details.fetch(:tags).reject { |tag| seen.include?(MediaText.normalize(tag)) })
   end
 

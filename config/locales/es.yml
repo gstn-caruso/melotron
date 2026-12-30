@@ -506,6 +506,7 @@ es:
     providers:
       wikidata: Wikidata
       wikipedia: Wikipedia
+      cinemeta_public: Cinemeta
       cinemeta: IMDb vía Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz

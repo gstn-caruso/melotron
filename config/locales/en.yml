@@ -487,6 +487,7 @@ en:
     providers:
       wikidata: Wikidata
       wikipedia: Wikipedia
+      cinemeta_public: Cinemeta
       cinemeta: IMDb via Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz

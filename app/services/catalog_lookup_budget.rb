@@ -8,7 +8,7 @@ class CatalogLookupBudget
   HOST_GROUPS = {
     "query.wikidata.org" => "wikidata", "www.wikidata.org" => "wikidata",
     "es.wikipedia.org" => "wikipedia", "en.wikipedia.org" => "wikipedia",
-    "musicbrainz.org" => "musicbrainz"
+    "musicbrainz.org" => "musicbrainz", "v3.cinemeta.strem.io" => "cinemeta", "cinemeta-live.strem.io" => "cinemeta"
   }.freeze
 
   attr_reader :counts, :cooldowns
