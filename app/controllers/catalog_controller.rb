@@ -37,7 +37,7 @@ class CatalogController < ApplicationController
 
     @folder = @browse_filter.folder
     catalog = CatalogBrowse.new(@browse_filter, items: visible_items, collections: collections,
-      activities: current_profile.media_activities, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
+      activities: current_profile.media_activities)
     return browse_concerts(catalog) if @browse_filter.concerts?
 
     navigate_catalog(folder: @folder, tab: @browse_filter.tab, browsing: true)

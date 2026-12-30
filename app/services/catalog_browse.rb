@@ -3,7 +3,7 @@ class CatalogBrowse
 
   attr_reader :items, :collections
 
-  def initialize(filter, items:, collections:, activities:, source_key: nil, hidden_movie_ids: Set.new)
+  def initialize(filter, items:, collections:, activities:)
     @filter = filter
     folder = filter.physical_folder
     @items = folder ? items.where(category: folder).where("instr(relative_path, '/') > 0") : items

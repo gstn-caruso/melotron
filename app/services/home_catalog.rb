@@ -39,11 +39,10 @@ class HomeCatalog
       @items.where(kind: "track").order_display_title.first
   end
 
-  def saga_cards(entries: nil)
+  def saga_cards
     return [] unless @source_key
 
-    projection = saga_projection
-    projection.order(projection.matching_cards(entries: entries))
+    saga_projection.cards
   end
 
   def editorial_previews(limit: SHELF_SIZE)
@@ -79,7 +78,7 @@ class HomeCatalog
 
   def saga_projection
     @saga_projection ||= CatalogSagaProjection.new(source_key: @source_key,
-      items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), preload_metadata: false, hidden_movie_ids: @hidden_movie_ids)
+      items: @items.where(kind: %w[movie episode video]), collections: @collections.where(kind: "series"), hidden_movie_ids: @hidden_movie_ids)
   end
 
   def preview(shelf, records, limit)

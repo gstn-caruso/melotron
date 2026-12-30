@@ -66,7 +66,7 @@ class CatalogNavigation
         folder = fields["carpeta"]
         tab = fields["tipo"].presence_in(%w[movies series]) || primary_tab(navigation)
         return link_for_folder(folder, tab: tab)&.section if related_folder?(folder, navigation)
-        if folder.blank? && fields["tipo"].in?(%w[movies series]) && related_tab?(tab, navigation)
+        if (folder.blank? || CatalogClassification.canonical_cinema_folder?(tab, folder)) && fields["tipo"].in?(%w[movies series]) && related_tab?(tab, navigation)
           return link_for_tab(tab)&.section
         end
       when %r{\A/peliculas/#{MovieSlug::SEGMENT}\z}

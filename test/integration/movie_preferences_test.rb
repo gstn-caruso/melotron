@@ -157,7 +157,8 @@ class MoviePreferencesTest < ActionDispatch::IntegrationTest
       patch movie_preference_path(movie), params: { operation: "like", profile_id: @ana.id }
       assert_redirected_to media_item_path(movie)
       patch movie_preference_path(movie), params: { operation: "hide", profile_id: @ana.id, return_url: "https://example.invalid" }
-      assert_redirected_to browse_path(carpeta: folder)
+      destination = folder == "Anime" ? browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime") : browse_path(carpeta: folder)
+      assert_redirected_to destination
       follow_redirect!
       assert_response :success
       assert_select ".media-card[href=?]", media_item_path(movie), count: 0

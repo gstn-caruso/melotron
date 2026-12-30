@@ -30,8 +30,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         [media_collection_path(episode.media_collection), "Series"],
         [media_item_path(episode), "Series"],
         [media_item_path(movie), "Películas"],
-        [media_collection_path(items.find_by!(title: "Noche").media_collection), "Anime"],
-        [media_item_path(items.find_by!(title: "Noche")), "Anime"],
+        [media_collection_path(items.find_by!(title: "Noche").media_collection), "Series"],
+        [media_item_path(items.find_by!(title: "Noche")), "Series"],
         [media_collection_path(track.media_collection), "Música"],
         [media_item_path(loose_track), "Música"],
         [media_item_path(video), "Documentales"],
@@ -180,7 +180,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "refreshes top-level navigation on reindex and browses the selected folder only" do
+  test "refreshes physical folder navigation while combining Anime within logical Movies and Series" do
     with_library do |root|
       add_file(root, "Anime/Luna/S01E01 - Salida.mp4")
       add_file(root, "Anime/Luna/Películas/Luna nueva (2025).mp4")
@@ -197,28 +197,26 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
       get catalog_search_path
       assert_select ".main-nav a:not([aria-label])" do |links|
-        assert_equal %w[Inicio Películas Series Anime Documental Música Recitales], links.map(&:text)
+        assert_equal %w[Inicio Películas Series Documental Música Recitales], links.map(&:text)
       end
 
-      get css_select(".main-nav a").find { |link| link.text == "Anime" }["href"]
-      assert_select '.main-nav a[aria-current="page"]', count: 1, text: "Anime"
+      get browse_path(carpeta: "Anime")
+      assert_redirected_to browse_path(tipo: "series", carpeta: "Series", categoria: "Anime")
+      follow_redirect!
+      assert_select '.main-nav a[aria-current="page"]', count: 1, text: "Series"
       assert_select '[data-site-page].cinema-page.catalog-surface.flat-catalog-navigation', count: 1
       assert_select '.topbar .main-nav:not(.glass-surface)', count: 1
-      assert_select "main h1.sr-only", text: "Anime"
-      assert_select ".catalog-section .media-grid[data-remote-grid]"
-      assert_select ".catalog-filter-row label[for=browse-sort]", text: "Ordenar por"
-      assert_select ".saga-grid .card-title", count: 1, text: "Luna"
-      assert_select ".media-grid .media-series .card-title", count: 0, text: "Luna"
-      assert_select ".media-grid .media-movie .card-title", count: 0, text: "Luna nueva"
+      assert_select "#browse-genre option[selected][value='Anime']"
+      assert_select ".saga-grid", count: 0
+      assert_select ".media-grid .media-series .card-title", count: 1, text: "Luna"
       assert_select ".media-grid .card-title", text: /Órbita|Faro|Conversación/, count: 0
-      get css_select(".saga-grid a.media-card").first["href"]
-      assert_response :success
-      assert_select ".saga-series-link"
-      assert_select ".media-grid .card-title", text: "Luna nueva"
+      get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime")
+      assert_select ".media-grid .media-movie .card-title", count: 1, text: "Luna nueva"
+      assert_select ".media-grid .card-title", text: "Faro", count: 0
 
-      get browse_path(tipo: "series", carpeta: "Series")
+      get browse_path(tipo: "series", carpeta: "Series", vista: "all")
       assert_select ".media-grid .media-series .card-title", text: "Órbita"
-      assert_select ".media-grid .card-title", text: "Luna", count: 0
+      assert_select ".media-grid .card-title", text: "Luna", count: 1
       assert_select 'form[action=?]', browse_path do |forms|
         form = forms.find { |candidate| candidate.at_css("select#browse-sort") }
         assert_equal "series", form.at_css("input[name=tipo]")["value"]
@@ -233,12 +231,15 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '.main-nav:not(.glass-surface)'
       get catalog_home_path(categoria: "anime"), headers: { "Accept-Language" => "es" }
       assert_select '[data-site-page].cinema-page.flat-catalog-navigation'
-      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Anime"
-      assert_select "main h1.sr-only", text: "Anime"
+      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Inicio"
+      assert_select "main h1", text: "Anime"
+      assert_select ".media-grid .card-title", text: "Luna"
+      assert_select ".media-grid .card-title", text: "Luna nueva"
       assert_select '.main-nav a[aria-current="page"]', count: 0
-      get browse_path(tipo: "movies", carpeta: "Películas")
+      get browse_path(tipo: "movies", carpeta: "Películas", vista: "all")
       assert_select ".media-grid .media-movie .card-title", text: "Faro"
-      assert_select ".media-grid .card-title", text: /Luna nueva|Suelto/, count: 0
+      assert_select ".media-grid .media-movie .card-title", text: "Luna nueva"
+      assert_select ".media-grid .media-movie .card-title", text: "Suelto", count: 1
 
       root.join("Documental").rename(root.join("No ficción"))
       LibraryScan.new.call

@@ -48,7 +48,7 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
       assert_select ".catalog-grid--featured_grid > .media-card-shell:first-child .media-card[href=?]", media_item_path(@second)
       assert_select ".catalog-grid--compact .media-card[href^=?]", catalog_saga_path(@saga), count: 1
       assert_select ".media-card[href=?]", media_item_path(@first), count: 1
-      assert_select ".media-card[href=?]", media_item_path(@saga_movie), count: 0
+      assert_select ".media-card[href=?]", media_item_path(@saga_movie), count: 1
       assert_select ".media-card[href=?]", media_item_path(newcomer), count: 1
       assert_select "#planned-catalog-all[href=?]", catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_select "a[href=?]", catalog_home_path(categoria: drama.key.delete_prefix("home:"), desde_portada: 1)
@@ -183,7 +183,7 @@ class CatalogSectionRenderingTest < ActionDispatch::IntegrationTest
     folder = { "movies" => "Películas", "music" => "Música" }.fetch(surface)
     filter = CatalogBrowseFilter.new(tab: surface, query: nil, folder: folder, category: nil, order: nil,
       view: nil, folders: LibraryIndex.folders_for(@source), advanced: {})
-    listing = CatalogBrowse.new(filter, items: items, collections: collections, activities: MediaActivity.none, source_key: @source.key).listing
+    listing = CatalogBrowse.new(filter, items: items, collections: collections, activities: MediaActivity.none).listing
     CatalogSectionShelves.browse(listing: listing, filter: filter).shelves
   end
 

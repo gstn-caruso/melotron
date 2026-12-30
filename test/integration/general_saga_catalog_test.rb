@@ -23,6 +23,7 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
     @one.update!(file_modified_at: 1.hour.from_now, genres: ["Drama", "Action"], nfo_metadata: { "countries" => ["Argentina"] })
     @two.update!(genres: ["Comedy"], nfo_metadata: { "countries" => ["Chile"] })
     @episode.update!(year: 2011, genres: ["Drama"], nfo_metadata: { "countries" => ["Uruguay"] })
+    @series.update!(year: 2011, nfo_metadata: { "countries" => ["Uruguay"] })
     @saga = CatalogSaga.create!(source_key: @source.key, title: "Saga Nova", root_path: "Sagas/Nova")
     [[@one, "movie"], [@two, "movie"], [@series, "series"], [@episode, "episode"], [@extra, "extra"]].each do |entry, role|
       @saga.members.create!(role: role, evidence: "manual", decision: "included",
@@ -40,53 +41,53 @@ class GeneralSagaCatalogTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(@root)
   end
 
-  test "Inicio condenses a saga once across overlapping categories before shelf limits and retains real progress" do
+  test "Inicio keeps one supplementary saga and independent members in ordinary shelves" do
     FileUtils.rm_rf(@root)
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
       get catalog_home_path
       assert_response :success
       assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
       assert_select "[aria-labelledby='continue-title'] a[href=?]", media_item_path(@one), count: 1
-      assert_select ".home-catalog a[href=?]", media_item_path(@one), count: 0
-      assert_select ".home-catalog a[href=?]", media_item_path(@two), count: 0
-      assert_select ".home-catalog a[href=?]", media_collection_path(@series), count: 0
-      assert_select ".home-catalog a[href=?]", media_item_path(@extra), count: 0
+      assert_select ".home-catalog a[href=?]", media_item_path(@one), minimum: 1
+      assert_select ".home-catalog a[href=?]", media_item_path(@two), minimum: 1
+      assert_select ".home-catalog a[href=?]", media_collection_path(@series), minimum: 1
       assert_select "[aria-labelledby='category-1990-title'] .media-card", count: 12
       assert_select "a#category-1990-all"
       get catalog_home_path(categoria: "1990")
       assert_response :success
-      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
       assert_select ".media-grid a.media-card", count: 14
-      assert_select "a.media-card[href=?]", media_item_path(@one), count: 0
+      assert_select "a.media-card[href=?]", media_item_path(@one), count: 1
       get catalog_home_path(categoria: "series")
       assert_response :success
-      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
-      assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+      assert_select "a.media-card[href=?]", media_collection_path(@series), count: 1
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_response :success
-      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
-      assert_select "a.media-card[href=?]", media_item_path(@episode), count: 0
-      assert_select "a.media-card[href=?]", media_item_path(@extra), count: 0
+      assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+      assert_select "a.media-card[href=?]", media_item_path(@episode), count: 1
+      assert_select "a.media-card[href=?]", media_item_path(@extra), count: 1
     end
   end
 
-  test "movies and series share saga projection and match genres plus facets on one eligible member" do
+  test "Movies, Series and Documental display independently classified works, not saga placeholders" do
     get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Drama", anio: "1999")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
-    assert_select "a.media-card[href=?]", media_item_path(@one), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+    assert_select "a.media-card[href=?]", media_item_path(@one), count: 1
     assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
     get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Drama", anio: "2005")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+    assert_select "a.media-card[href=?]", media_item_path(@one), count: 0
+    assert_select "a.media-card[href=?]", media_item_path(@two), count: 0
     get browse_path(tipo: "series", carpeta: "Series", categoria: "Drama", anio: "2011", pais: "Uruguay")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
-    assert_select "a.media-card[href=?]", media_collection_path(@series), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+    assert_select "a.media-card[href=?]", media_collection_path(@series), count: 1
     get browse_path(carpeta: "Documental")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 1
-    assert_select "a.media-card[href=?]", media_item_path(@extra), count: 0
+    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
+    assert_select "a.media-card[href=?]", media_item_path(@extra), count: 1
   end
 
   test "excluded or unavailable members and other origins are not suppressed or used for matches; search stays individual" do

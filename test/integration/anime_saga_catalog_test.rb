@@ -90,6 +90,8 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
       assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
       get catalog_search_path(q: @movie.display_title)
       assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+      get catalog_saga_path(@orbit, return_url: browse_path(tipo: "movies", carpeta: "Películas"))
+      assert_select ".main-nav [aria-current]", text: "Películas"
     end
   end
 
@@ -158,6 +160,9 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     assert_select "a.media-card[href=?]", media_item_path(western), count: 0
     @genesis.members.each { |member| assert_select "a.media-card[href=?]", media_item_path(member.entry), count: 0 }
     get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Animación")
+    assert_select "a.media-card[href=?]", media_item_path(western), count: 1
+    western.update!(nfo_metadata: { "tags" => ["Anime"] })
+    get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime")
     assert_select "a.media-card[href=?]", media_item_path(western), count: 1
   end
 end
