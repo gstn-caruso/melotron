@@ -31,6 +31,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     LibraryScan.new.call
     @source = MediaSource.new
     @orbit = CatalogSaga.in_source_key(@source.key).find_by!(root_path: "Anime/Orbit")
+    @orbit_series = @orbit.members.find_by!(role: "series").entry
     @static = MediaCollection.in_source(@source).find_by!(relative_path: "Anime/Static")
     @genesis = CatalogSaga.in_source_key(@source.key).find_by!(root_path: "Anime/Películas/Genesis")
     @standalone = MediaCollection.in_source(@source).find_by!(relative_path: "Anime/Standalone")
@@ -40,6 +41,8 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     @static_episode = @static.available_items.find_by!(season: 1, episode: 1)
     @movie.update!(year: 2000, nfo_metadata: { "countries" => ["Chile"] })
     @episode.update!(year: 2004, nfo_metadata: { "countries" => ["Argentina"] })
+    @orbit_series.update!(year: 2004, nfo_metadata: { "countries" => ["Argentina"] })
+    @static.update!(year: 2010, nfo_metadata: { "countries" => ["Chile"] })
     @static_episode.update!(year: 2010, nfo_metadata: { "countries" => ["Chile"] })
     @independent.update!(year: 2004, nfo_metadata: { "countries" => ["Argentina"] })
     @profile = Profile.create!(name: "Anime")
@@ -53,55 +56,69 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(@root)
   end
 
-  test "anime shows each persisted saga once and keeps ungrouped works in the ordinary catalog" do
+  test "Anime is a filter within independent Series and Movies, with sagas supplementary in Home" do
     FileUtils.rm_rf(@root)
     assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
       get browse_path(carpeta: "Anime")
+      assert_redirected_to browse_path(tipo: "series", categoria: "Anime")
+      follow_redirect!
       assert_response :success
+      assert_select ".main-nav a", text: "Anime", count: 0
+      assert_select ".main-nav [aria-current]", text: "Series"
+      assert_select "#browse-genre option[selected][value='Anime']"
+      [@orbit_series, @standalone, @static].each do |series|
+        assert_select "a.media-card[href=?]", media_collection_path(series), count: 1
+      end
+      assert_select ".saga-grid", count: 0
+      get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime")
+      assert_response :success
+      assert_select ".main-nav [aria-current]", text: "Películas"
+      [@movie, @independent, *@genesis.visible_members.map(&:entry)].each do |film|
+        assert_select "a.media-card[href=?]", media_item_path(film), count: 1
+      end
+      other = MediaItem.in_source(@source).find_by!(title: "Other")
+      assert_select "a.media-card[href=?]", media_item_path(other), count: 0
+      get browse_path(tipo: "movies", carpeta: "Películas", vista: "all")
+      assert_select "a.media-card[href=?]", media_item_path(other), count: 1
+      assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+      get catalog_home_path
       [@orbit, @genesis].each do |saga|
         assert_select "a.media-card[href^=?]", "#{catalog_saga_path(saga)}?", count: 1
-        saga.visible_members.each do |member|
-          path = member.entry.is_a?(MediaCollection) ? media_collection_path(member.entry) : media_item_path(member.entry)
-          assert_select "a.media-card[href=?]", path, count: 0
-        end
       end
-      assert_select "a.media-card[href=?]", media_collection_path(@standalone), count: 1
-      assert_select "a.media-card[href=?]", media_collection_path(@static), count: 1
-      assert_select "a.media-card[href=?]", media_item_path(@independent), count: 1
-      assert_select ".saga-grid img", count: 0
-      get catalog_saga_path(@orbit)
-      assert_response :success
-      assert_select "a.saga-series-link"
-      assert_select "a.media-card[href^=?]", "#{media_item_path(@movie)}?", count: 1
+      get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
+      assert_select "a.media-card[href=?]", media_collection_path(@orbit_series), count: 1
+      assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+      get catalog_search_path(q: @movie.display_title)
+      assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+      get catalog_saga_path(@orbit, return_url: browse_path(tipo: "movies", carpeta: "Películas"))
+      assert_select ".main-nav [aria-current]", text: "Películas"
     end
   end
 
-  test "facets match a single real member including grouped episodes, not different members or excluded works" do
-    get browse_path(carpeta: "Anime", anio: "2004", pais: "Argentina")
+  test "advanced filters and saga exclusion do not alter independent title access" do
+    get browse_path(tipo: "series", categoria: "Anime", anio: "2004", pais: "Argentina")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 1
-    assert_select "a.media-card[href=?]", media_item_path(@independent), count: 1
+    assert_select "a.media-card[href=?]", media_collection_path(@orbit_series), count: 1
     assert_select "a.media-card[href=?]", media_collection_path(@static), count: 0
     assert_select "#browse-anio option[selected][value='2004']"
-    get browse_path(carpeta: "Anime", anio: "2004", pais: "Chile")
+    get browse_path(tipo: "series", categoria: "Anime", anio: "2004", pais: "Chile")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 0
+    assert_select "a.media-card[href=?]", media_collection_path(@orbit_series), count: 0
     @orbit.members.find_by!(media_item: @movie).update!(decision: "excluded")
-    get browse_path(carpeta: "Anime", anio: "2000", pais: "Chile")
+    get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime", anio: "2000", pais: "Chile")
     assert_response :success
-    assert_select "a.media-card[href^=?]", "#{catalog_saga_path(@orbit)}?", count: 0
     assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
   end
 
-  test "IMDb ordering uses member ratings without presenting a fictional saga rating" do
-    [[@episode, 9.5], [@static_episode, 7.0], [@movie, 8.0]].each_with_index do |(entry, rating), index|
+  test "IMDb ordering uses real independent title scores rather than saga scores" do
+    [[@orbit_series, 9.5], [@static, 7.0], [@movie, 8.0]].each_with_index do |(entry, rating), index|
       entry.create_imdb_title_match!(imdb_id: "tt#{3000001 + index}", media_identity: entry.imdb_match_identity, rating: rating)
     end
-    get browse_path(carpeta: "Anime", orden: "imdb", vista: "all")
+    get browse_path(tipo: "series", categoria: "Anime", orden: "imdb", vista: "all")
     assert_response :success
-    assert_equal [catalog_saga_path(@orbit), catalog_saga_path(@genesis)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
-    assert_select ".saga-grid .card-score", count: 0
-    assert_select "[data-remote-focus='true']", count: 1
+    assert_equal [media_collection_path(@orbit_series), media_collection_path(@static), media_collection_path(@standalone)],
+      css_select(".media-grid a.media-card").map { |card| card["href"] }
+    assert_select ".saga-grid", count: 0
   end
 
   test "member metadata and saga relationships are preloaded rather than queried per episode" do
@@ -115,7 +132,7 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
         end
       end
       ActiveSupport::Notifications.subscribed(observer, "sql.active_record") do
-        get browse_path(carpeta: "Anime", vista: "all")
+        get browse_path(tipo: "series", categoria: "Anime", vista: "all")
         assert_response :success
       end
       count
@@ -133,16 +150,19 @@ class AnimeSagaCatalogTest < ActionDispatch::IntegrationTest
     assert_operator count_queries.call, :<=, before + 1
   end
 
-  test "year order uses matching members and unavailable or foreign sagas never appear" do
+  test "anime film filter excludes unavailable works and western animation is not anime" do
     @genesis.members.each { |member| member.entry.update!(available: false) }
-    foreign=CatalogSaga.create!(source_key:"foreign",root_path:"Anime/Foreign",title:"Foreign")
-    get browse_path(carpeta: "Anime", orden: "year", vista: "all")
+    western = MediaItem.in_source(@source).find_by!(title: "Other")
+    western.update!(genres: ["Animation"])
+    get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime", orden: "year")
     assert_response :success
-    assert_equal [catalog_saga_path(@orbit)], css_select(".saga-grid a.media-card").map { |card| URI.parse(card["href"]).path }
-    assert_select "a[href^=?]", "#{catalog_saga_path(foreign)}?", count: 0
-    assert_select "a[href^=?]", "#{catalog_saga_path(@genesis)}?", count: 0
-    get browse_path(tipo: "movies", carpeta: "Películas")
-    assert_response :success
-    assert_select ".saga-grid", count: 0
+    assert_select "a.media-card[href=?]", media_item_path(@movie), count: 1
+    assert_select "a.media-card[href=?]", media_item_path(western), count: 0
+    @genesis.members.each { |member| assert_select "a.media-card[href=?]", media_item_path(member.entry), count: 0 }
+    get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Animación")
+    assert_select "a.media-card[href=?]", media_item_path(western), count: 1
+    western.update!(nfo_metadata: { "tags" => ["Anime"] })
+    get browse_path(tipo: "movies", carpeta: "Películas", categoria: "Anime")
+    assert_select "a.media-card[href=?]", media_item_path(western), count: 1
   end
 end

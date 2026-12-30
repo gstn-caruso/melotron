@@ -23,7 +23,8 @@ class CatalogGenreGroups
     horror: GenreVocabulary::SCREEN.fetch(:horror) + ["vampire", "slasher", "splatter"],
     animation: GenreVocabulary::SCREEN.fetch(:animation) + ["animated", "anime", "animada"],
     romance: GenreVocabulary::SCREEN.fetch(:romance) + ["romantic"],
-    family: ["family", "familia", "familiar", "children", "infantil"]
+    family: ["family", "familia", "familiar", "children", "infantil"],
+    anime: ["anime", "animes", "japanese animation"]
   ).freeze
 
   def initialize(music:)

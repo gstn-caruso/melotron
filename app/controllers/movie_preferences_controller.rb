@@ -29,9 +29,15 @@ class MoviePreferencesController < ApplicationController
   private
 
   def movie_category_path(movie)
-    folder = catalog_navigation.folder_links.find { |link| link.name == movie.category }
+    links = catalog_navigation.folder_links
+    if CatalogClassification.anime_folder?(movie.category)
+      return browse_path(tipo: "movies", carpeta: links.find { |link| link.tab == "movies" }&.folder,
+        categoria: t("catalog.genre_groups.anime"))
+    end
+
+    folder = links.find { |link| link.folder == movie.category }
     return browse_path(tipo: "movies") unless folder
 
-    browse_path(**{ tipo: folder.tab, carpeta: folder.name }.compact)
+    browse_path(**{ tipo: folder.tab, carpeta: folder.folder }.compact)
   end
 end

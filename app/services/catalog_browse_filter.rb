@@ -34,9 +34,8 @@ class CatalogBrowseFilter
     tab == "concerts" && !searching?
   end
 
-  def saga_surface?
-    !searching? && !music? && !concerts? && MediaText.normalize(folder) != "recitales" &&
-      (cinema? || tab == "videos" || folder.present?)
+  def physical_folder
+    folder unless CatalogClassification.canonical_cinema_folder?(tab, folder)
   end
 
   def cinema?

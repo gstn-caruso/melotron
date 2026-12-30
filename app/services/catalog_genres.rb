@@ -2,7 +2,6 @@ class CatalogGenres
   def initialize(items:, collections: MediaCollection.none, music: false)
     groups = CatalogGenreGroups.new(music: music)
     @item_ids = Hash.new { |hash, key| hash[key] = Set.new }
-    @member_item_ids = Hash.new { |hash, key| hash[key] = Set.new }
     @collection_ids = Hash.new { |hash, key| hash[key] = Set.new }
 
     items = items.with_catalog_metadata_identities
@@ -12,14 +11,17 @@ class CatalogGenres
     collections.find_each do |entry|
       collection_ids << entry.id
       manually_classified << entry.id if entry.manual_genres?
-      groups.keys(entry.catalog_genres).each { |key| @collection_ids[key] << entry.id }
+      keys = groups.keys(entry.catalog_genres)
+      keys << :anime if !music && CatalogClassification.anime?(entry)
+      keys.uniq.each { |key| @collection_ids[key] << entry.id }
     end
     items.find_each do |entry|
       parent_id = entry.media_collection_id
       next if manually_classified.include?(parent_id)
 
-      groups.keys(entry.catalog_genres).each do |key|
-        @member_item_ids[key] << entry.id
+      keys = groups.keys(entry.catalog_genres)
+      keys << :anime if !music && CatalogClassification.anime?(entry)
+      keys.uniq.each do |key|
         @item_ids[key] << entry.id unless collection_ids.include?(parent_id)
         @collection_ids[key] << parent_id if collection_ids.include?(parent_id)
       end
@@ -47,13 +49,6 @@ class CatalogGenres
       matching = entries.select { |entry| (entry.is_a?(MediaCollection) ? collections : movies).include?(entry.id) }
       [label, matching] if matching.any?
     end
-  end
-
-  # The ordinary catalogue groups episodes by series. For a saga, the
-  # actual episode can itself qualify under the same effective taxonomy.
-  def include?(entry, genre)
-    ids = entry.is_a?(MediaCollection) ? @collection_ids : @member_item_ids
-    ids.fetch(@labels.key(genre), Set.new).include?(entry.id)
   end
 
   def filter(scope, genre)

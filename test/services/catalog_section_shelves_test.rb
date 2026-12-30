@@ -7,7 +7,8 @@ class CatalogSectionShelvesTest < ActiveSupport::TestCase
       **{ query: nil, category: nil, order: nil, view: nil }.merge(options)) }
     assert_equal "movies", CatalogSectionShelves.surface_for(filter.call("movies", "Películas"), folders: folders)
     assert_nil CatalogSectionShelves.surface_for(filter.call("movies", nil), folders: folders)
-    assert_equal "anime", CatalogSectionShelves.surface_for(filter.call(nil, "Anime"), folders: folders)
+    assert_nil CatalogSectionShelves.surface_for(filter.call(nil, "Anime"), folders: folders)
+    assert_nil CatalogSectionShelves.scope_for("anime", folders: folders)
     assert_equal "documentaries", CatalogSectionShelves.surface_for(filter.call(nil, "Documentales"), folders: folders)
     assert_equal "music", CatalogSectionShelves.surface_for(filter.call("music", "Música"), folders: folders)
     assert_equal "concerts", CatalogSectionShelves.surface_for(filter.call("concerts", "Recitales"), folders: folders)

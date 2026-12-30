@@ -1,7 +1,7 @@
 <%= render "music_playlists/library", playlists: @music_playlists if @music_playlists %>
 <% if @section_composition&.active? %>
   <% all_url = browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, vista: (@browse_filter.music_view || "all")) %>
-  <% options = { "sagas" => { id: "browse-sagas", url: catalog_sagas_path } } %>
+  <% options = {} %>
   <% @listing.genre_shelves.each_with_index do |(label, _entries), index| %>
     <% options[CatalogSectionShelves.shelf_key("genre", label)] = { id: "browse-genre-shelf-#{index}", url: browse_path(tipo: @browse_filter.tab, carpeta: @browse_filter.folder, categoria: label) } %>
   <% end %>
@@ -14,11 +14,10 @@
     card_options: { audio_formats_by_entry: @listing.audio_formats } %>
 <% else %>
 <% visible_sections = @listing.sections.reject { |_, entries| entries.empty? } %>
-<%= render "catalog_sagas/section", cards: @listing.sagas, id: "browse-sagas", initial_focus: !@browse_filter.catalog_landing? %>
-<% if @listing.scores&.empty? && (visible_sections.any? || @listing.sagas.any?) %>
+<% if @listing.scores&.empty? && visible_sections.any? %>
   <p class="muted"><%= t("catalog.no_scores_for_order") %></p>
 <% end %>
-<% if visible_sections.empty? && @listing.sagas.empty? %>
+<% if visible_sections.empty? %>
   <section class="empty-state">
     <% if @browse_filter.music_view == "recent" %>
       <%= icon(:history, size: 30) %>
@@ -57,7 +56,7 @@
       <% end %>
       <div class="media-grid" data-remote-grid>
         <%= render partial: "catalog/card", collection: entries, as: :entry,
-          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero? && @listing.sagas.empty?,
+          locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero?,
             played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats,
             scores: @listing.scores, score_order: @browse_filter.sort } %>
       </div>

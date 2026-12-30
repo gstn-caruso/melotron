@@ -286,6 +286,7 @@ en:
     genre: Genre
     all_genres: All genres
     genre_groups:
+      anime: Anime
       rock: Rock and metal
       pop: Pop
       jazz_blues: Jazz and blues

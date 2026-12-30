@@ -1,15 +1,14 @@
 class CatalogBrowse
-  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves, :facets, :sagas)
+  Listing = Data.define(:sections, :categories, :category, :genre_filter, :scores, :music_plays, :audio_formats, :genre_shelves, :facets)
 
   attr_reader :items, :collections
 
-  def initialize(filter, items:, collections:, activities:, source_key: nil, hidden_movie_ids: Set.new)
+  def initialize(filter, items:, collections:, activities:)
     @filter = filter
-    @items = filter.folder ? items.where(category: filter.folder).where("instr(relative_path, '/') > 0") : items
-    @collections = filter.folder ? collections.where(category: filter.folder) : collections
+    folder = filter.physical_folder
+    @items = folder ? items.where(category: folder).where("instr(relative_path, '/') > 0") : items
+    @collections = folder ? collections.where(category: folder) : collections
     @activities = activities
-    @hidden_movie_ids = hidden_movie_ids
-    @sagas = saga_projection(source_key) if source_key && filter.saga_surface?
   end
 
   def listing
@@ -28,14 +27,9 @@ class CatalogBrowse
       music_plays = music.played_at
     else
       sections = title_sections(genres, category, facets)
-      saga_cards = @sagas&.matching_cards(facets: facets, category: category, genres: genres) || []
       if CatalogScores::ORDERS.include?(@filter.sort)
-        scores = CatalogScores.for((sections.flat_map(&:second) + saga_cards.flat_map(&:matching_entries)).uniq, @filter.sort)
+        scores = CatalogScores.for(sections.flat_map(&:second).uniq, @filter.sort)
         sections = sort_by_score(sections, scores)
-      end
-      if @sagas
-        sections = @sagas.without_grouped(sections, saga_cards)
-        saga_cards = @sagas.order(saga_cards, sort: @filter.sort, scores: scores)
       end
     end
     entries = sections.flat_map(&:second)
@@ -43,7 +37,7 @@ class CatalogBrowse
     genre_shelves = @filter.cinema_landing? && genres ? genres.shelves(entries) : []
     Listing.new(sections: sections, categories: categories, category: category,
       genre_filter: genres.present?, scores: scores, music_plays: music_plays, audio_formats: audio_formats,
-      genre_shelves: genre_shelves, facets: facets, sagas: saga_cards || [])
+      genre_shelves: genre_shelves, facets: facets)
   end
 
   def concerts
@@ -60,17 +54,6 @@ class CatalogBrowse
 
   private
 
-  def saga_projection(source_key)
-    kinds = case @filter.tab
-    when "movies" then @filter.folder ? %w[movie video] : %w[movie]
-    when "series" then @filter.folder ? %w[episode video] : %w[episode]
-    when "videos" then %w[video]
-    else %w[movie episode video]
-    end
-    series = @filter.tab.in?([nil, "series"]) ? collections.where(kind: "series") : collections.none
-    CatalogSagaProjection.new(source_key: source_key, items: items.where(kind: kinds), collections: series, hidden_movie_ids: @hidden_movie_ids)
-  end
-
   def browse_facets
     scopes = if @filter.music?
       [collections.where(kind: "album"), items.where(kind: "track", media_collection_id: nil)]
@@ -78,14 +61,11 @@ class CatalogBrowse
       section_scopes.map(&:last)
     end
     entries = Enumerator.new do |enumerator|
-      seen = Set.new if @sagas
       scopes.each do |scope|
         scope.with_catalog_metadata_identities.find_each do |entry|
           enumerator << entry
-          seen&.add(entry)
         end
       end
-      @sagas&.entries&.each { |entry| enumerator << entry unless seen.include?(entry) }
     end
     CatalogFacets.new(entries: entries, requested: @filter.advanced, music: @filter.music?)
   end
@@ -132,12 +112,12 @@ class CatalogBrowse
     case @filter.tab
     when "movies"
       sections = [["ui.movies", items.where(kind: "movie")]]
-      sections << ["ui.videos", items.where(kind: "video")] if @filter.folder
+      sections << ["ui.videos", items.where(kind: "video", category: @filter.folder)] if @filter.folder
       sections
     when "series"
       sections = [["ui.series", collections.where(kind: "series")],
         ["catalog.loose_episodes", items.where(kind: "episode", media_collection_id: nil)]]
-      sections << ["ui.videos", items.where(kind: "video")] if @filter.folder
+      sections << ["ui.videos", items.where(kind: "video", category: @filter.folder)] if @filter.folder
       sections
     when "videos" then [["ui.videos", items.where(kind: "video")]]
     else

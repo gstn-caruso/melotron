@@ -35,7 +35,7 @@ class CatalogSectionInventory
 
     tab, folder = scope
     filter = CatalogBrowseFilter.new(tab: tab, folder: folder, folders: folders, query: nil, category: nil, order: nil, view: nil)
-    catalog = CatalogBrowse.new(filter, items: items, collections: collections, activities: MediaActivity.none, source_key: @source_key)
+    catalog = CatalogBrowse.new(filter, items: items, collections: collections, activities: MediaActivity.none)
     if filter.concerts?
       concerts = catalog.concerts
       return CatalogSectionShelves.concerts(sections: concerts.sections(filter.concert_view, facets: catalog.concert_facets(concerts)))
