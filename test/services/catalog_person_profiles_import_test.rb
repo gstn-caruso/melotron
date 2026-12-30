@@ -81,6 +81,43 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
     end
   end
 
+  test "only exact Commons thumbnail tracking parameters are stripped before strict image validation and download" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      clean = client.image_url
+      query = "utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+      client.image_url = "#{clean}?#{query}"
+      refute CommonsThumbnail.valid?(client.image_url, filename: "Example.png")
+      assert importer.import(identity)
+      assert profile.portrait
+      assert_equal [clean, :image], client.calls.last
+      marker = CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION
+      assert profile.store(profile.details.merge("portrait_retry_version" => marker), at: 1.day.ago)
+      client.image_url = "#{clean}?#{query.split('&').reverse.join('&')}"
+      assert importer.import(identity)
+      assert_equal marker, profile.details.fetch("portrait_retry_version")
+      assert_equal [clean, :image], client.calls.last
+      invalid = [
+        "#{clean}?#{query}&extra=1", "#{clean}?#{query}&utm_source=commons.wikimedia.org",
+        "#{clean}?utm_source=evil&utm_campaign=imageinfo&utm_content=thumbnail",
+        "#{clean}?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
+        "#{clean}?#{query}#fragment", "#{clean.sub("7/70", "8/80")}?#{query}",
+        "#{clean.sub("Example.png", "Other.png")}?#{query}",
+        "#{clean.sub("thumb.wikimedia.org", "example.invalid")}?#{query}"
+      ]
+      invalid.each do |url|
+        client.image_url = url
+        previous = client.calls.count { |_, type| type == :image }
+        assert importer.import(identity)
+        assert_nil profile.portrait
+        assert_equal previous, client.calls.count { |_, type| type == :image }, url
+      end
+    end
+  end
+
   test "temporary Commons failure retains biography and retries only portrait after durable delay" do
     Dir.mktmpdir do |root|
       identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")

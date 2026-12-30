@@ -7,6 +7,10 @@ class CatalogPersonProfilesImport
   COMMONS = "https://commons.wikimedia.org/w/api.php".freeze
   MAX_PEOPLE = 2
   MAX_RETRY_PEOPLE = 6
+  # The Commons API appends these three exact tracking parameters to some
+  # thumbnails. Strip them only at this trusted-response boundary, never
+  # loosen the generic URL validator or forward them to a media host.
+  THUMBNAIL_TRACKERS = %w[utm_source=commons.wikimedia.org utm_campaign=imageinfo utm_content=thumbnail].sort.freeze
 
   def initialize(source, client:, portrait: CatalogPersonPortrait.new, cache_factory: ->(identity) { CatalogPersonProfile.new(identity) })
     @source, @client, @portrait, @cache_factory = source, client, portrait, cache_factory
@@ -43,15 +47,17 @@ class CatalogPersonProfilesImport
   # One explicit recovery for profiles affected by the old thumbnail-host
   # rejection. A durable marker prevents repeated operator refreshes; existing
   # biography and its original checked_at are never rewritten from Wikidata.
-  def retry_portraits(qids)
+  def retry_portraits(qids, version: CatalogPersonProfile::PORTRAIT_RETRY_VERSION)
     raise ArgumentError, "Invalid portrait retry QIDs" unless self.class.valid_retry_qids?(qids)
+    raise ArgumentError, "Invalid portrait retry version" unless CatalogPersonProfile::PORTRAIT_RETRY_VERSIONS.include?(version)
+    prior_version = CatalogPersonProfile::PORTRAIT_RETRY_VERSION if version == CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION
     result = { attempted: 0, recovered: 0, skipped: 0, stopped: false }
     eligible = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors.map(&:identity)
     qids.each do |qid|
       identity = eligible.find { |person| person.id == qid }
       cache = identity && @cache_factory.call(identity)
       profile = cache&.details
-      unless cache && cache.biography_fresh?(profile) && !profile["portrait"] && !profile["portrait_file"] && !profile["portrait_retry_version"]
+      unless cache && cache.biography_fresh?(profile) && !profile["portrait"] && !profile["portrait_file"] && profile["portrait_retry_version"] == prior_version
         result[:skipped] += 1
         next
       end
@@ -60,7 +66,7 @@ class CatalogPersonProfilesImport
         break
       end
       at = Time.at(profile.fetch("checked_at"))
-      next unless cache.store(profile.merge("portrait_retry_version" => CatalogPersonProfile::PORTRAIT_RETRY_VERSION), at: at)
+      next unless cache.store(profile.merge("portrait_retry_version" => version), at: at)
       result[:attempted] += 1
       data = entity_data(qid, "claims")
       filenames = claims(data, "P18").grep(String).uniq if data
@@ -90,7 +96,7 @@ class CatalogPersonProfilesImport
     end.to_h
     countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
     names = country_names(countries)
-    facts = profile.slice("biographies", "biography_checked_at").merge("descriptions" => descriptions, "citizenships" => names)
+    facts = profile.slice("biographies", "biography_checked_at", "portrait_retry_version").merge("descriptions" => descriptions, "citizenships" => names)
     filenames = claims(data, "P18").grep(String).uniq
     if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       facts["portrait_file"] = filenames.first
@@ -169,11 +175,24 @@ class CatalogPersonProfilesImport
     return unless author && CatalogPersonProfile::LICENSES.key?(license) && meta.dig("Restrictions", "value").blank?
     link = meta.dig("LicenseUrl", "value").to_s.sub(%r{\Ahttp://}, "https://")
     return unless link == CatalogPersonProfile::LICENSES[license] || (license == "Public domain" && link.blank? && meta.dig("Copyrighted", "value") == "False")
-    uri = URI.parse(info.fetch("thumburl", ""))
-    return unless CommonsThumbnail.valid?(uri, filename: filename)
+    uri = commons_thumbnail(info["thumburl"], filename)
+    return unless uri
     photo = { "author" => author, "license" => license, "file" => filename }
     [photo, @portrait.render(@client.get_image(uri.to_s))]
   rescue URI::InvalidURIError
+    nil
+  end
+
+  def commons_thumbnail(url, filename)
+    return unless url.is_a?(String)
+    uri = URI.parse(url)
+    if uri.query
+      return unless uri.query.split("&", -1).sort == THUMBNAIL_TRACKERS
+
+      uri.query = nil
+    end
+    uri if CommonsThumbnail.valid?(uri, filename: filename)
+  rescue URI::InvalidURIError, ArgumentError
     nil
   end
 

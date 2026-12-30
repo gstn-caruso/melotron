@@ -8,9 +8,22 @@ La caché de 90 días vive bajo `storage/person-profiles/<QID>`. Conserva descri
 
 ## Recuperación explícita del rechazo de thumbnails
 
-Commons puede redondear `iiurlwidth=480` a `500px` y servir mediante `thumb.wikimedia.org` además de `upload.wikimedia.org`. Se admiten exclusivamente ambos hosts HTTPS, la ruta Commons con hash MD5 del nombre exacto, ancho 480/500 y formato raster. No se siguen redirecciones ni se aceptan parámetros, otros hosts o rutas ambiguas.
+Commons puede redondear `iiurlwidth=480` a `500px` y servir mediante `thumb.wikimedia.org` además de `upload.wikimedia.org`. Se admiten exclusivamente ambos hosts HTTPS, la ruta Commons con hash MD5 del nombre exacto, ancho 480/500 y formato raster. No se siguen redirecciones ni se aceptan parámetros en el cliente de imágenes, otros hosts o rutas ambiguas.
 
 Para la única recuperación de un perfil biográfico ya confirmado sin retrato por el rechazo anterior, el operador identifica previamente los QIDs afectados que integran los seis directores destacados compartidos. En un runner Rails, `DailyCatalogEnrichment.new.call(person_portrait_retry: qids, requests: 18, seconds: 180)` admite 1–6 QIDs explícitos, como máximo 18 solicitudes públicas; no ejecuta ningún otro enriquecimiento ni cambia el cursor/cooldown de otras fuentes. Usa el lock y checkpoint habitual. Solo consulta P18 para recuperar la imagen, conserva la fecha y datos biográficos y registra una marca durable de única recuperación. Los perfiles con retrato, en espera, sin biografía vigente, no destacados o ya recuperados se omiten. Una falla temporal de Commons conserva el intento pendiente según el mecanismo ordinario; nunca se rearma automáticamente la recuperación puntual. No se usa IA.
+
+
+La recuperación anterior (`thumb-host-v1`) sigue registrada y no se borra al refrescar biografías. Para el rechazo puntual de URLs de Commons que contienen exclusivamente los tres parámetros `utm_source=commons.wikimedia.org`, `utm_campaign=imageinfo` y `utm_content=thumbnail`, el importador elimina esos parámetros antes de la validación estricta y de la descarga. El cliente genérico sigue rechazando cualquier query. El operador puede realizar una única recuperación v2 exclusivamente sobre destacados actuales con v1 y sin retrato ni pendiente:
+
+```ruby
+DailyCatalogEnrichment.new.call(
+  person_portrait_retry: qids,
+  person_portrait_retry_version: CatalogPersonProfile::PORTRAIT_TRACKER_RETRY_VERSION,
+  requests: 18, seconds: 180
+)
+```
+
+Un perfil que no tenía v1, que ya tiene v2, que tiene foto o está pendiente no consume solicitudes en este modo. El marcador durable preserva el límite de una recuperación por versión incluso cuando no hay P18 o la imagen no es reutilizable. No se activa ningún barrido nuevo ni cambia la política de licencias.
 
 ## Descripciones y diversidad
 

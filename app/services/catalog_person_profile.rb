@@ -16,6 +16,8 @@ class CatalogPersonProfile
   LOCALES = %w[es en].freeze
   MAX_MANIFEST = 16.kilobytes
   PORTRAIT_RETRY_VERSION = "thumb-host-v1".freeze
+  PORTRAIT_TRACKER_RETRY_VERSION = "thumb-query-v2".freeze
+  PORTRAIT_RETRY_VERSIONS = [PORTRAIT_RETRY_VERSION, PORTRAIT_TRACKER_RETRY_VERSION].freeze
 
   def initialize(identity, root: Rails.root.join("storage", "person-profiles"))
     @identity = identity
@@ -142,7 +144,7 @@ class CatalogPersonProfile
         end
     end
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
-    return false if data.key?("portrait_retry_version") && data["portrait_retry_version"] != PORTRAIT_RETRY_VERSION
+    return false if data.key?("portrait_retry_version") && !PORTRAIT_RETRY_VERSIONS.include?(data["portrait_retry_version"])
     if data.key?("portrait_file") || data.key?("portrait_retry_at")
       return false unless self.class.valid_filename?(data["portrait_file"]) && data["portrait_retry_at"].is_a?(Integer) &&
         data["portrait_retry_at"].positive? && data["portrait_retry_at"] <= 2.days.from_now.to_i
