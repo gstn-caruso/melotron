@@ -109,9 +109,16 @@ module ApplicationHelper
 
   def saga_artwork_url(entry)
     options = CatalogSagaArtwork.new(entry).route_params
+    # The poster endpoint can return a previously cached frame of this work;
+    # absent cache still results in the existing card fallback icon.
+    options ||= { poster: 1, cache: 1 } if entry.is_a?(MediaCollection) && entry.kind == "series" && CachedWorkArtwork.new(entry).path
     return unless options
 
     entry.is_a?(MediaCollection) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
+  end
+
+  def extra_thumbnail_url(entry)
+    media_art_path(entry, extra_thumbnail: 1) if MediaFiles.new(entry).cached_extra_thumbnail
   end
 
   def entry_sagas(entry)

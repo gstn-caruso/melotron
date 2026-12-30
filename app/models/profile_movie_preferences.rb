@@ -8,7 +8,7 @@ class ProfileMoviePreferences
   end
 
   def update!(movie, operation)
-    raise ArgumentError, "Invalid movie preference" unless movie.kind == "movie" && OPERATIONS.include?(operation)
+    raise ArgumentError, "Invalid video preference" unless movie.video_preferences_supported? && OPERATIONS.include?(operation)
 
     @profile.with_lock do
       activity = @profile.media_activities.create_or_find_by!(media_item: movie)
@@ -35,7 +35,7 @@ class ProfileMoviePreferences
   end
 
   def hidden_ids
-    @hidden_ids ||= @profile.media_activities.where(movie_hidden: true).joins(:media_item).where(media_items: { kind: "movie" }).pluck(:media_item_id).to_set
+    @hidden_ids ||= @profile.media_activities.where(movie_hidden: true).joins(:media_item).where(media_items: { kind: MediaItem::VIDEO_KINDS }).pluck(:media_item_id).to_set
   end
 
   def visible_items(scope)

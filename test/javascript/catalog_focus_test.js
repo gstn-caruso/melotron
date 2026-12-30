@@ -200,7 +200,7 @@ test("a saga episode keeps details, direct play and favorite reachable by remote
   const row = {};
   const control = () => ({ getClientRects: () => [{}], closest: selector => selector === ".episode-row" ? row : null });
   const card = control(), play = control(), favorite = control();
-  row.querySelector = selector => ({ ".episode-card": card, ".saga-episode-play": play, ".favorite-button": favorite }[selector]);
+  row.querySelector = selector => ({ ".episode-card": card, ".episode-play": play, ".favorite-button": favorite }[selector]);
   const context = { document: { addEventListener() {} }, navigator: {}, window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
     getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0, card, play, favorite };
   vm.runInNewContext(script, context);

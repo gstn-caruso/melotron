@@ -87,42 +87,110 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
       get catalog_saga_path(@saga)
       assert_response :success
       assert_select "h1", text: "Orbit"
-      assert_select ".saga-overview .detail-cover img", count: 0
       series = @saga.members.find_by!(role: "series").entry
+      assert_select ".saga-overview .detail-cover img", count: 0
       first = @saga.members.find_by!(role: "episode", media_item: series.available_items.find_by!(season: 1)).entry
       second = @saga.members.find_by!(role: "episode", media_item: series.available_items.find_by!(season: 2)).entry
       ova = @saga.members.find_by!(role: "ova").entry
       extra = @saga.members.find_by!(role: "extra").entry
       film = @saga.members.find_by!(role: "movie").entry
-      assert_select 'select[name=seccion][aria-controls=saga-episode-results] option[selected]', text: "Temporada 1"
-      assert_select 'ol#saga-episode-results.episode-list', count: 1
-      assert_select 'select[name=seccion] option', count: 4
-      assert_select 'select[name=seccion] option[value=ova]', text: "OVA / OAD"
-      assert_select 'select[name=seccion] option[value=extra]', text: "Extras"
-      assert_select ".episode-list", count: 1
-      assert_select ".episode-card[href^=?]", "#{media_item_path(first)}?"
-      assert_select ".episode-card[href^=?]", "#{media_item_path(second)}?", count: 0
-      assert_select ".episode-card[href^=?]", "#{media_item_path(ova)}?", count: 0
-      assert_select ".episode-card[href^=?]", "#{media_item_path(extra)}?", count: 0
-      assert_select ".media-grid[data-remote-grid] .media-card[href^=?]", "#{media_item_path(film)}?"
-      assert_select ".saga-series-link", count: 1
+      assert_select ".saga-intro .detail-meta", text: "2 obras disponibles"
+      assert_select "select[name=seccion], .episode-list, #saga-primary-play, [data-card-play], .media-card .card-action, .media-card progress, .media-card .card-favorite-indicator", count: 0
+      assert_select "a.media-card[href^=?]", "#{media_collection_path(series)}?", count: 1
+      assert_select "a.media-card[href^=?]", "#{media_item_path(first)}?", count: 0
+      assert_select "a.media-card[href^=?]", "#{media_item_path(second)}?", count: 0
+      assert_select "section[aria-labelledby=saga-ova-title] .media-card[href^=?]", "#{media_item_path(ova)}?", count: 1
+      assert_select "section[aria-labelledby=saga-extra-title] .media-card[href^=?]", "#{media_item_path(extra)}?", count: 1
+      assert_select "section[aria-labelledby=saga-extra-title] .card-meta", text: series.display_title
+      assert_select "section[aria-labelledby=saga-movie-title] .card-meta", count: 0
+      assert_select "section[aria-labelledby=saga-movie-title] .media-card[href^=?]", "#{media_item_path(film)}?", count: 1
       assert_select ".media-grid .media-card img", count: 0
-      assert_select ".episode-card img", count: 0
-
-      { "series-#{series.id}-season-2" => second, "ova" => ova, "extra" => extra }.each do |key, entry|
-        get catalog_saga_path(@saga, seccion: key)
-        assert_response :success
-        assert_select "select[name=seccion] option[selected][value=?]", key
-        assert_select ".episode-list", count: 1
-        assert_select ".episode-card", count: 1
-        assert_select ".episode-card[href^=?]", "#{media_item_path(entry)}?"
-        assert_select ".media-grid .media-card[href^=?]", "#{media_item_path(film)}?"
-      end
+      assert_select "section[aria-labelledby=saga-extra-title] .media-card img", count: 0
       assert_select "a[href=?]", edit_catalog_saga_path(@saga), count: 0
     end
   end
 
-  test "saga plays the selected work directly and preserves a safe context through details and return" do
+  test "a declared OAD release appears as one independent work with its own ficha, retaining extras" do
+    path = Pathname(@root).join("Anime/Orbit/OAD/Second.mp4")
+    path.write("synthetic")
+    LibraryScan.new(@source).call
+    series = @saga.members.find_by!(role: "series").entry
+    chapters = @saga.members.where(role: "ova").map(&:entry)
+    release = SeriesReleaseDeclaration.new(parent: series, saga: @saga, root_path: "Anime/Orbit/OAD",
+      item_ids: chapters.map(&:id), distribution: "oad", title: "Orbit Archive",
+      source_url: "https://example.invalid/archive", year: 2013, synopsis: "Verified synthetic edition.").call
+
+    assert_no_enqueued_jobs(only: GenerateCatalogSagaJob) do
+      get catalog_saga_path(@saga)
+      assert_response :success
+      assert_select ".saga-intro .detail-meta", text: "3 obras disponibles"
+      assert_select "section[aria-labelledby=saga-series-title] .media-card", count: 1
+      assert_select "section[aria-labelledby=saga-ova-title] .media-card[href=?]", media_collection_path(release, saga: @saga.id), count: 1
+      assert_select "section[aria-labelledby=saga-extra-title] .media-card", count: 1
+      chapters.each { |item| assert_select ".media-card[href^=?]", "#{media_item_path(item)}?", count: 0 }
+      get media_collection_path(release, saga: @saga.id)
+      assert_response :success
+      assert_select ".series-overview h1", text: "Orbit Archive"
+      assert_select ".episode-row", count: 2
+      assert_select ".back-link[href=?]", catalog_saga_path(@saga, anchor: ActionView::RecordIdentifier.dom_id(release, "saga-series"))
+      # The raw saga role remains OVA, but the release has its own seasons.
+      chapter = chapters.last
+      chapter.update!(season: 2, episode: 1)
+      actual_section = "series-#{release.id}-season-2"
+      get media_item_path(chapter, saga: @saga.id, seccion: "ova")
+      assert_response :success
+      assert_select ".detail-overview .back-link[href=?]", media_collection_path(release, saga: @saga.id, temporada: "2", anchor: "episode-#{chapter.id}")
+      get media_collection_path(release, saga: @saga.id, temporada: "2")
+      assert_select "select[name=temporada] option[selected][value='2']"
+      assert_select ".episode-card[href=?]", media_item_path(chapter, saga: @saga.id, seccion: actual_section)
+    end
+  end
+
+  test "an independent movie reuses its cached own artwork if a poster and backdrop are absent" do
+    film = @saga.members.find_by!(role: "movie").entry
+    file = MediaFiles.new(film).send(:artifact_path, "art.webp")
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
+    FileUtils.rm_rf(@root)
+    get catalog_saga_path(@saga)
+    assert_response :success
+    assert_select "section[aria-labelledby=saga-movie-title] .media-card img[src=?]", media_art_path(film, cache: 1), count: 1
+    get media_art_path(film, cache: 1)
+    assert_response :success
+  ensure
+    FileUtils.rm_f(file) if file
+  end
+
+  test "saga extra and its own ficha use only the exact first-frame cache" do
+    extra = @saga.members.find_by!(role: "extra").entry
+    ova = @saga.members.find_by!(role: "ova").entry
+    files = MediaFiles.new(extra)
+    old = files.send(:artifact_path, "art.webp")
+    file = files.send(:artifact_path, MediaFiles::EXTRA_FRAME_CACHE)
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(old, "RIFF\x00\x00\x00\x00WEBP".b)
+    FileUtils.rm_rf(@root)
+    get catalog_saga_path(@saga)
+    assert_response :success
+    assert_select "section[aria-labelledby=saga-extra-title] .media-card img", count: 0
+    get media_art_path(extra, extra_thumbnail: 1)
+    assert_response :not_found
+    File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
+    get catalog_saga_path(@saga)
+    assert_select "section[aria-labelledby=saga-extra-title] .media-card img[src=?]", media_art_path(extra, extra_thumbnail: 1), count: 1
+    get media_item_path(extra, saga: @saga.id, seccion: "extra")
+    assert_response :success
+    assert_select "header .detail-cover img[src=?]", media_art_path(extra, extra_thumbnail: 1), count: 1
+    get media_art_path(extra, extra_thumbnail: 1)
+    assert_response :success
+    get media_art_path(ova, extra_thumbnail: 1)
+    assert_response :not_found
+  ensure
+    FileUtils.rm_f([file, old].compact)
+
+  end
+
+  test "saga opens independent work directly and preserves a safe context through details and return" do
     series = @saga.members.find_by!(role: "series").entry
     first = series.available_items.find_by!(season: 1)
     second = series.available_items.find_by!(season: 2)
@@ -133,17 +201,15 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     get catalog_saga_path(@saga, seccion: section, return_url: origin)
     assert_response :success
     assert_select ".saga-overview .back-link[data-remote-return-exact][href=?]", origin
-    assert_select ".saga-play[href=?]", media_item_path(second, reproducir: 1, **context), text: /Continuar/
-    assert_select ".saga-series-link", text: "Ficha de la serie"
-    assert_select ".saga-series-link.button-primary", count: 0
-    assert_select 'input[name=return_url][value=?]', origin
-    assert_select ".episode-card[href=?]", media_item_path(second, **context)
-    assert_select ".saga-episode-play[href=?]", media_item_path(second, reproducir: 1, **context)
-    assert_select ".episode-card[href=?]", media_item_path(first, **context), count: 0
+    assert_select "#saga-primary-play, .saga-play", count: 0
+    assert_select ".saga-intro .saga-information .saga-counts", count: 1
+    assert_select ".episode-list, select[name=seccion]", count: 0
+    assert_select "section[aria-labelledby=saga-series-title] .media-card[href=?]", media_collection_path(series, **context), count: 1
+    assert_select ".saga-overview .back-link[hidden][data-remote-back-fallback]", count: 1
 
     get media_item_path(second, **context)
     assert_response :success
-    assert_select ".detail-overview .back-link[data-remote-return-exact][href=?]", catalog_saga_path(@saga, seccion: section, return_url: origin, anchor: "episode-#{second.id}")
+    assert_select ".detail-overview .back-link[data-remote-return-exact][href=?]", media_collection_path(series, saga: @saga.id, return_url: origin, temporada: "2", anchor: "episode-#{second.id}")
     assert_select ".detail-actions a[href=?]", media_item_path(second, reproducir: 1, **context)
     assert_select ".detail-actions a[href=?]", catalog_saga_path(@saga), count: 0
     patch media_watch_activity_path(second, **context), params: { operation: "watched" }
@@ -153,7 +219,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     assert_redirected_to media_item_path(second, **context, anchor: "comunidad")
     get media_collection_path(series, **context)
     assert_response :success
-    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, seccion: section, return_url: origin, anchor: "saga-episode-section")
+    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, return_url: origin, anchor: ActionView::RecordIdentifier.dom_id(series, "saga-series"))
     assert_select ".detail-actions a[href^=?]", "#{catalog_saga_path(@saga)}?", count: 0
 
     get media_item_path(first, saga: 99999, return_url: "https://example.invalid")
@@ -191,22 +257,22 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, **first_context)
     assert_select ".media-card[href=?]", media_item_path(movie, **first_context)
     assert_select ".imdb-episode-cell[href=?]", media_item_path(second, **context)
-    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "saga-episode-section")
+    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, return_url: origin, anchor: ActionView::RecordIdentifier.dom_id(series, "saga-series"))
     get media_item_path(first, **context)
-    assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
+    assert_select ".detail-overview .back-link[href=?]", media_collection_path(series, saga: @saga.id, return_url: origin, temporada: "1", anchor: "episode-#{first.id}")
     get media_item_path(first, reproducir: 1, **context)
-    assert_select ".video-back[data-remote-return-exact][href=?]", catalog_saga_path(@saga, **first_context.except(:saga), anchor: "episode-#{first.id}")
+    assert_select ".video-back[data-remote-return-exact][href=?]", media_collection_path(series, saga: @saga.id, return_url: origin, temporada: "1", anchor: "episode-#{first.id}")
     assert_select ".video-episodes a[href=?]", media_item_path(second, reproducir: 1, **context)
     assert_select ".video-tools > a[href=?]", media_item_path(second, reproducir: 1, **context)
 
     @saga.members.find_by!(media_item: first).update!(decision: "excluded")
     get media_collection_path(series, temporada: "1", **context)
     assert_select ".episode-card[href=?]", media_item_path(first)
-    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1)
+    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, desde_serie: 1, temporada: "1")
     assert_select ".saga-episode-play", count: 0
   end
 
-  test "saga section keys distinguish series with the same season and retain specials and invalid fallback" do
+  test "saga series links preserve requested seasons independently and never duplicate chapters" do
     series = @saga.members.find_by!(role: "series").entry
     original = series.available_items.find_by!(season: 1)
     other = series.dup
@@ -220,16 +286,19 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     @saga.members.create!(role: "episode", media_item: special, evidence: "manual")
     get catalog_saga_path(@saga, seccion: "series-#{other.id}-season-1")
     assert_response :success
-    assert_select "select[name=seccion] option[selected]", text: "Otra serie · Temporada 1"
-    assert_select ".episode-list", count: 1
+    assert_select ".episode-list, select[name=seccion]", count: 0
+    assert_select "section[aria-labelledby=saga-series-title] .media-card", count: 2
+    assert_select ".media-card[href=?]", media_collection_path(other, saga: @saga.id, seccion: "series-#{other.id}-season-1")
+    get media_collection_path(other, saga: @saga.id, seccion: "series-#{other.id}-season-1")
+    assert_select "select[name=temporada] option[selected][value='1']"
     assert_select ".episode-card[href^=?]", "#{media_item_path(other_episode)}?"
     assert_select ".episode-card[href^=?]", "#{media_item_path(original)}?", count: 0
-    get catalog_saga_path(@saga, seccion: "series-#{series.id}-season-0")
-    assert_select "select[name=seccion] option[selected]", text: "Orbit · Especiales"
+    get media_collection_path(series, saga: @saga.id, seccion: "series-#{series.id}-season-0")
     assert_select ".episode-card[href^=?]", "#{media_item_path(special)}?"
     get catalog_saga_path(@saga, seccion: "bad")
-    assert_select "select[name=seccion] option[selected][value=?]", "series-#{series.id}-season-1"
-    assert_select ".episode-card[href^=?]", "#{media_item_path(original)}?"
+    assert_select ".episode-list", count: 0
+    assert_select ".media-card[href=?]", media_collection_path(series, saga: @saga.id)
+
   end
 
   test "movie-only sagas remain a film grid without episode selector" do
@@ -240,7 +309,8 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     @reader.media_activities.create!(media_item: item, position: 25, duration: 100, played_at: Time.current)
     get catalog_saga_path(films)
     assert_response :success
-    assert_select ".saga-play[href=?]", media_item_path(item, reproducir: 1, saga: films.id), text: /Continuar/
+    assert_select "#saga-primary-play, .saga-play", count: 0
+    assert_select ".media-grid .media-card[data-remote-focus=true]", count: 1
     assert_select "select[name=seccion]", count: 0
     assert_select ".episode-list", count: 0
     assert_select ".media-grid .media-card", count: 2

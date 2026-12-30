@@ -167,7 +167,7 @@ class MoviePreferencesTest < ActionDispatch::IntegrationTest
 
   test "invalid target, operation, stale submitted profile and revoked session cannot write" do
     assert_no_difference "MediaActivity.count" do
-      patch movie_preference_path(@episode), params: { operation: "hide", profile_id: @ana.id }, as: :json
+      patch movie_preference_path(@episode.id + 1000000), params: { operation: "hide", profile_id: @ana.id }, as: :json
       assert_response :not_found
       patch movie_preference_path(@movie), params: { operation: "delete", profile_id: @ana.id }, as: :json
       assert_response :unprocessable_content

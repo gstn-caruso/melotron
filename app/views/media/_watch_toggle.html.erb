@@ -1,0 +1,4 @@
+<%# locals: (item:, entry:, context:) %>
+<%= button_to t(entry&.watched? ? "catalog.mark_unwatched" : "catalog.mark_watched"), media_watch_activity_path(item, **context), method: :patch,
+  params: { operation: (entry&.watched? ? "unwatched" : "watched") }, class: "button button-secondary",
+  data: { watch_toggle: true }, aria: { pressed: !!entry&.watched? } %>

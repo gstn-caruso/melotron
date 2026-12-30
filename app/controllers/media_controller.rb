@@ -12,13 +12,18 @@ class MediaController < ApplicationController
 
     @entry = current_profile.media_activities.find_by(media_item: @item)
     @playing = params[:reproducir] == "1"
-    @saga_navigation = SagaNavigation.for_item(@item, params)
+    @saga_navigation = SagaNavigation.for_item(@item, params, hidden_ids: movie_preferences.hidden_ids)
     @tab = catalog_section
     @playing ? prepare_playback_screen : prepare_detail_screen
     navigate_catalog(folder: @item.category, tab: @tab, saga_navigation: @saga_navigation)
   end
 
   def art
+    if params[:extra_thumbnail] == "1"
+      thumbnail = @files.cached_extra_thumbnail
+      return thumbnail ? serve_file(thumbnail, type: "image/webp") : head(:not_found)
+    end
+
     if params[:thumbnail] == "1"
       return head :not_found unless @item.kind == "episode"
 
@@ -221,7 +226,8 @@ class MediaController < ApplicationController
       @audio_screen = AudioPlaybackScreen.new(@item, profile: current_profile, source: source, favorites: @favorites)
       load_catalog_details(@audio_screen.catalog_entry) if @audio_screen.catalog_entry
     else
-      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites)
+      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites, hidden_ids: movie_preferences.hidden_ids)
+      @series_playback_context = SeriesPlaybackContext.for(@item, params, hidden_ids: movie_preferences.hidden_ids) unless @saga_navigation || @favorites.active?
       if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
         @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
           anchor: helpers.dom_id(@item, "recording"))
@@ -230,7 +236,9 @@ class MediaController < ApplicationController
   end
 
   def prepare_detail_screen
-    if MediaItem::SCREEN_KINDS.include?(@item.kind)
+    @series_playback_context = SeriesPlaybackContext.for(@item, params, hidden_ids: movie_preferences.hidden_ids) unless @saga_navigation
+    @extra_detail = ExtraVideo.new(@item).extra?
+    if MediaItem::SCREEN_KINDS.include?(@item.kind) || (@item.kind == "video" && @extra_detail)
       load_discussion(@item)
       load_external_scores(@item)
     end
@@ -246,6 +254,7 @@ class MediaController < ApplicationController
 
   def serve_poster(entry)
     file = CommercialPosters.path(entry) if %w[movie series].include?(entry.kind)
+    file ||= CachedWorkArtwork.new(entry, source: source).path
     file ? serve_file(file, entry: entry) : head(:not_found)
   end
 

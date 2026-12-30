@@ -75,7 +75,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
 
       pages = [
-        [media_collection_path(episode.media_collection), "Órbita", /2 episodios/, media_item_path(episode, reproducir: 1)],
+        [media_collection_path(episode.media_collection), "Órbita", /2 episodios/, media_item_path(episode, reproducir: 1, desde_serie: 1, temporada: "1")],
         [media_item_path(episode), "Caída", /T1 · E1/, media_item_path(episode, reproducir: 1)],
         [browse_path(tipo: "concerts", recital: concert.id), "Artista - En vivo", /2 grabaciones/,
           media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist")],

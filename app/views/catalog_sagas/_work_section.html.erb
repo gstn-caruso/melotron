@@ -1,13 +1,19 @@
-<%# locals: (id:, title:, members:, navigation:, progress:) %>
+<%# locals: (id:, title:, members:, navigation:, initial_focus: false) %>
 <% if members.present? %>
   <section class="catalog-section" aria-labelledby="<%= id %>-title">
     <div class="section-head"><h2 id="<%= id %>-title"><%= title %></h2></div>
     <div class="media-grid" data-remote-grid>
-      <% members.each do |member| %>
-        <% options = member.role == "episode" ? { metadata: (format("E%02d", member.entry.episode) if member.entry.episode) } : {} %>
-        <%= render "catalog/card", entry: member.entry, show_posters: true, image_url: saga_artwork_url(member.entry),
-          focus_prefix: id, action_icon: :info, compact_movie: true, activity: progress[member.entry.id],
-          destination: media_item_path(member.entry, **navigation.item_params), playback_url: media_item_path(member.entry, reproducir: 1, **navigation.item_params), **options %>
+      <% members.each_with_index do |member, index| %>
+        <% entry = member.entry %>
+        <% if entry.is_a?(MediaCollection) %>
+          <% options = { destination: media_collection_path(entry, **navigation.item_params), focus_prefix: "saga-series" } %>
+        <% else %>
+          <% context = (navigation.for_destination(entry) || navigation).item_params %>
+          <% options = { destination: media_item_path(entry, **context),
+            focus_prefix: (id == "saga-movie" ? id : "saga-supplementary") } %>
+        <% end %>
+        <%= render "catalog/card", entry: entry, show_posters: true, image_url: (member.role == "extra" ? extra_thumbnail_url(entry) : saga_artwork_url(entry)),
+          focus_first: initial_focus, entry_counter: index, simple_work: true, **options %>
       <% end %>
     </div>
   </section>

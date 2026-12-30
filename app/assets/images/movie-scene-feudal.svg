@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 680" aria-hidden="true">
+  <defs>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#89857b" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#89857b" stop-opacity=".19"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#a5a092" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#a5a092" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="sky">
+      <stop stop-color="#c9c2b1" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#c9c2b1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse fill="url(#sky)" cx="695" cy="234" rx="250" ry="250"/>
+  <path fill="url(#mist)" d="M0 427 98 392 165 330 220 355 278 290 323 314 359 266 418 302 464 246 521 299 570 278 648 337 727 294 791 326 865 269 960 321V680H0Z"/>
+  <path fill="#9b978c" opacity=".10" d="M0 480 104 471 219 411 286 431 385 375 447 412 534 358 626 403 709 356 797 410 873 377 960 419V680H0Z"/>
+  <!-- An original, restrained Japanese castle silhouette: sweeping tiled roofs and timber bays. -->
+  <g fill="#ada79a" opacity=".18" transform="translate(548 88)">
+    <path d="M91 445V237H279V445Z M66 315H304V445H66Z"/>
+    <path d="M23 321Q84 308 109 275L128 253H241L260 275Q284 308 347 321Q299 338 185 338Q72 338 23 321Z"/>
+    <path d="M116 157H252V268H116Z"/>
+    <path d="M81 171Q125 153 145 119L158 110H209L225 119Q244 153 287 171Q252 185 184 186Q116 185 81 171Z"/>
+    <path d="M146 97H220V124H146Z M123 104Q164 91 183 65Q202 91 243 104Q215 114 183 114Q151 114 123 104Z"/>
+    <path d="M43 445H326L352 477H14Z"/>
+  </g>
+  <g fill="#252522" opacity=".43" transform="translate(548 88)">
+    <path d="M34 332H337V339H34Z M91 284H279V292H91Z M94 179H274V186H94Z M134 109H231V115H134Z"/>
+    <path d="M86 349H124V437H86Z M137 349H175V437H137Z M188 349H226V437H188Z M239 349H277V437H239Z"/>
+    <path d="M138 199H159V246H138Z M174 199H195V246H174Z M209 199H230V246H209Z"/>
+  </g>
+  <!-- A distant wall and roof, intentionally not detailed enough to compete with text. -->
+  <path fill="#a8a295" opacity=".12" d="M278 533H515V589H278Z M253 535Q298 524 326 492H466Q493 524 540 535Q445 547 396 547Q332 547 253 535Z"/>
+  <path fill="url(#ground)" d="M0 602Q256 548 469 574T960 555V680H0Z"/>
+</svg>

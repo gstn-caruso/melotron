@@ -289,19 +289,23 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       get catalog_home_path, headers: { "Accept-Language" => "es-AR" }
       assert_select ".hero", count: 0
       assert_select ".media-movie .card-description", count: 0
-      assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
-      assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), text: "2021"
+      assert_select ".media-card[href=?] .card-title", media_item_path(aurora), text: aurora.display_title
+      assert_select ".media-card[href=?] .card-meta", media_item_path(aurora), count: 0
+      assert_select ".media-card[href=?] .card-title", media_item_path(cielo), text: cielo.display_title
+      assert_select ".media-card[href=?] .card-meta", media_item_path(cielo), count: 0
 
       get browse_path(tipo: "movies"), headers: { "Accept-Language" => "es-AR" }
       assert_select '.catalog-section .media-grid[data-remote-grid] a[id][href=?]', media_item_path(aurora)
       assert_select ".hero", count: 0
       assert_select ".media-poster .card-description", count: 0
-      assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), text: "2021"
+      assert_select ".media-poster[href=?] .card-title", media_item_path(cielo), text: cielo.display_title
+      assert_select ".media-poster[href=?] .card-meta", media_item_path(cielo), count: 0
 
       [catalog_search_path(q: "Aurora"), browse_path(tipo: "movies", categoria: "Drama"), catalog_home_path(categoria: "2020")].each do |path|
         get path, headers: { "Accept-Language" => "es-AR" }
         assert_response :success
-        assert_select ".media-poster[href=?] .card-meta", media_item_path(aurora), text: "2020 · Ciencia ficción · Drama"
+        assert_select ".media-poster[href=?] .card-title", media_item_path(aurora), text: aurora.display_title
+        assert_select ".media-poster[href=?] .card-meta", media_item_path(aurora), count: 0
         assert_select ".media-poster .card-description", count: 0
       end
 

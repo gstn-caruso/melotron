@@ -7,17 +7,20 @@
   <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% elsif @playing %>
   <% content_for :player_layout, "playback" %>
-  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation %>
+  <%= render "video_player", item: @item, entry: @entry, favorites: @favorites, concert_return: @concert_return, screen: @video_screen, saga_navigation: @saga_navigation, series_context: @series_playback_context %>
+<% elsif @extra_detail %>
+  <%= render "extra_detail", item: @item, activity: @entry, discussion: @discussion, navigation: @saga_navigation, series_context: @series_playback_context %>
 <% elsif @item.kind == "movie" %>
   <%= render "movie_detail", item: @item %>
 <% else %>
+  <% extra_video = ExtraVideo.new(@item).extra? %>
   <%= render layout: "shared/detail_overview", locals: {
     back_path: (@saga_navigation&.return_path(self) || (@item.media_collection ? media_collection_path(@item.media_collection, **(@item.kind == "episode" ? { temporada: (params[:temporada] if SeriesEpisodes.valid_section_key?(params[:temporada])) || @item.season&.to_s || SeriesEpisodes::UNKNOWN, anchor: "series-episodes" } : {})) : catalog_home_path)),
     return_exact: @saga_navigation.present?,
     back_label: (@saga_navigation&.saga&.display_title || @item.media_collection&.display_title || t("ui.home")),
     heading_data: (audio_release_data(@item) if @item.audio?), poster: false, landscape: !@item.audio?,
-    cover_icon: entry_icon(@item), cover_url: artwork_url(@item),
-    title: @item.display_title, screen: !@item.audio?, work: (@item if %w[movie video].include?(@item.kind))
+    cover_icon: entry_icon(@item), cover_url: (extra_video ? extra_thumbnail_url(@item) : artwork_url(@item)),
+    title: @item.display_title, screen: !@item.audio?, work: (@item if !extra_video && %w[movie video].include?(@item.kind))
   } do %>
     <p class="detail-meta">
       <% if @item.audio? && @item.media_collection_id.nil? %>
@@ -39,15 +42,18 @@
     <% else %>
       <%= render "screen_score", item: @item if @discussion %>
     <% end %>
+    <% unless @item.audio? %>
+      <%= render "media/screen_primary_actions", item: @item, activity: @entry, context: @saga_navigation&.item_params || @series_playback_context&.playback_params || {}, preferences: @item.video_preferences_supported?, watch: @item.video_preferences_supported? %>
+    <% end %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
-      <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
+      <% if @item.audio? %>
+      <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || @series_playback_context&.playback_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
         <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
       <% end %>
-      <% if @item.audio? %>
         <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
         <%= render "media/queue_add", track: @item, compact: false %>
-      <% end %>
       <%= render "shared/favorite_button", entry: @item %>
+      <% end %>
       <%= render "media/rating_link", discussion: @discussion if @discussion %>
       <% unless @item.audio? %>
         <% entry_sagas(@item).each do |saga| %>
@@ -58,7 +64,6 @@
       <%= render "shared/manual_metadata_link", entry: @item %>
     </div>
     <% unless @item.audio? %>
-      <%= render "watch_status", item: @item, entry: @entry if MediaItem::SCREEN_KINDS.include?(@item.kind) %>
       <%= render "shared/detail_synopsis", description: entry_description(@item) %>
     <% end %>
   <% end %>

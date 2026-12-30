@@ -98,9 +98,9 @@ class CatalogController < ApplicationController
       load_catalog_details(@collection)
     else
       @tab = "series"
-      @saga_navigation = SagaNavigation.for_series(@collection, params)
+      @saga_navigation = SagaNavigation.for_series(@collection, params, hidden_ids: movie_preferences.hidden_ids)
       @catalog_details = @collection.catalog_details
-      @entries = @collection.available_items.includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
+      @entries = movie_preferences.visible_items(@collection.available_items).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
       @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
       @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: @imdb_episode_ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)

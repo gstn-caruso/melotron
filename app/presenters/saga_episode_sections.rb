@@ -69,11 +69,6 @@ class SagaEpisodeSections
     sections.find { |section| section.cards.any? { |card| card.entry.id == entry.id } }&.key
   end
 
-  def self.play_entry(cards)
-    cards.select(&:continuing?).max_by { |card| card.activity.played_at || Time.at(0) } ||
-      cards.find { |card| !card.watched? } || cards.first
-  end
-
   private
 
   def default

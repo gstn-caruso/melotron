@@ -193,17 +193,17 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .screen-overview .film-score { margin: 0; }
 .screen-overview .film-score strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .screen-overview .detail-actions { margin-top: 10px; gap: 8px; }
-.screen-overview #watch-status {
+.screen-overview .watch-status {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
   margin-top: 10px; padding: 0;
 }
-.screen-overview #watch-status h2 {
+.screen-overview .watch-status h2 {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.screen-overview #watch-status .detail-actions { margin: 0; }
-.screen-overview #watch-status .button { min-height: 44px; }
-.screen-overview #watch-status p { margin: 0; font-size: .86rem; }
+.screen-overview .watch-status .detail-actions { margin: 0; }
+.screen-overview .watch-status .button { min-height: 44px; }
+.screen-overview .watch-status p { margin: 0; font-size: .86rem; }
 .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 14px; margin-bottom: 0; }
 .catalog-detail-page:has(.screen-overview) :is(.catalog-section, .catalog-details, .track-section, .shelf):not(#watch-status) {
   border-top: 1px solid var(--border); padding-top: clamp(15px, 2vw, 24px);
@@ -223,7 +223,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .screen-overview .screen-score { grid-column: 2; margin: 0; }
   .screen-overview .detail-copy > :is(.detail-actions, #watch-status, .detail-description, .film-synopsis, .synopsis-source) { grid-column: 1 / -1; }
   .screen-overview .detail-actions { margin: 0; }
-  .screen-overview #watch-status { margin-top: 0; }
+  .screen-overview .watch-status { margin-top: 0; }
   .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 4px; }
 }
 
@@ -275,20 +275,17 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .episode-description { font-size: 12px; }
 }
 
-/* Saga is the playable page, with original series metadata available secondarily. */
-.saga-main-actions { margin-top: 12px; gap: 8px; }
-.saga-main-actions .button { white-space: normal; }
+/* Saga is a universe index; playable members retain individual controls. */
 .saga-overview .detail-description { margin-top: 12px; }
 .saga-metadata-link { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--muted); }
 .saga-series-details { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .saga-series-details > summary { cursor: pointer; padding-block: 6px; }
 .saga-series-details a { display: flex; align-items: center; min-height: 44px; width: fit-content; }
-.saga-episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
-.saga-film-play { width: 100%; margin-top: 6px; min-height: 44px; padding-inline: 6px; font-size: 13px; }
+.episode-play { flex: none; width: 44px; min-height: 44px; padding: 0; }
 @media (max-width: 640px) {
   .saga-overview .detail-copy > :is(.saga-counts, .saga-series-details, .saga-metadata-link) { grid-column: 1 / -1; }
-  .episode-row:has(.saga-episode-play) { position: relative; }
-  .saga-episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
+  .episode-row:has(.episode-play) { position: relative; }
+  .episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; background: #141414d9; }
 }
 
 /* Declarative editorial variations reuse the existing cards and their natural
@@ -369,7 +366,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 
 /* Movie details: one cinematic, restrained header, then readable sections.
    The palette is a fixed set keyed by the effective catalogue genre. */
-.movie-intro {
+.catalog-work-background {
   --movie-accent: #2b303a;
   --movie-base: #1c2026;
   display: grid;
@@ -377,14 +374,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   align-items: start;
   gap: clamp(18px, 2.4vw, 36px);
   background: radial-gradient(ellipse at top left, var(--movie-accent), transparent 75%),
-    repeating-linear-gradient(135deg, transparent 0 12px, rgb(255 255 255 / 1.2%) 12px 13px),
     linear-gradient(150deg, var(--movie-base), #141414 83%);
+  position: relative;
+  isolation: isolate;
   border-radius: 6px;
   padding: clamp(14px, 2.4vw, 32px);
   margin-bottom: clamp(14px, 2.2vw, 32px);
 }
-.movie-intro > .movie-overview { padding: 0; margin: 0; background: none; min-width: 0; }
-.movie-intro > .movie-information { min-width: 0; }
+.catalog-work-background > :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) { padding: 0; margin: 0; background: none; min-width: 0; }
+.catalog-work-background > :is(.movie-information,.saga-information,.series-information,.extra-information) { min-width: 0; }
 .movie-theme--action-adventure { --movie-accent: #363020; --movie-base: #27241d; }
 .movie-theme--comedy { --movie-accent: #393126; --movie-base: #26221b; }
 .movie-theme--suspense { --movie-accent: #23303b; --movie-base: #192128; }
@@ -394,38 +392,71 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-theme--horror { --movie-accent: #322636; --movie-base: #231d26; }
 .movie-theme--animation { --movie-accent: #2d3740; --movie-base: #262735; }
 .movie-theme--romance { --movie-accent: #3a2931; --movie-base: #2b2228; }
+/* Artwork is a static alpha mask tinted by a bounded palette.
+   The illustration never intercepts interaction or changes layout. */
+.movie-palette--dusk { --movie-base: #191d35; --movie-accent: #35304f; --movie-ink: #e4aba0; }
+.movie-palette--ocean { --movie-base: #102a3a; --movie-accent: #23404c; --movie-ink: #88daca; }
+.movie-palette--forest { --movie-base: #172b25; --movie-accent: #303f30; --movie-ink: #d3bd83; }
+.movie-palette--amber { --movie-base: #36251f; --movie-accent: #473127; --movie-ink: #efbf65; }
+.movie-palette--mono { --movie-base: #15171c; --movie-accent: #303237; --movie-ink: #d6d8db; }
+.movie-palette--burgundy { --movie-base: #351d31; --movie-accent: #463041; --movie-ink: #efb7a0; }
+.movie-scene--feudal-japan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  /* Keep the architecture visible in the lower negative space, not in
+     the foreground reading plane. The SVG itself already carries alpha. */
+  background: radial-gradient(ellipse at 88% 86%, var(--movie-ink), transparent 69%);
+  opacity: .42;
+  mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
+  -webkit-mask: url("movie-scene-feudal.svg") right bottom / min(84vw, 1080px) auto no-repeat;
+}
+/* Sagas have the same reading plane and poster scale; only real member
+   roles (not a fabricated work score) become the information column. */
+.saga-intro .saga-overview .detail-copy { max-width: none; }
+.saga-intro .saga-overview .detail-cover:has(img:not([hidden])) {
+  aspect-ratio: auto;
+  background: transparent;
+  align-self: start;
+}
+.saga-intro .saga-overview .detail-cover:has(img:not([hidden])) > svg { display: none; }
+.saga-intro .saga-overview .detail-cover img:not([hidden]) {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+
+.saga-intro .saga-overview .detail-description { max-width: 90ch; }
+.saga-intro .saga-information .saga-counts { display: grid; gap: 0; margin: 0; }
+.saga-intro .saga-information .saga-counts > div {
+  display: grid;
+  grid-template-columns: minmax(92px, 15ch) minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+.saga-intro .saga-information .saga-counts dd { margin: 0; }
 .movie-overview .detail-heading { gap: clamp(16px, 3vw, 40px); }
 .movie-overview .detail-copy { max-width: none; }
 .movie-overview .detail-description { max-width: 90ch; }
 .movie-overview .detail-meta { color: #c5c6cb; }
-.movie-overview .movie-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
 .movie-reactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; min-width: 0; }
 .movie-preference-form { margin: 0; }
 .movie-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
 .movie-hidden-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
-.movie-overview .movie-primary-actions > .button-primary {
-  min-height: 48px; min-width: min(100%, 150px); font-weight: 750;
-}
-.movie-overview .movie-primary-actions .icon-button {
-  display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px;
-  height: 44px; padding: 0; border-radius: 4px;
-}
-.movie-overview .movie-primary-actions .icon-button:focus-visible {
-  outline: 2px solid #fff; outline-offset: 3px;
-}
-.movie-overview #watch-status .button {
-  min-height: 44px; font-size: 13px; padding-inline: 12px;
-}
-.movie-overview .movie-utility { display: flex; flex-wrap: wrap; align-items: start; gap: 4px 16px; margin-top: 12px; }
-.movie-overview .movie-utility #watch-status { margin: 0; }
-.movie-overview #watch-status .button { background: transparent; border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
 .movie-overview .movie-director {
   margin: 12px 0 0; color: #e4e4e4; font-size: .92rem; overflow-wrap: anywhere;
 }
 .movie-overview .movie-director > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 0; border: 0; }
 .movie-overview .movie-director dt { color: #c5c6cb; font-weight: 500; }
 .movie-overview .movie-director dd { display: inline; margin: 0; }
-.movie-overview #watch-status { margin-top: 12px; }
 .movie-information, .movie-participation {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 2.3vw, 34px);
 }
@@ -444,20 +475,80 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .movie-information > :only-child, .movie-participation > :only-child { grid-column: 1 / -1; }
 }
 @media (min-width: 1100px) {
-  .movie-intro {
+  .catalog-work-background {
     grid-template-columns: minmax(0, 31fr) minmax(0, 19fr);
     min-block-size: max(0px, calc(100svh - (var(--header-tab-height) + 2 * var(--header-nav-padding) + 12px) - clamp(22px, 3vw, 42px) - 30px));
     align-content: center;
   }
-  .movie-intro .movie-overview .detail-heading { grid-template-columns: clamp(180px, min(21vw, 45svh), 330px) minmax(0, 1fr); gap: clamp(14px, 2vw, 28px); }
+  .catalog-work-background :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) .detail-heading { grid-template-columns: clamp(180px, min(21vw, 45svh), 330px) minmax(0, 1fr); gap: clamp(14px, 2vw, 28px); }
 }
 @media (max-width: 640px) {
-  .movie-intro { padding: 12px; }
+  .catalog-work-background { padding: 12px; }
   .movie-overview .detail-heading { gap: 8px 12px; }
-  .movie-overview .detail-copy > :is(.movie-director, .movie-utility, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
-  .movie-overview .movie-primary-actions, .movie-overview #watch-status { margin-top: 0; }
-  .movie-overview .movie-primary-actions { column-gap: 14px; }
-  .movie-overview .movie-primary-actions > .button-primary { flex: 1 1 auto; }
+  .movie-overview .detail-copy > :is(.movie-director, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
+
+
+
 }
 
 .catalog-detail-page:has(.movie-detail) main.page { max-width: none; }
+
+/* A series owns its chapters. Its introduction uses the shared work background
+   but stays compact so the season picker and chapter list are easy to reach. */
+.series-detail .series-overview { margin: 0; }
+.series-detail .series-overview .detail-copy { max-width: none; }
+.series-detail .series-overview .back-link[hidden] { display: none !important; }
+.series-detail .series-primary-actions { gap: 8px 14px; align-items: center; }
+.series-detail .series-primary-actions > .button-primary { min-height: 48px; font-weight: 750; }
+.series-play-label { font-size: .9rem; overflow-wrap: anywhere; }
+.series-detail .series-secondary-actions .button { min-height: 44px; font-size: .9rem; }
+.series-secondary-actions:empty { display: none; }
+.series-detail .series-information { min-width: 0; }
+.series-detail .series-information > .catalog-details { border: 0; padding-top: 0; margin: 0; }
+.series-detail .series-information .catalog-credits { margin-top: 0; }
+.series-detail .catalog-work-background { min-block-size: 0; }
+.series-detail .catalog-work-background:not(:has(.series-information)) { grid-template-columns: minmax(0, 1fr); }
+.series-detail .catalog-work-background:not(:has(.series-information)) .detail-heading {
+  grid-template-columns: clamp(130px, 17vw, 224px) minmax(0, 1fr);
+}
+.catalog-detail-page:has(.series-detail) main.page { max-width: none; }
+@media (max-width: 640px) {
+  .series-detail .catalog-work-background:not(:has(.series-information)) .detail-heading {
+    grid-template-columns: clamp(72px, 23vw, 112px) minmax(0, 1fr);
+  }
+  .series-detail .series-primary-actions { gap: 8px; }
+}
+
+/* Extras use the same work introduction, with a natural landscape frame. */
+.extra-intro.catalog-work-background { grid-template-columns: minmax(0, 1fr); }
+.extra-intro > .extra-overview { padding: 0; margin: 0; background: none; min-width: 0; }
+.extra-overview .detail-heading:has(.detail-landscape) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+.extra-overview .detail-cover { width: 100%; max-width: none; }
+.extra-overview .detail-cover img { object-fit: contain; }
+.extra-overview .detail-copy { max-width: none; }
+.extra-overview .back-link[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .extra-overview .detail-heading:has(.detail-landscape) { grid-template-columns: minmax(0, 1fr); }
+  .extra-overview .detail-cover { grid-row: auto; }
+  .extra-overview .detail-copy { display: block; }
+}
+
+/* One primary control row on movies and extras, with the same watch state. */
+.detail-overview .screen-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
+.detail-overview .screen-primary-actions > .button-primary { min-height: 48px; min-width: min(100%, 150px); font-weight: 750; }
+.detail-overview .screen-primary-actions .icon-button { display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 4px; }
+.detail-overview .screen-primary-actions .icon-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .detail-overview .screen-primary-actions { margin-top: 0; column-gap: 14px; }
+  .detail-overview .screen-primary-actions > .button-primary { flex: 1 1 auto; }
+}
+
+.detail-overview .watch-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 0; }
+.detail-overview .watch-status .button { min-height: 44px; font-size: 13px; padding-inline: 0; background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.detail-overview .watch-status .detail-actions { margin: 0; }
+.detail-overview .watch-status h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.detail-overview .watch-status p { margin: 0; font-size: .86rem; }
+.detail-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }

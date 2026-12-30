@@ -107,7 +107,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section:not([hidden]) .card-title", text: "Faro"
     get browse_path(tipo: "movies")
     assert_select "[data-browse-favorites]", count: 0
-    assert_select ".media-card .card-favorite-indicator"
+    assert_select ".media-card .card-favorite-indicator", count: 0
+    assert_select ".media-card[href=?] .card-title", media_item_path(@film), text: "Faro"
     get catalog_home_path
     assert_select "#home-favorites-title, #picks-title, .weekly-catalog", count: 0
     get favorites_path
@@ -151,12 +152,18 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     documentary = item("video", "Documentales", "El mundo de cerca")
     get catalog_home_path
     assert_select "[data-site-page].catalog-surface.cinema-page .media-video[href=?]", media_item_path(documentary)
+    assert_select ".media-video[href=?] .card-action", media_item_path(documentary), count: 0
 
     get browse_path(tipo: "movies")
     assert_select "[data-site-page].catalog-surface.cinema-page .media-movie"
+    assert_select ".media-movie .card-action", count: 0
 
     get browse_path(tipo: "music")
     assert_select "[data-site-page].catalog-surface:not(.cinema-page) .media-track"
+    assert_select ".media-track .card-action", count: 0
+
+    get browse_path(tipo: "series")
+    assert_select ".media-series .card-action", count: 0
 
     get media_item_path(@track)
     assert_select "[data-site-page].catalog-detail-page.catalog-surface", count: 1

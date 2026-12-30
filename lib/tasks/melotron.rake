@@ -1,5 +1,5 @@
 namespace :melotron do
-  desc "Prepara miniaturas locales de una temporada (ID de serie, temporada, límite de 1 a 20)"
+  desc "Prepara miniaturas locales de una temporada o extras (ID de serie, sección, límite de 1 a 20)"
   task :episode_thumbnails, [:series_id, :season, :limit] => :environment do |_task, args|
     id = Integer(args[:series_id].to_s, 10)
     limit = args[:limit].present? ? Integer(args[:limit], 10) : EpisodeThumbnailPrewarm::DEFAULT_LIMIT
@@ -9,6 +9,18 @@ namespace :melotron do
     puts "Miniaturas: #{result.cached} existentes, #{result.generated} creadas, #{result.failed} fallidas, #{result.remaining} pendientes."
   rescue ArgumentError, ActiveRecord::RecordNotFound => error
     abort error.is_a?(ActiveRecord::RecordNotFound) ? "Serie inválida." : error.message
+  end
+
+  desc "Prepara primer fotograma de los extras de una saga (ID de saga, límite de 1 a 20)"
+  task :extra_thumbnails, [:saga_id, :limit] => :environment do |_task, args|
+    id = Integer(args[:saga_id].to_s, 10)
+    limit = args[:limit].present? ? Integer(args[:limit], 10) : 12
+    raise ArgumentError, "ID de saga inválido." unless id.positive?
+
+    result = ExtraThumbnailPrewarm.new.call(saga_id: id, limit: limit)
+    puts "Miniaturas: #{result.cached} existentes, #{result.generated} creadas, #{result.failed} fallidas, #{result.remaining} pendientes."
+  rescue ArgumentError, ActiveRecord::RecordNotFound => error
+    abort error.is_a?(ActiveRecord::RecordNotFound) ? "Saga inválida." : error.message
   end
 
   desc "Detecta sagas sobre el catálogo persistido por lotes; no recorre el NAS"

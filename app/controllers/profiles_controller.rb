@@ -14,7 +14,7 @@ class ProfilesController < ApplicationController
   end
 
   def hidden_movies
-    @hidden_movies = MediaItem.where(source_key: source.key, kind: "movie", id: movie_preferences.hidden_ids.to_a).order_display_title
+    @hidden_movies = MediaItem.where(source_key: source.key, kind: MediaItem::VIDEO_KINDS, id: movie_preferences.hidden_ids.to_a).order_display_title
   end
 
   def statistics

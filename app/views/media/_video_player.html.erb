@@ -2,6 +2,7 @@
 <% saga_return = local_assigns[:saga_navigation]&.return_path(self) %>
 <% saga_navigation = local_assigns[:saga_navigation] %>
 <% saga_context = saga_navigation&.item_params || {} %>
+<% series_context = local_assigns[:series_context] %>
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
   data-saved-subtitle="<%= screen.selected_subtitle %>">
   <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
@@ -9,7 +10,7 @@
 
   <header class="playback-header video-header" data-video-overlay>
     <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "player.back") %>
-    <%= link_to (favorites_return || concert_return || saga_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true, remote_return_exact: true },
+    <%= link_to (favorites_return || concert_return || saga_return || series_context&.return_path(self) || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true, remote_return_exact: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
     <% end %>
@@ -63,7 +64,7 @@
               <% screen.episodes.group_by(&:season).each do |season, episodes| %>
                 <p><%= season ? t("catalog.season", number: season) : t("catalog.episodes") %></p>
                 <% episodes.each do |episode| %>
-                  <%= link_to media_item_path(episode, reproducir: 1, **(saga_navigation&.for_destination(episode)&.item_params || {})), aria: { current: ("true" if episode.id == item.id) } do %>
+                  <%= link_to media_item_path(episode, reproducir: 1, **(saga_navigation&.for_destination(episode)&.item_params || series_context&.next_playback_params || {})), aria: { current: ("true" if episode.id == item.id) } do %>
                     <span><%= episode.episode %></span><strong><%= episode.title %></strong>
                   <% end %>
                 <% end %>
@@ -99,7 +100,7 @@
         <% end %>
         <%= render "media/next_favorite", button_class: "video-icon video-text-control", favorites: favorites if favorites.next_item %>
         <% if screen.next_item %>
-          <%= link_to media_item_path(screen.next_item, reproducir: 1, **(saga_navigation&.for_destination(screen.next_item)&.item_params || {})), class: "video-icon video-text-control",
+          <%= link_to media_item_path(screen.next_item, reproducir: 1, **(saga_navigation&.for_destination(screen.next_item)&.item_params || series_context&.next_playback_params || {})), class: "video-icon video-text-control",
             aria: { label: t("player.next_episode") }, title: t("player.next_episode") do %>
             <%= icon(:next, size: 22) %><span><%= t("player.next_episode") %></span>
           <% end %>

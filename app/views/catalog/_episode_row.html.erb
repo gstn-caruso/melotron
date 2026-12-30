@@ -1,13 +1,16 @@
-<%# locals: (card:, section: nil, navigation: nil) %>
+<%# locals: (card:, section: nil, navigation: nil, playable: false) %>
 <% entry = card.entry %>
-<% context = navigation ? navigation.item_params : section && section != (entry.season&.to_s || SeriesEpisodes::UNKNOWN) ? { temporada: section } : {} %>
+<% context = navigation ? navigation.item_params : SeriesEpisodes.section_context(entry, section) %>
 <li class="episode-row">
   <%= link_to media_item_path(entry, **context), class: "episode-card", id: "episode-#{entry.id}" do %>
     <div class="episode-thumb">
       <%= icon(:tv, size: 28) %>
-      <% if entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail %>
-        <%= image_tag media_art_path(entry, thumbnail: 1), alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } %>
-      <% end %>
+      <% thumbnail = if section == "extra"
+        extra_thumbnail_url(entry)
+      elsif entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail
+        media_art_path(entry, thumbnail: 1)
+      end %>
+      <%= image_tag thumbnail, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if thumbnail %>
       <% if card.continuing? && card.activity.duration.positive? %>
         <progress value="<%= card.activity.percent %>" max="100" aria-label="<%= t("series_episodes.progress", percent: card.activity.percent) %>"></progress>
       <% end %>
@@ -31,10 +34,11 @@
     </div>
     <%= icon(:right, size: 15) %>
   <% end %>
-  <% if navigation %>
+  <% if playable || navigation %>
     <% label = "#{t(card.resumable? ? "ui.resume" : "ui.play")} · #{card.label}" %>
-    <%= link_to media_item_path(entry, reproducir: 1, **context), class: "button button-secondary saga-episode-play",
-      aria: { label: label }, title: label, id: "saga-play-#{entry.id}" do %>
+    <% play_context = navigation ? context : { desde_serie: 1, temporada: section }.compact %>
+    <%= link_to media_item_path(entry, reproducir: 1, **play_context), class: class_names("button", "button-secondary", "episode-play", "saga-episode-play": navigation.present?),
+      aria: { label: label }, title: label, id: "#{navigation ? "saga-play" : "episode-play"}-#{entry.id}" do %>
       <%= icon(:play, size: 17) %>
     <% end %>
   <% end %>

@@ -1,0 +1,11 @@
+<%# locals: (item:, activity:, context:, action_class: nil, preferences: false, watch: false) %>
+<div class="<%= class_names("detail-actions", "screen-primary-actions", action_class) %>">
+  <%= link_to media_item_path(item, reproducir: 1, **context), class: "button button-primary", data: { remote_focus: true } do %>
+    <%= icon(:play, size: 18) %> <%= t(activity&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
+  <% end %>
+  <div class="movie-reactions">
+    <%= render "shared/favorite_button", entry: item, style: :compact %>
+    <%= render "media/movie_preferences", item: item, activity: activity, context: context if preferences %>
+  </div>
+</div>
+<%= render "media/watch_status", item: item, entry: activity, context: context if watch %>

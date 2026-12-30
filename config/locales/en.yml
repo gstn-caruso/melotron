@@ -5,12 +5,23 @@ en:
     dislike: "Dislike"
     hide_title: "Hide %{title}"
     hidden_status: "Hidden from your catalogue"
-    hidden_movies: "Hidden movies"
-    hidden_help: "These movies are hidden from your profile only. Restore them without losing history, ratings or favorites."
+    hidden_movies: "Hidden titles"
+    hidden_help: "These titles are hidden from your profile only. Restore them without losing history, ratings or favorites."
     restore: "Show again"
     restore_title: "Show %{title} again"
-    empty: "You have no hidden movies."
+    empty: "You have no hidden titles."
   series_episodes:
+    chapters: Episodes
+    chapter_count:
+      one: "%{count} episode"
+      other: "%{count} episodes"
+    distributions:
+      ova: OVA
+      oad: OAD
+      ona: ONA
+    release_source: Release source
+    continue_playback: Continue playback
+    empty: No episodes available.
     specials: "Specials"
     section_label: "Season or section"
     season_label: Season

@@ -5,12 +5,23 @@ es:
     dislike: "No me gusta"
     hide_title: "Ocultar %{title}"
     hidden_status: "Oculta de tu catálogo"
-    hidden_movies: "Películas ocultas"
-    hidden_help: "Solo tu perfil oculta estas películas del catálogo. Podés volver a mostrarlas sin perder historial, puntajes o favoritos."
+    hidden_movies: "Títulos ocultos"
+    hidden_help: "Solo tu perfil oculta estos títulos del catálogo. Podés volver a mostrarlos sin perder historial, puntajes o favoritos."
     restore: "Volver a mostrar"
     restore_title: "Volver a mostrar %{title}"
-    empty: "No tenés películas ocultas."
+    empty: "No tenés títulos ocultos."
   series_episodes:
+    chapters: Capítulos
+    chapter_count:
+      one: "%{count} capítulo"
+      other: "%{count} capítulos"
+    distributions:
+      ova: OVA
+      oad: OAD
+      ona: ONA
+    release_source: Fuente de la edición
+    continue_playback: Continuar reproducción
+    empty: No hay episodios disponibles.
     specials: "Especiales"
     section_label: "Temporada o sección"
     season_label: Temporada
