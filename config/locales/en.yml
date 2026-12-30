@@ -46,6 +46,7 @@ en:
     view_original_cover: "View original artwork"
     view_designed_cover: "View designed cover"
     original_cover_unavailable: "Original artwork unavailable"
+    wikidata_credit: Data courtesy of Wikidata
     catalog_status: Catalog status
     version_unavailable: Unknown version
     last_catalog_addition: Last addition to the catalog
@@ -246,6 +247,7 @@ en:
     person_biography_excerpt: "Excerpt"
     person_portrait_resized: "Resized portrait"
     person_citizenships: "Citizenship"
+    person_details_and_credits: View person details and credits
     person_local_works: "Works available in your library"
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"

@@ -100,6 +100,8 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
         assert_select "strong", text: "97%"
       end
       assert_select ".screen-external-scores time[datetime='2021-05-01']", count: 0
+      assert_select "a[href=\"https://www.wikidata.org/wiki/Q123\"]", text: "Ver datos registrados en Wikidata", count: 1
+      assert_select "footer.catalog-footer .catalog-footer-wikidata a", count: 1
       assert_equal Date.new(2021, 5, 1), series.reload.external_film_sources.fetch("rotten_tomatoes").rating_date
       assert_select ".film-links, .imdb-episode-ratings", count: 0
       assert_select ".episode-imdb-score", text: "IMDb 9,3/10"

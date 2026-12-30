@@ -10,7 +10,6 @@
   <%= render "catalog/person_facts", biography: biography, facts: facts %>
   <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
   <%= render "catalog/person_biography_credit", biography: biography, facts: facts %>
-  <%= link_to "Wikidata", biography.evidence_url, class: "portrait-credit" if facts.present? && (biography.description(facts) || biography.citizenships(facts).any?) %>
 <% end %>
 <% @person.works.each do |role, entries| %>
   <%= render "catalog/grid_section", id: "person-#{role}", title: t("metadata.roles.#{role}"), entries: entries,

@@ -62,6 +62,7 @@ es:
     view_original_cover: "Ver carátula original"
     view_designed_cover: "Ver tapa diseñada"
     original_cover_unavailable: "Carátula original no disponible"
+    wikidata_credit: Datos de Wikidata
     catalog_status: Estado del catálogo
     version_unavailable: Sin versión
     last_catalog_addition: Última incorporación al catálogo
@@ -265,6 +266,7 @@ es:
     person_biography_excerpt: "Extracto"
     person_portrait_resized: "Retrato redimensionado"
     person_citizenships: "Nacionalidad (ciudadanía)"
+    person_details_and_credits: Ver ficha y créditos
     person_local_works: "Obras disponibles en tu biblioteca"
     featured: Destacado de tu biblioteca
     dismiss_continue: "Quitar de Seguí viendo"

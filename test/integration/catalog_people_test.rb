@@ -304,10 +304,17 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "#home-directors .director-card .card-image img[src=?]", path
     assert_select "#home-directors .person-description", text: "Directora de prueba"
     assert_select "#home-directors .person-citizenships", text: /País/
-    assert_select "#home-directors .portrait-credit", text: /Autor de prueba.*CC BY-SA 4.0.*Wikimedia Commons/
+    assert_select "#home-directors .portrait-credit", count: 0
+    assert_select "#home-directors a.media-card[title=\"Ver ficha y créditos\"]", count: 1
+    assert_select "#home-directors .person-description", count: 1
+    assert_select "#home-directors a", text: "Wikidata", count: 0
+    assert_select "footer.catalog-footer .catalog-footer-wikidata a", count: 1
     get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
     assert_select ".detail-cover img[src=?]", path
     assert_select ".person-description", text: "Directora de prueba"
+    assert_select ".detail-overview a", text: "Wikidata", count: 0
+    assert_select "footer.catalog-footer .catalog-footer-wikidata a", count: 1
+    assert_select ".portrait-credit", text: /Autor de prueba.*CC BY-SA 4.0.*Wikimedia Commons/
     get path
     assert_response :success
     assert_equal "image/webp", response.media_type
@@ -624,9 +631,11 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal 6, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .person-description", text: /La persona dirigió obras independientes/
-    assert_select "#home-directors a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia"
+    assert_select "#home-directors a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", count: 0
+    assert_select "#home-directors a.media-card[href=?]", catalog_person_path(provider: "wikidata", id: identity.id, rol: "director"), count: 1
     get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
     assert_select ".person-description", text: excerpt
+    assert_select "a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia", count: 1
     assert_select "a[href=?]", "https://creativecommons.org/licenses/by-sa/4.0/", text: "CC BY-SA 4.0"
     assert_equal 6, calls.size
   ensure

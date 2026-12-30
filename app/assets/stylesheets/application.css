@@ -742,7 +742,7 @@ img { display: block; width: 100%; }
   .audio-info h1 { font-size: clamp(30px, 9vw, 46px); }
   .playback-header { flex-wrap: wrap; }
 }
-.catalog-footer-imdb a { text-decoration: underline; }
+.catalog-footer-imdb a, .catalog-footer-wikidata a { text-decoration: underline; }
 
 /* Library diagnostics can contain long relative paths. */
 .administration-audit { overflow-wrap: anywhere; }
