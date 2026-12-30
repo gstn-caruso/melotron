@@ -228,8 +228,8 @@ class MusicReloadSession {
     } catch { /* invalid or unavailable storage */ }
   }
 
-  currentScope(envelope) {
-    if (!this.profile || envelope?.profile !== this.profile || envelope.pathname !== this.pathname() || !Number.isFinite(envelope.time)) return false;
+  currentScope(envelope, allowLegacyAlbum = false) {
+    if (!this.profile || envelope?.profile !== this.profile || !this.samePage(envelope.pathname, allowLegacyAlbum) || !Number.isFinite(envelope.time)) return false;
     const age = this.clock() - envelope.time;
     return age >= 0 && age <= MusicReloadSession.MAX_AGE;
   }
@@ -255,7 +255,7 @@ class MusicReloadSession {
     this.arrivedFromInterfaceRefresh = false;
     const envelope = this.read();
     this.clear();
-    if ((!reload && !sameDestinationNavigation) || !this.currentScope(envelope)) return;
+    if ((!reload && !sameDestinationNavigation) || !this.currentScope(envelope, reload)) return;
     try {
       const { queue, position, playing, measurement, interfaceRefresh } = envelope;
       this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true;
@@ -270,6 +270,16 @@ class MusicReloadSession {
         stopAfter: queue.stopAfter, playlistId: this.text(queue.playlistId) || undefined }, playing,
         measurement: measurement?.trackId === queue.tracks[queue.current].id ? measurement : undefined };
     } catch { return; }
+  }
+
+  samePage(saved, allowLegacyAlbum) {
+    const current = this.pathname();
+    // Only a hard reload can follow the legacy GET redirect for this
+    // exact numeric album identity. Explicit refresh navigation and
+    // checkpoint revision retain their existing same-path constraint.
+    return saved === current || (allowLegacyAlbum && typeof saved === "string" &&
+      /^\/coleccion\/[1-9][0-9]{0,18}$/.test(saved) &&
+      current === saved.replace("/coleccion/", "/albums/"));
   }
 
   text(value) { return typeof value === "string" ? value.slice(0, 512) : ""; }

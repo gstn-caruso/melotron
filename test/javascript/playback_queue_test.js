@@ -168,6 +168,34 @@ test("reload handoff retains exact duplicate occurrence, queue ordering and one-
   assert.equal(copy.current.playbackUrl, "/titulo/2/reproduccion");
 });
 
+test("reload handoff follows only the same legacy album identity to its canonical resource", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album-3", [audioTrack(1, "1")]));
+  const save = () => {
+    f.navigate("/coleccion/3");
+    f.session().save(queue.snapshot(), 14, false);
+  };
+  save(); f.navigate("/albums/3"); assert.equal(f.session().take(true).playing, false);
+  save(); f.navigate("/albums/4"); assert.equal(f.session().take(true), undefined);
+  save(); f.navigate("/albums/3"); assert.equal(f.session().take(false), undefined);
+  save(); f.navigate("/albums/3"); assert.equal(f.session("2").take(true), undefined);
+  save(); f.navigate("/albums/3"); f.advance(120001); assert.equal(f.session().take(true), undefined);
+  const proof = { trackId: "1", playbackId: "a".repeat(32), consumption: { id: "b".repeat(32), months: {}, ranges: [] } };
+  f.navigate("/coleccion/3"); f.session().save(queue.snapshot(), 14, true, proof, true);
+  f.navigate("/albums/3");
+  assert.equal(f.session().reviseCheckpoint(queue.current, proof, { paused: true }), false);
+  assert.equal(f.session().take(true).measurement.playbackId, proof.playbackId);
+  f.navigate("/coleccion/3"); f.session().save(queue.snapshot(), 14, false, undefined, true);
+  f.navigate("/albums/3");
+  const arrival = f.session(); assert.equal(arrival.take(false, true), undefined);
+  assert.equal(arrival.arrivedFromInterfaceRefresh, false);
+  f.navigate("/albums/3"); f.session().save(queue.snapshot(), 14, false);
+  f.navigate("/coleccion/3"); assert.equal(f.session().take(true), undefined);
+  f.navigate("/explorar"); f.session().save(queue.snapshot(), 14, false);
+  f.navigate("/inicio"); assert.equal(f.session().take(true), undefined);
+});
+
 test("reload handoff fails closed for other profiles, navigation, stale or unsupported paths; paused remains paused", () => {
   const f = handoffFixture();
   const queue = new PlaybackQueue();
