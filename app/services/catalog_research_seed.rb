@@ -6,7 +6,7 @@ class CatalogResearchSeed
   Seed = Data.define(:kind, :id, :signature, :wikidata_qid) do
     def reference = kind == "artist" ? id : "#{kind}:#{id}"
   end
-  PRIORITY = %w[movie series saga album artist video episode].freeze
+  PRIORITY = %w[movie series saga album artist video episode director].freeze
 
   def self.for(entry)
     return saga(entry) if entry.is_a?(CatalogSaga)

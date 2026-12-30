@@ -1,6 +1,7 @@
 require "securerandom"
 require Rails.root.join("lib/melotron_codex_saga/music_research_protocol")
 require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
+require Rails.root.join("lib/melotron_codex_saga/director_research_protocol")
 
 # A public dossier is independent of local files and profiles. All kinds use
 # the same request claim, token, publication and failure semantics.
@@ -8,7 +9,7 @@ class PublicWorkResearch < ApplicationRecord
   MUSIC = MelotronCodexSaga::MusicResearchProtocol
   SCREEN = MelotronCodexSaga::ScreenResearchProtocol
   has_many :attempts, class_name: "PublicWorkResearchAttempt", dependent: :restrict_with_exception
-  validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album] }
+  validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album director] }
   validates :seed_id, presence: true
   validate :public_identity
   validates :state, inclusion: { in: %w[idle running completed failed] }
@@ -93,13 +94,21 @@ class PublicWorkResearch < ApplicationRecord
   end
 
   def contract_input
-    seed_kind == "artist" ? [MUSIC, { "artist_id" => seed_id }] : [SCREEN, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    case seed_kind
+    when "artist" then [MUSIC, { "artist_id" => seed_id }]
+    when "director" then [MelotronCodexSaga::DirectorResearchProtocol, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    else [SCREEN, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    end
   end
 
   private
 
   def public_identity
-    valid = seed_kind == "artist" ? MUSIC.uuid?(seed_id) : SCREEN.reference?("#{seed_kind}:#{seed_id}")
+    valid = case seed_kind
+    when "artist" then MUSIC.uuid?(seed_id)
+    when "director" then MelotronCodexSaga::DirectorResearchProtocol.reference?("#{seed_kind}:#{seed_id}")
+    else SCREEN.reference?("#{seed_kind}:#{seed_id}")
+    end
     errors.add(:seed_id, :invalid) unless valid
   end
 end

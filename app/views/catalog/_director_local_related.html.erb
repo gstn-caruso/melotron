@@ -1,0 +1,13 @@
+<section class="external-work-discoveries" id="director-local-related" aria-labelledby="director-local-related-title">
+  <div class="page-heading music-recommendations-heading">
+    <h2 id="director-local-related-title"><%= t("catalog.director_local_related") %></h2>
+  </div>
+  <ul class="external-discovery-list">
+    <% cards.each do |entry, facts| %>
+      <% reason = facts.map { |fact| t("catalog.director_related_reasons.#{fact.fetch('type')}", value: fact.fetch("value").tr(".!?", "···")) }.join(" ") %>
+      <%= render layout: "shared/external_discovery_card", locals: { title: entry.display_title, metadata: [t("home.kinds.#{entry.kind}"), entry.display_year, t("catalog.director_in_library")].compact.join(" · "), reason: reason } do %>
+        <%= link_to t("external_discoveries.open_local"), entry.is_a?(Series) ? media_collection_path(entry) : media_item_path(entry), data: { remote_focus: true } %>
+      <% end %>
+    <% end %>
+  </ul>
+</section>

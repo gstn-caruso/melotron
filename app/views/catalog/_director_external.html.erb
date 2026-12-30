@@ -1,0 +1,16 @@
+<% id = own ? "director-external-filmography" : "director-external-related" %>
+<section class="external-work-discoveries" id="<%= id %>" aria-labelledby="<%= id %>-title">
+  <div class="page-heading music-recommendations-heading">
+    <h2 id="<%= id %>-title"><%= t(own ? "catalog.director_external_filmography" : "catalog.director_external_related") %></h2>
+    <% if truncated %><p><%= t("catalog.director_filmography_partial") %></p><% end %>
+  </div>
+  <ul class="external-discovery-list">
+    <% cards.each do |card| %>
+      <% reason = own ? t("catalog.director_own_reason") : card.fetch("facts").map { |fact| t("catalog.director_related_reasons.tag", value: fact.fetch("value").tr(".!?", "···")) }.join(" ") %>
+      <%= render layout: "shared/external_discovery_card", locals: { title: card.fetch("title"), metadata: [t("home.kinds.#{card.fetch('kind')}"), card["year"], t("catalog.director_external_availability")].compact.join(" · "), reason: reason, canonical_id: card.fetch("id") } do %>
+        <%= link_to t("external_discoveries.discover"), "https://www.imdb.com/title/#{card.fetch('id')}/", rel: "noopener noreferrer", data: { remote_focus: true } %>
+        <%= link_to t("external_discoveries.evidence"), "https://www.wikidata.org/wiki/#{card.fetch('qid')}", rel: "noopener noreferrer", data: { remote_focus: true } %>
+      <% end %>
+    <% end %>
+  </ul>
+</section>

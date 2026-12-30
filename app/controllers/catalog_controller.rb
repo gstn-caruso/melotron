@@ -100,6 +100,11 @@ class CatalogController < ApplicationController
     @person = CatalogPeople.new(items: visible_items, collections: collections).find(identity, role: params[:rol].presence_in(ScreenPersonIdentity::ROLES))
     return head :not_found unless @person
 
+    if @person.works.fetch("director", []).any?
+      @director_related = DirectorRelationPlan.cards_for(source: source, identity: identity, items: visible_items, series: collections)
+      @director_public = DirectorPublicDiscoveries.new(source: source, identity: identity, visible_items: visible_items, series: collections).result
+      @director_related = (@director_related + @director_public.local_related).uniq { |entry, _| [entry.kind, entry.id] }
+    end
     navigate_catalog
   end
 

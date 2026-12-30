@@ -220,6 +220,16 @@ en:
       unavailable: Codex bridge unavailable
       interrupted: Generation interrupted
   catalog:
+    director_external_filmography: "More of their filmography"
+    director_external_related: "From other directors, outside your library"
+    director_external_availability: "Outside your library"
+    director_own_reason: "Credited direction according to Wikidata."
+    director_filmography_partial: "A partial selection of the filmography available in Wikidata."
+    director_local_related: "From other directors"
+    director_in_library: "In your library"
+    director_related_reasons:
+      tag: "Shares the topic %{value}."
+      genre: "Shares the genre %{value}."
     measured_playback: "Played %{duration}"
     advanced_filters: Advanced filters
     all_values: All

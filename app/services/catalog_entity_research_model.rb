@@ -26,7 +26,7 @@ class CatalogEntityResearchModel
       protocol = MelotronCodexSaga::MusicResearchProtocol
       [protocol, { "artist_id" => artist_id }, MelotronCodexSaga::EntityResearchProtocol.request(artist_id: artist_id)]
     else
-      protocol = MelotronCodexSaga::ScreenResearchProtocol
+      protocol = @seed.kind == "director" ? MelotronCodexSaga::DirectorResearchProtocol : MelotronCodexSaga::ScreenResearchProtocol
       data = { "reference" => reference }
       data["wikidata_qid"] = @seed.wikidata_qid if @seed.wikidata_qid
       [protocol, data, MelotronCodexSaga::EntityResearchProtocol.request(reference: reference, wikidata_qid: @seed.wikidata_qid)]

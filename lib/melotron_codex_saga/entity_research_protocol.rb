@@ -1,5 +1,6 @@
 require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
+require_relative "director_research_protocol"
 require_relative "entity_research_telemetry"
 
 module MelotronCodexSaga
@@ -39,6 +40,9 @@ module MelotronCodexSaga
       if data.key?("artist_id")
         envelope = MusicResearchProtocol.request(artist_id: data["artist_id"])
         [MusicResearchProtocol, MusicResearchProtocol.inventory(envelope)]
+      elsif DirectorResearchProtocol.reference?(data["reference"])
+        raise Unavailable if data.key?("wikidata_qid")
+        [DirectorResearchProtocol, DirectorResearchProtocol.input(data["reference"])]
       else
         raise Unavailable if data.key?("wikidata_qid") && !ScreenResearchProtocol.qid?(data["wikidata_qid"])
         envelope = ScreenResearchProtocol.request(reference: data["reference"], wikidata_qid: data["wikidata_qid"])

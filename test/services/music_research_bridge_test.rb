@@ -64,6 +64,43 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     def close = nil
   end
 
+  test "director public research uses the existing ledger contract, strict quota and exact pilot" do
+    identity = "Q100"
+    person = ->(id) { { "provider" => "wikidata", "id" => id } }
+    own = { "qid" => "Q10", "id" => "tt1111111", "title" => "Own fixture", "kind" => "movie",
+      "year" => 1990, "directors" => [person.call(identity)] }
+    related = { "qid" => "Q20", "id" => "tt2222222", "title" => "Other fixture", "kind" => "movie",
+      "year" => 1995, "directors" => [person.call("Q200")], "facts" => [{ "type" => "tag", "value" => "Memory", "qid" => "Q900" }] }
+    calls = []
+    sources = Object.new
+    sources.define_singleton_method(:filmography) { |id| calls << [:own, id]; { "works" => [own], "truncated" => false } }
+    sources.define_singleton_method(:related) { |id| calls << [:related, id]; [related] }
+    input = EntityResearchProtocol.inventory(EntityResearchProtocol.request(reference: "director:Q100"))
+    selection = { "selections" => [{ "id" => "tt2222222", "evidence" => [0] }] }
+    channel = Channel.new(callbacks: [callback("director_catalog", {}, 10), usage(TOKENS)], selection: selection)
+    app = AppServer.new(quota: quota, entity_research_enabled: true, director_research_pilot: ["director:Q100"],
+      director_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    receipt = app.generate_entity_research(input)
+    assert_equal [own], receipt.fetch("publication").fetch("filmography")
+    assert_equal [related], receipt.fetch("publication").fetch("recommendations")
+    assert_equal [[:own, identity], [:related, identity]], calls
+    assert_equal({ "turn_started" => true, "tokens" => TOKENS }, receipt.fetch("attempt"))
+    assert_equal "medium", channel.requests.find { |message| message[:method] == "turn/start" }.fetch(:params).fetch(:effort)
+    start = channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params)
+    assert_equal ["director_catalog"], start.fetch(:dynamicTools).pluck(:name)
+    refute start.fetch(:allowProviderModelFallback)
+    calls.clear
+    denied = Channel.new(callbacks: [], selection: selection, secondary: nil)
+    permissive = IncludedQuota.new(account: "fake-account", verified: true, allow_reported_null_secondary: true)
+    app = AppServer.new(quota: quota, entity_research_quota: permissive, entity_research_enabled: true, director_research_pilot: ["director:Q100"],
+      director_research_sources_factory: -> { sources }, channel_factory: -> { denied })
+    assert_raises(EntityResearchFailure) { app.generate_entity_research(input) }
+    assert_empty calls
+    refute denied.requests.any? { |message| message[:method] == "thread/start" }
+    disabled = AppServer.new(quota: quota, entity_research_enabled: true, channel_factory: -> { raise "not authorized" })
+    assert_raises(EntityResearchFailure) { disabled.generate_entity_research(input) }
+  end
+
   test "one isolated turn can select public lookup tools and publish only observed evidence" do
     sources = Sources.new
     channel = Channel.new(callbacks: [callback("similar_artists", {}, 10), callback("artist_context", { "artist_id" => ARTIST }, 11)], selection: selection)

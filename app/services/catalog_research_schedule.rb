@@ -22,6 +22,7 @@ class CatalogResearchSchedule
       @last_outcome = :budget
       return unless budget_available?(now)
       @last_outcome = :idle
+      return if refresh_director_relations(now)
       seed = due_seed(now)
       return unless seed
       perform_seed(seed, now)
@@ -81,7 +82,7 @@ class CatalogResearchSchedule
   end
 
   def blocked?
-    rows.where(state: %w[running failed]).exists?
+    rows.where(state: %w[running failed]).exists? || DirectorRelationPlan.where(state: %w[running failed]).exists?
   end
 
   def attempts_since(since, cover_end: false)
@@ -93,7 +94,27 @@ class CatalogResearchSchedule
     # Hourly admission happened somewhere between claim and finish; using
     # both endpoints is conservative around a slow turn/window boundary.
     current = cover_end ? ledger.where("started_at >= ? OR finished_at >= ?", since, since) : ledger.where("started_at >= ?", since)
-    current.count + legacy.where("attempted_at >= ?", since).count
+    current.count + legacy.where("attempted_at >= ?", since).count + DirectorRelationPlan.where("attempted_at >= ?", since).count
+  end
+
+  # Same bounded scheduler and provider lock, not one job per director.
+  # Re-evaluate an explicit pilot at most every fifteen minutes; changed
+  # identities/facts produce new signatures, unchanged candidates cost no turn.
+  def refresh_director_relations(now)
+    model = DirectorRelationsModel.new
+    return false unless model.enabled?
+    identity = model.identities.find do |person|
+      plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: person.provider, person_id: person.id)
+      !plan || (!plan.checked_at || plan.checked_at <= now - 15.minutes) &&
+        (!plan.attempted_at || plan.attempted_at <= now - 1.day)
+    end
+    return false unless identity
+
+    result = DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: identity.provider, person_id: identity.id)
+    @last_outcome = :failed if plan&.state == "failed"
+    @last_outcome = :published if result
+    true
   end
 
   def daily_limit
