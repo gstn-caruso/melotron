@@ -68,6 +68,7 @@ module MelotronCodexSaga
   class AppServerClient
     TEXT_ITEMS = %w[userMessage agentMessage reasoning].freeze
     TOKEN_EVENT = "thread/tokenUsage/updated"
+    class UsageWindowElapsed < StandardError; end
     attr_reader :token_usage, :terminal_status
     TEXT_EVENTS = %w[item/agentMessage/delta item/reasoning/summaryTextDelta item/reasoning/textDelta item/reasoning/summaryPartAdded].freeze
     REJECTION = { code: -32601, message: "This editorial bridge does not permit agent requests." }.freeze
@@ -118,8 +119,11 @@ module MelotronCodexSaga
 
           params = message.fetch("params")
           if message["method"] == "turn/completed"
-            next unless params["turnId"] == turn || params.dig("turn", "id") == turn
-            raise Unavailable unless observe_terminal(message, turn) && @terminal_status == "completed" && text
+            unless observe_terminal(message, turn)
+              raise Unavailable if @terminal_conflict
+              next
+            end
+            raise Unavailable unless @terminal_status == "completed" && text
             return JSON.parse(text)
           end
           next unless (params["turnId"] || params.dig("turn", "id")) == turn
@@ -147,15 +151,16 @@ module MelotronCodexSaga
     # Reading a bounded extra window is not another turn or provider request.
     def collect_usage(turn)
       return @token_usage unless @thread && turn
-      @events.each { |message| observe_usage(message, turn); observe_terminal(message, turn) }
-      Timeout.timeout(0.5, Unavailable) do
-        loop do
-          message = receive
-          observe_usage(message, turn)
-          observe_terminal(message, turn)
-        end
+      @events.each { |message| observe_late_event(message, turn) }
+      Timeout.timeout(0.5, UsageWindowElapsed) do
+        loop { observe_late_event(receive, turn) }
       end
+    rescue UsageWindowElapsed
+      @token_usage
     rescue Unavailable, IOError, SystemCallError, Timeout::Error, JSON::ParserError, KeyError, TypeError
+      # A protocol/transport failure is not the normal end of the window.
+      # It invalidates our receipt even when completion was already observed.
+      invalidate_terminal!
       @token_usage
     end
 
@@ -184,21 +189,56 @@ module MelotronCodexSaga
         (message["method"] == TOKEN_EVENT || message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
     end
 
+    def observe_late_event(message, turn)
+      params = message["params"]
+      return unless params.is_a?(Hash) && params["threadId"] == @thread
+
+      case message["method"]
+      when "turn/completed"
+        observe_terminal(message, turn)
+      when TOKEN_EVENT
+        observe_usage(message, turn)
+      else
+        return unless message["method"].to_s.start_with?("item/")
+        raise Unavailable unless receipt_identifier?(params["turnId"])
+        return unless params["turnId"] == turn
+        return if TEXT_EVENTS.include?(message["method"])
+        item = params["item"]
+        raise Unavailable unless %w[item/started item/completed].include?(message["method"]) &&
+          item.is_a?(Hash) && TEXT_ITEMS.include?(item["type"])
+      end
+    end
+
+    def invalidate_terminal!
+      @terminal_conflict = true
+      @terminal_status = nil
+    end
+
     def observe_terminal(message, turn)
       return false unless message["method"] == "turn/completed" && message.dig("params", "threadId") == @thread
-      explicit = message.dig("params", "turnId")
-      nested = message.dig("params", "turn", "id")
+      params = message.fetch("params")
+      terminal = params["turn"]
+      explicit = params["turnId"]
+      unless terminal.is_a?(Hash) && receipt_identifier?(terminal["id"]) &&
+          (!params.key?("turnId") || receipt_identifier?(explicit))
+        invalidate_terminal!
+        return false
+      end
+      nested = terminal["id"]
       return false unless explicit == turn || nested == turn
 
-      status = message.dig("params", "turn", "status")
+      status = terminal["status"]
       if nested != turn || (explicit && explicit != turn) || !DurableTurnJournal::TERMINAL.include?(status) ||
           (@terminal_status && @terminal_status != status)
-        @terminal_conflict = true
-        @terminal_status = nil
+        invalidate_terminal!
       end
       return false if @terminal_conflict
       @terminal_status = status
       true
+    end
+
+    def receipt_identifier?(value)
+      value.is_a?(String) && value.match?(DurableTurnJournal::IDENTIFIER)
     end
 
     def observe_usage(message, turn)

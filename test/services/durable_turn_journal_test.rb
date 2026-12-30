@@ -78,6 +78,7 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
 
     def send_message(message)
       @requests << message
+      return if message.key?(:error)
       method = message[:method]
       value = case method
       when "initialize" then {}
@@ -115,10 +116,31 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
         end
         @messages << {"method" => "turn/completed", "params" => {"threadId" => "fake-thread",
           "turn" => {"id" => "fake-turn", "status" => "completed"}}}
+        late_event = case @failure
+        when :late_callback
+          {"id" => "callback", "method" => "item/commandExecution/requestApproval", "params" => {"threadId" => "fake-thread", "turnId" => "fake-turn"}}
+        when :late_tool
+          {"method" => "item/completed", "params" => {"threadId" => "fake-thread", "turnId" => "fake-turn", "item" => {"type" => "commandExecution"}}}
+        when :late_malformed_terminal
+          {"method" => "turn/completed", "params" => {"threadId" => "fake-thread", "turn" => []}}
+        when :late_conflicting_terminal
+          {"method" => "turn/completed", "params" => {"threadId" => "fake-thread", "turn" => {"id" => "fake-turn", "status" => "failed"}}}
+        when :unrelated_event
+          {"method" => "item/completed", "params" => {"threadId" => "another-thread", "turnId" => "another-turn", "item" => {"type" => "commandExecution"}}}
+        end
+        @messages << late_event if late_event
       end
     end
 
-    def receive = @messages.shift || raise(MelotronCodexSaga::Unavailable)
+    def receive
+      unless @messages.empty?
+        message = @messages.shift
+        @terminal_seen = true if message["method"] == "turn/completed"
+        return message
+      end
+      sleep(5) if @terminal_seen && @failure != :late_disconnect
+      raise MelotronCodexSaga::Unavailable
+    end
     def close = nil
   end
 
@@ -217,6 +239,32 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
       journal.close
       journal = DurableTurnJournal.new(path)
       assert_raises(Unavailable) { journal.permit! }
+      journal.close
+    end
+  end
+
+  test "late protocol violations or transport loss prevent publication and durable completion" do
+    [:late_callback, :late_tool, :late_malformed_terminal, :late_conflicting_terminal, :late_disconnect].each do |failure|
+      with_journal do |path|
+        journal = DurableTurnJournal.new(path)
+        channel = Channel.new(path, failure: failure)
+        assert_raises(Uncertain, failure.to_s) { provider(channel, journal).generate(inventory) }
+        assert_equal %w[reviewed_start intent ack hold], File.readlines(path).map { |line| JSON.parse(line)["event"] }, failure.to_s
+        assert channel.requests.any? { |message| message[:id] == "callback" && message[:error] } if failure == :late_callback
+        journal.close
+        journal = DurableTurnJournal.new(path)
+        assert_raises(Unavailable) { journal.permit! }
+        journal.close
+      end
+    end
+  end
+
+  test "a separate thread's event does not contaminate our exact receipt" do
+    with_journal do |path|
+      journal = DurableTurnJournal.new(path)
+      channel = Channel.new(path, failure: :unrelated_event)
+      assert_equal "Fixture", provider(channel, journal).generate(inventory).fetch("summary")
+      assert_equal %w[reviewed_start intent ack terminal], File.readlines(path).map { |line| JSON.parse(line)["event"] }
       journal.close
     end
   end
