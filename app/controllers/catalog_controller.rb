@@ -55,7 +55,7 @@ class CatalogController < ApplicationController
       compose_sections(CatalogSectionShelves.browse(listing: @listing, filter: @browse_filter), payload)
     end
     if @browse_filter.music? && @listing.category.blank?
-      @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
+      @music_playlists = current_profile.playlists.in_source(source).select(:id, :title).order(:title, :id)
     end
     render :browse
   end

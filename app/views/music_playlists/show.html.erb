@@ -1,6 +1,6 @@
 <% content_for :title, @playlist.title %>
 <% cover = cover_music_playlist_path(@playlist) %>
-<% playable = @entries.select { |entry| entry.track.available? && entry.track.audio? && entry.track.source_key == @playlist.source_key } %>
+<% playable = @entries.select { |entry| entry.media_item.available? && entry.media_item.audio? && entry.media_item.source_key == @playlist.source_key } %>
 <% playable_ids = playable.map(&:id).to_set %>
 <article class="album-view playlist-view" data-album-player data-playlist-id="<%= @playlist.playback_id %>" data-release-id="<%= @playlist.playback_id %>"
   data-release-title="<%= @playlist.title %>" data-release-cover="<%= cover if @playlist.cover_data.present? %>" aria-labelledby="playlist-title">
@@ -11,7 +11,7 @@
     <p class="detail-meta album-meta"><strong><%= t("playlists.playlist") %></strong><span><%= t("catalog.track_count", count: @entries.size) %></span></p>
     <div class="detail-actions album-actions">
       <% if playable.any? %>
-        <%= render "media/album_play_controls", first_track: playable.first.track, label: t("playlists.play"), release_title: @playlist.title %>
+        <%= render "media/album_play_controls", first_track: playable.first.media_item, label: t("playlists.play"), release_title: @playlist.title %>
       <% end %>
       <%= link_to t("playlists.edit"), edit_music_playlist_path(@playlist), class: "button button-secondary" %>
       <%= link_to t("playlists.export"), export_music_playlist_path(@playlist), class: "button button-secondary", data: { turbo: false }, download: true %>
@@ -23,7 +23,7 @@
       <%= render "media/audio_track_columns" %>
       <ol class="album-track-list">
         <% @entries.each_with_index do |entry, index| %>
-          <% track = entry.track %>
+          <% track = entry.media_item %>
           <% if playable_ids.include?(entry.id) %>
             <%= render "media/audio_track_row", track: track, artist: track.display_artist.presence || track.media_collection&.display_artist || track.category,
               progress: @progress[track.id], duration: @durations[track.id], number: index + 1, row_id: "playlist-entry-#{entry.id}", playlist_entry_id: entry.id %>
