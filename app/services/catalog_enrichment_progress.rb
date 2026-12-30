@@ -1,0 +1,75 @@
+# Attempt information belongs to the same persisted catalogue identity as the
+# data; never replace a nonempty provider value with an absent result.
+class CatalogEnrichmentProgress
+  def initialize(entry)
+    @entry = entry
+    @identity = CatalogEnrichmentIdentity.for(entry)
+  end
+
+  def attempted_at(provider)
+    attempt = @entry.catalog_metadata_snapshot.enrichment_attempt(provider)
+    return 0 unless attempt["identity"] == @identity
+
+    attempt["at"].to_i
+  end
+
+  def due?(provider, now:)
+    attempt = @entry.catalog_metadata_snapshot.enrichment_attempt(provider)
+    unless attempt["identity"] == @identity
+      snapshot = @entry.catalog_metadata_snapshot
+      id = CatalogEnrichmentIdentity.screen(@entry)
+      return false if snapshot.fresh?(provider, at: now) && @entry.catalog_provider_identity_matches?(provider) &&
+        (id.nil? || snapshot.input_id(provider) == id)
+      return true
+    end
+
+    interval = { "found" => 90.days, "absent" => 7.days, "error" => 1.day }.fetch(attempt["outcome"], 1.day)
+    attempted_at(provider) <= (now - interval).to_i
+  end
+
+  # All evidence is validated against the identity captured before the query.
+  # No provider failure or empty result erases existing metadata.
+  def record(provider, result, outcome:, input_id: nil, at: Time.current)
+    @entry.with_lock do
+      @entry.association(:imdb_title_match).reset
+      @entry.association(:imdb_match_decisions).reset
+      if @entry.is_a?(MediaItem)
+        @entry.association(:media_collection).reset
+        @entry.association(:file_metadata).reset
+      end
+      return false unless @entry.available? && CatalogEnrichmentIdentity.for(@entry) == @identity
+
+      snapshot = @entry.catalog_metadata_snapshot
+      document = snapshot.recording_enrichment(provider, @identity, outcome, at: at)
+      if result.present?
+        old = snapshot.content(provider).except("input_id")
+        # If the provider identity changed, do not carry stale evidence forward.
+        old = {} if input_id && snapshot.input_id(provider).present? && snapshot.input_id(provider) != input_id
+        old = {} unless @entry.catalog_provider_identity_matches?(provider)
+        if old["url"].present? && result["url"].present? && old["url"] != result["url"]
+          # A different entity URL is not safe evidence for amending the old one.
+          document = snapshot.recording_enrichment(provider, @identity, "error", at: at)
+          @entry.update_columns(catalog_metadata: document)
+          return false
+        end
+        data = fill_missing(old, result)
+        document = CatalogMetadataSnapshot.new(@entry.catalog_identity, document).recording(provider, data, input_id: input_id, at: at)
+      end
+      @entry.update_columns(catalog_metadata: document)
+      yield @entry if block_given? && result.present?
+    end
+    true
+  end
+
+  private
+
+  def fill_missing(old, incoming)
+    old.merge(incoming) do |_key, previous, next_value|
+      if previous.is_a?(Hash) && next_value.is_a?(Hash)
+        fill_missing(previous, next_value)
+      else
+        previous.present? ? previous : next_value
+      end
+    end
+  end
+end

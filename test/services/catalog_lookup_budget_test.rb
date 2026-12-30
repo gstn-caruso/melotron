@@ -1,0 +1,42 @@
+require "test_helper"
+
+class CatalogLookupBudgetTest < ActiveSupport::TestCase
+  class Client
+    attr_reader :calls
+    attr_accessor :error
+    def initialize = @calls = []
+    def get(url, **)
+      @calls << url
+      raise error if error
+      {}
+    end
+  end
+
+  test "requests are sequential across hosts and total quota limits all adapters" do
+    time = 0.0
+    client = Client.new
+    budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 3, "wikipedia" => 3 }, total_limit: 2, seconds: 30,
+      monotonic: -> { time }, sleeper: ->(delay) { time += delay })
+    budget.get("https://query.wikidata.org/sparql")
+    budget.get("https://en.wikipedia.org/w/api.php")
+    assert_operator time, :>=, 1.1
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://www.wikidata.org/w/api.php") }
+    assert_equal 2, client.calls.size
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://other.test/path") }
+  end
+
+  test "Retry After throttles just the provider without retrying or forgetting cooldown" do
+    client = Client.new
+    client.error = CatalogMetadataClient::Unavailable.new("limit", status: 429, retry_after: "172800")
+    now = Time.current
+    budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 10, "musicbrainz" => 10 }, seconds: 30, clock: -> { now }, sleeper: ->(_) {})
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://query.wikidata.org/sparql") }
+    assert_equal now.to_i + 172800, budget.cooldowns.fetch("wikidata")
+    assert_not budget.available?("wikidata")
+    assert budget.available?("musicbrainz")
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://www.wikidata.org/w/api.php") }
+    assert_equal 1, client.calls.size
+    next_budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 10 }, seconds: 30, clock: -> { now + 1.day }, cooldowns: budget.cooldowns)
+    assert_not next_budget.available?("wikidata")
+  end
+end

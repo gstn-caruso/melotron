@@ -26,3 +26,6 @@ production:
   refresh_imdb_ratings:
     class: RefreshImdbRatingsJob
     schedule: every day at 05:00 UTC
+  enrich_catalog_metadata:
+    class: EnrichCatalogMetadataJob
+    schedule: every day at 07:00 UTC

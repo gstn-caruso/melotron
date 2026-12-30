@@ -25,6 +25,14 @@ class CatalogSagaFranchiseImport
     outcome = { queried: 0, confirmed: 0, next_cursor: continuation }
     return outcome if entries.empty?
 
+    CatalogProviderLookupLock.synchronize do
+      with_franchise_lock(entries, discovery, outcome)
+    end
+  rescue CatalogProviderLookupLock::Busy => error
+    raise ArgumentError, error.message
+  end
+
+  private def with_franchise_lock(entries, discovery, outcome)
     File.open(@lock_path, File::RDWR | File::CREAT, 0o600) do |lock|
       raise ArgumentError, "Ya hay un enriquecimiento de franquicias en curso." unless lock.flock(File::LOCK_EX | File::LOCK_NB)
       previous = Float(lock.read, exception: false)

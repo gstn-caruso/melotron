@@ -25,7 +25,9 @@ module ManualCatalogMetadata
 
   def original_synopsis
     return film_synopsis if kind == "movie"
-    { "text" => description } if description.present?
+    return { "text" => description } if description.present?
+
+    catalog_wikipedia_synopsis
   end
 
   def display_artist

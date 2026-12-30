@@ -39,30 +39,57 @@ class MusicBrainzCatalogMetadata
     entry.kind == "album" ? album_details(id, group) : track_details(entry, id)
   end
 
+  def album_with_tracks(entry, embedded, group: nil)
+    track_rows = []
+    details = album_details(embedded["musicbrainz_id"], group, track_rows: track_rows)
+    [details, track_rows]
+  end
+
   private
 
-  def album_details(id, group)
+  def album_details(id, group, track_rows: nil)
     release = request("release/#{id}", inc: RELEASE_INCLUDES) if id
+    return {} if release && release["id"] != id
     if release
       group_id = release.dig("release-group", "id")
       if musicbrainz_id?(group_id) && group_id != group&.fetch("id", nil)
         group = request("release-group/#{group_id}", inc: "genres+tags+artist-credits")
+        group = nil unless group&.fetch("id", nil) == group_id
       end
     else
       return {} unless group
 
       edition = Array(group["releases"]).find { |release| release["status"] == "Official" && musicbrainz_id?(release["id"]) }
       release = request("release/#{edition.fetch('id')}", inc: RELEASE_INCLUDES) if edition
+      return {} if release && release["id"] != edition.fetch("id")
     end
     group ||= {}
     release ||= {}
+    if track_rows && release.present?
+      Array(release["media"]).each do |medium|
+        Array(medium["tracks"]).each do |track|
+          recording = track["recording"] || {}
+          next unless musicbrainz_id?(recording["id"])
+
+          credits = artist_credits(recording).merge(relationship_credits(recording.fetch("relations", recording.fetch("relationships", []))))
+          data = metadata("recording", recording["id"], [recording], credits, nil).merge("recording_id" => recording["id"])
+          track_rows << { disc: medium["position"], track: track["position"], title: track["title"] || recording["title"],
+            id: recording["id"], data: data }
+        end
+      end
+    end
     recordings = Array(release["media"]).flat_map { |medium| medium.fetch("tracks", []) }
       .filter_map { |track| track["recording"] }
     credits = artist_credits(release.presence || group)
     relationships = [release, *recordings].flat_map { |record| record.fetch("relations", record.fetch("relationships", [])) }
     credits.merge!(relationship_credits(relationships))
     source_type, source_id = release.present? ? ["release", release["id"]] : ["release-group", group["id"]]
-    metadata(source_type, source_id, [group, release], credits, id)
+    return {} unless musicbrainz_id?(source_id)
+
+    data = metadata(source_type, source_id, [group, release], credits, id)
+    group_id = release.dig("release-group", "id") || group["id"]
+    data["release_group_id"] = group_id if musicbrainz_id?(group_id)
+    data
   end
 
   def track_details(entry, id)
@@ -75,10 +102,10 @@ class MusicBrainzCatalogMetadata
     return {} unless musicbrainz_id?(id)
 
     recording = request("recording/#{id}", inc: "genres+tags+artist-credits+artist-rels")
-    return {} unless recording
+    return {} unless recording && recording["id"] == id
 
     credits = artist_credits(recording).merge(relationship_credits(recording.fetch("relations", recording.fetch("relationships", []))))
-    metadata("recording", id, [recording], credits, input_id)
+    metadata("recording", id, [recording], credits, input_id).merge("recording_id" => id)
   end
 
   def match(entry, results)
@@ -151,6 +178,7 @@ class MusicBrainzCatalogMetadata
       sleep(wait) if wait.positive?
       @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
       data = @client.get(url, fmt: "json", **parameters)
+      raise CatalogMetadataClient::Unavailable, "MusicBrainz: invalid response" unless data.nil? || data.is_a?(Hash)
       if data&.key?("error")
         message = data.fetch("error")
         error_class = message.to_s.match?(/currently busy/i) ? Busy : CatalogMetadataClient::Unavailable

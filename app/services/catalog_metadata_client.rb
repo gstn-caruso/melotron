@@ -4,12 +4,13 @@ class CatalogMetadataClient
   USER_AGENT = "Melotron/0.1 (https://github.com/gstn-caruso/melotron)".freeze
 
   class Unavailable < StandardError
-    attr_reader :status, :location
+    attr_reader :status, :location, :retry_after
 
-    def initialize(message, status: nil, location: nil)
+    def initialize(message, status: nil, location: nil, retry_after: nil)
       super(message)
       @status = status
       @location = location
+      @retry_after = retry_after
     end
   end
 
@@ -34,7 +35,7 @@ class CatalogMetadataClient
           raise Moved.new("#{uri.host}: HTTP 301", response["location"])
         end
         unless response.is_a?(Net::HTTPSuccess)
-          raise Unavailable.new("#{uri.host}: HTTP #{response.code}", status: response.code.to_i, location: response["location"])
+          raise Unavailable.new("#{uri.host}: HTTP #{response.code}", status: response.code.to_i, location: response["location"], retry_after: response["Retry-After"])
         end
 
         body = "".b

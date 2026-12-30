@@ -12,15 +12,32 @@ class WikidataFilmSources
   }.freeze
   LETTERBOXD_ID = /\A[a-z0-9_:-]+\z/
 
-  def initialize(source = MediaSource.new)
+  def initialize(source = MediaSource.new, client: nil)
+    @client = client
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
     @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def refresh
-    refresh_titles(@series, :media_collection_id) + refresh_titles(@items, :media_item_id)
+    CatalogProviderLookupLock.synchronize do
+      refresh_titles(@series, :media_collection_id) + refresh_titles(@items, :media_item_id)
+    end
+  rescue CatalogProviderLookupLock::Busy => error
+    raise Unavailable, error.message
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError => error
     raise Unavailable, "No se pudieron actualizar las fuentes de Wikidata (#{error.class})."
+  end
+
+  # Bounded verified public-ID lookup; persistence is owned by the daily job,
+  # which revalidates the captured entry identity after the network request.
+  def verified_sources(entries)
+    raise ArgumentError, "Invalid source batch" unless entries.size.between?(1, 25)
+
+    ids = entries.map { |entry| [entry, CatalogEnrichmentIdentity.screen(entry)] }
+    raise ArgumentError, "Unverified identity" unless ids.all? { |_, id| id.present? }
+
+    matches = lookup(ids.map { |entry, id| [entry, id.to_json] })
+    entries.to_h { |entry| [entry.id, sources_for(entry, matches.fetch(entry.id.to_s, []))] }
   end
 
   private
@@ -86,13 +103,13 @@ class WikidataFilmSources
     sources = []
     rotten_id = matches.pluck("rottenTomatoes").compact.uniq
     letterboxd_id = matches.pluck("letterboxd").compact.uniq
-    if rotten_id.one? && ROTTEN_TOMATOES_IDS.fetch(film.kind).match?(rotten_id.first)
+    if rotten_id.one? && ROTTEN_TOMATOES_IDS.fetch(film.kind, ROTTEN_TOMATOES_IDS.fetch("movie")).match?(rotten_id.first)
       rating = latest_rating(matches, "Q105584") do |row|
         row["score"].to_s[/\A(100|[0-9]{1,2})%\z/, 1]&.to_i if row["method"].to_s[ENTITY, 1] == "Q108403393"
       end
       sources << source_row(film, "rotten_tomatoes", "https://www.rottentomatoes.com/#{rotten_id.first}", entity, rating)
     end
-    if film.kind == "movie" && letterboxd_id.one? && LETTERBOXD_ID.match?(letterboxd_id.first)
+    if %w[movie video].include?(film.kind) && letterboxd_id.one? && LETTERBOXD_ID.match?(letterboxd_id.first)
       rating = latest_rating(matches, "Q18709181") do |row|
         score = row["score"].to_s[/\A(\d+(?:\.\d+)?)\/5\z/, 1]
         FilmSource.letterboxd_rating(score)
@@ -124,6 +141,15 @@ class WikidataFilmSources
   end
 
   def query(sparql)
+    if @client
+      data = @client.get(ENDPOINT, query: sparql, format: "json")
+      bindings = data.is_a?(Hash) && data.dig("results", "bindings")
+      raise CatalogMetadataClient::Unavailable, "Wikidata: invalid source response" unless bindings.is_a?(Array)
+      return bindings.map do |row|
+        row.transform_values { |value| value.fetch("value") }
+      end
+    end
+
     uri = URI(ENDPOINT)
     uri.query = URI.encode_www_form(query: sparql, format: "json")
     request = Net::HTTP::Get.new(uri, "User-Agent" => WikipediaFilmSynopses::USER_AGENT, "Accept" => "application/sparql-results+json")

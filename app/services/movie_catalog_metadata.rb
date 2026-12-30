@@ -24,7 +24,7 @@ class MovieCatalogMetadata
       SELECT ?localId ?film ?imdb ?field ?value ?valueLabel ?billing ?role ?roleLabel ?roleName WHERE {
         { #{branches.join(' UNION ')} }
         {
-          VALUES (?field ?property) { ("genre" wdt:P136) ("tag" wdt:P921) ("director" wdt:P57) }
+          VALUES (?field ?property) { ("genre" wdt:P136) ("tag" wdt:P921) ("director" wdt:P57) ("country" wdt:P495) }
           ?film ?property ?value.
         } UNION {
           BIND("franchise" AS ?field)
@@ -48,7 +48,9 @@ class MovieCatalogMetadata
       }
     SPARQL
     response = @client.get(WIKIDATA, query: sparql, format: "json")
-    rows = response.fetch("results").fetch("bindings").map { |row| row.transform_values { |value| value.fetch("value") } }
+    bindings = response.is_a?(Hash) && response.dig("results", "bindings")
+    raise CatalogMetadataClient::Unavailable, "Wikidata: respuesta inválida" unless bindings.is_a?(Array)
+    rows = bindings.map { |row| row.transform_values { |value| value.fetch("value") } }
     resolve_labels(rows)
     by_id = films.index_by(&:id)
     # Record the actual lookup identity even when Wikidata returned no unique
@@ -170,6 +172,7 @@ class MovieCatalogMetadata
       "franchise" => (franchise_from(rows) if imdb_ids.one?),
       "tags" => fields.fetch("tag", []).pluck("valueLabel").uniq,
       "genres" => fields.fetch("genre", []).pluck("valueLabel").uniq,
+      "countries" => fields.fetch("country", []).pluck("valueLabel").uniq.presence,
       "credits" => { "director" => fields.fetch("director", []).map { |row| wikidata_person(row) }.uniq, "cast" => cast.uniq } }.compact
   end
 

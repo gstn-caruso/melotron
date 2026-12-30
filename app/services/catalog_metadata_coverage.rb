@@ -91,6 +91,8 @@ class CatalogMetadataCoverage
     end
 
     def wikipedia?
+      return true if @entry.catalog_wikipedia_synopsis.present?
+
       @entry.is_a?(MediaItem) && @entry.wikipedia_synopsis_current? &&
         @entry.wikipedia_synopses.fetch("translations", {}).values.any? { |data| data["text"].present? }
     end

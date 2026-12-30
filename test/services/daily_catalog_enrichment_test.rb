@@ -1,0 +1,246 @@
+require "test_helper"
+require "tmpdir"
+
+class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
+  class Budget
+    def available?(_) = true
+    def counts = {}
+    def cooldowns = {}
+  end
+
+  class Movies
+    attr_reader :calls
+    def initialize
+      @calls = []
+    end
+    def wikidata(entries)
+      raise "not sequential" unless entries.one?
+      entry = entries.first
+      @calls << entry.id
+      { entry.id => { "input_id" => entry.catalog_imdb_id, "imdb_id" => entry.catalog_imdb_id, "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Drama"], "countries" => ["Argentina"] } }
+    end
+  end
+
+  class Wiki
+    def verified_synopses(id)
+      { "url" => "https://es.wikipedia.org/wiki/Obra", "translations" => { "es" => { "text" => "Sinopsis pública", "article" => "Obra", "language" => "es" } } }
+    end
+  end
+
+  class Sources
+    def verified_sources(entries)
+      raise "not sequential" unless entries.one?
+      entry = entries.first
+      { entry.id => [{ media_identity: entry.wikidata_film_identity, provider: "rotten_tomatoes", origin: "wikidata", url: "https://www.rottentomatoes.com/m/obra", origin_url: "https://www.wikidata.org/wiki/Q123", rating: nil, rating_date: nil }] }
+    end
+  end
+
+  class Music
+    attr_reader :calls
+    def initialize
+      @calls = []
+    end
+    def album_groups(entries, _tags)
+      raise "not sequential" unless entries.one?
+      { entries.first => nil }
+    end
+    def album_with_tracks(entry, _tags, group:)
+      @calls << entry.id
+      [{ "url" => "https://musicbrainz.org/release-group/123", "genres" => ["Rock"] }, [
+        { disc: 1, track: 1, title: "Tema", id: "de305d54-75b4-431b-adb2-eb6b9e546014", data: { "url" => "https://musicbrainz.org/recording/de305d54-75b4-431b-adb2-eb6b9e546014", "primary_title" => "Tema" } }
+      ]]
+    end
+    def details(entry, _tags, group:)
+      @calls << entry.id
+      {}
+    end
+  end
+
+  test "sequential daily run covers verified screens and records negative or successful progress without replacing manual data" do
+    with_source do |source|
+      first = film(source, "Faro", "tt1234567")
+      second = film(source, "Costa", "tt1234568")
+      unknown = film(source, "Unknown", nil)
+      first.store_manual_metadata!({ "genres" => ["Tango"], "synopsis" => "Manual" })
+      first.record_catalog_metadata("wikidata", { "genres" => ["Jazz"] }, input_id: first.catalog_imdb_id)
+      # Force the existing provider snapshot beyond its no-URL TTL.
+      travel 8.days do
+        movies = Movies.new
+        result = runner(source, movies: movies).call(limit: 1)
+        assert_equal [first.id], movies.calls
+        assert_equal 1, result[:inspected]
+        assert_equal 1, result[:skipped_identity]
+        assert_equal ["Jazz"], first.reload.imported_metadata.dig("wikidata", "genres")
+        assert_equal ["Tango"], first.catalog_genres
+        assert_equal "Manual", first.display_synopsis.fetch("text")
+        assert_equal ["Argentina"], first.catalog_countries
+        assert_equal "https://www.rottentomatoes.com/m/obra", first.external_film_sources.fetch("rotten_tomatoes").url
+        assert_empty unknown.reload.imported_metadata
+
+        next_movies = Movies.new
+        runner(source, movies: next_movies).call(limit: 1)
+        assert_equal [second.id], next_movies.calls
+        assert_equal "Sinopsis pública", I18n.with_locale(:es) { second.reload.display_synopsis.fetch("text") }
+        assert_equal 0, runner(source).call[:inspected]
+      end
+    end
+  end
+
+  test "stale identity is rejected and an unsuccessful attempt does not erase existing evidence" do
+    with_source do |source|
+      entry = film(source, "Faro", "tt1234567")
+      entry.record_catalog_metadata("wikidata", { "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Drama"] }, input_id: entry.catalog_imdb_id)
+      progress = CatalogEnrichmentProgress.new(entry)
+      assert progress.record("wikidata", {}, outcome: "error", input_id: entry.catalog_imdb_id)
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      assert_not CatalogEnrichmentProgress.new(entry).due?("wikidata", now: Time.current)
+      entry.update!(title: "Costa")
+      assert_not progress.record("wikidata", { "genres" => ["Comedia"] }, outcome: "found", input_id: "tt1234567")
+      assert_empty entry.reload.imported_metadata
+      assert CatalogEnrichmentProgress.new(entry).due?("wikidata", now: Time.current)
+    end
+  end
+
+  test "album response enriches its uniquely matching recording without a separate query" do
+    with_source do |source|
+      album = MediaCollection.create!(kind: "album", source_key: source.key, relative_path: "album", category: "Música", title: "Disco", artist: "Artista", search_text: "disco", scan_token: "scan")
+      track = MediaItem.create!(kind: "track", source_key: source.key, media_collection: album, relative_path: "album/track.flac", category: "Música", title: "Tema", artist: "Artista", disc: 1, track: 1, byte_size: 1, file_modified_at: Time.current, search_text: "tema", scan_token: "scan")
+      music = Music.new
+      runner(source, music: music).call
+      assert_equal [album.id], music.calls
+      assert_equal "https://musicbrainz.org/recording/de305d54-75b4-431b-adb2-eb6b9e546014", track.reload.imported_metadata.dig("musicbrainz", "url")
+    end
+  end
+
+  test "failed and absent attempts rotate behind never-inspected works" do
+    with_source do |source|
+      failed = film(source, "Faro", "tt1234567")
+      later = film(source, "Costa", "tt1234568")
+      movies = Movies.new
+      def movies.wikidata(entries)
+        @calls << entries.first.id
+        raise CatalogMetadataClient::Unavailable, "provider error"
+      end
+      assert_equal 1, runner(source, movies: movies).call(limit: 1)[:errors]
+      assert_equal [failed.id], movies.calls
+      replacement = Movies.new
+      runner(source, movies: replacement).call(limit: 1)
+      assert_equal [later.id], replacement.calls
+      assert_equal "error", failed.reload.catalog_metadata_snapshot.enrichment_attempt("wikidata").fetch("outcome")
+      assert_not CatalogEnrichmentProgress.new(failed).due?("wikidata", now: Time.current)
+      travel 2.days do
+        assert CatalogEnrichmentProgress.new(failed).due?("wikidata", now: Time.current)
+      end
+    end
+  end
+
+  test "episode lookups require the official parent and exact position" do
+    with_source do |source|
+      series = MediaCollection.create!(kind: "series", source_key: source.key, relative_path: "series", category: "Series", title: "Serie", search_text: "serie", scan_token: "scan")
+      series.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: series.imdb_match_identity)
+      episode = MediaItem.create!(kind: "episode", source_key: source.key, media_collection: series, relative_path: "series/s1e1.mp4", category: "Series", title: "Uno", season: 1, episode: 1, byte_size: 2, file_modified_at: Time.current, search_text: "uno", scan_token: "scan")
+      episode.create_imdb_title_match!(imdb_id: "tt1234568", media_identity: episode.imdb_match_identity)
+      episode.record_catalog_metadata("imdb", { "match_identity" => episode.imdb_match_identity, "parent_imdb_id" => "tt9999999", "season_number" => 1, "episode_number" => 1 }, input_id: "tt1234568")
+      assert_nil CatalogEnrichmentIdentity.screen(episode.reload)
+      episode.record_catalog_metadata("imdb", { "match_identity" => episode.imdb_match_identity, "parent_imdb_id" => "tt1234567", "season_number" => 1, "episode_number" => 1 }, input_id: "tt1234568")
+      assert_equal "tt1234568", CatalogEnrichmentIdentity.screen(episode.reload)
+      movies = Movies.new
+      runner(source, movies: movies).call
+      assert_includes movies.calls, episode.id
+      assert_equal ["Drama"], episode.reload.catalog_genres
+      episode.update!(episode: 2)
+      assert_nil CatalogEnrichmentIdentity.screen(episode.reload)
+      assert_empty episode.catalog_genres
+    end
+  end
+
+  test "a different provider entity cannot amend established nonempty evidence" do
+    with_source do |source|
+      entry = film(source, "Faro", "tt1234567")
+      entry.record_catalog_metadata("wikidata", { "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Drama"] }, input_id: entry.catalog_imdb_id)
+      assert_not CatalogEnrichmentProgress.new(entry).record("wikidata", { "url" => "https://www.wikidata.org/wiki/Q456", "countries" => ["España"] }, outcome: "found", input_id: entry.catalog_imdb_id)
+      assert_equal "https://www.wikidata.org/wiki/Q123", entry.reload.catalog_details.fetch(:sources).fetch("wikidata")
+      assert_empty entry.catalog_countries
+    end
+  end
+
+  test "an unchanged actual library scan does not reset collection attempt cooldown" do
+    with_source do |source|
+      root = Pathname(source.root)
+      folder = root.join("Música", "Artista", "Disco")
+      folder.mkpath
+      folder.join("01 Tema.flac").write("synthetic")
+      LibraryScan.new(source).call
+      album = MediaCollection.in_source(source).find_by!(kind: "album")
+      assert CatalogEnrichmentProgress.new(album).record("musicbrainz", {}, outcome: "absent")
+      identity = CatalogEnrichmentIdentity.for(album.reload)
+      travel 2.days do
+        LibraryScan.new(source).call
+        assert_equal identity, CatalogEnrichmentIdentity.for(album.reload)
+        assert_not CatalogEnrichmentProgress.new(album).due?("musicbrainz", now: Time.current)
+        folder.join("02 Segundo.flac").write("synthetic")
+        LibraryScan.new(source).call
+        assert_not_equal identity, CatalogEnrichmentIdentity.for(album.reload)
+        assert CatalogEnrichmentProgress.new(album).due?("musicbrainz", now: Time.current)
+      end
+    end
+  end
+
+  test "one item runs rotate between categories across restarts instead of consuming only movies" do
+    with_source do |source|
+      film(source, "Faro", "tt1234567")
+      film(source, "Costa", "tt1234568")
+      series = MediaCollection.create!(kind: "series", source_key: source.key, relative_path: "series", category: "Series", title: "Serie", search_text: "serie", scan_token: "scan")
+      series.create_imdb_title_match!(imdb_id: "tt1234569", media_identity: series.imdb_match_identity)
+      movie_provider = Movies.new
+      runner(source, movies: movie_provider).call(limit: 1)
+      assert_equal 1, movie_provider.calls.size
+      assert_empty series.reload.imported_metadata
+      next_provider = Movies.new
+      runner(source, movies: next_provider).call(limit: 1)
+      assert_equal [series.id], next_provider.calls
+      assert_equal ["Drama"], series.reload.catalog_genres
+    end
+  end
+
+  test "legacy and daily imports cannot use the provider window simultaneously" do
+    with_source do |source|
+      entry = film(source, "Faro", "tt1234567")
+      movies = Movies.new
+      CatalogProviderLookupLock.synchronize do
+        denied = runner(source, movies: movies).call
+        assert denied[:busy]
+        assert_empty movies.calls
+        legacy = CatalogMetadataImport.new(source, movies: movies).refresh("films")
+        assert_equal 0, legacy[:updated]
+        assert legacy[:errors].any?
+        assert_raises(WikipediaFilmSynopses::Unavailable) { WikipediaFilmSynopses.new(source).import }
+        assert_raises(WikidataFilmSources::Unavailable) { WikidataFilmSources.new(source).refresh }
+      end
+      runner(source, movies: movies).call
+      assert_equal [entry.id], movies.calls
+    end
+  end
+
+  private
+
+  def with_source
+    Dir.mktmpdir do |dir|
+      source = MediaSource.new(location: dir)
+      yield source
+    ensure
+      Rails.root.join("storage").glob("catalog-enrichment-#{source.key}.json*").each(&:delete) if source
+    end
+  end
+
+  def film(source, title, imdb)
+    entry = MediaItem.create!(kind: "movie", source_key: source.key, relative_path: "#{title}.mp4", category: "Películas", title: title,
+      year: 2020, byte_size: 2, file_modified_at: Time.current, search_text: title.downcase, scan_token: "scan")
+    entry.create_imdb_title_match!(imdb_id: imdb, media_identity: entry.imdb_match_identity) if imdb
+    entry.reload
+  end
+
+  def runner(source, movies: Movies.new, music: Music.new)
+    DailyCatalogEnrichment.new(source, budget: Budget.new, movies: movies, wiki: Wiki.new, film_sources: Sources.new, music: music)
+  end
+end

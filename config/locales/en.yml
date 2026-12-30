@@ -486,6 +486,7 @@ en:
       producer: Production
     providers:
       wikidata: Wikidata
+      wikipedia: Wikipedia
       cinemeta: IMDb via Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz

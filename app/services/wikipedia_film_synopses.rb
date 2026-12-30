@@ -10,11 +10,18 @@ class WikipediaFilmSynopses
   FILM_TITLE_SUFFIX = /\s+\((?:(?:\d{4} )?film|(?:película|documental)(?: de \d{4})?|\d{4})\)\z/i
   FILM_WORD = /\b(?:film|película|filme|documental|documentary)\b/i
 
-  def initialize(source = MediaSource.new)
+  def initialize(source = MediaSource.new, client: nil)
+    @client = client
     @films = MediaItem.in_source(source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def import
+    CatalogProviderLookupLock.synchronize { import_pending }
+  rescue CatalogProviderLookupLock::Busy => error
+    raise Unavailable, error.message
+  end
+
+  private def import_pending
     films = @films.reload
     refreshed_count = refresh_truncated_synopses(films)
     pending = films.filter_map do |film|
@@ -42,6 +49,28 @@ class WikipediaFilmSynopses
     refreshed_count + imported_count
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError => error
     raise Unavailable, "No se pudieron completar las sinopsis de Wikipedia (#{error.class})."
+  end
+
+  # No title search: the daily job supplies a verified public IMDb ID.
+  def verified_article_links(ids)
+    raise ArgumentError, "Invalid IMDb batch" unless ids.size.between?(1, 25) && ids.all? { |id| ImdbItems::ID.match?(id.to_s) }
+
+    article_links(ids.uniq).to_h
+  end
+
+  def verified_synopses(id, articles: nil)
+    return {} unless ImdbItems::ID.match?(id.to_s)
+
+    articles ||= verified_article_links([id]).fetch(id, [])
+    translations = articles.filter_map do |language, title|
+      synopsis = article_synopsis(language, title)
+      [language, synopsis.stringify_keys] if synopsis
+    end.to_h
+    return {} if translations.empty?
+
+    language, synopsis = translations.first
+    article = URI.encode_www_form_component(synopsis.fetch("article").tr(" ", "_")).gsub("+", "%20")
+    { "url" => "https://#{language}.wikipedia.org/wiki/#{article}", "translations" => translations }
   end
 
   private
@@ -86,6 +115,7 @@ class WikipediaFilmSynopses
       }
     SPARQL
     bindings = json("https://query.wikidata.org/sparql", query: query, format: "json").dig("results", "bindings")
+    raise Unavailable, "Wikidata: respuesta de artículos inválida" unless bindings.is_a?(Array)
     bindings.group_by { |row| row.dig("imdb", "value") }.filter_map do |imdb_id, matches|
       next unless imdb_ids.include?(imdb_id) && matches.one?
 
@@ -143,6 +173,12 @@ class WikipediaFilmSynopses
   end
 
   def json(url, **parameters)
+    if @client
+      data = @client.get(url, **parameters)
+      raise CatalogMetadataClient::Unavailable, "Wikipedia: invalid response" unless data.is_a?(Hash) && !data.key?("error")
+      return data
+    end
+
     uri = URI(url)
     uri.query = URI.encode_www_form(parameters)
     request = Net::HTTP::Get.new(uri, "User-Agent" => USER_AGENT, "Accept" => "application/json")
