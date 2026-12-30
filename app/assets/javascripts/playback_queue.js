@@ -129,6 +129,29 @@ class PlaybackQueue {
     this.cancelStopAfterCurrent();
   }
 
+  snapshot() {
+    const indices = this.#unshuffledOrder.map((track) => this.#order.indexOf(track)).filter((index) => index >= 0);
+    const unshuffled = Array.from(new Set([...indices, ...this.#order.keys()]));
+    return { tracks: [...this.#order], current: this.#order.indexOf(this.#current), unshuffled,
+      playlistId: this.#playlistId, shuffle: this.#shuffleEnabled, repeat: this.#repeatMode, stopAfter: this.#stopAfterCurrent };
+  }
+
+  restore(snapshot) {
+    const { tracks, current, unshuffled, playlistId, shuffle, repeat, stopAfter } = snapshot;
+    if (!Array.isArray(tracks) || !tracks.length || !Number.isInteger(current) || current < 0 || current >= tracks.length ||
+        !Array.isArray(unshuffled) || unshuffled.length !== tracks.length || new Set(unshuffled).size !== tracks.length ||
+        !unshuffled.every((index) => Number.isInteger(index) && index >= 0 && index < tracks.length) ||
+        !["off", "all", "track"].includes(repeat) || typeof shuffle !== "boolean" || typeof stopAfter !== "boolean") return false;
+    this.#order = [...tracks];
+    this.#unshuffledOrder = unshuffled.map((index) => this.#order[index]);
+    this.#current = this.#order[current];
+    this.#playlistId = playlistId;
+    this.#shuffleEnabled = shuffle;
+    this.#repeatMode = repeat;
+    this.#stopAfterCurrent = stopAfter;
+    return true;
+  }
+
   #replaceUpcoming(tracks) {
     const position = this.#order.indexOf(this.#current);
     if (!this.#current) {
@@ -148,5 +171,81 @@ class PlaybackQueue {
       [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
     }
     return result;
+  }
+}
+
+// A transient tab-local handoff, consumed on hard reload only. Keep catalog
+// identities rather than actual streaming/credential-bearing URLs. No history.
+class MusicReloadSession {
+  static key = "melotron:music-reload";
+  static MAX_AGE = 120000;
+  static MAX_TRACKS = 2000;
+  static MAX_BYTES = 512000;
+
+  constructor({ profile, pathname, storage, clock = Date.now }) {
+    this.profile = profile;
+    this.pathname = pathname;
+    this.storage = storage;
+    this.clock = clock;
+  }
+
+  clear() {
+    try { this.storage?.removeItem(MusicReloadSession.key); } catch { /* optional recovery */ }
+  }
+
+  save(snapshot, position, playing) {
+    this.clear();
+    if (!this.profile || !Number.isFinite(position) || position < 0 || snapshot.current < 0 || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
+    const tracks = snapshot.tracks.map((track) => this.encodeTrack(track));
+    if (tracks.some((track) => !track)) return;
+    const value = JSON.stringify({ profile: this.profile, pathname: this.pathname(), time: this.clock(),
+      queue: { ...snapshot, tracks }, position, playing: playing === true });
+    if (value.length > MusicReloadSession.MAX_BYTES) return;
+    try { this.storage?.setItem(MusicReloadSession.key, value); } catch { /* optional recovery */ }
+  }
+
+  take(reload) {
+    let raw;
+    try { raw = this.storage?.getItem(MusicReloadSession.key); } catch { return; }
+    this.clear();
+    if (!reload || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
+    try {
+      const { profile, pathname, time, queue, position, playing } = JSON.parse(raw);
+      const age = this.clock() - time;
+      if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(age) || age < 0 || age > MusicReloadSession.MAX_AGE ||
+          !Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
+          !queue.tracks.length || queue.tracks.length > MusicReloadSession.MAX_TRACKS || !Number.isInteger(queue.current) ||
+          queue.current < 0 || queue.current >= queue.tracks.length) return;
+      const tracks = queue.tracks.map((track) => this.decodeTrack(track));
+      if (tracks.some((track) => !track)) return;
+      tracks[queue.current].resume = position;
+      return { queue: { tracks, current: queue.current, unshuffled: queue.unshuffled, shuffle: queue.shuffle, repeat: queue.repeat,
+        stopAfter: queue.stopAfter, playlistId: this.text(queue.playlistId) || undefined }, playing };
+    } catch { return; }
+  }
+
+  text(value) { return typeof value === "string" ? value.slice(0, 512) : ""; }
+  position(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0; }
+  id(value) { return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value) ? value : undefined; }
+  cover(value, id) {
+    const path = typeof value === "string" ? value.split("?")[0] : "";
+    return /^\/(?:titulo|coleccion|listas-musicales|diseno-tapa)\/[1-9][0-9]{0,15}\/portada$/.test(path) ? path : `/titulo/${id}/portada`;
+  }
+
+  encodeTrack(track) {
+    const id = typeof track.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
+    if (!id || track.progressUrl !== `/titulo/${id}/actividad` || track.playbackUrl !== `/titulo/${id}/reproduccion`) return;
+    return { id, title: this.text(track.title), artist: this.text(track.artist), filename: this.text(track.filename),
+      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
+      release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) } };
+  }
+
+  decodeTrack(track) {
+    const id = this.id(track?.id);
+    if (!id) return;
+    return { title: this.text(track.title), artist: this.text(track.artist), filename: this.text(track.filename),
+      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
+      release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) },
+      detailsUrl: `/titulo/${id}`, streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad` };
   }
 }

@@ -473,11 +473,11 @@ function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, o
       saveProgress(true);
       resetProgress();
     },
-    changeSource(track) {
+    changeSource(track, { autoplay = true } = {}) {
       saveProgress(true);
       resetProgress();
       player.dataset.progressUrl = track.progressUrl;
-      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl });
+      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, autoplay });
     }
   };
 }
@@ -486,6 +486,21 @@ let activePage;
 let music;
 let restoringVisit = false;
 let cardVisitUrl;
+let initialDocument = true;
+const hardReload = window.performance?.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+let refreshingInterface = false;
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("[data-refresh-interface]");
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.Turbo) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  refreshingInterface = true;
+  window.Turbo.cache.clear();
+  const url = new URL(location.href);
+  url.hash = "";
+  window.Turbo.visit(url.href, { action: "replace" });
+}, true);
 
 function initializePage(autoplay = true) {
   const page = document.querySelector("[data-site-page]");
@@ -493,10 +508,12 @@ function initializePage(autoplay = true) {
 
   activePage?.disconnect();
   const session = document.querySelector("[data-music-session]");
-  if (session && !music) music = initializeAlbumPlayer(session);
+  const reload = initialDocument && hardReload;
+  if (session && !music) music = initializeAlbumPlayer(session, { reload });
 
   document.documentElement.style.cssText = page.dataset.accentStyle;
-  activePage = new SitePage(page, { music, autoplay, installation });
+  activePage = new SitePage(page, { music, autoplay: autoplay && !reload && !refreshingInterface, installation });
+  initialDocument = false;
 }
 
 document.addEventListener("turbo:before-render", (event) => {
@@ -511,6 +528,7 @@ document.addEventListener("turbo:before-render", (event) => {
 });
 
 document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
+  if (refreshingInterface && action !== "replace") refreshingInterface = false;
   restoringVisit = action === "restore";
   if (restoringVisit) catalogFilterFocusId = undefined;
   cardVisitUrl = undefined;
@@ -527,6 +545,7 @@ document.addEventListener("turbo:render", () => {
 document.addEventListener("turbo:load", ({ detail: { url } }) => {
   initializePage(!restoringVisit);
   restoringVisit = false;
+  refreshingInterface = false;
   if (cardVisitUrl === url) history.replaceState({ ...history.state, remoteReturnToCard: true }, "");
   cardVisitUrl = undefined;
   restorePageFocus();

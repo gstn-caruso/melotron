@@ -4,9 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function playerFixture() {
+function playerFixture({ storage, reload = false, profile = "1", video = false } = {}) {
   const calls = [];
-  const document = { activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
+  const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
+  const pageEvents = new Map();
   class Control {
     constructor() {
       this.dataset = {};
@@ -37,6 +38,7 @@ function playerFixture() {
     replaceChildren(...children) { this.children = children; }
   }
   const session = new Control();
+  session.hidden = video;
   const dock = session.querySelector("[data-album-dock]");
   const audio = session.querySelector("[data-music-audio]");
   Object.assign(audio, { paused: true, ended: false, duration: 120, currentTime: 0, readyState: 1 });
@@ -64,9 +66,11 @@ function playerFixture() {
   const queueTracks = queue.querySelector("[data-queue-tracks]");
   const view = new Control();
   view.dataset.playlistId = "playlist";
-  const tracks = ["A", "B", "C"].map((title) => {
+  const tracks = ["A", "B", "C"].map((title, index) => {
     const row = new Control();
-    Object.assign(row.dataset, { title, artist: "Synthetic", streamUrl: title, detailsUrl: `/track/${title}` });
+    const base = `/titulo/${index + 1}`;
+    Object.assign(row.dataset, { title, artist: "Synthetic", streamUrl: `${base}/stream`, detailsUrl: base,
+      playbackUrl: `${base}/reproduccion`, progressUrl: `${base}/actividad` });
     row.matches = (selector) => selector === "a";
     row.closest = () => ({ dataset: { releaseId: "playlist", releaseTitle: "Synthetic", releaseCover: "cover" } });
     return row;
@@ -81,10 +85,11 @@ function playerFixture() {
   stopAfter.dataset = { enableLabel: "After track: stop playback", disableLabel: "Cancel stop after this track" };
   stopAfter.setAttribute("aria-label", stopAfter.dataset.enableLabel);
   const progress = {
-    changeSource(track) { calls.push(`source:${track.title}`); audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = 0; audio.ended = false; },
+    changeSource(track, { autoplay = true } = {}) { calls.push(`source:${track.title}`); audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = Number(track.resume) || 0; audio.ended = false; audio.paused = true; if (autoplay) this.playback.play(); },
     restart() { calls.push("restart"); audio.ended = false; },
     save() {},
     playback: {
+      seeking() { return false; },
       play() { calls.push("play"); audio.paused = false; audio.ended = false; },
       pause() { calls.push("pause"); audio.paused = true; },
       stop() { calls.push("stop"); audio.paused = true; }
@@ -92,10 +97,10 @@ function playerFixture() {
   };
   const source = ["playback_queue.js", "album_player.js"].map((file) => fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts", file), "utf8")).join("\n");
   const initialize = vm.runInNewContext(source + "\ninitializeAlbumPlayer", {
-    document, window: { matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
+    document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
     trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
   });
-  const player = initialize(session);
+  const player = initialize(session, { reload });
   const showPage = (page, video = false) => player.showPage(page, { video, autoplay: false });
   const end = () => { audio.ended = true; audio.paused = true; audio.fire("ended"); };
   const click = (control) => control.fire("click", { button: 0, preventDefault() {} });
@@ -104,7 +109,7 @@ function playerFixture() {
     button.focus();
     queueTracks.fire("click", { target: button });
   };
-  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document };
+  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
 }
 
 test("stop-after is first priority on actual ended event and is one-shot; navigation retains it", () => {
@@ -174,4 +179,50 @@ test("queue reorder and remove buttons use ordered upcoming tracks and preserve 
   assert.deepEqual(titles(), ["C"]);
   f.end();
   assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "C");
+});
+
+function tabStorage() {
+  const values = new Map();
+  return { setItem: (key, value) => values.set(key, value), getItem: (key) => values.get(key), removeItem: (key) => values.delete(key) };
+}
+
+test("hard reload reconstructs the current track once; explicitly paused audio never autoplays", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage });
+  first.showPage(first.view);
+  first.click(first.albumPlay);
+  first.click(first.dock.querySelector("[data-audio-next]"));
+  first.audio.currentTime = 37;
+  first.click(first.stopAfter);
+  first.click(first.repeat);
+  first.click(first.dock.querySelector("[data-audio-play]"));
+  assert.equal(first.audio.paused, true);
+  first.pagehide();
+  const restored = playerFixture({ storage, reload: true });
+  restored.showPage(restored.view);
+  assert.deepEqual(restored.calls, ["source:B"]);
+  assert.equal(restored.audio.currentTime, 37);
+  assert.equal(restored.audio.paused, true);
+  assert.equal(restored.stopAfter.getAttribute("aria-pressed"), "true");
+  assert.equal(restored.repeat.title, "Repeat queue");
+  restored.click(restored.dock.querySelector("[data-audio-play]"));
+  assert.deepEqual(restored.calls, ["source:B", "play"]);
+  restored.end();
+  assert.equal(restored.audio.paused, true);
+  assert.equal(restored.stopAfter.getAttribute("aria-pressed"), "false");
+});
+
+test("entering video invalidates reload handoff and a different profile cannot restore audio", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage });
+  first.showPage(first.view);
+  first.click(first.albumPlay);
+  first.audio.currentTime = 15;
+  first.pagehide();
+  const other = playerFixture({ storage, reload: true, profile: "2" });
+  assert.deepEqual(other.calls, []);
+  first.showPage(undefined, true);
+  first.pagehide();
+  const videoReload = playerFixture({ storage, reload: true, video: true });
+  assert.deepEqual(videoReload.calls, []);
 });

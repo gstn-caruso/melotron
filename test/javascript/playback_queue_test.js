@@ -125,3 +125,56 @@ test("manual selection and stop clear the one-shot request, while moving the que
   queue.clear();
   assert.equal(queue.stopAfterCurrent, false);
 });
+
+const MusicReloadSession = vm.runInNewContext(script + "\nMusicReloadSession", { Array, Set, Math });
+const audioTrack = (id, entry) => ({ title: `Track ${id}`, artist: "Synthetic", filename: "sound.wav", playlistEntryId: entry,
+  streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad`,
+  detailsUrl: `/titulo/${id}`, release: { id: "album-3", title: "Synthetic Album", cover: `/coleccion/3/portada?v=PRIVATE-TOKEN` } });
+function handoffFixture() {
+  const values = new Map();
+  const storage = { setItem: (key, value) => values.set(key, value), getItem: (key) => values.get(key), removeItem: (key) => values.delete(key) };
+  let now = 100000, pathname = "/inicio";
+  const session = (profile = "1") => new MusicReloadSession({ profile, pathname: () => pathname, storage, clock: () => now });
+  return { values, storage, session, advance: (ms) => now += ms, navigate: (path) => pathname = path };
+}
+
+test("reload handoff retains exact duplicate occurrence, queue ordering and one-shot mode without saved URL credentials", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  const first = audioTrack(1, "1"), second = audioTrack(2, "2"), duplicate = audioTrack(1, "3");
+  queue.select(queue.startPlaylist("playlist-1", [first, second, duplicate], second));
+  queue.cycleRepeat();
+  queue.toggleStopAfterCurrent();
+  queue.move(duplicate, 1);
+  queue.toggleShuffle();
+  const original = queue.snapshot();
+  f.navigate("/coleccion/3");
+  f.session().save(original, 34.5, true);
+  assert.doesNotMatch(Array.from(f.values.values())[0], /PRIVATE-TOKEN|streamUrl|progressUrl|playbackUrl|detailsUrl/);
+  const restored = f.session().take(true);
+  assert.equal(restored.playing, true);
+  assert.equal(f.values.size, 0);
+  const copy = new PlaybackQueue();
+  assert.equal(copy.restore(restored.queue), true);
+  assert.equal(copy.current.playlistEntryId, "2");
+  assert.equal(copy.current.resume, 34.5);
+  assert.equal(copy.stopAfterCurrent, true);
+  assert.equal(copy.repeatMode, "all");
+  assert.equal(copy.shuffleEnabled, true);
+  assert.deepEqual(Array.from(copy.upcoming(), (track) => track.playlistEntryId), Array.from(queue.upcoming(), (track) => track.playlistEntryId));
+  assert.equal(copy.current.playbackUrl, "/titulo/2/reproduccion");
+});
+
+test("reload handoff fails closed for other profiles, navigation, stale or unsupported paths; paused remains paused", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album-3", [audioTrack(1, "1")]));
+  const save = () => f.session().save(queue.snapshot(), 14, false);
+  save(); assert.equal(f.session().take(false), undefined);
+  save(); assert.equal(f.session("2").take(true), undefined);
+  save(); f.advance(120001); assert.equal(f.session().take(true), undefined);
+  save(); f.navigate("/buscar"); assert.equal(f.session().take(true), undefined);
+  save(); assert.equal(f.session().take(true).playing, false);
+  queue.current.streamUrl = "https://example.invalid/token";
+  save(); assert.equal(f.values.size, 0);
+});
