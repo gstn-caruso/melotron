@@ -3,11 +3,18 @@
 El agente Sol elige hasta cinco obras de la biblioteca, como máximo dos por
 artista. El catálogo prepara un conjunto acotado de candidatos locales y
 relaciones explícitas (artista, género, etiqueta, colaboradores y sello).
-Sol selecciona las referencias y uno o dos argumentos observados. La
+Sol selecciona las referencias y uno o dos argumentos observados. Una
+coincidencia de persona sólo afirma identidad si el MBID efectivo coincide;
+los nombres sin identidad pública se describen como coincidencias nominales
+y no bastan por sí solos. Los homónimos con MBID distintos no se confunden. La
 aplicación redacta hasta dos oraciones con esos argumentos: ningún título,
 crédito o enlace inventado puede publicarse. No se usan estadísticas,
 favoritos, escuchas, archivos, portadas, rutas de NAS ni búsquedas web.
-Las recomendaciones externas mantienen su protocolo independiente.
+Las recomendaciones externas mantienen su protocolo independiente, Sol
+con razonamiento medium frente al low del modo local. La proyección
+externa excluye identidades musicales exactas de toda la biblioteca
+(incluso indisponibles), no títulos o nombres homónimos, y se actualiza
+al leer los resultados persistidos sin generar otra investigación.
 
 La vista usa únicamente la publicación persistida vigente para el álbum o
 pista suelta. Se comprueba la identidad/evidencia y disponibilidad de la

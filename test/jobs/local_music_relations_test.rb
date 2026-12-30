@@ -82,6 +82,39 @@ class LocalMusicRelationsTest < ActiveJob::TestCase
     end
   end
 
+  test "homonymous artists have no false same-artist evidence; exact IDs and nominal names are distinct" do
+    with_source do |source|
+      seed=album(source,"Uno","Homónimos")
+      other=album(source,"Dos","Homónimos")
+      same=album(source,"Tres","Alias")
+      unknown=album(source,"Cuatro","Homónimos")
+      id_a="10000000-0000-4000-8000-000000000001"
+      id_b="10000000-0000-4000-8000-000000000002"
+      [[seed,id_a],[other,id_b],[same,id_a]].each do |entry,id|
+        entry.record_catalog_metadata("embedded",{})
+        entry.record_catalog_metadata("musicbrainz",{"credits"=>{"artist"=>[{"name"=>entry.artist,"musicbrainz_id"=>id}]}})
+      end
+      unknown.record_catalog_metadata("embedded",{})
+      # The projected credit may come from NFO first; recover the verified
+      # MBID only if the effective name still agrees.
+      seed.update!(nfo_metadata:{"credits"=>{"artist"=>[{"name"=>"Homónimos"}]}})
+      input=LocalMusicRelationsInput.new(source:source,entry:seed.reload)
+      assert_equal [LocalMusicRelationsInput.reference(same)],input.candidates.pluck("ref")
+      assert_equal "artist",input.candidates.sole["facts"].sole["type"]
+      [seed,other,unknown].each { |entry| entry.record_catalog_metadata("embedded",{"genres"=>["Metal"]}) }
+      input=LocalMusicRelationsInput.new(source:source,entry:seed.reload)
+      other_facts=input.candidates.find { |c| c["ref"]==LocalMusicRelationsInput.reference(other) }.fetch("facts")
+      assert_equal ["genre"],other_facts.pluck("type")
+      unknown_facts=input.candidates.find { |c| c["ref"]==LocalMusicRelationsInput.reference(unknown) }.fetch("facts")
+      assert_includes unknown_facts.pluck("type"),"artist_name"
+      refute_includes unknown_facts.pluck("type"),"artist"
+      seed.store_manual_metadata!({"credits"=>{"artist"=>[{"name"=>"Homónimos"}]}})
+      input=LocalMusicRelationsInput.new(source:source,entry:seed.reload)
+      refute input.candidates.any? { |c| c["ref"]==LocalMusicRelationsInput.reference(same) }
+      refute input.candidates.flat_map { |c| c["facts"] }.any? { |f| f["type"]=="artist" }
+    end
+  end
+
   private
   def with_source
     old=ENV["MELOTRON_MEDIA_SOURCE"]

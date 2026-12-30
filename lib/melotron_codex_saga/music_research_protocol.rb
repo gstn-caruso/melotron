@@ -4,7 +4,7 @@ module MelotronCodexSaga
   module MusicResearchProtocol
     VERSION = 1
     MODEL = "gpt-6.2-sol"
-    EFFORT = "low"
+    EFFORT = "medium"
     MBID = MusicResearchSources::MBID
     MAX_PILOT = 3
     MAX_RECOMMENDATIONS = 5

@@ -107,6 +107,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     assert_empty start[:dynamicTools]
     assert_empty start[:environments]
     assert_equal false,start[:allowProviderModelFallback]
+    assert_equal "low",channel.requests.find { |r| r[:method]=="turn/start" }.fetch(:params).fetch(:effort)
     bad=FakeChannel.new(model:contract::MODEL,windows:{"primary"=>{"usedPercent"=>1},"secondary"=>nil})
     provider=AppServer.new(quota:quota,local_music_relations_enabled:true,local_music_relations_pilot:["collection:1"],channel_factory:->{bad})
     assert_raises(UnverifiedQuotaWindow) { provider.generate_local_music_relations(contract.inventory(envelope)) }

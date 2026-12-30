@@ -11,7 +11,8 @@ module MelotronCodexSaga
     MAX_CANDIDATES = 24
     MAX_PER_ARTIST = 2
     MAX_PILOT = 3
-    FACTS = %w[artist genre tag performer composer arranger producer label].freeze
+    STRONG_FACTS = %w[artist genre tag performer composer arranger producer].freeze
+    FACTS = (STRONG_FACTS + %w[artist_name performer_name composer_name arranger_name producer_name label]).freeze
     SCHEMA = {
       "type"=>"object","additionalProperties"=>false,"required"=>["selections"],
       "properties"=>{"selections"=>{"type"=>"array","maxItems"=>LIMIT,"items"=>{
@@ -26,6 +27,7 @@ module MelotronCodexSaga
       values
     end
 
+    def strong_fact?(type) = STRONG_FACTS.include?(type)
     def reference?(value) = value.is_a?(String) && Protocol::REF.match?(value)
     def text?(value, max) = Protocol.bounded_text?(value,max) && !value.match?(/[\p{Cc}<>]/) && !value.match?(%r{(?:https?://|file://|/home/|/mnt/)}i)
     def entry?(row) = Protocol.exact_keys?(row,%w[ref title artist year]) && reference?(row["ref"]) &&
@@ -46,7 +48,7 @@ module MelotronCodexSaga
         rows.all? { |row| Protocol.exact_keys?(row,%w[ref title artist year facts]) &&
           entry?(row.except("facts")) && row["facts"].is_a?(Array) && row["facts"].size.between?(1,8) &&
           row["facts"].all? { |fact| Protocol.exact_keys?(fact,%w[type value]) && FACTS.include?(fact["type"]) && text?(fact["value"],80) } &&
-          row["facts"].uniq==row["facts"] && row["facts"].any? { |fact| fact["type"]!="label" } }
+          row["facts"].uniq==row["facts"] && row["facts"].any? { |fact| strong_fact?(fact["type"]) } }
       refs=rows.map { |row| row["ref"] }
       raise Unavailable unless refs.uniq==refs && !refs.include?(envelope["seed"]["ref"])
       envelope.slice("seed","candidates")
@@ -71,7 +73,7 @@ module MelotronCodexSaga
         row=candidates[selection["ref"]]; indices=selection["evidence"]
         raise Unavailable unless row && !refs.include?(selection["ref"]) && indices.is_a?(Array) &&
           indices.size.between?(1,2) && indices.uniq==indices && indices.all? { |i| i.is_a?(Integer) && i.between?(0,row["facts"].size-1) }
-        raise Unavailable unless indices.any? { |i| row["facts"][i]["type"]!="label" }
+        raise Unavailable unless indices.any? { |i| strong_fact?(row["facts"][i]["type"]) }
         key=row["artist"].downcase(:fold).unicode_normalize
         raise Unavailable if (artists[key]+=1)>MAX_PER_ARTIST
         refs << selection["ref"]
@@ -88,7 +90,12 @@ module MelotronCodexSaga
         when "artist" then "Es otra obra de #{value}."
         when "genre" then "Comparte el género #{value}."
         when "tag" then "Comparte la etiqueta #{value}."
-        when "label" then "Comparte el sello #{value}."
+        when "label" then "Figura el mismo nombre de sello: #{value}."
+        when "artist_name" then "Figura el mismo nombre de artista: #{value}."
+        when "performer_name" then "Figura el mismo nombre de intérprete: #{value}."
+        when "composer_name" then "Figura el mismo nombre en composición: #{value}."
+        when "arranger_name" then "Figura el mismo nombre en arreglos: #{value}."
+        when "producer_name" then "Figura el mismo nombre en producción: #{value}."
         when "performer" then "Comparte intérprete: #{value}."
         when "composer" then "Comparte composición de #{value}."
         when "arranger" then "Comparte arreglos de #{value}."
