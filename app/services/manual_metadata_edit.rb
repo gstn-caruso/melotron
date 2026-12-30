@@ -63,6 +63,7 @@ class ManualMetadataEdit
       if document != entry.manual_metadata
         entry.store_manual_metadata!(document)
         CatalogBackgroundRequests.notify(entry)
+        CatalogDescriptionsPolicy.notify_source(entry.source_key) if entry.kind.in?(%w[movie series])
       end
     end
     true

@@ -1,4 +1,5 @@
 require "digest"
+require "securerandom"
 
 # A short editorial description of a series from its own recorded synopsis.
 # The original description and manual overrides have distinct provenance.
@@ -6,6 +7,8 @@ class SeriesSynopsis
   MODEL = "gpt-6-luna"
   SUMMARY_LIMIT = 400
   SOURCE_LIMIT = 1200
+
+  attr_reader :series
 
   def initialize(series)
     @series = series
@@ -40,19 +43,96 @@ class SeriesSynopsis
     text.strip
   end
 
+  # Standalone work is optional and uses the same provenance document, not a
+  # new history/table. An identical failed signature is never retried.
+  def request
+    return unless CatalogDescriptionsPolicy.standalone_allowed?(@series) && CatalogSagaEditorial.model.enabled?
+
+    token = @series.with_lock do
+      next unless supported? && CatalogDescriptionsPolicy.standalone_allowed?(@series)
+      document = @series.editorial_overview || {}
+      current = document["request"] || {}
+      next if document["signature"] == signature && document["identity"] == identity
+      next if current["signature"] == signature && %w[pending running failed].include?(current["state"])
+
+      token = SecureRandom.hex(16)
+      @series.update!(editorial_overview: document.merge("request" => { "token" => token,
+        "signature" => signature, "state" => "pending" }))
+      token
+    end
+    if token
+      ActiveRecord.after_all_transactions_commit do
+        begin
+          result = GenerateSeriesSynopsisJob.perform_later(@series.id, token)
+          fail_request(token, "enqueue") unless result && (!result.respond_to?(:successfully_enqueued?) || result.successfully_enqueued?)
+        rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError
+          fail_request(token, "enqueue")
+        end
+      end
+    end
+    token
+  end
+
+  def claim(token)
+    @series.with_lock do
+      document = @series.editorial_overview || {}
+      current = document["request"] || {}
+      next unless token.present? && current["token"] == token && current["state"] == "pending"
+      if !supported? || current["signature"] != signature
+        @series.update!(editorial_overview: document.merge("request" => current.merge("state" => "failed", "error" => "stale")))
+        next
+      end
+      @series.update!(editorial_overview: document.merge("request" => current.merge("state" => "running")))
+      current["signature"]
+    end
+  end
+
+  def finish_request(token, text, expected_signature:)
+    @series.with_lock do
+      document = @series.editorial_overview || {}
+      current = document["request"] || {}
+      next false unless token.present? && current["token"] == token && current["state"] == "running"
+      attributes = publication_attributes(text, expected_signature: expected_signature)
+      unless attributes && CatalogDescriptionsPolicy.standalone_allowed?(@series)
+        @series.update!(editorial_overview: document.merge("request" => current.merge("state" => "failed", "error" => "stale")))
+        next false
+      end
+      @series.update!(attributes)
+      true
+    end
+  end
+
+  def fail_request(token, reason)
+    @series.with_lock do
+      document = @series.editorial_overview || {}
+      current = document["request"] || {}
+      next false unless token.present? && current["token"] == token && %w[pending running].include?(current["state"])
+      # An enqueue failure cannot revoke a job that already claimed the token.
+      next false if reason == "enqueue" && current["state"] == "running"
+      @series.update!(editorial_overview: document.merge("request" => current.merge("state" => "failed", "error" => reason)))
+      false
+    end
+  end
+
   # Caller must already have a response from a scoped Luna request. Recheck
   # the exact evidence under lock before saving, not at request/render time.
   def publish(text, expected_signature:)
-    summary = self.class.normalize(text)
-    return false unless summary
-
     @series.with_lock do
-      next false unless supported? && signature == expected_signature
+      attributes = publication_attributes(text, expected_signature: expected_signature)
+      next false unless attributes
 
-      @series.update!(editorial_overview: { "identity" => identity, "signature" => signature,
-        "summary" => summary, "model" => MODEL, "source" => "local_series_synopsis", "generated_at" => Time.current.iso8601 })
+      @series.update!(attributes)
       true
     end
+  end
+
+  # The saga holds the collection lock before coordinating both publications.
+  def publication_attributes(text, expected_signature:)
+    summary = self.class.normalize(text)
+    return unless summary && supported? && signature == expected_signature
+
+    { editorial_overview: { "identity" => identity, "signature" => signature,
+      "summary" => summary, "model" => MODEL, "source" => "local_series_synopsis", "generated_at" => Time.current.iso8601 } }
   end
 
   def published_description

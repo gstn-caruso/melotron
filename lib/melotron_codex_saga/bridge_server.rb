@@ -4,6 +4,7 @@ require "thread"
 require_relative "protocol"
 require_relative "section_protocol"
 require_relative "work_protocol"
+require_relative "context_protocol"
 
 module MelotronCodexSaga
   class BridgeServer
@@ -71,6 +72,7 @@ module MelotronCodexSaga
       when "saga_editorial" then Protocol
       when "section_design" then SectionProtocol
       when "work_design" then WorkProtocol
+      when "catalog_descriptions" then ContextProtocol
       else raise Unavailable
       end
       data = contract.inventory(envelope)
@@ -78,6 +80,8 @@ module MelotronCodexSaga
         raise Unavailable unless @provider.respond_to?(:section_allowed?) && @provider.section_allowed?(data["surface"])
       elsif contract == WorkProtocol
         raise Unavailable unless @provider.respond_to?(:work_allowed?) && @provider.work_allowed?(data["reference"])
+      elsif contract == ContextProtocol
+        raise Unavailable unless @provider.respond_to?(:context_allowed?) && @provider.context_allowed?(data)
       end
       raise Unavailable if @blocked || !admit_call?
 
@@ -86,6 +90,8 @@ module MelotronCodexSaga
           @provider.generate_section(data)
         elsif contract == WorkProtocol
           @provider.generate_work(data)
+        elsif contract == ContextProtocol
+          @provider.generate_context(data)
         else
           @provider.generate(data)
         end

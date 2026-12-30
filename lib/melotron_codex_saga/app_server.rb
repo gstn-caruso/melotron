@@ -4,6 +4,7 @@ require "websocket/driver"
 require_relative "protocol"
 require_relative "section_protocol"
 require_relative "work_protocol"
+require_relative "context_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -187,12 +188,14 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
       @work_enabled = work_enabled
       @work_pilot = WorkProtocol.pilot_references(work_pilot)
+      @context_enabled = context_enabled
+      @context_pilot = ContextProtocol.pilot_references(context_pilot)
       @channel_factory = channel_factory
       @client_factory = client_factory
     end
@@ -220,6 +223,17 @@ module MelotronCodexSaga
 
       WorkProtocol.request(reference: data["reference"], locale: data["locale"], inventory: data["inventory"])
       generate_request(data, model: WorkProtocol::MODEL, effort: WorkProtocol::EFFORT, contract: WorkProtocol)
+    end
+
+    def context_allowed?(data)
+      @context_enabled && ContextProtocol.authorized?(data, @context_pilot)
+    end
+
+    def generate_context(data)
+      ContextProtocol.request(reference: data["reference"], inventory: data["inventory"])
+      raise Unavailable unless context_allowed?(data)
+
+      generate_request(data, model: MODEL, effort: EFFORT, contract: ContextProtocol)
     end
 
     private

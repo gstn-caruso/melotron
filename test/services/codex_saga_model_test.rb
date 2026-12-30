@@ -9,9 +9,10 @@ class CodexSagaModelTest < ActiveSupport::TestCase
   class FakeChannel
     attr_reader :requests, :closed
 
-    def initialize(credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], omit_rate_limit_reached: false, windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
+    def initialize(result: CodexSagaModelTest.result, credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], omit_rate_limit_reached: false, windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
       @requests = []
       @messages = []
+      @result = result
       @credits = credits
       @isolated = isolated
       @failure = failure
@@ -47,7 +48,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
         @messages << event("other-thread", "fictional-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other" } })
         @messages << event("fictional-thread", "other-turn", "item/completed", { "item" => { "type" => "agentMessage", "text" => "other turn" } })
         @messages << event("fictional-thread", "fictional-turn", "item/completed",
-          { "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => CodexSagaModelTest.result.to_json } })
+          { "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => @result.to_json } })
         { "turn" => { "id" => "fictional-turn" } }
       when "turn/interrupt" then {}
       else raise "Unexpected method"
@@ -307,6 +308,55 @@ class CodexSagaModelTest < ActiveSupport::TestCase
         server.join
       end
     end
+  end
+
+  test "new context channel requires host scope before account and keeps Luna guard unchanged" do
+    data_inventory = { "ref" => "collection:12", "title" => "Series fixture",
+      "synopsis" => "A fictional family searches for a home on a remote island with new traditions." }
+    request = ContextProtocol.request(reference: "collection:12", inventory: data_inventory)
+    data = ContextProtocol.inventory(request)
+    result = { "summary" => "Una familia busca un hogar en una isla remota." }
+    channel = FakeChannel.new(result: result)
+    quota = IncludedQuota.new(account: "fictional-account", verified: true)
+    disabled = AppServer.new(quota: quota, context_pilot: ["collection:12"], channel_factory: -> { channel })
+    bridge = BridgeServer.new(path: "/unused", provider: disabled)
+    assert_equal({ "error" => "unavailable" }, bridge_request(bridge, request))
+    assert_empty channel.requests
+    provider = AppServer.new(quota: quota, context_enabled: true, context_pilot: ["collection:12"], channel_factory: -> { channel })
+    bridge = BridgeServer.new(path: "/unused", provider: provider)
+    assert_equal({ "error" => "unavailable" }, bridge_request(bridge, request.merge("reference" => "collection:99")))
+    assert_equal({ "result" => result }, bridge_request(bridge, request))
+    turn = channel.requests.find { |message| message[:method] == "turn/start" }.fetch(:params)
+    assert_equal ContextProtocol::SERIES_SCHEMA, turn[:outputSchema]
+    refute_includes turn[:input].to_json, "collection:12"
+    assert_equal "gpt-6-luna", channel.requests.find { |message| message[:method] == "thread/start" }.dig(:params, :model)
+    blocked = FakeChannel.new(result: result, windows: { "primary" => { "usedPercent" => 1 }, "secondary" => nil })
+    provider = AppServer.new(quota: quota, context_enabled: true, context_pilot: ["collection:12"], channel_factory: -> { blocked })
+    assert_raises(Unavailable) { provider.generate_context(data) }
+    refute blocked.requests.any? { |message| message[:method] == "turn/start" }
+  end
+
+  test "context saga bounds longer overview and exact authorized series in one response" do
+    context = inventory.merge("series_overview_inputs" => [{ "ref" => "collection:12", "title" => "Series fixture",
+      "synopsis" => "Una familia ficticia busca un hogar en una isla remota mientras conoce sus tradiciones." }])
+    envelope = ContextProtocol.request(reference: "saga:42", inventory: context)
+    data = ContextProtocol.inventory(envelope)
+    result = self.class.result.merge("summary" => "Descripción contextual. " * 30,
+      "series_overviews" => [{ "ref" => "collection:12", "summary" => "Una familia busca un hogar en una isla remota." }])
+    assert_equal result, ContextProtocol.validate_result(data, result)
+    refute ContextProtocol.authorized?(data, ["saga:42"])
+    assert ContextProtocol.authorized?(data, %w[saga:42 collection:12])
+    assert_raises(Unavailable) { ContextProtocol.validate_result(data, result.merge("series_overviews" => [])) }
+    assert_raises(Unavailable) { ContextProtocol.validate_result(data, result.merge("summary" => "x" * 901)) }
+    assert_raises(Unavailable) { ContextProtocol.request(reference: "saga:42", inventory: context.merge("series_overview_inputs" =>
+      [context.fetch("series_overview_inputs").sole.merge("ref" => "collection:999")])) }
+
+    channel = FakeChannel.new(result: result)
+    quota = IncludedQuota.new(account: "fictional-account", verified: true)
+    provider = AppServer.new(quota: quota, context_enabled: true, context_pilot: %w[saga:42 collection:12], channel_factory: -> { channel })
+    assert_equal result, provider.generate_context(data)
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_equal ContextProtocol::SAGA_SCHEMA, channel.requests.find { |message| message[:method] == "turn/start" }.dig(:params, :outputSchema)
   end
 
   private

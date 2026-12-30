@@ -1,54 +1,56 @@
-# Borrador: descripciones de saga y serie
+# Descripciones de saga y serie — borrador local
 
-La descripción de saga tiene otro objetivo que la sinopsis breve de una serie.
-La primera debe explicar, con la evidencia disponible, el universo, su premisa
-y las relaciones documentadas entre obras, en hasta dos párrafos cortos
-(máximo 900 caracteres; menos si no hay evidencia). La segunda contesta qué
-trata esa serie en 1–2 frases, máximo 400 caracteres, sin opiniones, spoilers,
-hechos nuevos ni una lista de conteos. No se copia el resumen de la saga a sus
-series. No se introduce una descripción cuando la serie carece de fuente
-documental suficiente.
+La descripción de saga explica el universo, su premisa y relaciones documentadas
+entre obras, en hasta dos párrafos (máximo 900 caracteres; menos si no alcanza la
+evidencia). La sinopsis breve de una serie contesta qué trata en 1–2 frases
+(máximo 400 caracteres), sin opinión, spoilers, datos nuevos ni síntesis basada
+sólo en conteos. No se copia el resumen de saga a sus series. No se redacta una
+serie sin fuente documental suficiente.
 
 ## Proyección y almacenamiento
 
-- SeriesSynopsis usa la descripción original ya indexada, no una descripción
-  generada anterior. Conserva la fuente original y cualquier edición manual
-  (incluida la elección de dejarla vacía). La nueva columna editorial_overview
-  guarda únicamente la síntesis vigente, huella de identidad/evidencia, modelo
-  y procedencia local. La publicación verifica la firma bajo bloqueo; la lectura
-  no genera, consulta proveedores ni encola. Si hay una edición manual o la
-  identidad no coincide, muestra el original/manual; si la evidencia cambia
-  suavemente y todavía describe la misma serie, conserva la última válida.
-- CatalogSagaContextInput es un borrador separado del contrato editorial v1:
-  conserva la membresía y portada verificadas, aumenta el límite descriptivo
-  a 900 e incluye sólo series visibles explícitamente seleccionadas (máximo
-  tres refs de serie con fuente no vacía). La respuesta contiene sus textos
-  en series_overviews, validados por referencia exacta, sin duplicados ni
-  obras fuera de inventario. Una sola respuesta podría actualizar el resumen
-  de saga y esas sinopsis; no se hace una segunda inferencia.
+SeriesSynopsis usa la descripción original indexada, nunca una descripción
+generada anterior. La nueva columna editorial_overview conserva únicamente
+la síntesis vigente, firma de evidencia, identidad, modelo y procedencia local
+más el estado de solicitud standalone. La fuente original y los overrides
+manuales quedan intactos, incluida la opción manual vacía. La publicación
+revalida bajo bloqueo la firma exacta; una lectura sólo muestra la versión
+persistida. Si hay edición manual, identidad diferente o fuente insuficiente,
+permanece la vista original/manual. Ante cambios suaves conserva la última
+válida hasta nueva publicación. Sin snapshots históricos ni llamadas por GET.
 
-## Integración futura, todavía deshabilitada
+CatalogSagaContextInput extiende en v2 una sola decisión editorial Luna:
+preserva membresía, roles y portada verificados, amplía la descripción de saga
+y permite incluir las sinopsis de series visibles explícitamente autorizadas.
+El conjunto de respuestas de serie coincide con sus refs exactas, sin duplicados.
+Si dos sagas del piloto comparten una serie, sólo una es su propietario editorial
+determinista (menor identificador de saga). La publicación de saga y series se
+realiza en una transacción; se revalida la firma de saga y cada serie bajo
+bloqueo antes de escribir. Una falla de escritura revierte todo el conjunto.
 
-Consolidar una versión nueva del protocolo privado Luna, compatible con el v1
-(actual gpt-6-luna, breve y con huella sólo de membresía). El v2 tendrá el índice
-de referencias opacas autorizado por app y host (saga y serie, máximo tres),
-sin nuevas instrucciones, recursos, fuentes ni identificadores de perfil.
-Los resultados de v1 pendientes se identifican por su firma v1 y terminan con
-su contrato original; no cambiar esa firma por desplegar una nueva versión.
-Para un nuevo ciclo contextual, incluir únicamente huellas de evidencia
-relevantes. Validar respuesta y publicación bajo el mismo token, considerando
-también cambios de identidad de series. Persistir el resumen de saga y las
-sinopsis elegibles en una transacción, preservando la última publicación
-válida si la evidencia o la respuesta fallan.
+El standalone de serie usa el mismo Luna mediante contrato cerrado compatible
+con su propio inventario, no crea una saga artificial. Se solicita después de
+importación completa o cambio manual relevante sólo para una colección del
+piloto no cubierta por una saga autorizada. Si la firma ya se publicó o falló,
+no se vuelve a solicitar automáticamente. Un nuevo contenido verificable es
+una firma nueva. Token exacto y estado en editorial_overview impiden que un
+resultado obsoleto sustituya a uno reciente. Sin jobs periódicos nuevos.
 
-Standalone series necesitaría el mismo guardia y un contrato de entrada de
-serie (sin fabricar una saga); sólo cuando exista fuente suficiente y un
-ref piloto explícitamente aprobado. Si una saga autorizada ya incluye esa
-serie, usar el resultado conjunto en lugar de crear otro job. En importación,
-verificar huellas modificadas sólo dentro del piloto, sin barrido masivo.
+## Contratos y operación
 
-Se mantiene la política de cuenta ChatGPT, ambas ventanas de cuota conocidas
-bajo 80%, cero créditos pagos, sin modelos alternativos ni retries inciertos.
-Este borrador no modifica puente, flags, jobs ni configuración; no hay ninguna
-llamada real al modelo. Los ejemplos de preview deben identificarse como
-fixtures. La prueba de pantalla publica exclusivamente datos ficticios.
+El protocolo privado catalog_descriptions v2 admite saga o serie standalone
+con esquemas separados, prompts fijos y validación de referencias, inventario,
+longitud, portada y roles. El contrato saga_editorial v1 sigue intacto.
+Un token v1 pendiente conserva su firma incluso si después se habilita v2;
+termina con v1, sin forzar una nueva llamada. Los fallos no disparan otro turno.
+La firma v2 incorpora evidencia material, no disponibilidad del caché de arte.
+
+El piloto de descripciones requiere app MELOTRON_LUNA_CONTEXT_ENABLED=1 y
+MELOTRON_LUNA_CONTEXT_PILOT con hasta tres refs saga:/collection: exactas,
+además del socket de saga existente. El host requiere
+MELOTRON_CODEX_LUNA_CONTEXT_VERIFIED=1 y MELOTRON_CODEX_LUNA_CONTEXT_PILOT
+equivalente; rechaza refs no autorizadas antes de consumir presupuesto.
+La política Luna fija exige cuenta ChatGPT, ambas ventanas conocidas bajo 80%,
+créditos pagos cero, sin fallback ni retry incierto. Todos los flags nuevos
+siguen apagados. No se modifica host real ni se activa generación. Cualquier
+preview representa fixtures explícitos, no resultados de IA reales.
