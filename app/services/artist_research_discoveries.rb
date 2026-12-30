@@ -28,7 +28,7 @@ class ArtistResearchDiscoveries
     key = ArtistCredit.new(candidate.fetch("name")).key
     id = candidate.fetch("artist_id")
     owned = false
-    [MediaCollection.where(source_key: source.key, kind: "album"), MediaItem.where(source_key: source.key, kind: "track")].each do |scope|
+    [Album.where(source_key: source.key), MediaItem.where(source_key: source.key, kind: "track")].each do |scope|
       records = scope.where(artist_key: key).or(scope.where(manual_artist_key: key))
         .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') = ?", id))
       records.find_each do |entry|

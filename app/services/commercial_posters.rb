@@ -60,7 +60,7 @@ class CommercialPosters
   def import
     with_import_directory do |directory|
       films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
-      series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
+      series = Series.in_source(@source).includes(:imdb_match_decisions, :imdb_title_match)
       films.find_each.count { |film| import_entry(film, directory) } + series.find_each.count { |show| import_entry(show, directory) }
     end
   end
@@ -102,7 +102,7 @@ class CommercialPosters
   end
 
   def eligible?(entry)
-    ((entry.is_a?(MediaItem) && entry.kind == "movie") || (entry.is_a?(MediaCollection) && entry.kind == "series")) &&
+    ((entry.is_a?(MediaItem) && entry.kind == "movie") || (entry.is_a?(CatalogGroup) && entry.kind == "series")) &&
       entry.source_key == @source.key && entry.available?
   end
 

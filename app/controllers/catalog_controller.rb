@@ -102,7 +102,7 @@ class CatalogController < ApplicationController
   end
 
   def album
-    @collection = collections.where(kind: "album").find(request.path_parameters.fetch(:id))
+    @collection = Album.in_source(source).find(request.path_parameters.fetch(:id))
     @tab = "music"
     @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
     load_catalog_details(@collection)
@@ -114,7 +114,7 @@ class CatalogController < ApplicationController
       slug = request.path_parameters.fetch(:slug)
       raise ActiveRecord::RecordNotFound unless SeriesSlug.valid?(slug)
 
-      collections.where(kind: "series").find_by!(series_slug: slug)
+      Series.in_source(source).find_by!(series_slug: slug)
     else
       collections.find(request.path_parameters.fetch(:id))
     end
@@ -126,7 +126,7 @@ class CatalogController < ApplicationController
     @tab = "series"
     @saga_navigation = SagaNavigation.for_series(@collection, params, hidden_ids: movie_preferences.hidden_ids)
     @catalog_details = @collection.catalog_details
-    @entries = movie_preferences.visible_items(@collection.available_items).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
+    @entries = movie_preferences.visible_items(@collection.episodes).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
     ratings = ImdbEpisodeRatings.new(@collection, @entries)
     @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
     @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)

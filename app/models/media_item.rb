@@ -8,7 +8,7 @@ class MediaItem < ApplicationRecord
   SCREEN_KINDS = %w[movie episode].freeze
   VIDEO_KINDS = %w[movie episode video].freeze
 
-  belongs_to :media_collection, optional: true
+  belongs_to :media_collection, class_name: "CatalogGroup", optional: true
   has_many :media_activities, dependent: :destroy
   has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
@@ -30,6 +30,14 @@ class MediaItem < ApplicationRecord
     self.class.in_source_key(source_key).where(media_collection_id: media_collection_id).in_playback_order
   end
 
+  def album
+    media_collection if media_collection.is_a?(Album)
+  end
+
+  def series
+    media_collection if media_collection.is_a?(Series)
+  end
+
   def audio?
     kind == "track"
   end
@@ -43,8 +51,7 @@ class MediaItem < ApplicationRecord
   def series_or_self
     return self unless kind == "episode"
 
-    series = media_collection
-    return self unless series&.kind == "series" && series.available? && series.source_key == source_key
+    return self unless series&.available? && series.source_key == source_key
 
     series
   end

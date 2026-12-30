@@ -44,7 +44,7 @@ class CatalogMetadataImport
 
   def refresh_music
     tracks = MediaItem.in_source(@source).where(kind: "track")
-    albums = MediaCollection.in_source(@source).where(kind: "album")
+    albums = Album.in_source(@source)
     entries = albums.order(:id).to_a + tracks.where(media_collection_id: nil).order(:id).to_a
     embedded = EmbeddedAudioMetadata.new(tracks)
     tags = entries.to_h { |entry| [entry, embedded.for(entry)] }
@@ -111,7 +111,7 @@ class CatalogMetadataImport
   end
 
   def refresh_series
-    scope = MediaCollection.in_source(@source).where(kind: "series").with_catalog_metadata_identities
+    scope = Series.in_source(@source).with_catalog_metadata_identities
     scope.find_in_batches(batch_size: 20).sum do |batch|
       ids = batch.filter_map do |show|
         next if CatalogPublicIdentity.public_only?(show)

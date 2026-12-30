@@ -3,7 +3,7 @@ require "digest"
 # The only data shared across profiles: persisted, bounded work metadata.
 # Paths and identity digests are used locally, never sent to the model.
 class CatalogWorkDesignInput
-  MODELS = { "item" => MediaItem, "collection" => MediaCollection, "saga" => CatalogSaga }.freeze
+  MODELS = { "item" => MediaItem, "collection" => CatalogGroup, "saga" => CatalogSaga }.freeze
   LOCALES = %w[es en].freeze
   VARIANTS = %w[compact editorial].freeze
   COVER_CHOICES = { "palette" => %w[dusk ocean forest amber mono burgundy],
@@ -11,7 +11,7 @@ class CatalogWorkDesignInput
   REFERENCE = /\A(item|collection|saga):([1-9]\d{0,17})\z/
 
   def self.reference(entry)
-    type = MODELS.key(entry.class)
+    type = MODELS.key(entry.class.base_class)
     "#{type}:#{entry.id}" if type && entry.persisted?
   end
 
@@ -55,7 +55,7 @@ class CatalogWorkDesignInput
   def supported?
     LOCALES.include?(locale) && self.class.reference(entry).present? && title.present? &&
       (entry.is_a?(CatalogSaga) ? entry.qualified? : entry.available? && kind.present? &&
-        (!entry.is_a?(MediaCollection) || representative.present?))
+        (!entry.is_a?(CatalogGroup) || representative.present?))
   end
 
   def reference = self.class.reference(entry)
@@ -64,7 +64,7 @@ class CatalogWorkDesignInput
     return "saga" if entry.is_a?(CatalogSaga)
     return "concert" if entry.is_a?(MediaItem) && entry.kind == "video" && ConcertCatalog.category?(entry.category)
     entry.kind if (entry.is_a?(MediaItem) && %w[movie video].include?(entry.kind)) ||
-      (entry.is_a?(MediaCollection) && %w[series album].include?(entry.kind))
+      (entry.is_a?(CatalogGroup) && %w[series album].include?(entry.kind))
   end
 
   def title
@@ -81,7 +81,7 @@ class CatalogWorkDesignInput
     data = if entry.is_a?(CatalogSaga)
       [entry.title, entry.root_path, entry.metadata_identity, saga_members.map { |member| [member.reference, member.role, work_identity(member.entry)] }]
     else
-      [work_identity(entry), (work_identity(representative) if entry.is_a?(MediaCollection) && representative)]
+      [work_identity(entry), (work_identity(representative) if entry.is_a?(CatalogGroup) && representative)]
     end
     # A rendered cover contains the actual title/year. Do not keep an old
     # image when an explicit correction changes that visible label.

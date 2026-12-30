@@ -30,7 +30,7 @@ class ImdbCatalog
       max_uncompressed_bytes: MAX_UNCOMPRESSED_BYTES, max_line_bytes: MAX_LINE_BYTES,
       max_download_seconds: MAX_DOWNLOAD_SECONDS, max_read_seconds: MAX_READ_SECONDS)
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_match_decisions, :imdb_title_match)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
+    @series = Series.in_source(source).includes(:imdb_match_decisions, :imdb_title_match)
   end
 
   def refresh(directory: nil, dry_run: false, limit: nil)
@@ -74,7 +74,7 @@ class ImdbCatalog
   end
 
   def publish_verified_match(entry, match)
-    key = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
+    key = entry.is_a?(CatalogGroup) ? :media_collection_id : :media_item_id
     publish_entry(entry, match, entry.imdb_title_match, key)
   end
 
@@ -280,8 +280,8 @@ class ImdbCatalog
   def publish(titles, matches)
     ImdbTitleMatch.transaction do
       titles.group_by(&:class).sum do |model, entries|
-        key = model == MediaCollection ? :media_collection_id : :media_item_id
-        scope = model == MediaCollection ? @series : @items
+        key = model <= CatalogGroup ? :media_collection_id : :media_item_id
+        scope = model <= CatalogGroup ? @series : @items
         current = scope.where(id: entries.map(&:id))
         current = current.includes(media_collection: :imdb_match_decisions) if model == MediaItem
         current = current.index_by(&:id)

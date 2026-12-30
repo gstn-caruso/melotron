@@ -42,7 +42,7 @@ class CatalogFacets
   def filter(scope)
     return scope unless active?
 
-    scope.where(id: @matched.filter_map { |model, id| id if model == scope.model })
+    scope.where(id: @matched.filter_map { |model, id| id if model == scope.model.base_class })
   end
 
   def include?(entry)
@@ -52,7 +52,7 @@ class CatalogFacets
   private
 
   def identity(entry)
-    [entry.class, entry.respond_to?(:id) ? entry.id : entry.identity]
+    [entry.class.respond_to?(:base_class) ? entry.class.base_class : entry.class, entry.respond_to?(:id) ? entry.id : entry.identity]
   end
 
   def register(field, value, identity)

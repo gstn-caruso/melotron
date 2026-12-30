@@ -13,7 +13,7 @@ class WeeklyCatalogCandidates
     @source = source
     @week = week
     @items = MediaItem.in_source(source).where(kind: ITEM_KINDS)
-    @collections = MediaCollection.in_source(source).where(kind: COLLECTION_KINDS)
+    @collections = CatalogGroup.in_source(source).where(kind: COLLECTION_KINDS)
     @random = Random.new(Zlib.crc32([profile.id, source.key, week].join("/")))
   end
 
@@ -43,7 +43,7 @@ class WeeklyCatalogCandidates
     media_ids = keys.grep(/\Am\d+\z/).map { |key| key.delete_prefix("m").to_i }
     collection_ids = keys.grep(/\Ac\d+\z/).map { |key| key.delete_prefix("c").to_i }
     media = MediaItem.where(source_key: @source.key, id: media_ids)
-    collections = MediaCollection.where(source_key: @source.key, id: collection_ids)
+    collections = CatalogGroup.where(source_key: @source.key, id: collection_ids)
     allowed_kinds = ITEM_KINDS + COLLECTION_KINDS
     included, excluded = (media + collections).partition { |entry| allowed_kinds.include?(entry.kind) }
     entries = included.select(&:available?).index_by { |entry| WeeklyShelfContract.entry_key(entry) }

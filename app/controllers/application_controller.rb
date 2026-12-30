@@ -81,7 +81,7 @@ class ApplicationController < ActionController::Base
   end
 
   def collections
-    MediaCollection.in_source(source)
+    CatalogGroup.in_source(source)
   end
 
   def catalog_status

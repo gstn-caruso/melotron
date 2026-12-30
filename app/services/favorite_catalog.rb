@@ -49,14 +49,14 @@ class FavoriteCatalog
 
   def build_playback_ids(tab)
     selected_entries = entries(tab)
-    collection_ids = selected_entries.grep(MediaCollection).map(&:id).to_set
+    collection_ids = selected_entries.grep(CatalogGroup).map(&:id).to_set
     concert_video_ids = selected_entries.grep(ConcertCatalog::Concert).flat_map(&:video_ids).to_set
     members = @items.where(media_collection_id: collection_ids).in_playback_order
       .pluck(:media_collection_id, :id).group_by(&:first)
 
     selected_entries.flat_map do |entry|
       case entry
-      when MediaCollection
+      when CatalogGroup
         members.fetch(entry.id, []).map(&:last)
       when ConcertCatalog::Concert
         entry.video_ids

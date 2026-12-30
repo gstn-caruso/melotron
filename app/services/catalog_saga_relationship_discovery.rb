@@ -35,7 +35,7 @@ class CatalogSagaRelationshipDiscovery
 
   def page(limit, after)
     raise ArgumentError, "Invalid limit" unless (1..100).cover?(limit)
-    scopes = [MediaItem.in_source_key(@source_key).where(kind: "movie"), MediaCollection.in_source_key(@source_key).where(kind: "series")]
+    scopes = [MediaItem.in_source_key(@source_key).where(kind: "movie"), Series.in_source_key(@source_key)]
     kind, id = after.to_s.split(":")
     raise ArgumentError, "Invalid cursor" if after && (!%w[movie series].include?(kind) || !id.to_s.match?(/\A\d+\z/))
     entries = scopes.flat_map do |scope|
@@ -52,7 +52,7 @@ class CatalogSagaRelationshipDiscovery
   private
 
   def discover(relation)
-    entries = [MediaItem, MediaCollection].flat_map do |model|
+    entries = [MediaItem, CatalogGroup].flat_map do |model|
       CatalogSagaRelationship.scope(model, @source_key, relation).with_catalog_metadata_identities.limit(MAX_WORKS + 1).to_a
     end
     return if entries.size > MAX_WORKS
@@ -97,7 +97,7 @@ class CatalogSagaRelationshipDiscovery
 
   def memberships_for(entries)
     CatalogSagaMember.where(media_item_id: entries.grep(MediaItem).map(&:id))
-      .or(CatalogSagaMember.where(media_collection_id: entries.grep(MediaCollection).map(&:id)))
+      .or(CatalogSagaMember.where(media_collection_id: entries.grep(CatalogGroup).map(&:id)))
       .joins(:catalog_saga).where(catalog_sagas: { source_key: @source_key })
   end
 

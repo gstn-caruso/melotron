@@ -34,7 +34,7 @@ namespace :melotron do
     series_id = Integer(args[:series_id], 10) if args[:series_id].present?
     raise ArgumentError, "Serie inválida." if series_id && !series_id.positive?
     if mode == "backfill"
-      if series_id && !MediaCollection.in_source_key(source.key).where(kind: "series", id: series_id).exists?
+      if series_id && !CatalogGroup.in_source_key(source.key).where(kind: "series", id: series_id).exists?
         raise ArgumentError, "Serie inválida."
       end
       started = VideoPreviewRequests.start_episode_backfill(source.key, limit: limit, series_id: series_id)

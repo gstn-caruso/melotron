@@ -1,7 +1,7 @@
 <% content_for :title, t("manual_metadata.edit_title", title: @entry.display_title) %>
 <% content_for :catalog_surface, "true" %>
 <% content_for :flat_catalog_navigation, "true" %>
-<% detail_path = @entry.is_a?(MediaCollection) ? media_collection_path(@entry) : media_item_path(@entry) %>
+<% detail_path = @entry.is_a?(CatalogGroup) ? media_collection_path(@entry) : media_item_path(@entry) %>
 <section class="manual-metadata-panel">
   <div class="page-heading"><div>
     <h1><%= t("manual_metadata.edit_title", title: @entry.display_title) %></h1>

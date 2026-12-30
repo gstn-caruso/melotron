@@ -13,7 +13,7 @@ class LibraryScan
     LibraryScanLock.synchronize do
       tree = LibraryTree.new(root)
       sidecars = LibrarySidecars.new(tree, metadata_reader: @metadata_reader)
-      declared_series_roots = MediaCollection.where(source_key: @source.key, kind: "series")
+      declared_series_roots = Series.where(source_key: @source.key)
         .where.not(distribution: nil).pluck(:id, :relative_path).to_h
       declared_series_members = MediaItem.where(source_key: @source.key, kind: "episode", media_collection_id: declared_series_roots.keys)
         .pluck(:relative_path, :media_collection_id).to_h { |path, id| [path, declared_series_roots.fetch(id)] }

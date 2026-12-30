@@ -13,7 +13,7 @@ class ScreenResearchInput
     match = MelotronCodexSaga::ScreenResearchProtocol::PILOT.match(reference.to_s)
     return unless match && %w[movie series].include?(match[1]) && MelotronCodexSaga::ScreenResearchProtocol.reference?(reference)
     kind, id = match.captures
-    model = kind == "movie" ? MediaItem : MediaCollection
+    model = kind == "movie" ? MediaItem : CatalogGroup
     field = kind == "movie" ? :media_item_id : :media_collection_id
     candidates = model.in_source_key(source_key).where(kind: kind)
       .where(id: ImdbTitleMatch.where(imdb_id: id).select(field))

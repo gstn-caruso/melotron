@@ -15,7 +15,7 @@ class MusicRecommendationSeeds
   end
 
   private def candidates
-    albums = MediaCollection.in_source(@source).where(kind: "album")
+    albums = Album.in_source(@source)
     tracks = MediaItem.in_source(@source).where(kind: "track").includes(:media_collection)
     album_favorites = @profile.collection_favorites.where(media_collection_id: albums.select(:id))
       .order(id: :desc).limit(40).includes(:media_collection)

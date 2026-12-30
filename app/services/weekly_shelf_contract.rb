@@ -4,7 +4,7 @@ class WeeklyShelfContract
   TITLE_LIMIT = 65
 
   def self.entry_key(entry)
-    "#{entry.is_a?(MediaCollection) ? "c" : "m"}#{entry.id}"
+    "#{entry.is_a?(CatalogGroup) ? "c" : "m"}#{entry.id}"
   end
 
   def self.schema

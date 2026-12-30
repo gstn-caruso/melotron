@@ -20,7 +20,7 @@ class CatalogScores
 
   def self.profile_scores(titles)
     titles.group_by(&:class).each_with_object({}) do |(model, entries), scores|
-      title_key = model == MediaCollection ? :media_collection_id : :media_item_id
+      title_key = model <= CatalogGroup ? :media_collection_id : :media_item_id
       averages = MediaRating.where(title_key => entries.map(&:id)).group(title_key).average(:rating)
       entries.each { |entry| scores[entry] = averages.fetch(entry.id) if averages.key?(entry.id) }
     end

@@ -104,17 +104,17 @@ module ApplicationHelper
   end
 
   def edit_metadata_path(entry)
-    entry.is_a?(MediaCollection) ? edit_collection_metadata_path(entry) : edit_item_metadata_path(entry)
+    entry.is_a?(CatalogGroup) ? edit_collection_metadata_path(entry) : edit_item_metadata_path(entry)
   end
 
   def saga_artwork_url(entry)
     options = CatalogSagaArtwork.new(entry).route_params
     # The poster endpoint can return a previously cached frame of this work;
     # absent cache still results in the existing card fallback icon.
-    options ||= { poster: 1, cache: 1 } if entry.is_a?(MediaCollection) && entry.kind == "series" && CachedWorkArtwork.new(entry).path
+    options ||= { poster: 1, cache: 1 } if entry.is_a?(CatalogGroup) && entry.kind == "series" && CachedWorkArtwork.new(entry).path
     return unless options
 
-    entry.is_a?(MediaCollection) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
+    entry.is_a?(CatalogGroup) ? collection_art_path(entry, **options) : media_art_path(entry, **options)
   end
 
   def extra_thumbnail_url(entry)
@@ -122,7 +122,7 @@ module ApplicationHelper
   end
 
   def entry_sagas(entry)
-    column = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
+    column = entry.is_a?(CatalogGroup) ? :media_collection_id : :media_item_id
     CatalogSaga.in_source_key(entry.source_key).joins(:members)
       .where(catalog_saga_members: { column => entry.id }).where.not(catalog_saga_members: { decision: "excluded" }).order(:title)
       .includes(members: [:media_item, :media_collection]).select(&:qualified?)

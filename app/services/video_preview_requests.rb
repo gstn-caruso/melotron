@@ -64,7 +64,7 @@ class VideoPreviewRequests
     raise ArgumentError, "Límite entre 1 y #{MAX_APPLY}." unless limit.is_a?(Integer) && (1..MAX_APPLY).cover?(limit)
 
     if series_id
-      raise ArgumentError, "Serie inválida." unless MediaCollection.in_source_key(source_key).where(kind: "series", id: series_id).exists?
+      raise ArgumentError, "Serie inválida." unless CatalogGroup.in_source_key(source_key).where(kind: "series", id: series_id).exists?
     end
 
     action = -> do

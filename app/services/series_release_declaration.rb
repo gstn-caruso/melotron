@@ -17,14 +17,14 @@ class SeriesReleaseDeclaration
 
   def call
     LibraryScanLock.synchronize do
-      MediaCollection.transaction do
+      CatalogGroup.transaction do
         @parent.lock!
         @saga.lock!
         validate_declaration!
         invalid! unless @parent.available? && @parent.kind == "series" && @saga.source_key == @parent.source_key
         invalid! unless @saga.members.where(role: "series", media_collection_id: @parent.id).where.not(decision: "excluded").exists?
 
-        release = MediaCollection.find_by(source_key: @parent.source_key, relative_path: @root_path)
+        release = CatalogGroup.find_by(source_key: @parent.source_key, relative_path: @root_path)
         if release && (release.kind != "series" || release.distribution != @distribution || release.distribution_source_url != @source_url)
           invalid!
         end
@@ -58,7 +58,7 @@ class SeriesReleaseDeclaration
       @root_path.split("/", -1).none? { |part| part.blank? || part.in?(%w[. ..]) }
     invalid! unless @item_ids.is_a?(Array) && @item_ids.size.between?(2, 500) &&
       @item_ids.all? { |id| id.is_a?(Integer) && id.positive? } && @item_ids.uniq.size == @item_ids.size
-    invalid! unless MediaCollection::DISTRIBUTIONS.include?(@distribution) && MediaCollection.distribution_source?(@source_url)
+    invalid! unless Series::DISTRIBUTIONS.include?(@distribution) && Series.distribution_source?(@source_url)
     invalid! unless @title.is_a?(String) && @title.strip.present? && @title.bytesize <= 400
     invalid! unless @year.nil? || @year.is_a?(Integer) && @year.between?(1000, 9999)
     invalid! unless @synopsis.nil? || @synopsis.is_a?(String) && @synopsis.bytesize <= 20_000
@@ -71,13 +71,13 @@ class SeriesReleaseDeclaration
   end
 
   def create_release!
-    overlapping = MediaCollection.where(source_key: @parent.source_key).where.not(distribution: nil).pluck(:relative_path).any? do |path|
+    overlapping = Series.where(source_key: @parent.source_key).where.not(distribution: nil).pluck(:relative_path).any? do |path|
       path.start_with?("#{@root_path}/") || @root_path.start_with?("#{path}/")
     end
     invalid! if overlapping
 
     label = MediaText.without_year(File.basename(@root_path)).sub(/\A(?:19|20)\d{2}\s+-\s+/, "")
-    release = MediaCollection.create!(source_key: @parent.source_key, relative_path: @root_path, category: @parent.category,
+    release = Series.create!(source_key: @parent.source_key, relative_path: @root_path, category: @parent.category,
       kind: "series", title: label, search_text: MediaText.normalize([label, @parent.category].join(" ")),
       scan_token: @parent.scan_token, available: true, distribution: @distribution, distribution_source_url: @source_url)
     release.store_manual_metadata!({ "title" => @title.strip, "year" => @year, "synopsis" => @synopsis }.compact)

@@ -11,7 +11,7 @@ class PosterPaletteBackfill
     raise ArgumentError, "Límite entre 1 y #{MAX_BATCH}" unless limit.is_a?(Integer) && (1..MAX_BATCH).cover?(limit)
 
     result = { cached: 0, missing: 0, prepared: 0, failed: 0 }
-    [MediaItem.in_source(@source).where(kind: "movie"), MediaCollection.in_source(@source).where(kind: "series")].each do |scope|
+    [MediaItem.in_source(@source).where(kind: "movie"), Series.in_source(@source)].each do |scope|
       scope.with_catalog_metadata_identities.find_each(batch_size: 100) do |entry|
         cache = CachedPosterPalette.new(entry)
         next unless cache.available?

@@ -2,7 +2,7 @@
 # Each row must identify the exact available work in the current source.
 class HomeThemeImport
   MAX_ROWS = 500
-  MODELS = { "MediaItem" => MediaItem, "MediaCollection" => MediaCollection }.freeze
+  MODELS = { "MediaItem" => MediaItem, "MediaCollection" => CatalogGroup }.freeze
 
   def initialize(source, rows)
     @source, @rows = source, rows
@@ -13,7 +13,7 @@ class HomeThemeImport
 
     MediaItem.transaction do
       entries = @rows.map { |row| [validate(row), row] }
-      refs = entries.map { |entry, _| [entry.class.name, entry.id] }
+      refs = entries.map { |entry, _| [entry.class.base_class.name, entry.id] }
       raise ArgumentError, "Obras duplicadas" unless refs.uniq.size == refs.size
 
       if apply
@@ -50,7 +50,7 @@ class HomeThemeImport
   end
 
   def current?(entry, row)
-    eligible = if entry.is_a?(MediaCollection)
+    eligible = if entry.is_a?(CatalogGroup)
       entry.kind == "series"
     else
       entry.kind == "movie" || (entry.kind == "video" && HomeThemeCatalog::DOCUMENTARY_CATEGORIES.include?(MediaText.normalize(entry.category)))

@@ -18,7 +18,7 @@ class HomeEditorialEntries
 
   def self.for(scope)
     model = scope.model
-    collection = model == MediaCollection
+    collection = model <= CatalogGroup
     columns = [:id, :category, model.display_year_expression,
       collection ? Arel.sql("NULL") : :media_collection_id,
       collection ? Arel.sql("NULL") : :genres, model.catalog_classification_metadata_expression]

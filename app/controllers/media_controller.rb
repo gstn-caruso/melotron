@@ -251,7 +251,7 @@ class MediaController < ApplicationController
       load_external_scores(@item)
     end
     if @item.audio?
-      album = @item.media_collection
+      album = @item.album
       album = nil unless album&.available? && album.source_key == @item.source_key
       load_catalog_details(album || @item)
       @catalog_credit_heading = t("metadata.album_credits") if album

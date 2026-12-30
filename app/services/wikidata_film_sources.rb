@@ -15,7 +15,7 @@ class WikidataFilmSources
   def initialize(source = MediaSource.new, client: nil)
     @client = client
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
+    @series = Series.in_source(source).includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def refresh

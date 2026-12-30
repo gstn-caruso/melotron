@@ -30,7 +30,7 @@ class ImdbMatchReview
   def target(kind, id)
     model = case kind
     when "movie" then MediaItem
-    when "series" then MediaCollection
+    when "series" then CatalogGroup
     else raise ArgumentError, "Usá movie o series."
     end
     model.in_source(@source).find_by!(id: id, kind: kind)

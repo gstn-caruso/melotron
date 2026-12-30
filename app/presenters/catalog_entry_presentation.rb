@@ -6,7 +6,7 @@ class CatalogEntryPresentation
   def self.for(entry, routes:, favorites:)
     type = case entry
     when MediaItem then Item
-    when MediaCollection then Collection
+    when CatalogGroup then Collection
     when ConcertCatalog::Concert then Concert
     else raise ArgumentError, "Unsupported catalog entry: #{entry.class}"
     end

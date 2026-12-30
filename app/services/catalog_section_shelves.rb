@@ -71,7 +71,7 @@ class CatalogSectionShelves
   def self.reference(entry)
     case entry
     when MediaItem then "item:#{entry.id}"
-    when MediaCollection then "collection:#{entry.id}"
+    when CatalogGroup then "collection:#{entry.id}"
     when CatalogSagaProjection::Card then "saga:#{entry.saga.id}"
     when ConcertCatalog::Concert then "item:#{entry.first_video.id}"
     end

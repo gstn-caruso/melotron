@@ -20,7 +20,7 @@ class CatalogSagaDiscovery
   end
 
   def scan(limit: 20, after: nil)
-    roots = MediaCollection.in_source_key(@source_key).where(kind: "series").pluck(:relative_path)
+    roots = Series.in_source_key(@source_key).pluck(:relative_path)
     MediaItem.in_source_key(@source_key).where(kind: "movie").find_each(batch_size: BATCH_SIZE) do |entry|
       root = candidate_root(entry.relative_path)
       roots << root if root
@@ -76,7 +76,7 @@ class CatalogSagaDiscovery
     return unless valid_root?(root)
 
     saga = CatalogSaga.find_by(source_key: @source_key, root_path: root)
-    series = MediaCollection.in_source_key(@source_key).find_by(relative_path: root, kind: "series")
+    series = CatalogGroup.in_source_key(@source_key).find_by(relative_path: root, kind: "series")
     candidates = []
     candidates << [series, "series", "series_root"] if series
     pattern = "#{MediaItem.sanitize_sql_like(root)}/%"
@@ -98,7 +98,7 @@ class CatalogSagaDiscovery
     # A path newly appearing around existing metadata members must not split
     # an already curated saga or duplicate a member in the catalogue.
     occupied = CatalogSagaMember.where(media_item_id: candidates.map(&:first).grep(MediaItem).map(&:id))
-      .or(CatalogSagaMember.where(media_collection_id: candidates.map(&:first).grep(MediaCollection).map(&:id)))
+      .or(CatalogSagaMember.where(media_collection_id: candidates.map(&:first).grep(CatalogGroup).map(&:id)))
       .joins(:catalog_saga).where(catalog_sagas: { source_key: @source_key })
     occupied = occupied.where.not(catalog_saga_id: saga.id) if saga
     occupied_refs = occupied.map(&:reference).to_set
@@ -111,7 +111,7 @@ class CatalogSagaDiscovery
     saga.with_lock do
       refs = saga.members.to_a.index_by(&:reference)
       candidates.each do |entry, role, evidence|
-        reference = "#{entry.is_a?(MediaCollection) ? 'collection' : 'item'}:#{entry.id}"
+        reference = "#{entry.is_a?(CatalogGroup) ? 'collection' : 'item'}:#{entry.id}"
         next if occupied_refs.include?(reference)
 
         explicit = confirmed && role.in?(%w[series movie])
@@ -124,7 +124,7 @@ class CatalogSagaDiscovery
         end
 
         saga.members.create!(role: role, evidence: (explicit ? "manual" : evidence), decision: (explicit ? "included" : "auto"),
-          media_item: (entry if entry.is_a?(MediaItem)), media_collection: (entry if entry.is_a?(MediaCollection)))
+          media_item: (entry if entry.is_a?(MediaItem)), media_collection: (entry if entry.is_a?(CatalogGroup)))
         changed = true
       end
       saga.request_generation! if changed

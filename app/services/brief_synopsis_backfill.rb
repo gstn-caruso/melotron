@@ -12,7 +12,7 @@ class BriefSynopsisBackfill
     result = { pending: 0, prepared: 0 }
     scopes = [
       MediaItem.in_source(@source).where(kind: %w[movie episode video]),
-      MediaCollection.in_source(@source).where(kind: %w[series album])
+      CatalogGroup.in_source(@source).where(kind: %w[series album])
     ]
     scopes.each do |scope|
       scope.with_catalog_metadata_identities.find_each(batch_size: 100) do |entry|

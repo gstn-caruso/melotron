@@ -4,7 +4,7 @@ class CatalogSagaMember < ApplicationRecord
 
   belongs_to :catalog_saga
   belongs_to :media_item, optional: true
-  belongs_to :media_collection, optional: true
+  belongs_to :media_collection, class_name: "CatalogGroup", optional: true
 
   validates :role, inclusion: { in: ROLES }
   validates :decision, inclusion: { in: DECISIONS }
@@ -38,7 +38,7 @@ class CatalogSagaMember < ApplicationRecord
 
   def self.role_allowed?(role, entry)
     case role
-    when "series" then entry.is_a?(MediaCollection) && entry.kind == "series"
+    when "series" then entry.is_a?(CatalogGroup) && entry.kind == "series"
     when "episode" then entry.is_a?(MediaItem) && entry.kind == "episode"
     when "movie" then entry.is_a?(MediaItem) && entry.kind == "movie"
     when "ova", "extra" then entry.is_a?(MediaItem) && %w[movie episode video].include?(entry.kind)

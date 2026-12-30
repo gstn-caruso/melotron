@@ -58,13 +58,13 @@ class CatalogSagaEdit
       model = MediaItem
       entry = model.in_source_key(@saga.source_key).find_by(kind: "movie", movie_slug: path.delete_prefix("/peliculas/"))
     elsif path.start_with?("/series/") && SeriesSlug.valid?(path.delete_prefix("/series/"))
-      model = MediaCollection
+      model = CatalogGroup
       entry = model.in_source_key(@saga.source_key).find_by(kind: "series", series_slug: path.delete_prefix("/series/"))
     else
       match = path.match(%r{\A/(titulo|coleccion)/([1-9]\d*)\z})
       raise Invalid, "Invalid local link" unless match
 
-      model = match[1] == "titulo" ? MediaItem : MediaCollection
+      model = match[1] == "titulo" ? MediaItem : CatalogGroup
       entry = model.in_source_key(@saga.source_key).find_by(id: match[2])
     end
     raise Invalid, "Invalid role or entry" unless entry && CatalogSagaMember.role_allowed?(role, entry)

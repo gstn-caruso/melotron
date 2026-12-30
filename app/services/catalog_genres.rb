@@ -1,5 +1,5 @@
 class CatalogGenres
-  def initialize(items:, collections: MediaCollection.none, music: false)
+  def initialize(items:, collections: CatalogGroup.none, music: false)
     groups = CatalogGenreGroups.new(music: music)
     @item_ids = Hash.new { |hash, key| hash[key] = Set.new }
     @collection_ids = Hash.new { |hash, key| hash[key] = Set.new }
@@ -46,13 +46,13 @@ class CatalogGenres
       key = @labels.key(label)
       movies = @item_ids.fetch(key, Set.new)
       collections = @collection_ids.fetch(key, Set.new)
-      matching = entries.select { |entry| (entry.is_a?(MediaCollection) ? collections : movies).include?(entry.id) }
+      matching = entries.select { |entry| (entry.is_a?(CatalogGroup) ? collections : movies).include?(entry.id) }
       [label, matching] if matching.any?
     end
   end
 
   def filter(scope, genre)
-    ids = scope.model == MediaCollection ? @collection_ids : @item_ids
+    ids = scope.model <= CatalogGroup ? @collection_ids : @item_ids
     scope.where(id: ids.fetch(@labels.key(genre), []).to_a)
   end
 end
