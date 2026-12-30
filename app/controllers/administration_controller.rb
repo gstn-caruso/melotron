@@ -5,6 +5,18 @@ class AdministrationController < ApplicationController
     @report = LibraryAuditReport.new(source, page: params[:pagina], size: params[:tamano])
   end
 
+  def performance
+    return head :not_found unless MelotronPerformance.enabled?
+
+    @performance = PerformanceReport.new
+  end
+
+  def metrics
+    return head :not_found unless MelotronPerformance.enabled?
+
+    render plain: PerformanceReport.metrics, content_type: "text/plain; version=0.0.4; charset=utf-8"
+  end
+
   def audit
     return redirect_to administration_path, alert: t("administration.source_unconfigured") unless source.configured?
 

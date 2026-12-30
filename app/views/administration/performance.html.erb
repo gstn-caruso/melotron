@@ -1,0 +1,80 @@
+<% content_for :title, t("performance.title") %>
+<% content_for :flat_catalog_navigation, "true" %>
+<% content_for :catalog_surface, "true" %>
+<% window = @performance.window %>
+<% metrics = window.fetch(:histograms) %>
+<% counts = window.fetch(:counters) %>
+<% requests = metrics.fetch(:http) %>
+<% number_or_missing = ->(value, unit = nil) { value.nil? ? t("performance.no_sample") : [number_with_delimiter(value), unit].compact.join(" ") } %>
+<% latency = ->(stat, percentile) { stat[percentile] ? "≤ #{number_with_precision(stat[percentile] * 1000, precision: 0)} ms" : (stat[:count].positive? ? "> #{number_with_precision(stat[:upper_bound] * 1000, precision: 0)} ms" : t("performance.no_sample")) } %>
+<div class="administration-audit performance-dashboard">
+  <div class="page-heading performance-heading">
+    <div><%= link_to t("administration.title"), administration_path, class: "muted performance-back" %><h1><%= t("performance.title") %></h1><p><%= t("performance.scope", minutes: 60) %></p></div>
+    <div class="performance-actions"><%= link_to t("performance.refresh"), administration_performance_path, class: "button button-secondary" %><%= link_to t("performance.export"), administration_metrics_path, class: "button button-secondary", target: "_blank", rel: "noopener" %></div>
+  </div>
+  <p class="muted"><%= t("performance.observed", seconds: window.fetch(:observed_seconds)) %> · <%= activity_date(window.fetch(:started_at), include_time: true) %> · <%= t("performance.bucket_note") %></p>
+  <section class="performance-grid" aria-label="<%= t('performance.request_metrics') %>">
+    <dl class="performance-card"><dt><%= t("performance.requests") %></dt><dd><%= number_with_delimiter(requests[:count]) %></dd><dd class="performance-caption"><%= t("performance.active", count: window.fetch(:active)) %></dd></dl>
+    <dl class="performance-card"><dt><%= t("performance.http_p50") %></dt><dd><%= latency.call(requests, :p50) %></dd><dd class="performance-caption"><%= t("performance.server_latency") %></dd></dl>
+    <dl class="performance-card"><dt><%= t("performance.http_p95") %></dt><dd><%= latency.call(requests, :p95) %></dd><dd class="performance-caption"><%= t("performance.server_latency") %></dd></dl>
+    <dl class="performance-card"><dt><%= t("performance.errors") %></dt><dd class="<%= 'performance-warning' if counts.fetch(:http_errors, 0).positive? %>"><%= number_with_delimiter(counts.fetch(:http_errors, 0)) %></dd><dd class="performance-caption"><%= t("performance.errors_note") %></dd></dl>
+  </section>
+  <div class="performance-panel-grid">
+    <section class="performance-panel" aria-labelledby="performance-db"><h2 id="performance-db"><%= t("performance.database") %></h2>
+      <dl class="performance-facts">
+        <div><dt><%= t("performance.db_operations") %></dt><dd><%= number_with_delimiter(metrics[:db][:count]) %></dd></div>
+        <div><dt><%= t("performance.db_p95") %></dt><dd><%= latency.call(metrics[:db], :p95) %></dd></div>
+        <div><dt><%= t("performance.action_db_p95") %></dt><dd><%= latency.call(metrics[:action_db], :p95) %></dd></div>
+        <div><dt><%= t("performance.queries_p95") %></dt><dd><%= metrics[:action_queries][:p95] ? number_with_delimiter(metrics[:action_queries][:p95]) : (metrics[:action_queries][:count].positive? ? "> #{number_with_delimiter(metrics[:action_queries][:upper_bound])}" : t("performance.no_sample")) %></dd></div>
+        <div><dt><%= t("performance.queries_total") %></dt><dd><%= number_with_delimiter(metrics[:action_queries][:sum].to_i) %></dd></div>
+      </dl><p class="muted"><%= t("performance.db_note") %></p>
+    </section>
+    <section class="performance-panel" aria-labelledby="performance-cache"><h2 id="performance-cache"><%= t("performance.cache") %></h2>
+      <dl class="performance-facts"><div><dt><%= t("performance.hit_rate") %></dt><dd><%= @performance.cache_hit_rate ? number_to_percentage(@performance.cache_hit_rate * 100, precision: 1) : t("performance.no_sample") %></dd></div>
+        <div><dt><%= t("performance.hits") %></dt><dd><%= number_with_delimiter(counts.fetch(:cache_hits, 0)) %></dd></div><div><dt><%= t("performance.misses") %></dt><dd><%= number_with_delimiter(counts.fetch(:cache_misses, 0)) %></dd></div>
+        <div><dt><%= t("performance.store") %></dt><dd><%= Rails.cache.class.name.demodulize %></dd></div>
+      </dl><p class="muted"><%= t("performance.cache_note") %></p>
+    </section>
+    <section class="performance-panel" aria-labelledby="performance-process"><h2 id="performance-process"><%= t("performance.process") %></h2>
+      <dl class="performance-facts"><div><dt><%= t("performance.rss") %></dt><dd><%= @performance.process[:rss_bytes] ? number_to_human_size(@performance.process[:rss_bytes]) : t("performance.unavailable") %></dd></div>
+        <div><dt><%= t("performance.cpu") %></dt><dd><%= @performance.process[:cpu_seconds] ? "#{number_with_precision(@performance.process[:cpu_seconds], precision: 1)} s" : t("performance.unavailable") %></dd></div>
+        <div><dt><%= t("performance.threads") %></dt><dd><%= number_or_missing.call(@performance.process[:threads]) %></dd></div>
+      </dl><p class="muted"><%= t("performance.process_note") %></p>
+    </section>
+    <section class="performance-panel" aria-labelledby="performance-jobs"><h2 id="performance-jobs"><%= t("performance.jobs") %></h2>
+      <% if (queue = @performance.queue) %>
+        <dl class="performance-facts">
+          <% queue.fetch(:states).each do |state, value| %><div><dt><%= t("performance.queue_states.#{state}") %></dt><dd><%= number_with_delimiter(value) %></dd></div><% end %>
+          <div><dt><%= t("performance.oldest_ready") %></dt><dd><%= queue[:oldest_ready_seconds] ? "#{number_with_precision(queue[:oldest_ready_seconds], precision: 0)} s" : t("performance.no_sample") %></dd></div>
+          <div><dt><%= t("performance.oldest_claimed") %></dt><dd><%= queue[:oldest_claimed_seconds] ? "#{number_with_precision(queue[:oldest_claimed_seconds], precision: 0)} s" : t("performance.no_sample") %></dd></div>
+          <div><dt><%= t("performance.finished") %></dt><dd><%= number_with_delimiter(queue[:finished_count]) %></dd></div>
+          <div><dt><%= t("performance.finish_p95") %></dt><dd><%= queue[:elapsed_p95] ? "#{number_with_precision(queue[:elapsed_p95], precision: 2)} s" : t("performance.no_sample") %></dd></div>
+          <div><dt><%= t("performance.samples") %></dt><dd><%= number_with_delimiter(queue[:elapsed_sample_count]) %></dd></div>
+        </dl><p class="muted"><%= t("performance.queue_note") %></p>
+      <% else %><p class="muted"><%= t("performance.queue_unavailable") %></p><% end %>
+      <dl class="performance-facts"><div><dt><%= t("performance.local_jobs") %></dt><dd><%= number_with_delimiter(metrics[:job][:count]) %></dd></div></dl><p class="muted"><%= t("performance.job_note") %></p>
+    </section>
+  </div>
+  <section class="performance-panel" aria-labelledby="performance-routes">
+    <h2 id="performance-routes"><%= t("performance.routes") %></h2>
+    <% if window.fetch(:routes).any? %>
+      <div class="performance-route-list" role="table" aria-label="<%= t('performance.routes') %>">
+        <div role="row" class="performance-route performance-route-header"><span role="columnheader"><%= t("performance.route") %></span><span role="columnheader"><%= t("performance.requests") %></span><span role="columnheader">p50</span><span role="columnheader">p95</span></div>
+        <% window.fetch(:routes).first(12).each do |route, stat| %>
+          <div role="row" class="performance-route"><span role="cell"><code><%= route %></code></span><span role="cell"><%= number_with_delimiter(stat[:count]) %></span><span role="cell"><%= latency.call(stat, :p50) %></span><span role="cell"><%= latency.call(stat, :p95) %></span></div>
+        <% end %>
+      </div>
+    <% else %><p class="muted"><%= t("performance.no_sample") %></p><% end %>
+  </section>
+  <section class="performance-panel" aria-labelledby="performance-research"><h2 id="performance-research"><%= t("performance.research") %></h2>
+    <div class="performance-grid research-grid">
+      <% %w[idle running completed failed].each do |state| %><dl class="performance-card"><dt><%= t("performance.research_states.#{state}") %></dt><dd><%= number_with_delimiter(@performance.research.fetch(state, 0)) %></dd></dl><% end %>
+    </div>
+    <dl class="performance-facts"><div><dt><%= t("performance.official_quota") %></dt><dd><%= t("performance.unverified") %></dd></div><div><dt><%= t("performance.official_tokens") %></dt><dd><%= number_or_missing.call(@performance.research_usage&.fetch(:tokens)) %></dd></div>
+      <% if (usage = @performance.research_usage) %>
+        <% %i[known unknown no_turn].each do |state| %><div><dt><%= t("performance.research_usage.#{state}") %></dt><dd><%= number_with_delimiter(usage.fetch(state)) %></dd></div><% end %>
+      <% end %>
+    </dl>
+    <p class="muted"><%= t("performance.research_note") %></p>
+  </section>
+</div>

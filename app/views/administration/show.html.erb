@@ -3,6 +3,9 @@
 <% content_for :catalog_surface, "true" %>
 <div class="administration-audit">
 <div class="page-heading"><div><h1><%= t("administration.title") %></h1><p><%= t("administration.summary") %></p></div></div>
+<% if MelotronPerformance.enabled? %>
+  <p><%= link_to t("performance.title"), administration_performance_path, class: "button button-secondary" %></p>
+<% end %>
 <section class="settings-panel library-panel">
   <div>
     <h2><%= t("administration.audit") %></h2>
