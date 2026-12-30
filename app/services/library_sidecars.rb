@@ -9,7 +9,9 @@ class LibrarySidecars
   end
 
   def metadata(directory, *names)
-    name = names.find { |candidate| @tree.children(directory).include?(candidate) }
+    name = names.find do |candidate|
+      @tree.children(directory).include?(candidate) && @tree.regular_file?(File.join(directory, candidate))
+    end
     return {} unless name
 
     path = File.join(directory, name)
@@ -19,7 +21,7 @@ class LibrarySidecars
   def artwork(directory, stems)
     files = @tree.children(directory)
     name = stems.flat_map { |stem| ART.map { |extension| "#{stem.downcase}#{extension}" } }
-      .filter_map { |candidate| files.find { |file| file.downcase == candidate } }.first
+      .filter_map { |candidate| files.find { |file| file.downcase == candidate && @tree.regular_file?(File.join(directory, file)) } }.first
     @tree.relative(File.join(directory, name)) if name
   end
 
@@ -30,7 +32,8 @@ class LibrarySidecars
       next unless SUBTITLES.include?(ext)
       next unless name.start_with?("#{stem}.") || name == "#{stem}#{ext}"
 
-      @tree.relative(File.join(directory, name))
+      candidate = File.join(directory, name)
+      @tree.relative(candidate) if @tree.regular_file?(candidate)
     end
   end
 end
