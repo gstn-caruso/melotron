@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161010) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -499,6 +499,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161000) do
     t.datetime "finished_at"
     t.boolean "turn_started"
     t.json "tokens"
+    t.datetime "reviewed_at"
+    t.string "reviewed_failure_code"
     t.index ["public_work_research_id"], name: "index_public_work_research_attempts_on_public_work_research_id"
     t.index ["request_token"], name: "index_public_work_research_attempts_on_request_token", unique: true
     t.index ["started_at"], name: "index_public_work_research_attempts_on_started_at"

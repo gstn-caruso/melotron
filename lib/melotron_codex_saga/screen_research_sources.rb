@@ -18,15 +18,17 @@ module MelotronCodexSaga
     MAX_CANDIDATES = 8
 
     class SourceFailure < Unavailable
-      attr_reader :code, :http_status
-      def initialize(code, http_status: nil)
-        @code, @http_status = code, http_status
+      attr_reader :code, :http_status, :row_count
+      def initialize(code, http_status: nil, row_count: nil)
+        @code, @http_status, @row_count = code, http_status, row_count
         super(code.to_s)
       end
     end
 
     class Download
-      def initialize = @next_request = 0
+      def initialize(http: Net::HTTP)
+        @http, @next_request = http, 0
+      end
       def query(sparql)
         raise Unavailable unless sparql.is_a?(String) && sparql.bytesize <= 12 * 1024
         uri = ENDPOINT.dup
@@ -50,7 +52,7 @@ module MelotronCodexSaga
         sleep(wait) if wait.positive?
         @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
         Timeout.timeout(18, Timeout::Error) do
-          client = Net::HTTP.new(uri.host, uri.port, nil)
+          client = @http.new(uri.host, uri.port, nil)
           client.use_ssl = true
           client.verify_mode = OpenSSL::SSL::VERIFY_PEER
           client.open_timeout = 4
@@ -66,7 +68,7 @@ module MelotronCodexSaga
               raise SourceFailure.new(:invalid_content_type) unless content_types.include?(response.content_type)
               body = "".b
               response.read_body { |chunk| body << chunk; raise SourceFailure.new(:body_limit) if body.bytesize > 256 * 1024 }
-              JSON.parse(body)
+              return JSON.parse(body)
             end
           end
         end
@@ -190,7 +192,7 @@ module MelotronCodexSaga
       # Fixed vocabulary and status only. No URI, provider body, seed, prompt
       # or exception message is emitted to the journal.
       warn JSON.generate(event: "screen_research_source_failure", phase: phase, code: error.code,
-        http_status: error.http_status)
+        http_status: error.http_status, row_count: error.row_count)
     end
 
     def screen_rows(seed, relation, guard: nil, labels: nil, seed_kind: nil)
@@ -310,8 +312,12 @@ module MelotronCodexSaga
 
     def rows(query, limit:)
       response = @download.query(query)
-      data = response.dig("results", "bindings") if response.is_a?(Hash)
-      raise SourceFailure.new(:invalid_bindings) unless data.is_a?(Array) && data.size <= limit
+      raise SourceFailure.new(:invalid_response_type) unless response.is_a?(Hash)
+      results = response["results"]
+      raise SourceFailure.new(:invalid_results_envelope) unless results.is_a?(Hash) && results.key?("bindings")
+      data = results["bindings"]
+      raise SourceFailure.new(:invalid_bindings_type) unless data.is_a?(Array)
+      raise SourceFailure.new(:bindings_limit, row_count: data.size) if data.size > limit
       data.map do |row|
         raise SourceFailure.new(:invalid_binding) unless row.is_a?(Hash) && row.values.all? { |field| field.is_a?(Hash) && field["value"].is_a?(String) }
         row.transform_values { |field| field.fetch("value") }

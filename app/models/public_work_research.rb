@@ -13,14 +13,21 @@ class PublicWorkResearch < ApplicationRecord
   validate :public_identity
   validates :state, inclusion: { in: %w[idle running completed failed] }
 
-  def self.refresh(kind:, seed_id:, model:, signature: nil, now: Time.current, ttl: nil)
+  def self.refresh(kind:, seed_id:, model:, signature: nil, now: Time.current, ttl: nil, reviewed_transport_failure: nil)
     reference = kind == "artist" ? seed_id : "#{kind}:#{seed_id}"
     return unless model.enabled? && model.allows?(reference)
 
     row = create_or_find_by!(seed_kind: kind, seed_id: seed_id)
     attempt = nil
     token = row.with_lock do
-      next unless row.due?(signature: signature, now: now, ttl: ttl)
+      if reviewed_transport_failure
+        next unless model.respond_to?(:attempt_metrics)
+        previous = row.reviewed_transport_attempt(reviewed_transport_failure)
+        next unless previous
+        previous.update!(reviewed_at: now, reviewed_failure_code: "invalid_bindings:net_http_response_return")
+      else
+        next unless row.due?(signature: signature, now: now, ttl: ttl)
+      end
       token = SecureRandom.hex(16)
       row.update!(state: "running", attempted_at: now, request_token: token, input_signature: signature)
       attempt = row.attempts.create!(request_token: token, started_at: now) if model.respond_to?(:attempt_metrics)
@@ -47,6 +54,21 @@ class PublicWorkResearch < ApplicationRecord
       end
       false
     end
+  end
+
+  # Explicit operator attestation of the one diagnosed historical transport
+  # defect. The actual failed attempt is retained, annotated and not rewritten.
+  # This is never consulted by normal due? or a recurring tick.
+  def reviewed_transport_attempt(review)
+    return unless state == "failed" && request_token.nil? && input_signature.to_s.start_with?("entity:")
+    return unless review.is_a?(Hash) && review.keys.sort == %i[attempt_id diagnostic expected_total_tokens] &&
+      review[:diagnostic] == "invalid_bindings" && review[:attempt_id].is_a?(Integer) &&
+      review[:expected_total_tokens].is_a?(Integer) && review[:expected_total_tokens].positive?
+    previous = attempts.order(:id).last
+    return unless previous && previous.id == review[:attempt_id] && previous.state == "failed" &&
+      previous.finished_at && !previous.reviewed_at && previous.turn_started == true &&
+      previous.tokens.is_a?(Hash) && previous.tokens["totalTokens"] == review[:expected_total_tokens]
+    previous
   end
 
   def due?(signature:, now: Time.current, ttl: nil)

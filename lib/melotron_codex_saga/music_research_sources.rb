@@ -11,8 +11,8 @@ module MelotronCodexSaga
     MAX_ARTISTS = 5
 
     class Download
-      def initialize
-        @next_request = 0
+      def initialize(http: Net::HTTP)
+        @http, @next_request = http, 0
       end
 
       def get(url, **parameters)
@@ -24,7 +24,7 @@ module MelotronCodexSaga
         @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
         uri.query = URI.encode_www_form(parameters)
         Timeout.timeout(15, Unavailable) do
-          client = Net::HTTP.new(uri.host, uri.port, nil)
+          client = @http.new(uri.host, uri.port, nil)
           client.use_ssl = true
           client.verify_mode = OpenSSL::SSL::VERIFY_PEER
           client.open_timeout = 4
@@ -45,7 +45,7 @@ module MelotronCodexSaga
               if uri.host == "musicbrainz.org" && data.is_a?(Hash) && data["error"].to_s.match?(/currently busy/i)
                 raise ProviderCooldown.new("musicbrainz", 3600)
               end
-              data
+              return data
             end
           end
         end

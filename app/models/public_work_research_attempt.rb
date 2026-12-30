@@ -8,6 +8,7 @@ class PublicWorkResearchAttempt < ApplicationRecord
   validates :state, inclusion: { in: %w[running completed failed] }
   validates :started_at, presence: true
   validate :valid_metrics
+  validate :valid_transport_review
 
   def finish!(state:, metrics:, now: Time.current)
     attributes = metrics ? MelotronCodexSaga::EntityResearchTelemetry.validate!(metrics) : {}
@@ -15,6 +16,13 @@ class PublicWorkResearchAttempt < ApplicationRecord
   end
 
   private
+
+  def valid_transport_review
+    return if reviewed_at.nil? && reviewed_failure_code.nil?
+    unless state == "failed" && reviewed_at && reviewed_failure_code == "invalid_bindings:net_http_response_return"
+      errors.add(:reviewed_failure_code, :invalid)
+    end
+  end
 
   def valid_metrics
     return if tokens.nil?
