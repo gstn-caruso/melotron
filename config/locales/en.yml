@@ -525,6 +525,7 @@ en:
       cinemeta: IMDb via Cinemeta
       imdb: IMDb
       musicbrainz: MusicBrainz
+      metal_archives: Metal Archives
   reviews:
     imdb_votes:
       one: "%{votes} vote"

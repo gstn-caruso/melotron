@@ -15,6 +15,7 @@ class CatalogEnrichmentProgress
 
   def due?(provider, now:)
     attempt = @entry.catalog_metadata_snapshot.enrichment_attempt(provider)
+    return attempt["identity"] != @identity if provider == "embedded"
     if provider == "public_identity" && @entry.kind == "episode"
       return true if attempt["outcome"] == "found" && CatalogPublicIdentity.current(@entry).nil?
       return true if attempt["reason"] == "missing_parent_identity" && CatalogPublicIdentity.parent_reference(@entry).present?
@@ -51,7 +52,11 @@ class CatalogEnrichmentProgress
 
       snapshot = @entry.catalog_metadata_snapshot
       document = snapshot.recording_enrichment(provider, @identity, outcome, at: at, reason: reason)
-      if result.present?
+      if provider == "embedded"
+        # Embedded evidence belongs to the current file revision, not a
+        # remote response. Replacing it also removes tags deleted locally.
+        document = CatalogMetadataSnapshot.new(@entry.catalog_identity, document).recording(provider, result, at: at)
+      elsif result.present?
         old = provider == "public_identity" ? {} : snapshot.content(provider).except("input_id")
         # If the provider identity changed, do not carry stale evidence forward.
         old = {} if input_id && snapshot.input_id(provider).present? && snapshot.input_id(provider) != input_id

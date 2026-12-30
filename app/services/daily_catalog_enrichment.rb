@@ -20,8 +20,9 @@ class DailyCatalogEnrichment
     @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil)
     validate!(limit, requests, seconds)
+    raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit)
     return {} unless @source.configured?
 
     @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {}, identity_reasons: {}, identities_found: 0, identities_by_kind: {} }
@@ -41,9 +42,10 @@ class DailyCatalogEnrichment
       @identity_discovery ||= CatalogIdentityDiscovery.new(@budget) if @discover_identities
       @remaining = limit
       begin
-        run_pending(limit)
+        album_id ? run_album(album_id) : run_pending(limit)
       ensure
-        persist_state(state_file, @budget.cooldowns.merge("next_slot" => @next_slot, "identity_mode" => @discover_identities))
+        cursor = album_id ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
+        persist_state(state_file, @budget.cooldowns.merge(cursor))
         @result[:requests] = @budget.counts.to_h
       end
     end
@@ -88,6 +90,11 @@ class DailyCatalogEnrichment
     providers.select { |provider| progress.due?(provider, now: Time.current) }
   end
 
+  def run_album(id)
+    album = MediaCollection.in_source(@source).find_by(id: id, kind: "album")
+    @result[:inspected] += 1 if album && process_music_entry(album)
+  end
+
   def run_pending(limit)
     pools = screen_entries.transform_values do |entries|
       eligible = entries.select { |entry| CatalogPublicIdentity.reference(entry).present? || @discover_identities }
@@ -111,7 +118,7 @@ class DailyCatalogEnrichment
         return if @remaining == 0
         next if !limit && selected[kind] >= DAILY_LIMITS.fetch(kind)
         group = SCREEN_KINDS.include?(kind) ? "wikidata" : "musicbrainz"
-        next unless @budget.available?(group) || (@discover_identities && SCREEN_KINDS.include?(kind) && @budget.available?("cinemeta"))
+        next unless MUSIC_KINDS.include?(kind) || @budget.available?(group) || (@discover_identities && SCREEN_KINDS.include?(kind) && @budget.available?("cinemeta"))
 
         while (entry = pools.fetch(kind).shift)
           processed = SCREEN_KINDS.include?(kind) ? process_screen_entry(entry) : process_music_entry(entry)
@@ -219,8 +226,9 @@ class DailyCatalogEnrichment
     albums = MediaCollection.in_source(@source).where(kind: "album")
     [albums, tracks.includes(:file_metadata)].zip(MUSIC_KINDS).to_h do |scope, kind|
       pending = scope.to_a.map { |entry| [entry, CatalogEnrichmentProgress.new(entry)] }
-        .select { |_, progress| progress.due?("musicbrainz", now: Time.current) }
-        .sort_by { |entry, progress| [progress.attempted_at("musicbrainz"), entry.id] }.map(&:first)
+        .select { |_, progress| progress.due?("embedded", now: Time.current) ||
+          (@budget.available?("musicbrainz") && progress.due?("musicbrainz", now: Time.current)) }
+        .sort_by { |entry, progress| [[progress.attempted_at("embedded"), progress.attempted_at("musicbrainz")].min, entry.id] }.map(&:first)
       [kind, pending]
     end
   end
@@ -228,11 +236,22 @@ class DailyCatalogEnrichment
   def process_music_entry(entry)
     entry.reload
     progress = CatalogEnrichmentProgress.new(entry)
-    return false unless entry.available? && progress.due?("musicbrainz", now: Time.current) && @budget.available?("musicbrainz")
+    return false unless entry.available?
+    embedded_due = progress.due?("embedded", now: Time.current)
+    music_due = progress.due?("musicbrainz", now: Time.current) && @budget.available?("musicbrainz")
+    return false unless embedded_due || music_due
 
     members = entry.kind == "album" ? entry.available_items.where(kind: "track") : MediaItem.where(id: entry.id)
     embedded = EmbeddedAudioMetadata.new(members)
     tags = embedded.for(entry)
+    checked = false
+    if embedded_due
+      previous = entry.catalog_metadata_snapshot.content("embedded")
+      checked = progress.record("embedded", tags, outcome: tags.present? ? "found" : "absent")
+      @result[:updated] += 1 if checked && previous != tags
+      return false unless checked
+    end
+    return checked unless music_due
     if @discover_identities && entry.year.blank? && tags["musicbrainz_id"].blank? && tags["release_group_id"].blank?
       reason = entry.kind == "track" ? "missing_recording_evidence" : "missing_release_year"
       progress.record("musicbrainz", {}, outcome: "absent", reason: reason)
