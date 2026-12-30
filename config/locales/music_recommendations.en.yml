@@ -16,3 +16,7 @@ en:
       listenbrainz_similar_artist: ListenBrainz identifies similarity to %{artist} from public listens. No similarity score is provided.
       shared_genre: MusicBrainz records the genre %{genre} for both artists.
       artist_relation: MusicBrainz records the relationship “%{relationship}” between both artists.
+    relationships:
+      "collaboration": "collaboration"
+      "member of band": "member of band"
+      "supporting musician": "supporting musician"

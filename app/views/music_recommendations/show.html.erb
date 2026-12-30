@@ -1,5 +1,5 @@
 <% content_for :title, t("music_recommendations.title") %>
-<div class="page-heading">
+<div class="page-heading music-recommendations-heading">
   <h1><%= t("music_recommendations.title") %></h1>
   <p><%= t("music_recommendations.intro") %></p>
 </div>
@@ -13,15 +13,24 @@
     <% @cards.each do |card| %>
       <article class="music-recommendation-card">
         <h2><%= card.name %></h2>
-        <p><strong><%= t("music_recommendations.personal_reason") %></strong> <%= t("music_recommendations.reasons.#{card.reason}", artist: card.seed_name) %></p>
+        <p><strong><%= t("music_recommendations.personal_reason") %>:</strong> <%= t("music_recommendations.reasons.#{card.reason}", artist: card.seed_name) %></p>
         <h3><%= t("music_recommendations.similarity") %></h3>
         <ul>
           <% card.evidence.each do |fact| %>
             <li>
-              <%= t("music_recommendations.evidence.#{fact.fetch('relation')}", artist: card.seed_name, genre: fact["genre"], relationship: fact["relationship"]) %>
-              <% fact.fetch("sources").each do |url| %>
-                <%= link_to(url.include?("listenbrainz.org") ? "ListenBrainz" : "MusicBrainz", url, rel: "noopener noreferrer", data: { remote_focus: true }) %>
-              <% end %>
+              <%= t("music_recommendations.evidence.#{fact.fetch('relation')}", artist: card.seed_name, genre: fact["genre"], relationship: (t("music_recommendations.relationships.#{fact['relationship']}") if fact["relationship"])) %>
+              <div class="music-recommendation-sources">
+                <% fact.fetch("sources").each do |url| %>
+                  <% label = if url.include?("listenbrainz.org")
+                       "ListenBrainz"
+                     elsif url == card.sources.first
+                       "MusicBrainz · #{card.name}"
+                     else
+                       "MusicBrainz · #{card.seed_name}"
+                     end %>
+                  <%= link_to label, url, rel: "noopener noreferrer", data: { remote_focus: true } %>
+                <% end %>
+              </div>
             </li>
           <% end %>
         </ul>

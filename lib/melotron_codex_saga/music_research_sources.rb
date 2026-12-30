@@ -55,10 +55,7 @@ module MelotronCodexSaga
           uri.path == "/1/lb-radio/artist/#{id}" &&
             parameters == { mode: "medium", max_similar_artists: MAX_ARTISTS, max_recordings_per_artist: 1 }
         else
-          type = uri.path.split("/")[-2]
-          uri.path == "/ws/2/#{type}/#{id}" &&
-            ((type == "artist" && parameters == { fmt: "json", inc: "genres+artist-rels" }) ||
-            (%w[release release-group recording].include?(type) && parameters == { fmt: "json", inc: "artist-credits" }))
+          uri.path == "/ws/2/artist/#{id}" && parameters == { fmt: "json", inc: "genres+artist-rels" }
         end
       end
     end

@@ -54,6 +54,23 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "unverified artist credit never maps by name or triggers an external lookup" do
+    with_source do |source|
+      owner = Profile.create!(name: "Owner", avatar: "astronaut", accent_color: "#977bbf")
+      local = track(source, "A seed track", "Seed Artist", SEED)
+      local.record_catalog_metadata("musicbrainz", { "url" => "https://musicbrainz.org/recording/#{TRACK}",
+        "credits" => { "artist" => [{ "name" => "Seed Artist" }] } })
+      owner.media_activities.create!(media_item: local, favorite: true, played_at: Time.current)
+      ArtistResearch.refresh(SEED, model: Model.new(publication, [], true))
+      assert_empty MusicRecommendationSeeds.new(owner, source).seeds
+      post sign_in_path, params: { profile_id: owner.id }
+      assert_no_enqueued_jobs { get music_recommendations_path }
+      assert_response :success
+      assert_select "article.music-recommendation-card", count: 0
+      assert_nil local.reload.imported_metadata.dig("musicbrainz", "credits", "artist", 0, "musicbrainz_id")
+    end
+  end
+
   test "failed refresh preserves last valid research and is not automatically retried" do
     model = Model.new(publication, [], true)
     now = Time.utc(2026, 12, 29)

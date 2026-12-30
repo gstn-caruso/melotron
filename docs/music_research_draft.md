@@ -15,10 +15,10 @@ Las otras tareas de Astra, Sol (tapas/fondos) y Luna conservan sus contratos sin
 
 ## Persistencia y límites del piloto
 
-`ArtistResearch` persiste el último paquete público válido, fecha, estado y token. El job diario sólo considera el piloto explícito (máximo 3 artistas); evita repetir el día actual, conserva la publicación anterior ante fallo y requiere revisión humana antes de reintentar un fallo que pudo consumir un turno. Ninguna visita ejecuta el job. Los metadatos MusicBrainz de nuevos imports conservan el MBID del crédito; un perfil explícitamente elegido permite vincular hasta tres obras antiguas por URL/MBID documental exacto, con coincidencia singular de artista y sin alterar otras claves/timestamp de fuente. La prueba sintética demuestra la vinculación y no consulta proveedores reales. Si no hay identidad inequívoca, no hay recomendación; no se adivinan artistas por nombre.
+`ArtistResearch` persiste el último paquete público válido, fecha, estado y token. El job diario sólo considera el piloto explícito (máximo 3 artistas); evita repetir el día actual, conserva la publicación anterior ante fallo y requiere revisión humana antes de reintentar un fallo que pudo consumir un turno. Ninguna visita ejecuta el job. Los metadatos MusicBrainz de nuevos imports conservan el MBID del crédito. Las obras antiguas sin ese dato quedan fuera: no se resuelven obras o artistas mediante consultas derivadas de gustos privados. Una eventual incorporación de IDs faltantes será un trabajo independiente por metadatos explícitamente autorizado, no una consulta automática del job. Si no hay identidad inequívoca, no hay recomendación; no se adivinan artistas por nombre.
 
 Configuraciones requeridas y apagadas por defecto:
 * Host: `MELOTRON_CODEX_MUSIC_RESEARCH_VERIFIED=1`, `MELOTRON_CODEX_MUSIC_RESEARCH_PILOT` (MBID exactos separados por coma).
-* Rails: `MELOTRON_MUSIC_RESEARCH_ENABLED=1`, `MELOTRON_MUSIC_RESEARCH_SOCKET`, `MELOTRON_MUSIC_RESEARCH_PILOT`; opcional `MELOTRON_MUSIC_RESEARCH_PROFILE` para vincular antiguas obras del perfil expresamente elegido.
+* Rails: `MELOTRON_MUSIC_RESEARCH_ENABLED=1`, `MELOTRON_MUSIC_RESEARCH_SOCKET`, `MELOTRON_MUSIC_RESEARCH_PILOT`.
 
 No activar sin revisión del puente, aprobación específica de los artistas del piloto, comprobación de cuota incluida y límites de proveedores. Este desarrollo es local y prueba únicamente respuestas sintéticas. No hay recomendación externa real generada todavía.

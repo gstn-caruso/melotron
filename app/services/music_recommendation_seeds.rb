@@ -14,15 +14,6 @@ class MusicRecommendationSeeds
       .sort_by { |candidate| -PRIORITY.fetch(candidate.reason) }.uniq(&:artist_id).first(LIMIT)
   end
 
-  # Explicit bounded migration of old source identities. No GET calls this.
-  def resolve_missing(allowed:, resolver:)
-    candidates.reject { |entry, _| self.class.artist_for(entry) }
-      .select { |entry, _| entry.imported_metadata.dig("musicbrainz", "url").present? && entry.display_artist.present? }
-      .uniq { |entry, _| entry.imported_metadata.dig("musicbrainz", "url") }.first(LIMIT).each do |entry, _|
-        resolver.bind(entry, allowed: allowed)
-      end
-  end
-
   private def candidates
     albums = MediaCollection.in_source(@source).where(kind: "album")
     tracks = MediaItem.in_source(@source).where(kind: "track").includes(:media_collection)
