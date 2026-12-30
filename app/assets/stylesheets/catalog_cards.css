@@ -58,18 +58,9 @@
 
 /* Portrait cards use one consistent frame; valid images fill it without
    letterboxing or stretching. A missing or failed portrait keeps the fallback. */
-.director-card .card-image { aspect-ratio: 2 / 3; }
 .director-card .card-image:has(img:not([hidden])) { background: transparent; }
 .director-card .card-image:has(img:not([hidden])) > .card-fallback { display: none; }
 .director-card .media-card .card-image img { object-fit: cover; object-position: center 20%; }
-.themed-home .director-card .media-card > .card-title {
-  margin-top: 4px;
-  padding-top: 0;
-  min-height: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
 /* On their own ficha, portraits keep the original aspect and a wider column. */
 .person-overview .detail-cover:has(img:not([hidden])) {
   aspect-ratio: auto;

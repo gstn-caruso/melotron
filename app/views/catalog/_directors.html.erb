@@ -7,10 +7,10 @@
         <% facts = biography.details %>
         <% portrait = biography.portrait(facts) %>
         <div class="media-card-shell director-card">
-          <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card", title: t("catalog.person_details_and_credits") do %>
+          <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card media-poster", title: t("catalog.person_details_and_credits") do %>
             <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
               image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
-            <strong class="card-title"><%= director.name %></strong>
+            <%= render layout: "shared/card_identity", locals: { title: director.name } do %><% end %>
             <span class="sr-only"><%= t("catalog.person_details_and_credits") %></span>
           <% end %>
         </div>

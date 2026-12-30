@@ -6,8 +6,7 @@
     <% image = saga_artwork_url(cover.entry) if cover %>
     <%= render layout: "shared/card_artwork", locals: { fallback_icon: :film, image_url: image, decode_hint: nil } do %>
     <% end %>
-    <strong class="card-title" title="<%= saga.display_title %>"><%= saga.display_title %></strong>
-    <span class="card-meta"><%= t("sagas.members", count: members.size) %></span>
+    <%= render layout: "shared/card_identity", locals: { title: saga.display_title, subtitle: t("sagas.members", count: members.size) } do %><% end %>
     <% if local_assigns[:feature] && saga.display_summary.present? %>
       <span class="card-description"><%= description_preview(saga.display_summary) %></span>
     <% end %>
