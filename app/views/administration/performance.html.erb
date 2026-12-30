@@ -70,7 +70,11 @@
     <div class="performance-grid research-grid">
       <% %w[idle running completed failed].each do |state| %><dl class="performance-card"><dt><%= t("performance.research_states.#{state}") %></dt><dd><%= number_with_delimiter(@performance.research.fetch(state, 0)) %></dd></dl><% end %>
     </div>
-    <dl class="performance-facts"><div><dt><%= t("performance.official_quota") %></dt><dd><%= t("performance.unverified") %></dd></div><div><dt><%= t("performance.official_tokens") %></dt><dd><%= t("performance.unverified") %></dd></div></dl>
+    <dl class="performance-facts"><div><dt><%= t("performance.official_quota") %></dt><dd><%= t("performance.unverified") %></dd></div><div><dt><%= t("performance.official_tokens") %></dt><dd><%= number_or_missing.call(@performance.research_usage&.fetch(:tokens)) %></dd></div>
+      <% if (usage = @performance.research_usage) %>
+        <% %i[known unknown no_turn].each do |state| %><div><dt><%= t("performance.research_usage.#{state}") %></dt><dd><%= number_with_delimiter(usage.fetch(state)) %></dd></div><% end %>
+      <% end %>
+    </dl>
     <p class="muted"><%= t("performance.research_note") %></p>
   </section>
 </div>

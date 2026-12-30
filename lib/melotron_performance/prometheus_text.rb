@@ -2,11 +2,12 @@ module MelotronPerformance
   # Prometheus text exposition (0.0.4), with OpenTelemetry HTTP/DB semantic
   # metric names translated to Prometheus's seconds suffix/underscore style.
   class PrometheusText
-    def initialize(registry, process:, queue: nil, research: nil)
+    def initialize(registry, process:, queue: nil, research: nil, research_usage: nil)
       @snapshot = registry.exposition
       @process = process
       @queue = queue
       @research = research
+      @research_usage = research_usage
     end
 
     def render
@@ -41,6 +42,7 @@ module MelotronPerformance
       sample(lines, "process_resident_memory_bytes", @process[:rss_bytes]) if @process[:rss_bytes]
       queue_metrics(lines) if @queue
       research_metrics(lines) if @research
+      research_usage_metrics(lines) if @research_usage
       lines.join("\n") + "\n"
     end
 
@@ -62,6 +64,16 @@ module MelotronPerformance
     def research_metrics(lines)
       metric(lines, "melotron_public_research_dossiers", "gauge", "Persisted public research dossiers by publication state, not model usage.")
       %w[idle running completed failed].each { |state| sample(lines, "melotron_public_research_dossiers", @research.fetch(state, 0), { state: state }) }
+    end
+
+    def research_usage_metrics(lines)
+      name = "melotron_public_research_attempts_last_24h"
+      metric(lines, name, "gauge", "General research attempts started in the last 24 hours, by measured usage availability.")
+      %i[known unknown no_turn].each { |state| sample(lines, name, @research_usage.fetch(state), { usage: state }) }
+      return if @research_usage.fetch(:tokens).nil?
+      name = "melotron_public_research_official_tokens_last_24h"
+      metric(lines, name, "gauge", "Sum of official reported totalTokens for known general research attempts started in the last 24 hours; excludes unknown usage.")
+      sample(lines, name, @research_usage.fetch(:tokens))
     end
 
     def metric(lines, name, type, help)

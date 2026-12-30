@@ -889,8 +889,12 @@ en:
       completed: Published
       failed: Failed
     official_quota: Official Codex quota
-    official_tokens: Official tokens consumed
+    official_tokens: Official recorded tokens · last 24 h
+    research_usage:
+      known: Attempts with measured usage
+      unknown: Attempts with unknown usage
+      no_turn: Attempts without a started turn
     unverified: Unverified
-    research_note: Persisted states, not billed usage. This page does not contact the provider; official values require an authorized measurement.
+    research_note: General research with persisted official measurement only; excludes attempts without data and older jobs. Not total account usage. No provider request is made.
     no_sample: No samples
     unavailable: Unavailable

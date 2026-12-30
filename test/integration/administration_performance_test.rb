@@ -57,6 +57,38 @@ class AdministrationPerformanceTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, @viewer.name
     assert_not_includes response.body, "synthetic-pass"
     assert_not_includes response.body, "account_id"
+    assert_not_includes response.body, "melotron_public_research_official_tokens_last_24h "
+  end
+
+  test "official tokens count measured attempts only and distinguish uncertain or unstarted requests" do
+    dossier = PublicWorkResearch.create!(seed_kind: "movie", seed_id: "tt1234567")
+    now = Time.current
+    tokens = { "inputTokens" => 100, "cachedInputTokens" => 10, "outputTokens" => 50, "reasoningOutputTokens" => 5, "totalTokens" => 150 }
+    attempts = [
+      { state: "completed", turn_started: true, tokens: tokens },
+      { state: "failed", turn_started: true, tokens: nil },
+      { state: "failed", turn_started: false, tokens: nil },
+      { state: "running", turn_started: nil, tokens: nil },
+      { state: "completed", turn_started: true, tokens: tokens, started_at: now - 2.days }
+    ]
+    attempts.each_with_index do |attributes, index|
+      PublicWorkResearchAttempt.create!({ public_work_research: dossier, request_token: "PRIVATE-REQUEST-#{index}", started_at: now - 1.minute }.merge(attributes))
+    end
+    sign_in(@admin)
+    get administration_performance_path, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "section[aria-labelledby=performance-research]" do
+      assert_select "dd", text: "150"
+      assert_select "dd", text: "2"
+    end
+    get administration_metrics_path
+    assert_response :success
+    assert_includes response.body, "melotron_public_research_official_tokens_last_24h 150"
+    assert_includes response.body, 'melotron_public_research_attempts_last_24h{usage="known"} 1'
+    assert_includes response.body, 'melotron_public_research_attempts_last_24h{usage="unknown"} 2'
+    assert_includes response.body, 'melotron_public_research_attempts_last_24h{usage="no_turn"} 1'
+    assert_not_includes response.body, "tt1234567"
+    assert_not_includes response.body, "PRIVATE-REQUEST"
   end
 
   test "instrumentation preserves partial file delivery without buffering or returning private path in metrics" do

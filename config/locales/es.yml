@@ -915,8 +915,12 @@ es:
       completed: Publicadas
       failed: Fallidas
     official_quota: Cuota oficial de Codex
-    official_tokens: Tokens oficiales consumidos
+    official_tokens: Tokens oficiales registrados · últimas 24 h
+    research_usage:
+      known: Intentos con uso medido
+      unknown: Intentos con uso desconocido
+      no_turn: Intentos sin turno iniciado
     unverified: No verificado
-    research_note: Estados persistidos, no consumo facturado. No se consulta el proveedor desde este panel; las cifras oficiales requieren una medición autorizada.
+    research_note: Sólo investigación general con medición oficial persistida; excluye intentos sin datos y trabajos antiguos. No equivale al consumo total de la cuenta. No se contacta al proveedor.
     no_sample: Sin muestras
     unavailable: No disponible
