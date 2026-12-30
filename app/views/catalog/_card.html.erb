@@ -7,6 +7,7 @@
 <% compact_movie = local_assigns[:compact_movie] && presentation.movie? %>
 <% simple_work = local_assigns[:simple_work] || (presentation.movie? && !local_assigns[:resume] &&
   !local_assigns[:dismiss_continue] && !local_assigns[:manage_favorites]) %>
+<% thematic_metadata = local_assigns[:thematic_metadata] %>
 <% metadata = local_assigns.fetch(:metadata) do
   if simple_work
     entry.media_collection&.display_title if entry.is_a?(MediaItem) && entry.media_collection&.kind == "series"
@@ -17,7 +18,7 @@
   else
     presentation.metadata
   end
-end %>
+end unless thematic_metadata %>
 <% title = local_assigns.fetch(:card_title, presentation.title) %>
 <% favorite_presentation = local_assigns.fetch(:favorite_presentation, presentation) %>
 <div class="media-card-shell">
@@ -42,7 +43,18 @@ end %>
         </span>
       <% end %>
     </div>
-    <%= tag.span metadata, class: "card-meta" if metadata.present? %>
+    <% if thematic_metadata %>
+      <% facts = HomeCardFacts.new(entry) %>
+      <% genre, duration = facts.genre, facts.duration %>
+      <% if genre.present? || duration.present? %>
+        <span class="card-meta thematic-card-facts">
+          <%= tag.span genre, class: "theme-card-genre" if genre.present? %>
+          <%= tag.span duration, class: "theme-card-duration" if duration.present? %>
+        </span>
+      <% end %>
+    <% elsif metadata.present? %>
+      <%= tag.span metadata, class: "card-meta" %>
+    <% end %>
     <% if !simple_work && !poster && (score = local_assigns[:scores]&.[](entry)) %>
       <%= tag.span catalog_score(score, score_order), class: "card-meta card-score" %>
     <% end %>

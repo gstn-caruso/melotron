@@ -105,15 +105,7 @@ class MovieDetailPresentation
     value if value.is_a?(Integer) && value.positive?
   end
 
-  def duration_label(minutes)
-    return unless minutes
-
-    hours, remainder = minutes.divmod(60)
-    parts = []
-    parts << I18n.t("screen_details.duration_hours", count: hours) if hours.positive?
-    parts << I18n.t("screen_details.duration_minutes", count: remainder) if remainder.positive?
-    parts.join(" ")
-  end
+  def duration_label(minutes) = ScreenDurationLabel.for(minutes)
 
   def runtime_minutes
     return @runtime_minutes if defined?(@runtime_minutes)

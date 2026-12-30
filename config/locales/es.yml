@@ -395,6 +395,22 @@ es:
       album: Álbum
       track: Canción
       video: Video
+    card_genres:
+      action: "Acción"
+      adventure: "Aventura"
+      comedy: "Comedia"
+      drama: "Drama"
+      horror: "Terror"
+      thriller: "Suspenso"
+      crime: "Policial"
+      mystery: "Misterio"
+      fantasy: "Fantasía"
+      science_fiction: "Ciencia ficción"
+      romance: "Romance"
+      animation: "Animación"
+      documentary: "Documental"
+      history: "Historia"
+      biography: "Biografía"
     themes:
       power: "Poder, ambición y lealtad"
       identity: "Identidad, pertenencia y autonomía"

@@ -93,7 +93,7 @@ class HomeThemeCatalog
   def load_records(references)
     items, collections = references.partition { |reference| reference.kind == :item }
     records = {}
-    @items.where(id: items.map(&:id)).includes(:media_collection).with_catalog_metadata_identities.each do |entry|
+    @items.where(id: items.map(&:id)).includes(:media_collection, :file_metadata).with_catalog_metadata_identities.each do |entry|
       records[HomeCatalog::Reference.new(:item, entry.id)] = entry
     end
     @collections.where(id: collections.map(&:id)).with_catalog_metadata_identities.each do |entry|

@@ -35,7 +35,7 @@
       </div>
       <% @home_categories.each do |category| %>
         <%= render "grid_section", id: "category-#{category.key}", title: category.title, entries: category.preview_entries.first(HomeCatalog::SHELF_SIZE),
-          heading: :h3, show_posters: true, url: (catalog_home_path(categoria: category.key) if category.more_entries? || category.preview_entries.size > HomeCatalog::SHELF_SIZE) %>
+          heading: :h3, show_posters: true, card_options: { thematic_metadata: HomeTheme.enabled? }, url: (catalog_home_path(categoria: category.key) if category.more_entries? || category.preview_entries.size > HomeCatalog::SHELF_SIZE) %>
       <% end %>
     </section>
   <% end %>
