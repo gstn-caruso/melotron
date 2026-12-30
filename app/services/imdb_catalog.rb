@@ -283,7 +283,7 @@ class ImdbCatalog
         key = model <= CatalogGroup ? :media_collection_id : :media_item_id
         scope = model <= CatalogGroup ? @series : @items
         current = scope.where(id: entries.map(&:id))
-        current = current.includes(media_collection: :imdb_match_decisions) if model == MediaItem
+        current = current.includes(media_collection: :imdb_match_decisions) if model <= MediaItem
         current = current.index_by(&:id)
         stored = ImdbTitleMatch.where(key => current.keys).index_by(&key)
         changed_relationships = []

@@ -36,12 +36,13 @@ class MediaProbe
     saved = cached_metadata(item)
     return saved if saved
 
-    path = @source.file(item.relative_path)
-    revision = MediaFileRevision.of(item)
-    return unless MediaFileRevision.from_stat(File.stat(path)) == revision
+    file = item.media_file
+    path = file.path_in(@source)
+    revision = file.revision
+    return unless file.current_at?(path)
 
     data = probe(path)
-    return unless data && MediaFileRevision.from_stat(File.stat(path)) == revision
+    return unless data && file.current_at?(path)
 
     item.with_lock do
       # The catalog may have changed while ffprobe was reading the file.

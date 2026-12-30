@@ -2,7 +2,8 @@
 # Each row must identify the exact available work in the current source.
 class HomeThemeImport
   MAX_ROWS = 500
-  MODELS = { "MediaItem" => MediaItem, "MediaCollection" => CatalogGroup }.freeze
+  MODELS = { "MediaItem" => MediaItem, "MediaCollection" => CatalogGroup,
+    "Movie" => Movie, "Video" => Video, "Series" => Series }.freeze
 
   def initialize(source, rows)
     @source, @rows = source, rows
