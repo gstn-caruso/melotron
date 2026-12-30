@@ -117,6 +117,31 @@ class CatalogIdentityDiscoveryTest < ActiveSupport::TestCase
     assert_nil CatalogPublicIdentity.reference(entry.reload)
   end
 
+  test "generic video extras do not fall back to a broad film identity search" do
+    client = Client.new { raise "Unsupported video must not query" }
+    ["Películas", "Extras", "OVA"].each do |category|
+      item = movie("Extras #{category}", kind: "video", category: category, year: 2020)
+      assert_equal "unsupported_video_type", CatalogIdentityDiscovery.new(client).discover(item).reason
+    end
+    assert_empty client.calls
+  end
+
+  test "explicit episode IMDb identifier cannot be replaced by a conflicting remote or synthetic ID" do
+    show = series("Faro")
+    show.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: show.imdb_match_identity)
+    entry = episode(show, 1, "Episodio 1")
+    entry.update!(imdb_id: "tt7654321")
+    ["tt8888888", "tt1234567:1:1"].each do |remote|
+      client = Client.new do |url, _|
+        url == MovieCatalogMetadata::WIKIDATA ? response : { "meta" => { "id" => "tt1234567", "name" => "Faro", "type" => "series", "videos" => [video(1, "Llegada").merge("id" => remote)] } }
+      end
+      result = CatalogIdentityDiscovery.new(client).discover(entry.reload)
+      assert_equal "explicit_episode_id_conflict", result.reason
+      assert_empty result.data
+      assert_equal 2, client.calls.size
+    end
+  end
+
   test "MusicBrainz strict mode cannot replace a missing embedded release ID or unknown year" do
     album = MediaCollection.create!(source_key: "discovery", relative_path: "music", kind: "album", category: "Música", title: "Disco", artist: "Artista", year: 2020, scan_token: "scan", search_text: "disco")
     id = "de305d54-75b4-431b-adb2-eb6b9e546014"

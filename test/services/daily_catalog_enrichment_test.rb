@@ -253,6 +253,70 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "conflicting explicit episode identity remains absent with cooldown and no repeat network query" do
+    with_source do |source|
+      show = MediaCollection.create!(kind: "series", source_key: source.key, relative_path: "series", category: "Series", title: "Serie", search_text: "serie", scan_token: "scan")
+      show.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: show.imdb_match_identity)
+      entry = MediaItem.create!(kind: "episode", source_key: source.key, media_collection: show, relative_path: "series/s1e1.mp4", category: "Series", title: "Episodio 1", season: 1, episode: 1, imdb_id: "tt7654321", byte_size: 2, file_modified_at: Time.current, search_text: "uno", scan_token: "scan")
+      %w[wikidata wikipedia film_sources].each do |provider|
+        assert CatalogEnrichmentProgress.new(show.reload).record(provider, {}, outcome: "found", input_id: "tt1234567")
+      end
+      calls = []
+      client = Object.new
+      client.define_singleton_method(:get) do |url, **|
+        calls << url
+        if url == MovieCatalogMetadata::WIKIDATA
+          { "results" => { "bindings" => [] } }
+        else
+          { "meta" => { "id" => "tt1234567", "name" => "Serie", "type" => "series", "videos" => [{ "id" => "tt1234567:1:1", "season" => 1, "episode" => 1, "title" => "Llegada" }] } }
+        end
+      end
+      build = -> { DailyCatalogEnrichment.new(source, budget: Budget.new, identity_discovery: CatalogIdentityDiscovery.new(client), movies: Movies.new, wiki: Wiki.new, film_sources: Sources.new, music: Music.new) }
+      first = build.call.call(discover_identities: true)
+      assert_equal 0, first[:identities_found]
+      assert_equal 1, first[:identity_reasons]["explicit_episode_id_conflict"]
+      assert_equal "absent", entry.reload.catalog_metadata_snapshot.enrichment_attempt("public_identity").fetch("outcome")
+      assert_nil CatalogPublicIdentity.current(entry)
+      assert_equal 2, calls.size
+      second = build.call.call(discover_identities: true)
+      assert_equal 0, second[:inspected]
+      assert_equal 2, calls.size
+    end
+  end
+
+  test "an unsuccessful daily lookup leaves legacy identity-free movie metadata visible" do
+    with_source do |source|
+      entry = film(source, "Faro", "tt1234567")
+      entry.record_catalog_metadata("wikidata", { "genres" => ["Drama"], "credits" => { "director" => [{ "name" => "Ana" }] } })
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      progress = CatalogEnrichmentProgress.new(entry)
+      assert progress.record("wikidata", {}, outcome: "error", input_id: "tt1234567")
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      assert_equal [{ "name" => "Ana" }], entry.catalog_details.fetch(:credits).fetch("director")
+      assert_nil entry.catalog_metadata_snapshot.input_id("wikidata")
+    end
+  end
+
+  test "legacy force refresh cannot overwrite a verified public-only work" do
+    with_source do |source|
+      entry = film(source, "Faro", nil)
+      proof = { "provider" => "wikidata", "qid" => "Q123", "entity_url" => "https://www.wikidata.org/wiki/Q123", "evidence" => "exact_title_type_year", "kind" => entry.kind, "fingerprint" => CatalogPublicIdentity.fingerprint(entry) }
+      progress = CatalogEnrichmentProgress.new(entry)
+      assert progress.record("public_identity", proof, outcome: "found", input_id: "Q123")
+      assert progress.record("wikidata", { "url" => "https://www.wikidata.org/wiki/Q123", "genres" => ["Drama"] }, outcome: "found", input_id: "Q123")
+      entry.record_catalog_metadata("cinemeta", { "imdb_id" => "tt7654321", "genres" => ["Contradictorio"] }, input_id: "tt7654321")
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      provider = Object.new
+      provider.define_singleton_method(:wikidata) { |*| raise "No legacy provider call" }
+      provider.define_singleton_method(:cinemeta) { |*| raise "No legacy provider call" }
+      assert_equal 0, CatalogMetadataImport.new(source, movies: provider).refresh("films", force: true).fetch(:updated)
+      assert_equal 0, WikipediaFilmSynopses.new(source).import
+      assert_equal 0, WikidataFilmSources.new(source).refresh
+      assert_equal ["Drama"], entry.reload.catalog_genres
+      assert_equal "Q123", entry.catalog_metadata_snapshot.input_id("wikidata")
+    end
+  end
+
   private
 
   def with_source

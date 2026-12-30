@@ -42,6 +42,10 @@ class CatalogPublicIdentity
     end
   end
 
+  def self.public_only?(entry)
+    !CatalogEnrichmentIdentity.screen(entry) && current(entry).present?
+  end
+
   def self.reference(entry)
     CatalogEnrichmentIdentity.screen(entry) || current(entry)&.then { |data| data["qid"] || data["imdb_id"] }
   end

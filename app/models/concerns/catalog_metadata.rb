@@ -49,9 +49,15 @@ module CatalogMetadata
     return CatalogPublicIdentity.current(self).present? if provider == "public_identity"
     return true unless %w[cinemeta wikidata wikipedia].include?(provider)
 
-    if catalog_metadata_snapshot.enrichment_attempt(provider).present?
+    if catalog_metadata_snapshot.enrichment_attempt(provider).present? && (data["input_id"].present? || kind == "episode")
       ref = CatalogPublicIdentity.reference(self)
       return false unless ref.present? && ref == data["input_id"]
+    end
+    if CatalogPublicIdentity.public_only?(self)
+      proof = CatalogPublicIdentity.current(self)
+      known = proof.values_at("qid", "imdb_id").compact
+      claimed = data.values_at("input_id", "imdb_id").compact.select { |id| ImdbItems::ID.match?(id.to_s) || CatalogPublicIdentity::QID.match?(id.to_s) }
+      return false unless (claimed - known).empty?
     end
     accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: data["input_id"])
   end

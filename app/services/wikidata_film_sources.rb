@@ -48,6 +48,8 @@ class WikidataFilmSources
 
   def refresh_titles(scope, title_key)
     scope.filter_map do |title|
+      next if CatalogPublicIdentity.public_only?(title)
+
       identifier = lookup_identifier(title)
       [title, identifier] if identifier
     end.each_slice(25).sum do |titles|

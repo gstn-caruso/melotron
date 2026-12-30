@@ -22,7 +22,7 @@ class WikipediaFilmSynopses
   end
 
   private def import_pending
-    films = @films.reload
+    films = @films.reload.reject { |film| CatalogPublicIdentity.public_only?(film) }
     refreshed_count = refresh_truncated_synopses(films)
     pending = films.filter_map do |film|
       imdb_id = film.catalog_imdb_id

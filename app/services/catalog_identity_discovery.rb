@@ -16,6 +16,7 @@ class CatalogIdentityDiscovery
     return Result.new({}, "rejected_identity") if entry.current_imdb_decisions.any? && !entry.manually_confirmed_imdb_id
     return discover_episode(entry) if entry.kind == "episode"
     return Result.new({}, "unsupported_type") unless TYPES.key?(entry.kind)
+    return Result.new({}, "unsupported_video_type") if entry.kind == "video" && !video_classification(entry)
     return Result.new({}, "missing_title") if names(entry).empty?
 
     if entry.year.present? || entry.local_imdb_id.present?
@@ -42,15 +43,19 @@ class CatalogIdentityDiscovery
     key.present? && names(entry).any? { |name| MediaText.normalize(name) == key }
   end
 
-  def wikidata_title(entry)
-    labels = names(entry).flat_map { |name| %w[es en ja mul].map { |lang| "#{literal(name)}@#{lang}" } }.join(" ")
-    type = TYPES.fetch(entry.kind)
-    classification = case MediaText.normalize(entry.category)
+  def video_classification(entry)
+    case MediaText.normalize(entry.category)
     when "documental", "documentales"
       "{ ?work wdt:P31/wdt:P279* wd:Q93204. } UNION { ?work wdt:P136/wdt:P279* wd:Q93204. }"
     when "recitales", "recital"
       "{ ?work wdt:P31/wdt:P279* wd:Q430525. } UNION { ?work wdt:P136/wdt:P279* wd:Q430525. }"
     end
+  end
+
+  def wikidata_title(entry)
+    labels = names(entry).flat_map { |name| %w[es en ja mul].map { |lang| "#{literal(name)}@#{lang}" } }.join(" ")
+    type = TYPES.fetch(entry.kind)
+    classification = video_classification(entry)
     hint = entry.local_imdb_id
     query = <<~SPARQL
       SELECT DISTINCT ?work ?title ?imdb ?year WHERE {
@@ -128,6 +133,14 @@ class CatalogIdentityDiscovery
     return Result.new({}, "ambiguous") unless Array(meta["videos"]).count { |candidate| candidate["id"].to_s == video_id } == 1
     return Result.new({}, "incompatible_episode_identifier") unless video_id == "#{imdb}:#{entry.season}:#{entry.episode}" || ImdbItems::ID.match?(video_id)
     return Result.new({}, "incompatible_episode_identifier") if ImdbItems::ID.match?(video_id) && (video_id == imdb || entry.imdb_candidate_rejected?(video_id))
+    if entry.local_imdb_id.present? && entry.local_imdb_id != video_id
+      # An explicit local episode identifier is stronger than a parent-scoped
+      # synthetic ID or a conflicting remote record. Only accept independently
+      # corroborated Wikidata evidence for that same explicit ID.
+      verified = wikidata_episode(entry, ref)
+      return verified if verified.data.present?
+      return Result.new({}, "explicit_episode_id_conflict")
+    end
     data = { "provider" => "cinemeta_episode", "parent" => ref, "season" => entry.season, "episode" => entry.episode,
       "episode_ref" => video_id, "primary_title" => video["title"].first(256), "description" => video["overview"].to_s.first(3000).presence,
       "entity_url" => "#{CINEMETA}/meta/series/#{imdb}.json", "evidence" => "verified_parent_position" }.compact
