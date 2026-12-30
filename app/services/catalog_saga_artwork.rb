@@ -24,6 +24,7 @@ class CatalogSagaArtwork
     return unless @entry.is_a?(MediaItem)
 
     files = MediaFiles.new(@entry)
+    return { video_preview: 1 } if files.cached_extra_thumbnail
     return { fondo: 1, cache: 1 } if files.cached_backdrop
     return { thumbnail: 1 } if @entry.kind == "episode" && files.cached_thumbnail
     { cache: 1 } if !@entry.audio? && files.cached_artwork

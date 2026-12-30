@@ -118,7 +118,7 @@ module ApplicationHelper
   end
 
   def extra_thumbnail_url(entry)
-    media_art_path(entry, extra_thumbnail: 1) if MediaFiles.new(entry).cached_extra_thumbnail
+    media_art_path(entry, extra_thumbnail: 1) if VideoPreviewArtwork.new(entry, extra: true).available?
   end
 
   def entry_sagas(entry)

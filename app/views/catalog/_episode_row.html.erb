@@ -7,7 +7,7 @@
       <%= icon(:tv, size: 28) %>
       <% thumbnail = if section == "extra"
         extra_thumbnail_url(entry)
-      elsif entry.kind == "episode" && MediaFiles.new(entry).cached_thumbnail
+      elsif entry.kind == "episode" && VideoPreviewArtwork.new(entry).available?
         media_art_path(entry, thumbnail: 1)
       end %>
       <%= image_tag thumbnail, alt: "", loading: "lazy", decoding: "async", data: { hide_on_error: true } if thumbnail %>

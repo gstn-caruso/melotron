@@ -19,20 +19,28 @@ class MediaController < ApplicationController
   end
 
   def art
-    if params[:extra_thumbnail] == "1"
-      thumbnail = @files.cached_extra_thumbnail
-      return thumbnail ? serve_file(thumbnail, type: "image/webp") : head(:not_found)
+    if params[:extra_thumbnail] == "1" || params[:video_preview] == "1"
+      return head(:not_found) unless MediaItem::VIDEO_KINDS.include?(@item.kind)
+
+      extra = params[:extra_thumbnail] == "1" || ExtraVideo.new(@item).extra?
+      path = VideoPreviewArtwork.new(@item, source: source, extra: extra).path
+      return path ? serve_file(path) : head(:not_found)
     end
 
     if params[:thumbnail] == "1"
       return head :not_found unless @item.kind == "episode"
 
-      thumbnail = @files.cached_thumbnail
-      return thumbnail ? serve_file(thumbnail, type: "image/webp") : head(:not_found)
+      thumbnail = VideoPreviewArtwork.new(@item, source: source, extra: ExtraVideo.new(@item).extra?).path
+      return thumbnail ? serve_file(thumbnail) : head(:not_found)
     end
 
     manual = ManualArtwork.path(@item)
     return serve_file(manual, type: "image/webp") if manual
+
+    if params[:poster] == "1" && MediaItem::VIDEO_KINDS.include?(@item.kind)
+      path = VideoPreviewArtwork.new(@item, source: source, extra: ExtraVideo.new(@item).extra?).path
+      return path ? serve_file(path) : head(:not_found)
+    end
 
     return serve_poster(@item) if params[:poster] == "1"
 
@@ -55,11 +63,11 @@ class MediaController < ApplicationController
     manual = ManualArtwork.path(collection)
     return serve_file(manual, type: "image/webp", entry: collection) if manual
 
-    return serve_poster(collection) if params[:poster] == "1"
-
     if collection.artwork_path.present? && params[:fondo] != "1"
       return serve_file(source.file(collection.artwork_path), entry: collection)
     end
+
+    return serve_poster(collection) if params[:poster] == "1"
 
     return head :not_found if params[:cache] == "1" && params[:fondo] == "1"
 

@@ -2,7 +2,7 @@ class LibraryScan
   Busy = LibraryScanLock::Busy
 
   def initialize(source = MediaSource.new, metadata_reader: NfoMetadataReader.new,
-    publisher: LibraryIndexPublisher.new(source.key))
+    publisher: LibraryIndexPublisher.new(source.key, source: source))
     @source = source
     @metadata_reader = metadata_reader
     @publisher = publisher

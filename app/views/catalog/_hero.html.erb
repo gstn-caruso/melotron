@@ -1,7 +1,9 @@
   <% featured = catalog_entry(entry) %>
   <% featured_movie = featured.movie? %>
   <section class="hero" aria-labelledby="<%= title_id %>">
-    <%= image_tag featured.artwork_url(backdrop: !featured.music?), class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
+    <% if (image = featured.artwork_url(backdrop: !featured.music?)) %>
+      <%= image_tag image, class: "hero-image", alt: "", fetchpriority: "high", data: { hide_on_error: true } %>
+    <% end %>
     <div class="hero-content">
       <% unless featured_movie %><p class="eyebrow"><span></span> <%= t("catalog.featured") %></p><% end %>
       <%= tag.public_send(local_assigns.fetch(:heading, :h1), entry.display_title, id: title_id, class: "hero-title") %>

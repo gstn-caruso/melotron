@@ -10,12 +10,14 @@ class CachedWorkArtwork
   def path
     if @entry.is_a?(MediaCollection)
       @entry.available_items.limit(CANDIDATE_LIMIT).each do |item|
-        cached = MediaFiles.new(item, @source).cached_thumbnail
+        files = MediaFiles.new(item, @source)
+        cached = files.cached_extra_thumbnail || files.cached_thumbnail
         return cached if cached
       end
       nil
     elsif !@entry.audio?
-      MediaFiles.new(@entry, @source).cached_thumbnail
+      files = MediaFiles.new(@entry, @source)
+      files.cached_extra_thumbnail || files.cached_thumbnail
     end
   end
 end

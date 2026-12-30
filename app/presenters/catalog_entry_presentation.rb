@@ -64,6 +64,11 @@ class CatalogEntryPresentation
     def year = entry.display_year
     def url(**options) = @routes.media_item_path(entry, **options)
     def image_path(**options) = @routes.media_art_path(entry, **options)
+    def artwork_url(backdrop: false)
+      return super if entry.audio?
+
+      image_path(video_preview: 1) if VideoPreviewArtwork.new(entry, extra: ExtraVideo.new(entry).extra?(recorded: false)).available?
+    end
     def favorite_path = @routes.favorite_media_path(entry)
     def favorite? = @favorites.item?(entry)
     def movie? = entry.kind == "movie"
@@ -104,6 +109,9 @@ class CatalogEntryPresentation
 
   class Concert < CatalogEntryPresentation
     def image_path(**options) = @routes.media_art_path(entry.artwork, **options)
+    def artwork_url(backdrop: false)
+      image_path(video_preview: 1) if VideoPreviewArtwork.new(entry.artwork).available?
+    end
     def favorite_path = @routes.favorite_concert_path(entry.identity)
     def favorite? = @favorites.concert?(entry)
     def icon = :videos

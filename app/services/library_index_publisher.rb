@@ -3,8 +3,9 @@ require "securerandom"
 class LibraryIndexPublisher
   BATCH_SIZE = 300
 
-  def initialize(source_key)
+  def initialize(source_key, source: nil)
     @source_key = source_key
+    @source = source
   end
 
   def publish(snapshot)
@@ -15,7 +16,9 @@ class LibraryIndexPublisher
     MediaItem.transaction(requires_new: true) do
       design_enabled = CatalogSectionDesignPolicy.enabled_surfaces.any?
       known_collection_ids = MediaCollection.where(source_key: @source_key).ids.to_set if design_enabled
-      known_ids = MediaItem.where(source_key: @source_key).ids.to_set
+      known_revisions = MediaItem.where(source_key: @source_key).pluck(:id, :byte_size, :file_modified_at)
+        .to_h { |id, size, modified| [id, MediaFileRevision.new(size, modified)] }
+      changed_video_ids = []
       # Detect additions and changes to explicit NFO sets without revisiting
       # every unrelated entry or making any external request.
       known_sets = MediaItem.where(source_key: @source_key, kind: "movie")
@@ -48,14 +51,19 @@ class LibraryIndexPublisher
         end
         persisted = MediaItem.upsert_all(items, unique_by: [:source_key, :relative_path], returning: [:id, :relative_path])
         sets = items.to_h { |item| [item.fetch(:relative_path), item.fetch(:nfo_metadata, {})["movie_set"]] }
-        design_entries = items.index_by { |item| item.fetch(:relative_path) } if design_enabled
+        indexed_entries = items.index_by { |item| item.fetch(:relative_path) }
         persisted.rows.each do |id, path|
           changed_set_ids << id if sets[path] != known_sets[id]
-          next if known_ids.include?(id)
+          attributes = indexed_entries.fetch(path)
+          if MediaItem::VIDEO_KINDS.include?(attributes.fetch(:kind)) &&
+              known_revisions[id] != MediaFileRevision.new(attributes.fetch(:byte_size), attributes.fetch(:file_modified_at).floor(6))
+            changed_video_ids << id
+          end
+          next if known_revisions.key?(id)
 
           new_paths << path
-          if design_enabled && design_entries.fetch(path).fetch(:kind).in?(%w[movie video])
-            design_works << design_entries.fetch(path).values_at(:kind, :category)
+          if design_enabled && attributes.fetch(:kind).in?(%w[movie video])
+            design_works << attributes.values_at(:kind, :category)
           end
         end
       end
@@ -76,6 +84,7 @@ class LibraryIndexPublisher
         entries = MediaCollection.in_source_key(@source_key).where(id: ids, kind: "series").with_catalog_metadata_identities
         CatalogSagaRelationshipDiscovery.new(@source_key).incorporate(entries)
       end
+      VideoPreviewRequests.notify(@source_key, changed_video_ids, source: @source)
       surfaces = CatalogSectionDesignPolicy.affected_surfaces(design_works)
       if surfaces.any?
         ActiveRecord.after_all_transactions_commit do
