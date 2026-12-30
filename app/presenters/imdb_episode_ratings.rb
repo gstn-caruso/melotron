@@ -1,17 +1,7 @@
 # Compare the public scores of locally available episodes. The official dataset
 # must confirm the episode position; a local or legacy rating alone cannot do so.
 class ImdbEpisodeRatings
-  Episode = Data.define(:entry, :season, :number, :imdb_id, :rating) do
-    def score_band
-      case rating
-      when 9..10 then "excellent"
-      when 7...9 then "good"
-      when 5...7 then "fair"
-      when 1...5 then "low"
-      else "missing"
-      end
-    end
-  end
+  Episode = Data.define(:entry, :season, :number, :imdb_id, :rating)
 
   Season = Data.define(:number, :episodes) do
     def rated_count

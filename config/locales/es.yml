@@ -476,7 +476,6 @@ es:
     show_more: Ver más
     show_less: Ver menos
   metadata:
-    imdb_details: Datos de IMDb
     imdb_runtime:
       one: "%{count} minuto"
       other: "%{count} minutos"
@@ -486,12 +485,6 @@ es:
       release_years: Estreno
       runtime: Duración
       genres: Género
-    imdb_fields:
-      original_title: Título original
-      primary_title: Título principal
-      release_years: Año de estreno o años de emisión
-      runtime: Duración según IMDb
-      genres: Géneros de IMDb
     credits: Créditos y etiquetas
     album_credits: Créditos y etiquetas del álbum
     tags: Etiquetas
@@ -516,18 +509,6 @@ es:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
-    imdb_episodes:
-      title: "Puntajes IMDb por episodio"
-      caption: "Comparación de los episodios locales con puntajes y numeración confirmados por IMDb. Los promedios incluyen sólo los episodios con datos."
-      scale: "Escala de puntajes de IMDb"
-      no_data: "Sin datos"
-      unknown_season: "Temporada sin confirmar"
-      unknown_number: "Episodio s/n"
-      number: "E%{number}"
-      average: "Promedio: %{rating}/10"
-      coverage:
-        one: "%{rated} de %{count} episodio con datos"
-        other: "%{rated} de %{count} episodios con datos"
     imdb_votes:
       one: "%{votes} voto"
       other: "%{votes} votos"
@@ -535,17 +516,8 @@ es:
     review: Reseña
     comment: Comentario
     spoilers: Contiene spoilers
-    public_opinions: Valoraciones y reseñas
-    imdb_your_score: Tu valoración en IMDb
     imdb_score: Valoración de IMDb
-    rate_imdb: Valorar en IMDb
-    read_imdb: Leer reseñas de IMDb
-    find_imdb: Buscar en IMDb
     comments: Comentarios
-    letterboxd_score: Valoración de Letterboxd
-    rotten_tomatoes_score: Tomatometer de Rotten Tomatoes
-    view_rotten_tomatoes: Ver en Rotten Tomatoes
-    find_rotten_tomatoes: Buscar en Rotten Tomatoes
     wikidata_sources: Ver datos registrados en Wikidata
     no_comments: Todavía no hay comentarios.
   community:

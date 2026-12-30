@@ -49,8 +49,8 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".episode-card[href=?]", media_item_path(@first), count: 0
     get media_collection_path(@series, temporada: 1)
     assert_select ".episode-card img", count: 0
-    assert_select ".imdb-episode-disclosure:not([open])"
-    assert_select ".imdb-episode-ratings"
+    assert_select ".imdb-episode-disclosure", count: 0
+    assert_select ".imdb-episode-ratings", count: 0
 
     @profile.media_activities.create!(media_item: @later, position: 30, duration: 100, played_at: Time.current)
     get media_collection_path(@series)

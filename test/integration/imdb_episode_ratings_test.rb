@@ -26,24 +26,24 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
     get media_collection_path(@series), headers: { "Accept-Language" => "es" }
 
     assert_response :success
-    assert_select "section.imdb-episode-ratings h2", text: "Puntajes IMDb por episodio"
-    assert_equal ["Temporada 0", "Temporada 1", "Temporada 2"], css_select(".imdb-episode-season h3").map(&:text)
-    assert_select ".imdb-episode-season:nth-of-type(2)" do |groups|
-      assert_select ".imdb-episode-average", text: "Promedio: 8,2/10"
-      assert_select ".imdb-episode-coverage", text: "2 de 3 episodios con datos"
-      assert_equal [first, second, missing].map { |item| media_item_path(item) }, groups.first.css(".imdb-episode-cell").map { |cell| cell["href"] }
-      assert_select "a.imdb-episode-score--excellent[href=?] .imdb-episode-rating", media_item_path(first), text: "9,4/10"
-      assert_select "a.imdb-episode-score--good[href=?] .imdb-episode-rating", media_item_path(second), text: "7,0/10"
-      assert_select "a.imdb-episode-score--missing[href=?] .imdb-episode-rating", media_item_path(missing), text: "Sin datos"
-      assert_select "a[href=?][aria-label*=?]", media_item_path(first), "Primero"
-    end
-    assert_select ".imdb-episode-season:nth-of-type(3)" do
-      assert_select ".imdb-episode-average", count: 0
-      assert_select ".imdb-episode-coverage", text: "1 de 1 episodio con datos"
-    end
+    assert_select ".imdb-episode-ratings, .imdb-episode-disclosure", count: 0
+    assert_select ".screen-score strong", text: "8,5/10"
+    assert_select ".episode-card[href=?] .episode-imdb-score", media_item_path(first), text: /IMDb 9,4\/10/
+    assert_select ".episode-card[href=?] .episode-imdb-score", media_item_path(second), text: /IMDb 7,0\/10/
+    assert_select ".episode-card[href=?] .episode-imdb-score", media_item_path(missing), count: 0
+    seasons = projection.seasons
+    assert_equal [0, 1, 2], seasons.map(&:number)
+    season = seasons.fetch(1)
+    assert_in_delta 8.2, season.average, 0.001
+    assert_equal 2, season.rated_count
+    assert_equal 3, season.episodes.size
+    assert_equal [first.id, second.id, missing.id], season.episodes.map { |row| row.entry.id }
+    assert_equal [9.4, 7.0, nil], season.episodes.map(&:rating)
+    assert_nil seasons.fetch(2).average
+    assert_equal 1, seasons.fetch(2).rated_count
     assert_select ".track-section a[href=?]", media_item_path(missing)
     assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, desde_serie: 1, temporada: "1")
-    assert_select ".imdb-episode-ratings .imdb-credit", text: /Information courtesy of IMDb/
+    assert_select ".catalog-footer-imdb", text: /Information courtesy of IMDb/
   end
 
   test "missing, stale and conflicting bindings do not invent a rating or inflate a season average" do
@@ -73,23 +73,23 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
 
     get media_collection_path(@series), headers: { "Accept-Language" => "en" }
     assert_response :success
-    assert_select ".imdb-episode-season:nth-of-type(1)" do
-      assert_select ".imdb-episode-cell", count: 6
-      assert_select ".imdb-episode-coverage", text: "2 of 6 episodes with data"
-      assert_select ".imdb-episode-average", text: "Average: 7.0/10"
-      assert_select ".imdb-episode-score--missing[href=?]", media_item_path(nfo)
-      assert_select ".imdb-episode-score--missing[href=?]", media_item_path(stale)
-      assert_select ".imdb-episode-score--missing[href=?]", media_item_path(wrong_parent)
-      assert_select ".imdb-episode-score--missing", count: 4
-    end
-    assert_select ".imdb-episode-season:nth-of-type(2)" do
-      assert_select "h3", text: "Season 2"
-      assert_select ".imdb-episode-cell[href=?] .imdb-episode-rating", media_item_path(confirmed), text: "7.1/10"
-    end
-    assert_select ".imdb-episode-season:nth-of-type(3)" do
-      assert_select "h3", text: "Unconfirmed season"
-      assert_select ".imdb-episode-cell[href=?] .imdb-episode-rating", media_item_path(unnumbered), text: "No data"
-    end
+    assert_select ".imdb-episode-disclosure", count: 0
+    assert_select ".episode-card[href=?] .episode-imdb-score", media_item_path(stale), count: 0
+    assert_select ".episode-card[href=?] .episode-imdb-score", media_item_path(wrong_parent), count: 0
+    seasons = projection.seasons
+    season = seasons.fetch(0)
+    assert_equal 6, season.episodes.size
+    assert_equal 2, season.rated_count
+    assert_in_delta 7.0, season.average, 0.001
+    missing_ids = season.episodes.select { |row| row.rating.nil? }.map { |row| row.entry.id }
+    assert_equal 4, missing_ids.size
+    assert_includes missing_ids, nfo.id
+    assert_includes missing_ids, stale.id
+    assert_includes missing_ids, wrong_parent.id
+    assert_equal 2, seasons.fetch(1).number
+    assert_equal 7.1, seasons.fetch(1).episodes.find { |row| row.entry.id == confirmed.id }.rating
+    assert_nil seasons.fetch(2).number
+    assert_nil seasons.fetch(2).episodes.find { |row| row.entry.id == unnumbered.id }.rating
     assert_select ".track-section a[href=?]", media_item_path(duplicate)
     assert_select ".track-section a[href=?]", media_item_path(conflicting)
   end
@@ -104,16 +104,17 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
     confirm(third, "tt2000003", 7.5)
 
     get media_collection_path(@series)
-    [first, second].each do |entry|
-      assert_select ".imdb-episode-score--missing[href=?]", media_item_path(entry)
-    end
-    assert_select ".imdb-episode-cell[href=?] .imdb-episode-rating", media_item_path(third), text: "7,5/10"
-    assert_select ".imdb-episode-average", count: 0
+    assert_select ".imdb-episode-ratings", count: 0
+    rows = projection.seasons.flat_map(&:episodes)
+    assert_nil rows.find { |row| row.entry.id == first.id }.rating
+    assert_nil rows.find { |row| row.entry.id == second.id }.rating
+    assert_equal 7.5, rows.find { |row| row.entry.id == third.id }.rating
+    assert projection.seasons.all? { |season| season.average.nil? }
 
     @series.imdb_title_match.destroy!
     get media_collection_path(@series)
-    assert_select ".imdb-episode-cell.imdb-episode-score--missing", count: 3
-    assert_select ".imdb-episode-average", count: 0
+    assert_select ".imdb-episode-ratings", count: 0
+    assert projection.seasons.flat_map(&:episodes).all? { |row| row.rating.nil? }
   end
 
 
@@ -123,7 +124,8 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
     confirm(first, "tt2000001", 9.4)
     confirm(second, "tt2000002", 9.0)
     get media_collection_path(@series), headers: { "Accept-Language" => "es" }
-    assert_select ".imdb-episode-average", text: "Promedio: 9,2/10"
+    assert_in_delta 9.2, projection.seasons.sole.average, 0.001
+    assert_select ".imdb-episode-ratings", count: 0
 
     Dir.mktmpdir do |directory|
       rows = [
@@ -147,19 +149,24 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
 
       get media_collection_path(@series), headers: { "Accept-Language" => "es" }
       assert_response :success
-      assert_select ".imdb-episode-score--missing[href=?] .imdb-episode-rating", media_item_path(first), text: "Sin datos"
+      assert_select ".imdb-episode-ratings", count: 0
+      assert projection.seasons.flat_map(&:episodes).all? { |row| row.rating.nil? }
       assert_select ".track-section a[href=?]", media_item_path(second)
-      assert_select ".imdb-episode-average", count: 0
+      assert projection.seasons.all? { |season| season.average.nil? }
       assert_nil first.reload.imdb_score
       ImdbCatalog.new(@source).refresh(directory: directory)
       get media_collection_path(@series), headers: { "Accept-Language" => "es" }
-      assert_select ".imdb-episode-rating", text: "6,0/10"
-      assert_select ".imdb-episode-rating", text: "7,0/10"
-      assert_select ".imdb-episode-average", text: "Promedio: 6,5/10"
+      assert_equal [6.0, 7.0], projection.seasons.sole.episodes.map(&:rating)
+      assert_in_delta 6.5, projection.seasons.sole.average, 0.001
+      assert_select ".imdb-episode-ratings", count: 0
     end
   end
 
   private
+
+  def projection
+    ImdbEpisodeRatings.new(@series.reload, @series.available_items.to_a)
+  end
 
   def episode(title, season:, number:, **attributes)
     MediaItem.create!({ source_key: @source.key, relative_path: "Series/Órbita/#{title}.mp4", kind: "episode",

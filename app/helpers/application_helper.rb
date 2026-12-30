@@ -221,19 +221,4 @@ module ApplicationHelper
     time_tag(timestamp, timestamp.getlocal.strftime(format))
   end
 
-  def imdb_title_url(item, imdb_id, reviews: false)
-    if ImdbItems::ID.match?(imdb_id.to_s)
-      return "https://www.imdb.com/title/#{imdb_id}/#{'reviews/' if reviews}"
-    end
-
-    "https://www.imdb.com/find/?#{URI.encode_www_form(q: film_lookup(item), s: "tt")}"
-  end
-
-  def rotten_tomatoes_search_url(item)
-    "https://www.rottentomatoes.com/search?#{URI.encode_www_form(search: film_lookup(item))}"
-  end
-
-  def film_lookup(item)
-    [item.original_title.presence || item.title, item.year].compact.join(" ")
-  end
 end

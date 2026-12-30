@@ -93,9 +93,13 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
       get catalog_search_path, params: { q: "Despegue", orden: "imdb" }
       assert_select ".media-episode .card-score", text: "IMDb 9,3/10"
       get media_collection_path(series)
-      assert_select ".film-score strong", text: "97%"
+      assert_equal 97, series.reload.external_film_sources.fetch("rotten_tomatoes").rating
+      assert_select ".screen-score strong", text: "8,1/10"
+      assert_select ".film-links, .imdb-episode-ratings", count: 0
+      assert_select ".episode-imdb-score", text: "IMDb 9,3/10"
       get media_item_path(episode)
-      assert_select 'a[href="https://www.imdb.com/title/tt1234569/"]'
+      assert_select ".screen-score strong", text: "9,3/10"
+      assert_select "a[href='https://www.imdb.com/title/tt1234569/']", count: 0
     end
   ensure
     ENV["MELOTRON_MEDIA_SOURCE"] = original_source

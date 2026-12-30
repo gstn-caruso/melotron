@@ -256,7 +256,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     assert_select ".episode-card[href=?]", media_item_path(first, **first_context)
     assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, **first_context)
     assert_select ".media-card[href=?]", media_item_path(movie, **first_context)
-    assert_select ".imdb-episode-cell[href=?]", media_item_path(second, **context)
+    assert_select ".imdb-episode-cell", count: 0
     assert_select ".detail-overview .back-link[href=?]", catalog_saga_path(@saga, return_url: origin, anchor: ActionView::RecordIdentifier.dom_id(series, "saga-series"))
     get media_item_path(first, **context)
     assert_select ".detail-overview .back-link[href=?]", media_collection_path(series, saga: @saga.id, return_url: origin, temporada: "1", anchor: "episode-#{first.id}")
@@ -353,7 +353,7 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
       end
       assert_select ".season-episode-list .episode-card", count: 1
       assert_select ".detail-actions a[href=?]", catalog_saga_path(@saga, return_url: media_collection_path(series, temporada: "1"))
-      assert_select ".imdb-episode-disclosure"
+      assert_select ".imdb-episode-disclosure", count: 0
       assert_select "a[href=?]", media_item_path(excluded), count: 0
       assert_select "a[href=?]", media_item_path(missing), count: 0
       assert_select "a[href=?]", media_item_path(hidden_film), count: 0
