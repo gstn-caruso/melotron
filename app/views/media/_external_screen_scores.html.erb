@@ -13,7 +13,6 @@
         </svg>
         <strong><%= score %></strong>
       <% end %>
-      <% if rotten_tomatoes.rating_date %><small><%= time_tag(rotten_tomatoes.rating_date, format: t("catalog.date_format")) %></small><% end %>
     <% end %>
     <% if letterboxd&.rating %>
       <%= link_to letterboxd.url, rel: "noreferrer" do %>
