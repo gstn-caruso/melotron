@@ -30,9 +30,17 @@ class CatalogLookupBudget
     lookup(url, image: true) { @client.get_image(url) }
   end
 
-  def lookup(url, image: false)
+  def get_unscaled_image(image)
+    raise Deferred, "Lookup host unsupported" unless image.is_a?(CommonsUnscaledImage) && image.valid?
+
+    lookup(image.url, unscaled: image) { @client.get_unscaled_image(image) }
+  end
+
+  def lookup(url, image: false, unscaled: nil)
     uri = URI.parse(url)
-    if image
+    if unscaled
+      group = "wikidata" if unscaled.valid? && unscaled.url == url
+    elsif image
       group = "wikidata" if CommonsThumbnail.valid?(uri)
     else
       group = HOST_GROUPS[uri.host] if uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && uri.port == 443

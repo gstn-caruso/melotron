@@ -6,6 +6,7 @@ class CatalogLookupBudgetTest < ActiveSupport::TestCase
     attr_accessor :error
     def initialize = @calls = []
     def get_image(url) = get(url)
+    def get_unscaled_image(image) = get(image.url)
     def get(url, **)
       @calls << url
       raise error if error
@@ -54,6 +55,23 @@ class CatalogLookupBudgetTest < ActiveSupport::TestCase
     assert_not budget.available?("wikidata")
     assert_raises(CatalogLookupBudget::Deferred) { budget.get("https://www.wikidata.org/w/api.php") }
     assert_equal 3, client.calls.size
+  end
+
+  test "unscaled transfer has the same Wikidata quota and rejects unsupported descriptors before counting" do
+    time = 0.0
+    client = Client.new
+    budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 2 }, seconds: 30, monotonic: -> { time }, sleeper: ->(delay) { time += delay })
+    clean = "https://upload.wikimedia.org/wikipedia/commons/7/70/Example.png"
+    image = CommonsUnscaledImage.from_imageinfo({ "thumburl" => clean, "mime" => "image/png", "size" => 20, "width" => 1, "height" => 1 }, filename: "Example.png")
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get_image(clean) }
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get_unscaled_image(image.with(height: 4097)) }
+    assert_empty budget.counts
+    budget.get("https://commons.wikimedia.org/w/api.php")
+    budget.get_unscaled_image(image)
+    assert_equal 2, budget.counts.fetch("wikidata")
+    assert_equal clean, client.calls.last
+    assert_operator time, :>=, 1.1
+    assert_raises(CatalogLookupBudget::Deferred) { budget.get_unscaled_image(image) }
   end
 
 end

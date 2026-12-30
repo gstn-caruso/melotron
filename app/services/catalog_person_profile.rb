@@ -8,6 +8,7 @@ class CatalogPersonProfile
   LICENSES = {
     "CC BY 4.0" => "https://creativecommons.org/licenses/by/4.0/",
     "CC BY-SA 4.0" => "https://creativecommons.org/licenses/by-sa/4.0/",
+    "CC BY 2.0" => "https://creativecommons.org/licenses/by/2.0/",
     "CC BY 3.0" => "https://creativecommons.org/licenses/by/3.0/",
     "CC BY-SA 3.0" => "https://creativecommons.org/licenses/by-sa/3.0/",
     "CC0" => "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -17,7 +18,8 @@ class CatalogPersonProfile
   MAX_MANIFEST = 16.kilobytes
   PORTRAIT_RETRY_VERSION = "thumb-host-v1".freeze
   PORTRAIT_TRACKER_RETRY_VERSION = "thumb-query-v2".freeze
-  PORTRAIT_RETRY_VERSIONS = [PORTRAIT_RETRY_VERSION, PORTRAIT_TRACKER_RETRY_VERSION].freeze
+  PORTRAIT_UNSCALED_RETRY_VERSION = "unscaled-license-v3".freeze
+  PORTRAIT_RETRY_VERSIONS = [PORTRAIT_RETRY_VERSION, PORTRAIT_TRACKER_RETRY_VERSION, PORTRAIT_UNSCALED_RETRY_VERSION].freeze
 
   def initialize(identity, root: Rails.root.join("storage", "person-profiles"))
     @identity = identity

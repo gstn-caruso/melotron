@@ -6,6 +6,7 @@ require "timeout"
 class CatalogPersonPortrait
   MAX_PIXELS = 4_000_000
   MAX_DIMENSION = 480
+  MAX_INPUT_DIMENSION = 4096
 
   # The renderer writes one lossy VP8 frame without alpha or metadata.
   # Check the RIFF envelope, exact chunk size, key-frame marker and geometry.
@@ -18,7 +19,10 @@ class CatalogPersonPortrait
     width.between?(1, MAX_DIMENSION) && height.between?(1, MAX_DIMENSION)
   end
 
-  def render(bytes)
+  def render(bytes, expected: nil)
+    if expected
+      return unless expected.is_a?(CommonsUnscaledImage) && expected.valid? && bytes.is_a?(String) && bytes.bytesize == expected.size
+    end
     return unless bytes.is_a?(String) && bytes.bytesize.between?(12, CatalogPersonProfile::MAX_BYTES)
     format = if bytes.start_with?("\xFF\xD8\xFF".b)
       "jpeg_pipe"
@@ -26,11 +30,12 @@ class CatalogPersonPortrait
       "png_pipe"
     end
     return unless format
+    return if expected && expected.mime != (format == "jpeg_pipe" ? "image/jpeg" : "image/png")
     Tempfile.create("person-input") do |input|
       input.binmode
       input.write(bytes)
       input.flush
-      return unless bounded_dimensions?(input.path, format)
+      return unless bounded_dimensions?(input.path, format, expected: expected)
       Tempfile.create(["person-output", ".webp"]) do |output|
         success = run("ffmpeg", "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file",
           "-max_alloc", "33554432", "-threads", "1", "-max_pixels", MAX_PIXELS.to_s, "-f", format, "-i", input.path,
@@ -46,14 +51,15 @@ class CatalogPersonPortrait
 
   private
 
-  def bounded_dimensions?(path, format)
+  def bounded_dimensions?(path, format, expected: nil)
     Tempfile.create("person-probe") do |output|
       success = run("ffprobe", "-v", "error", "-protocol_whitelist", "file", "-max_alloc", "33554432",
         "-max_pixels", MAX_PIXELS.to_s, "-f", format, "-select_streams", "v:0", "-show_entries", "stream=width,height",
         "-of", "csv=p=0", path, out: output, limit: 4096)
       next false unless success
       width, height = File.binread(output.path, 4096).strip.split(",").map { |value| Integer(value, exception: false) }
-      width && height && width.between?(1, 4096) && height.between?(1, 4096) && width * height <= MAX_PIXELS
+      width && height && width.between?(1, MAX_INPUT_DIMENSION) && height.between?(1, MAX_INPUT_DIMENSION) &&
+        width * height <= MAX_PIXELS && (!expected || [width, height] == [expected.width, expected.height])
     end
   end
 
