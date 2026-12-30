@@ -46,13 +46,38 @@ class DirectorRelationsInput
     end
   end
 
-  def valid_card(card)
-    row = candidates.find { |candidate| candidate.fetch("id") == card["id"] }
-    return unless row && row.except("facts") == card.except("facts") &&
-      card["facts"].is_a?(Array) && card["facts"].size.between?(1, 2) &&
-      (card["facts"] - row.fetch("facts")).empty? && card["facts"].any? { |fact| fact["type"] != "genre" }
+  # GET rechecks only current own filmography and stored selected IDs.
+  # It does not rebuild a shortlist or model inventory.
+  def self.cards_for(identity:, publication:, items:, series:)
+    verifier = allocate
+    verifier.instance_variable_set(:@identity, identity)
+    scopes = [items.where(kind: "movie"), series.where(kind: "series")]
+    person = CatalogPeople.new(items: scopes.first, collections: scopes.last).find(identity)
+    own = person&.works&.fetch("director", []) || []
+    seed_rows = own.filter_map { |entry| verifier.send(:describe, entry) }
+    seed_ids = seed_rows.map { |row| row.fetch(:descriptor).fetch("id") }.uniq
+    seed_matches = DirectorWorkLookup.for_ids(scopes, seed_ids)
+    seed_rows = seed_rows.select { |row| seed_matches.fetch(row.fetch(:descriptor).fetch("id"), []).one? }
+    seed_facts = seed_rows.flat_map { |row| row.fetch(:facts) }.uniq
+    return [] if seed_facts.empty?
 
-    entries.fetch(row.fetch("id"))
+    cards = publication.first(Contract::LIMIT).select do |card|
+      card.is_a?(Hash) && Contract.descriptor?(card.except("facts")) && card["facts"].is_a?(Array)
+    end
+    ids = cards.map { |card| card.fetch("id") }.uniq
+    matches = DirectorWorkLookup.for_ids(scopes, ids)
+    cards.uniq { |card| card.fetch("id") }.filter_map do |card|
+      copies = matches.fetch(card.fetch("id"), [])
+      next unless copies.one?
+      row = verifier.send(:describe, copies.first)
+      next unless row && !row.fetch(:directors).include?(identity) && row.fetch(:descriptor) == card.except("facts")
+
+      facts = card.fetch("facts")
+      next unless facts.size.between?(1, 2) && facts.uniq == facts &&
+        (facts - seed_facts).empty? && (facts - row.fetch(:facts)).empty? && facts.any? { |fact| fact["type"] == "tag" }
+
+      [row.fetch(:entry), facts]
+    end
   end
 
   private

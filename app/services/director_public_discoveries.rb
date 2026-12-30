@@ -37,14 +37,7 @@ class DirectorPublicDiscoveries
 
   def owned_entries(ids)
     scopes = [Movie.where(source_key: @source.key), Series.where(source_key: @source.key)]
-    scopes.flat_map do |scope|
-      scope.with_catalog_metadata_identities.find_each.filter_map do |entry|
-        # Unverified hints can suppress a possibly duplicate external card,
-        # but never provide authority to link or claim it is playable.
-        id = CatalogPublicIdentity.imdb_reference(entry) || entry.catalog_imdb_id
-        [id, entry] if ids.include?(id)
-      end
-    end.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+    DirectorWorkLookup.for_ids(scopes, ids, include_hints: true)
   end
 
   def visible?(entry)

@@ -142,6 +142,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161100) do
     t.string "provider", null: false
     t.string "person_id", null: false
     t.string "state", default: "idle", null: false
+    t.boolean "blocking_failure", default: false, null: false
     t.string "signature"
     t.string "request_token"
     t.json "publication"
@@ -550,6 +551,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161100) do
     t.json "result"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "blocking_failure", default: false, null: false
     t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
   end
 

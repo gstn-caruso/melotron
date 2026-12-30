@@ -105,6 +105,57 @@ class DirectorRelationsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "known no-turn failure is terminal for the director without blocking general research; unknown transport blocks" do
+    fake = Object.new
+    fake.define_singleton_method(:allows?) { |_| true }
+    fake.define_singleton_method(:generate) do |_|
+      raise MelotronCodexSaga::EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
+    end
+    refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
+    refute DirectorRelationPlan.last.blocking_failure?
+    refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
+    refute CatalogResearchSchedule.new(source: @source).send(:blocked?)
+
+    DirectorRelationPlan.last.update!(state: "idle", attempted_at: nil)
+    fake.define_singleton_method(:generate) { |_| raise MelotronCodexSaga::Unavailable }
+    refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
+    assert DirectorRelationPlan.last.blocking_failure?
+    assert CatalogResearchSchedule.new(source: @source).send(:blocked?)
+  end
+
+  test "GET reads selected IDs and director evidence without materializing irrelevant catalogue records" do
+    fake = Object.new
+    fake.define_singleton_method(:allows?) { |_| true }
+    fake.define_singleton_method(:generate) { |_| { "selections" => [{ "id" => "tt2222222", "evidence" => [0] }] } }
+    assert DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
+    other = public_work("Q1003", "tt6666666", ["Q200"], "External recommendation", related: true)
+    PublicWorkResearch.create!(seed_kind: "director", seed_id: "Q100", state: "completed", published_at: Time.current,
+      result: { "director" => "Q100", "filmography" => [], "truncated" => false, "recommendations" => [other] })
+    measurement = -> do
+      loaded = 0
+      queries = []
+      instantiate = ->(*args) { payload = args.last; loaded += payload[:record_count] if %w[Movie MediaItem Series CatalogGroup].include?(payload[:class_name]) }
+      sql = ->(*args) { payload = args.last; queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(instantiate, "instantiation.active_record") do
+        ActiveSupport::Notifications.subscribed(sql, "sql.active_record") do
+          get catalog_person_path(provider: "wikidata", id: "Q100")
+        end
+      end
+      assert_response :success
+      assert_select "#director-local-related a[href=?]", media_item_path(@good)
+      assert_select "#director-external-related [data-external-discovery-id=tt6666666]"
+      [loaded, queries.size]
+    end
+    baseline = measurement.call
+    Movie.insert_all!(200.times.map do |i|
+      { source_key: @source.key, title: "Irrelevant #{i}", kind: "movie", category: "Movies", search_text: "irrelevant #{i}",
+        relative_path: "Movies/Irrelevant #{i}.mkv", byte_size: 1, file_modified_at: Time.current, scan_token: "test" }
+    end)
+    after = measurement.call
+    assert_operator after[0], :<=, baseline[0] + 10
+    assert_operator after[1], :<=, baseline[1] + 10
+  end
+
   private
 
   def public_work(qid, id, directors, title, related: false)

@@ -23,7 +23,11 @@ class DirectorRelationPlan < ApplicationRecord
     end
     return false unless token
 
-    publication = input.candidates.empty? ? [] : input.publication(model.generate(input.inventory))
+    inventory = input.inventory
+    submitted = input.candidates.any?
+    result = model.generate(inventory) if submitted
+    received = true
+    publication = submitted ? input.publication(result) : []
     current = DirectorRelationsInput.new(source: source, identity: identity)
     plan.with_lock do
       next false unless plan.request_token == token && plan.state == "running"
@@ -35,8 +39,15 @@ class DirectorRelationPlan < ApplicationRecord
         publication: publication, generated_at: Time.current)
       true
     end
-  rescue MelotronCodexSaga::Unavailable
-    plan&.with_lock { plan.update!(state: "failed", request_token: nil) if token && plan.request_token == token }
+  rescue MelotronCodexSaga::Unavailable => error
+    uncertain = if error.is_a?(MelotronCodexSaga::EntityResearchFailure)
+      error.uncertain
+    else
+      submitted && !received
+    end
+    plan&.with_lock do
+      plan.update!(state: "failed", request_token: nil, blocking_failure: !!uncertain) if token && plan.request_token == token
+    end
     false
   end
 
@@ -44,13 +55,6 @@ class DirectorRelationPlan < ApplicationRecord
     plan = find_by(source_key: source.key, provider: identity.provider, person_id: identity.id, state: "completed")
     return [] unless plan&.publication.is_a?(Array)
 
-    # Revalidate only against the live local catalogue. Hidden works are
-    # never shown or moved into a different category as external discoveries.
-    input = DirectorRelationsInput.new(source: source, identity: identity, items: items.where(kind: "movie"), series: series.where(kind: "series"))
-    plan.publication.first(MelotronCodexSaga::DirectorRelationsProtocol::LIMIT).filter_map do |card|
-      next unless card.is_a?(Hash)
-      entry = input.valid_card(card)
-      [entry, card.fetch("facts")] if entry
-    end
+    DirectorRelationsInput.cards_for(identity: identity, publication: plan.publication, items: items, series: series)
   end
 end

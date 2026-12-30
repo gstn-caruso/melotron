@@ -38,7 +38,10 @@ class PublicWorkResearch < ApplicationRecord
 
     begin
       contract, input = row.contract_input
-      value = contract.validate_result(input, model.generate(**input.transform_keys(&:to_sym)))
+      submitted = true
+      response = model.generate(**input.transform_keys(&:to_sym))
+      received = true
+      value = contract.validate_result(input, response)
       row.with_lock do
         unless row.request_token == token && row.state == "running"
           attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
@@ -48,9 +51,16 @@ class PublicWorkResearch < ApplicationRecord
         attempt&.finish!(state: "completed", metrics: model.attempt_metrics)
         true
       end
-    rescue MelotronCodexSaga::Unavailable
+    rescue MelotronCodexSaga::Unavailable => error
+      uncertain = if error.is_a?(MelotronCodexSaga::EntityResearchFailure)
+        error.uncertain
+      else
+        submitted && !received
+      end
       row.with_lock do
-        row.update!(state: "failed", request_token: nil) if row.request_token == token && row.state == "running"
+        if row.request_token == token && row.state == "running"
+          row.update!(state: "failed", request_token: nil, blocking_failure: kind == "director" && !!uncertain)
+        end
         attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
       end
       false

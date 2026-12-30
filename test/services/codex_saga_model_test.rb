@@ -137,7 +137,9 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     assert_equal "low", channel.requests.find { |r| r[:method] == "turn/start" }.fetch(:params).fetch(:effort)
     bad = FakeChannel.new(model: contract::MODEL, windows: { "primary" => { "usedPercent" => 1 }, "secondary" => nil })
     provider = AppServer.new(quota: quota, director_relations_enabled: true, director_relations_pilot: ["wikidata:Q100"], channel_factory: -> { bad })
-    assert_raises(UnverifiedQuotaWindow) { provider.generate_director_relations(input) }
+    failure = assert_raises(EntityResearchFailure) { provider.generate_director_relations(input) }
+    refute failure.attempt.fetch("turn_started")
+    refute failure.uncertain
     refute bad.requests.any? { |r| r[:method] == "thread/start" }
     disabled = AppServer.new(quota: quota, channel_factory: -> { raise "not allowed" })
     assert_raises(Unavailable) { disabled.generate_director_relations(input) }

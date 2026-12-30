@@ -42,7 +42,7 @@ class CatalogResearchSchedule
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
       row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
-      return unless row && !rows.where(state: %w[running failed]).where.not(id: row.id).exists?
+      return unless row && !blocking_rows.where.not(id: row.id).exists? && !blocking_director_plans.exists?
       review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
       return unless row.reviewed_transport_attempt(review)
       @last_outcome = :budget
@@ -82,7 +82,17 @@ class CatalogResearchSchedule
   end
 
   def blocked?
-    rows.where(state: %w[running failed]).exists? || DirectorRelationPlan.where(state: %w[running failed]).exists?
+    blocking_rows.exists? || blocking_director_plans.exists?
+  end
+
+  def blocking_rows
+    rows.where(state: "running")
+      .or(rows.where(state: "failed").where.not(seed_kind: "director"))
+      .or(rows.where(state: "failed", seed_kind: "director", blocking_failure: true))
+  end
+
+  def blocking_director_plans
+    DirectorRelationPlan.where(state: "running").or(DirectorRelationPlan.where(state: "failed", blocking_failure: true))
   end
 
   def attempts_since(since, cover_end: false)
@@ -105,7 +115,7 @@ class CatalogResearchSchedule
     return false unless model.enabled?
     identity = model.identities.find do |person|
       plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: person.provider, person_id: person.id)
-      !plan || (!plan.checked_at || plan.checked_at <= now - 15.minutes) &&
+      !plan || (!%w[running failed].include?(plan.state) && (!plan.checked_at || plan.checked_at <= now - 15.minutes)) &&
         (!plan.attempted_at || plan.attempted_at <= now - 1.day)
     end
     return false unless identity

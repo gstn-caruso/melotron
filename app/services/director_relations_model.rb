@@ -25,9 +25,20 @@ class DirectorRelationsModel
   end
 
   def generate(data)
+    submitted = false
+    received = false
     identity = ScreenPersonIdentity.parse(data["director"])
     raise MelotronCodexSaga::Unavailable unless identity && allows?(identity)
 
-    Contract.validate_result(data, @transport.generate(Contract.request(data)))
+    envelope = Contract.request(data)
+    submitted = true
+    result = @transport.generate(envelope)
+    received = true
+    Contract.validate_result(data, result)
+  rescue MelotronCodexSaga::EntityResearchFailure
+    raise
+  rescue MelotronCodexSaga::Unavailable
+    raise if submitted && !received
+    raise MelotronCodexSaga::EntityResearchFailure.new({ "turn_started" => received, "tokens" => nil }, uncertain: false)
   end
 end

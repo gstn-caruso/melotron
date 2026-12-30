@@ -396,11 +396,14 @@ module MelotronCodexSaga
     end
 
     def generate_director_relations(data)
+      attempt = { "turn_started" => false, "tokens" => nil }
       raise Unavailable unless director_relations_allowed?(data)
 
       contract = DirectorRelationsProtocol
       contract.validate_inventory(data)
-      generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract)
+      generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract, attempt: attempt)
+    rescue Unavailable => error
+      raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain))
     end
 
     def generate_entity_research(data)

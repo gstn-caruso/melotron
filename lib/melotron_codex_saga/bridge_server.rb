@@ -97,13 +97,25 @@ module MelotronCodexSaga
       elsif contract == ScreenResearchProtocol
         raise Unavailable unless @provider.respond_to?(:screen_research_allowed?) && @provider.screen_research_allowed?(data)
       elsif contract == EntityResearchProtocol
-        raise Unavailable unless @provider.respond_to?(:entity_research_allowed?) && @provider.entity_research_allowed?(data)
+        unless @provider.respond_to?(:entity_research_allowed?) && @provider.entity_research_allowed?(data)
+          if DirectorResearchProtocol.reference?(data["reference"])
+            raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
+          end
+          raise Unavailable
+        end
       elsif contract == LocalMusicRelationsProtocol
         raise Unavailable unless @provider.respond_to?(:local_music_relations_allowed?) && @provider.local_music_relations_allowed?(data)
       elsif contract == DirectorRelationsProtocol
-        raise Unavailable unless @provider.respond_to?(:director_relations_allowed?) && @provider.director_relations_allowed?(data)
+        unless @provider.respond_to?(:director_relations_allowed?) && @provider.director_relations_allowed?(data)
+          raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
+        end
       end
-      raise Unavailable if @blocked || !admit_call?
+      if @blocked || !admit_call?
+        if contract == DirectorRelationsProtocol || contract == EntityResearchProtocol && DirectorResearchProtocol.reference?(data["reference"])
+          raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
+        end
+        raise Unavailable
+      end
 
       result = Timeout.timeout(CALL_TIMEOUT, Uncertain) do
         if contract == SectionProtocol
