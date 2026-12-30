@@ -35,6 +35,19 @@ class CatalogPersonProfile
     data.dig("descriptions", locale) || data.dig("descriptions", "en")
   end
 
+  def biography(data = details, locale: I18n.locale.to_s)
+    language = [locale, "es", "en"].uniq.find { |code| data.dig("biographies", code) }
+    data.dig("biographies", language)&.merge("language" => language) if language
+  end
+
+  def biography_url(extract)
+    "https://#{extract.fetch('language')}.wikipedia.org/w/index.php?oldid=#{extract.fetch('revision')}"
+  end
+
+  def biography_due?(data = details, at: Time.current)
+    data["biography_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
   def citizenships(data = details, locale: I18n.locale.to_s)
     Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en")).map { |country| country.fetch("name") }
   end
@@ -111,12 +124,23 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
         country.is_a?(Hash) && country.keys.sort == %w[name qid] && qid?(country["qid"]) && text?(country["name"], 100)
       end }
+    if data.key?("biographies") || data.key?("biography_checked_at")
+      if data.key?("biography_checked_at")
+        return false unless data["biography_checked_at"].is_a?(Integer) && data["biography_checked_at"].positive? &&
+          data["biography_checked_at"] <= 5.minutes.from_now.to_i
+      end
+      return false unless localized?(data["biographies"]) do |extract|
+          extract.is_a?(Hash) && (extract.keys - %w[text card title revision]).empty? && text?(extract["text"], 400) &&
+            text?(extract["title"], 250) && extract["revision"].is_a?(Integer) && extract["revision"].positive? &&
+            (!extract.key?("card") || (text?(extract["card"], 200) && extract["text"].include?(extract["card"])))
+        end
+    end
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
     return false if data.key?("portrait_retry_version") && data["portrait_retry_version"] != PORTRAIT_RETRY_VERSION
     if data.key?("portrait_file") || data.key?("portrait_retry_at")

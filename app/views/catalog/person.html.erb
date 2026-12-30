@@ -9,6 +9,7 @@
   <p class="detail-meta"><%= t("catalog.person_local_works") %></p>
   <%= render "catalog/person_facts", biography: biography, facts: facts %>
   <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
+  <%= render "catalog/person_biography_credit", biography: biography, facts: facts %>
   <%= link_to "Wikidata", biography.evidence_url, class: "portrait-credit" if facts.present? && (biography.description(facts) || biography.citizenships(facts).any?) %>
 <% end %>
 <% @person.works.each do |role, entries| %>

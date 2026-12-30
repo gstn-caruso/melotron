@@ -252,6 +252,7 @@ es:
       artista: Artista
       compositor: Composición
       interprete: Intérprete
+    person_biography_excerpt: "Extracto"
     person_portrait_resized: "Retrato redimensionado"
     person_citizenships: "Nacionalidad (ciudadanía)"
     person_local_works: "Obras disponibles en tu biblioteca"

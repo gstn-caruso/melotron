@@ -233,6 +233,7 @@ en:
       artista: Artist
       compositor: Composer
       interprete: Performer
+    person_biography_excerpt: "Excerpt"
     person_portrait_resized: "Resized portrait"
     person_citizenships: "Citizenship"
     person_local_works: "Works available in your library"

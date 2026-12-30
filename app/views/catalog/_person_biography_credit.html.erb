@@ -1,0 +1,4 @@
+<% extract = biography.biography(facts) %>
+<% if extract && extract[local_assigns[:card] ? "card" : "text"].present? %>
+  <span class="portrait-credit"><%= link_to "Wikipedia", biography.biography_url(extract) %> · <%= link_to "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/" %> · <%= t("catalog.person_biography_excerpt") %></span>
+<% end %>
