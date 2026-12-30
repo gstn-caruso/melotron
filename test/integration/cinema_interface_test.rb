@@ -81,6 +81,29 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_equal "standalone", JSON.parse(response.body).fetch("display")
   end
 
+  test "catalogue, profile, playback and installed app share the same neutral page color" do
+    [catalog_home_path, browse_path(tipo: "music"), media_item_path(@film, reproducir: 1),
+      profiles_path].each do |path|
+      get path
+      assert_response :success
+      assert_select "meta[name=theme-color][content='#141414']", count: 1
+    end
+
+    get root_path
+    assert_response :success
+    assert_select "meta[name=theme-color][content='#141414']", count: 1
+
+    get pwa_manifest_path
+    assert_response :success
+    manifest = JSON.parse(response.body)
+    assert_equal "#141414", manifest.fetch("background_color")
+    assert_equal "#141414", manifest.fetch("theme_color")
+
+    get "/sin-conexion"
+    assert_response :success
+    assert_includes response.body, "background: #141414"
+  end
+
   test "cache-only image endpoint remains safe for old clients" do
     path = MediaFiles.new(@film).send(:artifact_path, "backdrop.webp")
     get media_art_path(@film, fondo: 1, cache: 1)

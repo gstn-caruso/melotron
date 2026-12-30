@@ -476,7 +476,7 @@ es:
     pause: Pausar
     stop: Detener reproducción
     after_track: Al terminar
-    stop_after_track: Detener al terminar esta canción
+    stop_after_track: "Al terminar esta canción: detener reproducción"
     cancel_stop_after_track: Cancelar detener al terminar esta canción
     shuffle: Reproducción aleatoria
     repeat_off: Repetición desactivada

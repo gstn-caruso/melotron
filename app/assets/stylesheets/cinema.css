@@ -1,18 +1,5 @@
-/* Keep the edge canvas opaque and the same color as the sticky header.
-   Safari samples the page/viewport edge for its browser-owned chrome. */
-html:has(body > .cinema-page.flat-catalog-navigation),
-body:has(> .cinema-page.flat-catalog-navigation) {
-  background: #141414;
-}
-
-/* The audiovisual catalogue has its own palette; album/track and playback layouts are untouched. */
+/* Catalogue pages use the global palette, including the edge sampled by Safari. */
 .cinema-page {
-  --background: #141414;
-  --surface: #242424;
-  --surface-hover: #383838;
-  --border: #3a3a3a;
-  --text: #f5f5f5;
-  --muted: #b7b7b7;
   min-height: 100svh;
   background: var(--background);
   color: var(--text);
@@ -32,14 +19,14 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   align-items: center;
   gap: clamp(12px, 2vw, 30px);
   padding: max(6px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 6px max(var(--gutter), env(safe-area-inset-left));
-  background: #141414;
+  background: var(--background);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   pointer-events: auto;
 }
 .cinema-brand {
   flex: none;
-  color: #f7f7f7;
+  color: var(--text);
   font-weight: 850;
   font-size: clamp(17px, 2vw, 26px);
   letter-spacing: -.06em;
@@ -63,15 +50,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   border-radius: 4px;
   background: transparent;
   border: 0;
-  color: #c4c4c4;
+  color: var(--muted);
   font-weight: 600;
   font-size: clamp(13px, 1.1vw, 16px);
   padding-inline: 9px;
 }
-.flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"]) { color: #fff; font-weight: 800; }
-.flat-catalog-navigation .nav-link:hover { color: white; background: #ffffff0e; }
+.flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"]) { color: var(--text); font-weight: 800; }
+.flat-catalog-navigation .nav-link:hover { color: var(--text); background: var(--surface-hover); }
 .flat-catalog-navigation .nav-link:focus-visible, .flat-catalog-navigation .nav-link:focus {
-  color: #fff; background: #303030; box-shadow: none;
+  color: var(--text); background: var(--surface-hover); box-shadow: none;
   outline: 2px solid #fff; outline-offset: -2px; transform: none;
 }
 .flat-catalog-navigation .page:not(.page-home) { padding-block-start: 20px; }
@@ -87,18 +74,13 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(126px, 13vw, 205px)), 1fr));
   gap: 18px clamp(8px, 1vw, 14px);
 }
-.cinema-page :is(.media-movie, .media-series, .media-episode, .media-video) .card-image { background: #2a2a2a; }
-.cinema-page :is(.media-movie, .media-series, .media-episode, .media-video) .card-action { background: #fff; color: #141414; }
 .cinema-page .favorites-section:not(:has(.media-card)) { margin-bottom: 16px; }
 .cinema-page .favorites-section:not(:has(.media-card)) .section-head { margin-bottom: 4px; }
 .cinema-page .favorites-section:not(:has(.media-card)) .muted { font-size: 13px; }
-.flat-catalog-navigation .secondary-chips .chip { background: #242424; border-color: #383838; border-radius: 4px; }
-.flat-catalog-navigation .secondary-chips .chip.selected { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
+.flat-catalog-navigation .secondary-chips .chip { background: var(--surface); border-radius: 4px; }
+.flat-catalog-navigation .secondary-chips .chip.selected { background: var(--text); color: var(--background); border-color: var(--text); }
 /* Details share the catalog palette and its flat controls, without affecting the media dock. */
 .catalog-detail-page main .button { border-radius: 4px; min-height: 44px; white-space: normal; }
-.catalog-detail-page main .button-primary { background: #fff; color: #141414; border-color: #fff; }
-.catalog-detail-page main .button-secondary { background: var(--surface); border-color: var(--border); }
-.catalog-detail-page main .button-secondary:is(:hover, :focus-visible) { background: var(--surface-hover); }
 .catalog-detail-page main .button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .catalog-detail-page .catalog-details h2,
 .catalog-detail-page :is(.artist-top, .artist-library) h2 { font-size: clamp(19px, 1.8vw, 27px); font-weight: 800; letter-spacing: -.024em; }
@@ -135,7 +117,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 /* The header composes a sticky, flat nav with native controls in normal document flow. */
 .flat-catalog-navigation .nav-link:is([aria-current="page"], [aria-current="location"])::after {
   content: ""; position: absolute; inset-inline: 8px; inset-block-end: 2px;
-  height: 1px; background: #8d8d8d; pointer-events: none;
+  height: 1px; background: var(--muted); pointer-events: none;
 }
 .catalog-filter-row {
   display: flex; align-items: end; flex-wrap: wrap; gap: 8px 14px;
@@ -146,7 +128,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .catalog-native-filter label { font-size: 12px; font-weight: 700; color: var(--muted); }
 .catalog-native-filter select {
   font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 4px; min-height: 44px;
+  border-width: 1px; border-style: solid; border-radius: 4px; min-height: 44px;
   padding: 8px 28px 8px 10px; max-width: min(100%, 280px); cursor: pointer;
 }
 .catalog-native-filter select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -289,7 +271,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .saga-overview .detail-copy > :is(.saga-counts, .saga-series-details, .saga-metadata-link) { grid-column: 1 / -1; }
   .episode-row:has(.episode-play) { position: relative; }
   .episode-play { position: absolute; inset-inline-start: 8px; top: 14px; width: 44px; }
-  .catalog-detail-page main .episode-row .episode-play { background: #141414d9; color: #fff; }
+  .catalog-detail-page main .episode-row .episode-play { background: color-mix(in srgb, var(--background) 85%, transparent); color: var(--text); }
 }
 
 /* Declarative editorial variations reuse the existing cards and their natural
@@ -371,21 +353,21 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 /* Movie details: one cinematic, restrained header, then readable sections.
    The palette is a fixed set keyed by the effective catalogue genre. */
 .catalog-work-background {
-  --movie-accent: #2b303a;
-  --movie-base: #1c2026;
+  --movie-accent: var(--surface-hover);
+  --movie-base: var(--surface);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: clamp(18px, 2.4vw, 36px);
   background: radial-gradient(ellipse at top left, var(--movie-accent), transparent 75%),
-    linear-gradient(150deg, var(--movie-base), #141414 83%);
+    linear-gradient(150deg, var(--movie-base), var(--background) 83%);
   position: relative;
   isolation: isolate;
   border-radius: 6px;
   padding: clamp(14px, 2.4vw, 32px);
   margin-bottom: clamp(14px, 2.2vw, 32px);
 }
-.catalog-work-background.movie-theme--neutral .detail-cover { background: #242830; }
+
 .catalog-work-background > :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) { padding: 0; margin: 0; background: none; min-width: 0; }
 .catalog-work-background > :is(.movie-information,.saga-information,.series-information,.extra-information) { min-width: 0; }
 .movie-theme--action-adventure { --movie-accent: #363020; --movie-base: #27241d; }
@@ -472,16 +454,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-overview .detail-heading { gap: clamp(16px, 3vw, 40px); }
 .movie-overview .detail-copy { max-width: none; }
 .movie-overview .detail-description { max-width: 90ch; }
-.movie-overview .detail-meta { color: #c5c6cb; }
+.movie-overview .detail-meta { color: var(--muted); }
 .movie-reactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; min-width: 0; }
 .movie-preference-form { margin: 0; }
-.movie-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
 .movie-hidden-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
 .movie-overview .movie-director {
-  margin: 12px 0 0; color: #e4e4e4; font-size: .92rem; overflow-wrap: anywhere;
+  margin: 12px 0 0; color: var(--text); font-size: .92rem; overflow-wrap: anywhere;
 }
 .movie-overview .movie-director > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 0; border: 0; }
-.movie-overview .movie-director dt { color: #c5c6cb; font-weight: 500; }
+.movie-overview .movie-director dt { color: var(--muted); font-weight: 500; }
 .movie-overview .movie-director dd { display: inline; margin: 0; }
 .movie-information, .movie-participation {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 2.3vw, 34px);
@@ -577,7 +558,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .detail-overview .watch-status .detail-actions { margin: 0; }
 .detail-overview .watch-status h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .detail-overview .watch-status p { margin: 0; font-size: .86rem; }
-.detail-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
+.detail-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: var(--text); color: var(--background); border-color: var(--text); }
 
 /* Trusted optional curated scene, with the same protected reading plane. */
 .saga-intro.movie-scene--digital-network::before {

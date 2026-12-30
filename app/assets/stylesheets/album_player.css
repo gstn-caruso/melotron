@@ -1,4 +1,3 @@
-.album-view, .music-session { --album-line: #ffffff19; }
 .album-view {
   --album-queue-add-size: 34px;
   max-width: 1480px;
@@ -12,7 +11,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 12px;
-  background: radial-gradient(ellipse at 85% 10%, var(--accent-tint), #211b2a 75%);
+  background: radial-gradient(ellipse at 85% 10%, var(--accent-tint), var(--surface) 75%);
   color: var(--accent-text);
 }
 
@@ -23,32 +22,17 @@
 .album-meta span::before { content: "·"; margin-inline-end: 9px; }
 .album-actions + :is(.detail-description, .film-synopsis) { margin-top: 14px; }
 
-.album-play {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 9px clamp(12px, 5cqi, 16px);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.album-play:hover, .album-control-primary:hover { filter: brightness(1.11); }
+.album-play { min-height: 48px; padding: 9px clamp(12px, 5cqi, 16px); }
+.album-control-primary:hover { filter: brightness(1.11); }
 .album-play span { display: grid; place-items: center; }
-.album-enqueue { inline-size: 48px; padding: 0; border-color: #ffffff42; background: #ffffff18; color: var(--text); }
-.album-enqueue:hover { background: #ffffff26; }
+.album-enqueue { inline-size: 48px; padding: 0; }
 
 .album-tracks {
   min-width: 0;
   padding: clamp(15px, 2vw, 25px);
-  border: 1px solid var(--album-line);
+  border: 1px solid var(--border);
   border-radius: 16px;
-  background: #1a171f;
+  background: var(--surface);
 }
 .album-disc { padding: 16px 8px 3px; color: var(--accent-text); font-size: 13px; }
 
@@ -62,7 +46,7 @@
 
 .album-track-columns {
   min-height: 31px;
-  border-bottom: 1px solid var(--album-line);
+  border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: 12px;
   margin-inline-end: calc(2 * var(--album-queue-add-size));
@@ -80,7 +64,7 @@
   position: absolute;
   inset: 0 8px auto;
   height: 1px;
-  background: var(--album-line);
+  background: var(--border);
   pointer-events: none;
 }
 .album-queue-add { justify-self: end; }
@@ -104,7 +88,7 @@
 .album-empty { margin: 22px 0; color: var(--muted); }
 
 :is(.album-track-row, .artist-top-track, .album-queue-entry, .album-queue-current .album-queue-track):is(:hover, :focus-within) {
-  background: #ffffff1a;
+  background: var(--surface-hover);
 }
 :is(.album-track-row, .artist-top-track, .album-queue-entry):is(:hover, :focus-within) small { color: var(--text); }
 :is(.album-track, .artist-top-track)[aria-current="true"] strong { color: var(--accent-text); }
@@ -200,7 +184,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px;
   background: transparent;
   color: var(--muted);
 }
@@ -208,8 +192,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
 :is(.album-dock, .album-queue, .album-fullscreen-header) .album-control { width: 44px; height: 44px; border-radius: 4px; }
 .album-dock .album-control.album-stop-after { width: auto; padding-inline: 6px; font-size: 11px; font-weight: 700; gap: 0; align-content: center; white-space: nowrap; }
 .album-stop-after[aria-pressed="true"] { background: var(--accent-tint); }
-.album-stop-after[aria-pressed="true"]::after { display: none; }
-.album-control:not(:disabled):hover { color: var(--text); background: #ffffff0c; }
+.album-control:not(:disabled):hover { color: var(--text); background: var(--surface-hover); }
 .album-control:disabled { opacity: .35; cursor: default; }
 .album-control.album-control-primary { width: 44px; height: 44px; border-radius: 4px; color: var(--on-accent); background: var(--accent); }
 .album-control[aria-expanded="true"], .album-toggle[aria-pressed="true"]:not(:disabled) { color: var(--accent-text); }
@@ -231,7 +214,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
 .album-timeline span:first-child { justify-self: end; }
 .album-slider {
   --slider-fill: 0%;
-  --slider-track: linear-gradient(to right, var(--accent-text) var(--slider-fill), #4a4650 var(--slider-fill));
+  --slider-track: linear-gradient(to right, var(--accent-text) var(--slider-fill), color-mix(in srgb, var(--muted) 55%, var(--surface)) var(--slider-fill));
   width: 100%;
   height: 20px;
   margin: 0;
@@ -273,11 +256,11 @@ body {
   min-height: 0;
   overflow: hidden;
 }
-.album-queue-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px 8px 16px; border-bottom: 1px solid var(--album-line); }
+.album-queue-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px 8px 16px; border-bottom: 1px solid var(--border); }
 .album-queue-header h2 { font-size: 16px; }
 .album-queue-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 12px; }
 .album-queue-content h3 { padding-inline: 4px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-.album-queue-current { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--album-line); }
+.album-queue-current { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .album-queue-current a { color: var(--accent-text); }
 .album-queue-current a:hover { text-decoration: underline; }
 .album-queue ol { list-style: none; margin: 0; padding: 0; }
@@ -288,7 +271,7 @@ body {
   align-items: center;
   border-radius: 0;
 }
-.album-queue-entry + .album-queue-entry { border-top: 1px solid var(--album-line); }
+.album-queue-entry + .album-queue-entry { border-top: 1px solid var(--border); }
 .album-queue-entry[data-drop]::after {
   position: absolute;
   z-index: 1;
@@ -404,7 +387,7 @@ html:has(.album-fullscreen[open]) { overflow: hidden; }
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--album-line);
+  border-bottom: 1px solid var(--border);
 }
 .album-fullscreen-header h2 { color: var(--accent-text); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
 .album-fullscreen-header p { margin-top: 3px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }

@@ -15,8 +15,7 @@
           data: { album_fallback: true } do %>
           <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
         <% end %>
-        <%= render "media/album_play", label: t("player.play_all_albums"), remote_focus: true,
-          additional_classes: "button button-primary" %>
+        <%= render "media/album_play", label: t("player.play_all_albums"), remote_focus: true %>
       <% elsif (track = @artist_top_tracks.first || @artist_suggested_tracks&.first) %>
         <%= link_to media_item_path(track, reproducir: 1), class: "button button-primary", data: { remote_focus: true } do %>
           <%= icon(:play, size: 19) %> <%= t("ui.play") %>

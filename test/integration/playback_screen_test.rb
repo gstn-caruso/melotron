@@ -41,6 +41,7 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select ".audio-view h1", text: "Suelta"
       assert_select ".playback-header [data-remote-return][href=?]", browse_path(tipo: "music")
       assert_select ".audio-view [data-start-track]"
+      assert_select ".audio-view button.album-play.button.button-primary[data-album-play][hidden]", count: 1
       assert_select "[data-music-session] audio[src=?]", media_stream_path(loose)
       assert_select ".album-dock > .album-dock-body", count: 1
       assert_select ".album-dock-body.glass-surface", count: 0

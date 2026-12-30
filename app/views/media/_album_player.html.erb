@@ -25,16 +25,7 @@ end %>
     </p>
     <div class="detail-actions album-actions">
       <% if tracks.any? %>
-        <%= link_to media_item_path(tracks.first, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
-          <%= icon(:play, size: 19) %> <%= t("player.play_album") %>
-        <% end %>
-        <%= render "media/album_play", label: t("player.play_album"), remote_focus: true, additional_classes: "button button-primary" %>
-        <% enqueue_label = t("player.enqueue_at_end") %>
-        <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
-            aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
-            data-added-label="<%= t("player.playlist_added_to_queue", title: album.display_title) %>" hidden>
-          <%= icon(:queue, size: 21) %>
-        </button>
+        <%= render "media/album_play_controls", first_track: tracks.first, label: t("player.play_album"), release_title: album.display_title %>
       <% end %>
       <%= render "shared/favorite_button", entry: album, style: :album %>
       <%= render "shared/manual_metadata_link", entry: album unless @playing %>
@@ -43,10 +34,7 @@ end %>
   <% end %>
   <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
     <% if tracks.any? %>
-      <div class="album-track-columns" aria-hidden="true">
-        <span>#</span><span><%= t("player.track_title") %></span>
-        <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
-      </div>
+      <%= render "media/audio_track_columns" %>
       <% discs.each do |number, entries| %>
         <% if discs.size > 1 || number > 1 %>
           <h2 class="album-disc" id="album-disc-<%= number %>"><%= t("catalog.disc", number: number) %></h2>

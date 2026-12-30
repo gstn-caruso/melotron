@@ -6,7 +6,7 @@
     <title><%= content_for?(:title) ? "#{yield(:title)} · Melotron" : "Melotron" %></title>
     <%# Let the browser inset the viewport; do not opt into obscured display edges. %>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=auto">
-    <meta name="theme-color" content="<%= signed_in && !content_for?(:player_layout) ? "#141414" : "#110f14" %>">
+    <meta name="theme-color" content="#141414">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>

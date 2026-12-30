@@ -1,0 +1,13 @@
+<%# locals: (title:, metadata:, reason:, canonical_id: nil) %>
+<%= tag.li class: "external-discovery-item", data: { external_discovery_id: canonical_id } do %>
+  <article>
+    <div class="external-discovery-heading">
+      <h3><%= title %></h3>
+      <p class="muted"><%= metadata %></p>
+    </div>
+    <p class="external-discovery-reason"><%= reason %></p>
+    <div class="external-discovery-sources">
+      <%= yield %>
+    </div>
+  </article>
+<% end %>

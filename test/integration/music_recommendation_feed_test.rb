@@ -40,6 +40,14 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
       end
       assert_equal [SEED], model.calls
       assert_equal 1, MediaItem.count
+      get music_artist_path(nombre: "Seed Artist"), headers: { "Accept-Language" => "es" }
+      assert_response :success
+      assert_select "section[aria-labelledby=artist-external-discoveries] .external-discovery-item" do
+        assert_select "article .external-discovery-heading h3", text: "Candidate"
+        assert_select ".external-discovery-reason", text: /ListenBrainz/
+        assert_select ".external-discovery-sources a[href=?][rel='noopener noreferrer'][data-remote-focus]", Contract.mb_url(ARTIST), count: 1
+        assert_select ".external-discovery-sources a[href=?][rel='noopener noreferrer'][data-remote-focus]", Contract.lb_url(SEED), count: 1
+      end
 
       post sign_in_path, params: { profile_id: other.id }
       get music_recommendations_path

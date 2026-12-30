@@ -18,7 +18,7 @@
       <div class="hero-actions">
         <% if featured.playable? %>
           <%= link_to featured.url(reproducir: 1), id: "#{id}-play", class: "button button-primary" do %><%= icon(:play, size: 18) %> <%= t("ui.play") %><% end %>
-          <%= link_to featured.url, id: "#{id}-details", class: "button button-glass", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
+          <%= link_to featured.url, id: "#{id}-details", class: "button button-secondary", data: { remote_focus: true } do %><%= icon(:info, size: 19) %> <%= t("ui.details") %><% end %>
         <% else %>
           <%= link_to featured.url, id: "#{id}-#{entry.kind}", class: "button button-primary", data: { remote_focus: true } do %><%= t("home.open_#{entry.kind}") %> <%= icon(:arrow, size: 18) %><% end %>
         <% end %>

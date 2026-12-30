@@ -78,7 +78,8 @@ function playerFixture() {
   const repeat = dock.querySelector("[data-audio-repeat]");
   repeat.dataset = { offLabel: "Repeat off", allLabel: "Repeat queue", trackLabel: "Repeat track" };
   const stopAfter = dock.querySelector("[data-audio-stop-after]");
-  stopAfter.dataset = { enableLabel: "Stop after this track", disableLabel: "Cancel stop after this track" };
+  stopAfter.dataset = { enableLabel: "After track: stop playback", disableLabel: "Cancel stop after this track" };
+  stopAfter.setAttribute("aria-label", stopAfter.dataset.enableLabel);
   const progress = {
     changeSource(track) { calls.push(`source:${track.title}`); audio.src = track.streamUrl; audio.currentSrc = audio.src; audio.currentTime = 0; audio.ended = false; },
     restart() { calls.push("restart"); audio.ended = false; },
@@ -117,12 +118,15 @@ test("stop-after is first priority on actual ended event and is one-shot; naviga
   assert.equal(f.repeat.title, "Repeat track");
   f.click(f.stopAfter);
   assert.equal(f.stopAfter.getAttribute("aria-pressed"), "true");
+  assert.equal(f.stopAfter.getAttribute("aria-label"), "After track: stop playback");
+  assert.equal(f.stopAfter.title, "Cancel stop after this track");
   f.showPage(undefined);
   assert.equal(f.stopAfter.getAttribute("aria-pressed"), "true");
   const before = f.calls.slice();
   f.end();
   assert.deepEqual(f.calls, before);
   assert.equal(f.stopAfter.getAttribute("aria-pressed"), "false");
+  assert.equal(f.stopAfter.getAttribute("aria-label"), "After track: stop playback");
   assert.equal(f.dock.querySelector("[data-audio-title]").textContent, "A");
   assert.equal(f.audio.paused, true);
   f.click(f.dock.querySelector("[data-audio-play]"));

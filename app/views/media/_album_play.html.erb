@@ -1,5 +1,6 @@
-<button type="button" class="<%= class_names('album-play', local_assigns[:additional_classes]) %>" data-album-play data-play-label="<%= label %>"
-  <%= tag.attributes(data: { remote_focus: local_assigns[:remote_focus] }) %> hidden>
+<%# locals: (label:, remote_focus: nil) %>
+<button type="button" class="album-play button button-primary" data-album-play data-play-label="<%= label %>"
+  <%= tag.attributes(data: { remote_focus: remote_focus }) %> hidden>
   <span data-icon-play><%= icon(:play, size: 19) %></span>
   <span data-icon-pause><%= icon(:pause, size: 19) %></span>
   <span data-play-text><%= label %></span>

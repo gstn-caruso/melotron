@@ -9,22 +9,17 @@
     <ul class="external-discovery-list">
       <% cards.each do |card| %>
         <% candidate = card.candidate %>
-        <li class="external-discovery-item">
-          <article>
-            <div class="external-discovery-heading"><h3><%= candidate.fetch("name") %></h3><p class="muted"><%= t("external_discoveries.kinds.artist") %></p></div>
-            <p class="external-discovery-reason"><%= safe_join(candidate.fetch("evidence").map { |fact| t("music_recommendations.evidence.#{fact.fetch('relation')}", artist: discoveries.seed_name, genre: fact["genre"], relationship: (t("music_recommendations.relationships.#{fact['relationship']}") if fact["relationship"])) }, " ") %></p>
-            <div class="external-discovery-sources">
-              <% if local %>
-                <%= link_to t("external_discoveries.open_local"), music_artist_path(nombre: card.local_name), data: { remote_focus: true } %>
-              <% else %>
-                <%= link_to t("music_recommendations.open_artist"), candidate.fetch("sources").first, rel: "noopener noreferrer", data: { remote_focus: true } %>
-              <% end %>
-              <% candidate.fetch("evidence").flat_map { |fact| fact.fetch("sources") }.uniq.each do |url| %>
-                <%= link_to(url.include?("listenbrainz.org") ? "ListenBrainz" : "MusicBrainz", url, rel: "noopener noreferrer", data: { remote_focus: true }) %>
-              <% end %>
-            </div>
-          </article>
-        </li>
+        <% reason = safe_join(candidate.fetch("evidence").map { |fact| t("music_recommendations.evidence.#{fact.fetch('relation')}", artist: discoveries.seed_name, genre: fact["genre"], relationship: (t("music_recommendations.relationships.#{fact['relationship']}") if fact["relationship"])) }, " ") %>
+        <%= render layout: "shared/external_discovery_card", locals: { title: candidate.fetch("name"), metadata: t("external_discoveries.kinds.artist"), reason: reason } do %>
+        <% if local %>
+          <%= link_to t("external_discoveries.open_local"), music_artist_path(nombre: card.local_name), data: { remote_focus: true } %>
+        <% else %>
+          <%= link_to t("music_recommendations.open_artist"), candidate.fetch("sources").first, rel: "noopener noreferrer", data: { remote_focus: true } %>
+        <% end %>
+        <% candidate.fetch("evidence").flat_map { |fact| fact.fetch("sources") }.uniq.each do |url| %>
+          <%= link_to(url.include?("listenbrainz.org") ? "ListenBrainz" : "MusicBrainz", url, rel: "noopener noreferrer", data: { remote_focus: true }) %>
+        <% end %>
+        <% end %>
       <% end %>
     </ul>
   </section>
