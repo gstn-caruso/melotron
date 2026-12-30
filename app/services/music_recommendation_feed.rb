@@ -19,7 +19,7 @@ class MusicRecommendationFeed
           candidate.fetch("evidence"), candidate.fetch("sources"), research.published_at)
       end
     end.uniq(&:artist_id)
-    exclude_owned(candidates).first(10)
+    exclude_owned(candidates).first(MelotronCodexSaga::MusicResearchProtocol::MAX_RECOMMENDATIONS)
   end
 
   private
@@ -29,7 +29,7 @@ class MusicRecommendationFeed
     keys = cards.map { |card| ArtistCredit.new(card.name).key }
     ids = cards.map(&:artist_id)
     owned_ids, owned_keys = Set.new, Set.new
-    scopes = [MediaCollection.in_source(@source).where(kind: "album"), MediaItem.in_source(@source).where(kind: "track")]
+    scopes = [MediaCollection.where(source_key: @source.key, kind: "album"), MediaItem.where(source_key: @source.key, kind: "track")]
     scopes.each do |scope|
       matches = scope.where(artist_key: keys).or(scope.where(manual_artist_key: keys))
         .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') IN (?)", ids))

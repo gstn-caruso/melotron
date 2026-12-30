@@ -47,7 +47,7 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
       assert_select "article.music-recommendation-card", count: 0
       refute_includes response.body, "Seed Artist"
 
-      track(source, "Already in library", "Candidate", ARTIST)
+      track(source, "Already in library", "Candidate", ARTIST).update!(available: false)
       post sign_in_path, params: { profile_id: owner.id }
       get music_recommendations_path
       assert_select "article.music-recommendation-card", count: 0

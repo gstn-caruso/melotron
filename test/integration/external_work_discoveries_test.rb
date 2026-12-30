@@ -98,6 +98,25 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_SCREEN_RESEARCH_PILOT"] = previous
   end
 
+  test "queued screen research cannot run for a replaced source" do
+    source = MediaSource.new
+    movie = item(source, "Seed film", SEED)
+    movie.create_imdb_title_match!(imdb_id: SEED, media_identity: movie.imdb_identity)
+    names = %w[MELOTRON_MEDIA_SOURCE MELOTRON_SCREEN_RESEARCH_ENABLED MELOTRON_SCREEN_RESEARCH_PILOT MELOTRON_SCREEN_RESEARCH_SOCKET]
+    prior = ENV.to_h.slice(*names)
+    Dir.mktmpdir do |root|
+      ENV.update("MELOTRON_MEDIA_SOURCE" => root, "MELOTRON_SCREEN_RESEARCH_ENABLED" => "1",
+        "MELOTRON_SCREEN_RESEARCH_PILOT" => "movie:#{SEED}", "MELOTRON_SCREEN_RESEARCH_SOCKET" => File.join(root, "absent.sock"))
+      assert ScreenResearchModel.new.allows?("movie:#{SEED}")
+      assert_not_equal source.key, MediaSource.new.key
+      assert_no_difference "PublicWorkResearch.count" do
+        RefreshScreenResearchJob.perform_now(source.key, "movie:#{SEED}")
+      end
+    ensure
+      names.each { |name| ENV[name] = prior[name] }
+    end
+  end
+
   private
   def item(source, title, imdb)
     MediaItem.create!(source_key: source.key, title: title, year: 2020, imdb_id: imdb, kind: "movie",
