@@ -69,6 +69,7 @@ class CatalogController < ApplicationController
 
     @tab = "music"
     navigate_catalog(tab: @tab)
+    @artist_research = ArtistResearchDiscoveries.new(@artist, source)
     @artist_decades = @artist.decades
     @artist_decade = params[:decada].presence_in(@artist_decades.keys.map { |year| year&.to_s || "sin-fecha" })
     @artist_albums = if @artist_decade
@@ -127,6 +128,7 @@ class CatalogController < ApplicationController
       @saga_films = visible_items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
       load_discussion(@collection)
       load_external_scores(@collection)
+      load_research_recommendations(@collection)
     end
     navigate_catalog(folder: @collection.category, tab: @tab, saga_navigation: @saga_navigation)
   end

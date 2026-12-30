@@ -1,8 +1,8 @@
-<%# locals: (cards:) %>
-<section class="external-work-discoveries" aria-labelledby="external-discovery-title">
+<%# locals: (cards:, local: false) %>
+<section class="external-work-discoveries" aria-labelledby="<%= local ? "local-discovery-title" : "external-discovery-title" %>">
   <div class="page-heading music-recommendations-heading">
-    <h2 id="external-discovery-title"><%= t("external_discoveries.title") %></h2>
-    <p><%= t("external_discoveries.intro") %></p>
+    <h2 id="<%= local ? "local-discovery-title" : "external-discovery-title" %>"><%= t(local ? "external_discoveries.local_title" : "external_discoveries.title") %></h2>
+    <p><%= t(local ? "external_discoveries.local_intro" : "external_discoveries.intro") %></p>
   </div>
   <ul class="external-discovery-list">
     <% cards.each do |card| %>
@@ -14,7 +14,19 @@
           </div>
           <p class="external-discovery-reason"><%= safe_join(card.fetch("evidence").map { |fact| t("external_discoveries.reasons.#{fact.fetch('relation')}", label: fact.fetch("label")) }, " ") %></p>
           <div class="external-discovery-sources">
-            <%= link_to t("external_discoveries.discover"), card.fetch("external_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
+            <% if local %>
+              <% target = card.fetch("local_entry") %>
+              <% path = if card["kind"] == "artist"
+                music_artist_path(nombre: target.display_artist)
+              elsif target.is_a?(MediaCollection)
+                media_collection_path(target)
+              else
+                media_item_path(target)
+              end %>
+              <%= link_to t("external_discoveries.open_local"), path, data: { remote_focus: true } %>
+            <% else %>
+              <%= link_to t("external_discoveries.discover"), card.fetch("external_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
+            <% end %>
             <%= link_to t("external_discoveries.seed_evidence"), card.fetch("evidence").first.fetch("sources").first,
               rel: "noopener noreferrer", data: { remote_focus: true } %>
             <%= link_to t("external_discoveries.evidence"), card.fetch("source_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>

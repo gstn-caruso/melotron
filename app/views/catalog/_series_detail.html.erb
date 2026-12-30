@@ -46,5 +46,6 @@
   <%= render "catalog/grid_section", id: "series-saga-films", entries: films, title: t("sagas.series_films"),
     results: true, show_posters: true, card_options: { action_icon: :info }, saga_navigation: navigation %>
   <%= render "media/discussion", entry: collection, discussion: discussion %>
+  <%= render "shared/external_work_discoveries", cards: @local_research_discoveries, local: true if @local_research_discoveries.present? %>
   <%= render "shared/external_work_discoveries", cards: external_discoveries if external_discoveries.present? %>
 </article>

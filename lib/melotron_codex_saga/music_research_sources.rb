@@ -33,13 +33,19 @@ module MelotronCodexSaga
           client.start do |http|
             request = Net::HTTP::Get.new(uri, "Accept" => "application/json", "User-Agent" => "Melotron/1.0 (https://github.com/gstn-caruso/melotron)")
             http.request(request) do |response|
+              cooldown = ProviderCooldown.from_response(uri.host == "musicbrainz.org" ? "musicbrainz" : "listenbrainz", response)
+              raise cooldown if cooldown
               raise Unavailable unless response.is_a?(Net::HTTPSuccess) && response.content_type == "application/json"
               body = "".b
               response.read_body do |chunk|
                 body << chunk
                 raise Unavailable if body.bytesize > MAX_BODY
               end
-              JSON.parse(body)
+              data = JSON.parse(body)
+              if uri.host == "musicbrainz.org" && data.is_a?(Hash) && data["error"].to_s.match?(/currently busy/i)
+                raise ProviderCooldown.new("musicbrainz", 3600)
+              end
+              data
             end
           end
         end

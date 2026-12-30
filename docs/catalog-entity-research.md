@@ -1,0 +1,49 @@
+# Investigación programada del catálogo
+
+Un solo trabajo recurrente `ResearchCatalogEntityJob` ofrece una oportunidad cada
+20 segundos (tres por minuto), no tres llamadas en paralelo. El scheduler
+selecciona una identidad pública vigente y con investigación vencida; la
+concurrencia de Solid Queue y el mismo lock de los importadores convencionales
+impiden superposiciones. No hay botones o llamadas desde las vistas. Las
+fichas consultan dossiers almacenados, separan coincidencias locales exactas
+de sugerencias externas y conservan los demás componentes.
+
+La programación no se registra cuando está deshabilitada. Los controles
+**no** se activan como parte de esta entrega:
+- Aplicación: `MELOTRON_ENTITY_RESEARCH_ENABLED=1` y
+  `MELOTRON_ENTITY_RESEARCH_SOCKET` (socket privado existente).
+- Host: `MELOTRON_CODEX_ENTITY_RESEARCH_VERIFIED=1`, además de la guardia ya
+  existente de cuenta ChatGPT, verificación de inclusión, ambas ventanas de
+  cuota numéricas por debajo del 80%, ningún crédito pago ni fallback.
+- Presupuesto diario: `MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT` entero 1–120,
+  default 24. El puente mantiene también su límite agregado de 20 intentos/hora.
+  No se prometen tres llamadas reales/minuto: cada turno puede durar más y
+  deben respetarse presupuesto, cuota, rate limits y espera del proveedor.
+
+Una película, serie, video o episodio necesita identidad IMDb oficial, confirmada o públicamente corroborada con prueba vigente y apropiada al catálogo (episodios: padre y numeración comprobados).
+Una saga es elegible sólo con franquicia pública común comprobada por dos o
+más obras distintas; un título o carpeta privada no sirve. Un álbum requiere
+MusicBrainz release-group vigente y una correspondencia Wikidata verificable
+para obtener sus relaciones; cuando no existe, no se inventa una asociación.
+Las bandas/artistas se investigan por MBID de créditos públicos persistidos,
+sin usar gustos ni historial de reproducción para elegir consultas.
+Las pistas no generan miles de turnos propios: contribuyen identidades de
+artistas. Las identidades públicas sin IMDb (salvo franquicias QID y álbumes MBID) aún no son semillas. Otros videos, discos, sagas o episodios sin identidad confiable
+quedan pendientes de enriquecimiento convencional.
+
+Las fuentes son Wikidata (consultas tipadas predefinidas), MusicBrainz y
+ListenBrainz (artistas), y un contexto breve de Wikipedia a partir de una
+entidad que la fuente ya devolvió. Wikipedia debe corroborar QID exacto;
+los extractos breves atribuidos sólo ayudan a elegir relevancia, nunca
+fabrican la relación. El agente usa herramientas aisladas; no dispone de
+navegador general, shell, URL libre, datos privados ni descargas multimedia.
+La lista conserva hasta cinco hallazgos documentados con motivos variados
+y enlaces a evidencia.
+
+Las huellas, publicación, estado y fecha de intento están en el mismo dossier.
+La investigación tarda como máximo el turno acotado; tras una publicación se
+mantiene 30 días si no cambia la evidencia (mínimo un día entre intentos).
+Una falla ambigua no dispara reintentos ni otros turnos automáticos hasta
+inspección operativa. Un 429/503 propaga únicamente grupo y tiempo de cooldown
+al checkpoint compartido de metadatos (mínimo una hora y respeto Retry-After).
+Los resultados existentes nunca se borran al fallar una renovación.

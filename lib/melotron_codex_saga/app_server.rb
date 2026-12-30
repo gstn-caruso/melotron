@@ -199,6 +199,9 @@ module MelotronCodexSaga
           raise Unavailable if text.bytesize > 16 * 1024
           @channel.send_message(id: message["id"], result: { success: true,
             contentItems: [{ type: "inputText", text: text }] })
+        rescue ProviderCooldown
+          @channel.send_message(id: message["id"], error: REJECTION)
+          raise
         rescue Unavailable, KeyError, JSON::GeneratorError, TypeError
           @channel.send_message(id: message["id"], error: REJECTION)
           raise Unavailable
@@ -245,7 +248,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -254,6 +257,7 @@ module MelotronCodexSaga
       @context_enabled = context_enabled
       @context_pilot = ContextProtocol.pilot_references(context_pilot)
       @research_enabled = research_enabled
+      @entity_research_enabled = entity_research_enabled
       @research_pilot = MusicResearchProtocol.pilot_ids(research_pilot)
       @research_sources_factory = research_sources_factory
       @screen_research_enabled = screen_research_enabled
@@ -300,7 +304,7 @@ module MelotronCodexSaga
     end
 
     def research_allowed?(data)
-      @research_enabled && @research_pilot.include?(data["artist_id"])
+      MusicResearchProtocol.uuid?(data["artist_id"]) && (@entity_research_enabled || (@research_enabled && @research_pilot.include?(data["artist_id"])))
     end
 
     def generate_research(data)
@@ -312,7 +316,7 @@ module MelotronCodexSaga
     end
 
     def screen_research_allowed?(data)
-      @screen_research_enabled && @screen_research_pilot.include?(data["reference"])
+      ScreenResearchProtocol.reference?(data["reference"]) && (@entity_research_enabled || (@screen_research_enabled && @screen_research_pilot.include?(data["reference"])))
     end
 
     def generate_screen_research(data)
@@ -347,6 +351,9 @@ module MelotronCodexSaga
       started = false
       contract.validate_result(data, research ? research.publish(result) : result)
     rescue UnverifiedQuotaWindow
+      raise
+    rescue ProviderCooldown
+      client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
       raise
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
       client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)

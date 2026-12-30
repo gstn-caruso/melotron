@@ -17,6 +17,9 @@ module MelotronCodexSaga
         socket = UNIXSocket.new(@path)
         socket.write(JSON.generate(envelope) + "\n")
         response = Protocol.read_line(socket, Protocol::MAX_RESPONSE)
+        if Protocol.exact_keys?(response, %w[error group seconds]) && response["error"] == "provider_cooldown"
+          raise ProviderCooldown.new(response["group"], response["seconds"])
+        end
         raise Unavailable unless Protocol.exact_keys?(response, %w[result])
         response.fetch("result")
       ensure

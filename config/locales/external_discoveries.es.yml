@@ -1,5 +1,8 @@
 es:
   external_discoveries:
+    local_title: Relacionadas en tu biblioteca
+    local_intro: Obras de tu biblioteca con vínculos documentados con esta entidad.
+    open_local: Abrir ficha
     title: Recomendaciones
     intro: Fuera de tu biblioteca, seleccionados por sus vínculos documentados con esta obra.
     evidence: Wikidata · descubrimiento
@@ -15,6 +18,8 @@ es:
       album: Álbum
       music: Banda sonora
     reasons:
+      performer: Es intérprete acreditado de este álbum.
+      shared_performer: "Comparte intérprete: %{label}."
       director: "Mismo director: %{label}."
       subject: Trata el tema documentado «%{label}».
       franchise: Forma parte de %{label}.

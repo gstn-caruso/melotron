@@ -11,7 +11,7 @@ class ScreenResearchInput
 
   def self.find(source_key, reference)
     match = MelotronCodexSaga::ScreenResearchProtocol::PILOT.match(reference.to_s)
-    return unless match
+    return unless match && %w[movie series].include?(match[1]) && MelotronCodexSaga::ScreenResearchProtocol.reference?(reference)
     kind, id = match.captures
     model = kind == "movie" ? MediaItem : MediaCollection
     field = kind == "movie" ? :media_item_id : :media_collection_id

@@ -1,20 +1,63 @@
 # This is not the local RelatedMedia collection. Candidates are public
 # metadata, never MediaItems and never playback targets.
 class ExternalWorkDiscoveries
-  def initialize(entry)
+  def initialize(entry, visible_items: nil)
     @entry = entry
+    @visible_items = visible_items || MediaItem.where(source_key: entry.source_key, available: true)
   end
 
   def cards
-    input = ScreenResearchInput.new(@entry)
-    return [] unless input.seed_id
-    research = PublicWorkResearch.find_by(seed_kind: input.kind, seed_id: input.seed_id)
-    publication = research&.publication
-    return [] unless publication
-    publication.fetch("recommendations").reject { |candidate| local?(candidate) }.first(MelotronCodexSaga::ScreenResearchProtocol::MAX_RECOMMENDATIONS)
+    candidates.reject { |candidate| local?(candidate) }
+  end
+
+  def local_cards
+    candidates.filter_map do |candidate|
+      target = local_target(candidate)
+      candidate.merge("local_entry" => target) if target
+    end
   end
 
   private
+
+  def candidates
+    @candidates ||= begin
+      seed = CatalogResearchSeed.for(@entry)
+      if seed
+        research = PublicWorkResearch.find_by(seed_kind: seed.kind, seed_id: seed.id)
+        publication = research&.publication
+        if publication && (!seed.wikidata_qid || seed.wikidata_qid == publication["seed_qid"])
+          publication.fetch("recommendations").first(MelotronCodexSaga::ScreenResearchProtocol::MAX_RECOMMENDATIONS)
+        else
+          []
+        end
+      else
+        []
+      end
+    end
+  end
+
+  def local_target(candidate)
+    prefix, id = candidate.fetch("canonical_id").split(":", 2)
+    collections = MediaCollection.where(source_key: @entry.source_key, available: true)
+    case prefix
+    when "imdb"
+      scope, field = candidate["kind"] == "series" ? [collections.where(kind: "series"), :media_collection_id] :
+        [@visible_items.where(kind: %w[movie video episode]), :media_item_id]
+      scope.where(id: ImdbTitleMatch.where(imdb_id: id).select(field))
+        .or(scope.where(id: ImdbMatchDecision.where(imdb_id: id, status: "confirmed").select(field)))
+        .or(scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id))
+        .with_catalog_metadata_identities.order(:id).find { |entry| CatalogPublicIdentity.imdb_reference(entry) == id }
+    when "musicbrainz_release_group"
+      collections.where(kind: "album").where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", id)
+        .with_catalog_metadata_identities.order(:id).find { |entry| CatalogResearchSeed.for(entry)&.id == id }
+    when "musicbrainz_artist"
+      key = ArtistCredit.new(candidate.fetch("title")).key
+      collections.where(kind: "album").where(artist_key: key).or(collections.where(kind: "album", manual_artist_key: key))
+        .order(:id).find { |entry| MusicRecommendationSeeds.artist_for(entry)&.first == id }
+      # Artist routes are grouped by the local display artist; return an
+      # exact credited reference, not a guessed text search.
+    end
+  end
 
   def local?(candidate)
     kind = candidate.fetch("kind")
@@ -53,7 +96,8 @@ class ExternalWorkDiscoveries
     scope.where(imdb_id: id).or(scope.where("relative_path LIKE ?", "%#{id}%"))
       .or(scope.where(id: ImdbTitleMatch.where(imdb_id: id).select(field)))
       .or(scope.where(id: ImdbMatchDecision.where(imdb_id: id, status: "confirmed").select(field)))
-      .with_catalog_metadata_identities.any? { |entry| entry.catalog_imdb_id == id }
+      .or(scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id))
+      .with_catalog_metadata_identities.any? { |entry| CatalogPublicIdentity.imdb_reference(entry) == id || entry.catalog_imdb_id == id }
   end
 
   def owned_title?(scope, candidate)

@@ -1,9 +1,31 @@
 require "json"
+require "time"
 
 module MelotronCodexSaga
   class Unavailable < StandardError; end
   class Uncertain < Unavailable; end
   class UnverifiedQuotaWindow < Unavailable; end
+
+  class ProviderCooldown < Uncertain
+    GROUPS = %w[wikidata wikipedia musicbrainz listenbrainz].freeze
+    attr_reader :group, :seconds
+    def initialize(group, seconds)
+      raise Unavailable unless GROUPS.include?(group) && seconds.is_a?(Integer) && seconds.between?(3600, 999_999_999)
+      @group, @seconds = group, seconds
+      super("Public provider cooldown")
+    end
+
+    def self.from_response(group, response)
+      return unless %w[429 503].include?(response.code)
+      raw = response["Retry-After"].to_s
+      duration = if raw.match?(/\A\d{1,9}\z/)
+        raw.to_i
+      elsif !raw.empty?
+        [Time.httpdate(raw).to_i - Time.now.to_i, 0].max rescue nil
+      end
+      new(group, [[duration || 3600, 3600].max, 999_999_999].min)
+    end
+  end
 
   module Protocol
     MAX_REQUEST = 48 * 1024
