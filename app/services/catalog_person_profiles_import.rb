@@ -105,24 +105,32 @@ class CatalogPersonProfilesImport
       [language, text] if text
     end.to_h
     verified = CatalogPersonIdentityFacts.from(data, identity: identity)
-    countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
-    country_ids = countries | Array(verified&.fetch("citizenship_qids", nil))
-    entities = country_entities(country_ids)
-    names = country_names(country_ids, entities)
-    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions, "citizenships" => names)
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
     if verified
+      # Clear previous citizenship labels immediately if the current P27 set
+      # changed or is empty, before any subsequent provider request can defer.
       facts = with_identity_facts(facts, verified)
-      facts = with_citizenship_flags(facts, entities) if Array(verified["citizenship_qids"]).any?
+    elsif !profile.key?("identity_facts")
+      facts["citizenships"] = {}
     end
     filenames = claims(data, "P18").grep(String).uniq
     if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       facts["portrait_file"] = filenames.first
       facts["portrait_retry_at"] = 1.day.from_now.to_i
       facts["portrait"] = profile["portrait"] if profile.dig("portrait", "file") == filenames.first && cache.portrait(profile)
+    elsif !verified
+      # An invalid claims payload is not evidence of a changed photograph.
+      facts.merge!(profile.slice("portrait", "portrait_file", "portrait_retry_at"))
     end
     return false unless cache.store(facts)
-    return true unless facts["portrait_file"]
-    refresh_portrait(cache, cache.details)
+    ids = Array(verified&.fetch("citizenship_qids", nil))
+    if ids.any?
+      updated = with_citizenship_flags(cache.details, country_entities(ids))
+      return false unless cache.store(updated, at: Time.at(cache.details.fetch("checked_at")))
+    end
+    current = cache.details
+    return true unless verified && current["portrait_file"]
+    refresh_portrait(cache, current)
   end
 
   def enrich_identity_facts(identity, cache)
@@ -144,8 +152,10 @@ class CatalogPersonProfilesImport
   end
 
   def with_identity_facts(profile, verified)
-    updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i)
-    if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || verified["citizenship_qids"].blank?
+    ids = Array(verified["citizenship_qids"])
+    retained_names = profile.fetch("citizenships", {}).transform_values { |countries| countries.select { |country| ids.include?(country.fetch("qid")) } }
+    updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i, "citizenships" => retained_names)
+    if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || ids.empty?
       updated = updated.except("citizenship_flags", "citizenship_flag_checked_at")
     end
     updated

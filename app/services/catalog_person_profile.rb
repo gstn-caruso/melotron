@@ -90,7 +90,12 @@ class CatalogPersonProfile
   end
 
   def citizenships(data = details, locale: I18n.locale.to_s)
-    Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en")).map { |country| country.fetch("name") }
+    labels = Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en"))
+    if data.key?("identity_facts")
+      current = Array(data.dig("identity_facts", "citizenship_qids"))
+      labels = labels.select { |country| current.include?(country.fetch("qid")) }
+    end
+    labels.map { |country| country.fetch("name") }
   end
 
   def evidence_url

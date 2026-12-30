@@ -653,8 +653,13 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Identity fixture").merge("gender_claims" => ["Q6581072"])] } })
     profile = CatalogPersonProfile.new(identity)
     old_at = 2.hours.ago.change(usec: 0)
-    facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => {}, "biographies" => {}, "biography_checked_at" => old_at.to_i }
+    facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "qid" => "Q30", "name" => "Ciudadanía anterior" }] }, "biographies" => {}, "biography_checked_at" => old_at.to_i }
     assert profile.store(facts, at: old_at)
+    assert_equal ["Ciudadanía anterior"], profile.citizenships(locale: "es") # legacy cache remains readable
+    stale = { "qid" => "Q30", "code" => "US", "names" => { "es" => "Ciudadanía anterior" }, "property" => "P297", "relation" => "P27" }
+    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => ["Q30"] }, "identity_facts_checked_at" => 91.days.ago.to_i,
+      "citizenship_flags" => [stale], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
+    assert_equal ["US"], profile.citizenship_flags.pluck("code")
     assert_nil profile.native_name
     assert_empty profile.life_dates
     assert profile.identity_facts_due?
@@ -687,7 +692,9 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal "23/03/1912", profile.life_date(event: :birth)
     assert_nil profile.life_date(event: :death)
     assert_equal old_at.to_i, profile.details.fetch("checked_at")
-    assert_equal facts, profile.details.slice(*facts.keys)
+    assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
+    assert_empty profile.citizenships(locale: "es")
+    assert_empty profile.details.fetch("citizenships").fetch("es", [])
     refute profile.identity_facts_due?
     assert profile.citizenship_flag_due?
     assert_empty profile.citizenship_flags
