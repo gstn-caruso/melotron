@@ -83,6 +83,7 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal, onS
       const metadata = new URL(metadataUrl, location.href);
       if (url.origin === new URL(location.href).origin && metadata.origin === url.origin &&
           /^\/titulo\/[1-9][0-9]*\/stream$/.test(url.pathname) && metadata.pathname === url.pathname.replace(/\/stream$/, "/reproduccion") &&
+          !url.username && !url.password && !metadata.username && !metadata.password &&
           !url.search && !url.hash && !metadata.search && !metadata.hash) return url.href;
     } catch { /* use ordinary metadata negotiation */ }
   }

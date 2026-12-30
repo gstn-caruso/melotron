@@ -56,6 +56,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   let queueOpener;
   let reloadingInterfaceAt;
   let lastReloadCheckpointAt = -Infinity;
+  let pageIsHiding = false;
 
   function clearReloadCheckpoint() {
     lastReloadCheckpointAt = -Infinity;
@@ -64,7 +65,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
 
   function saveReloadCheckpoint({ force = false, pagehide = false, interfaceRefresh = false } = {}) {
     const current = playbackQueue.current;
-    if (session.hidden || !current || player.error || player.readyState === 0 || player.currentSrc !== player.src ||
+    if ((pageIsHiding && !pagehide) || session.hidden || !current || player.error || player.readyState === 0 || player.currentSrc !== player.src ||
         player.dataset.progressUrl !== current.progressUrl || !Number.isFinite(player.currentTime) || player.seeking || progress.playback.seeking() ||
         (progress.playback.readySource && !progress.playback.readySource())) return false;
     const now = Date.now();
@@ -77,6 +78,15 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
       !player.paused && !player.ended && player.readyState >= 2,
       progress.measurementFor?.(current), interfaceRefresh);
     return true;
+  }
+
+  function rememberPaused() {
+    if (pageIsHiding || player.ended || !player.paused) return;
+    if (saveReloadCheckpoint({ force: true })) return;
+    const current = playbackQueue.current;
+    // A pause during a seek or source transition must supersede a previous
+    // active checkpoint, even when no new position is trustworthy yet.
+    if (!current || !reloadSession.reviseCheckpoint(current, progress.measurementFor?.(current), { paused: true })) clearReloadCheckpoint();
   }
 
   function openFullscreen() {
@@ -373,7 +383,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
       selectTrack(playbackQueue.first);
     } else if (!player.ended && (progress.playback.requested?.() || !player.paused)) {
       progress.playback.pause();
-      saveReloadCheckpoint({ force: true });
+      rememberPaused();
     } else {
       playCurrent();
     }
@@ -442,6 +452,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
 
   function showPage(view, { video, autoplay, signal }) {
     reloadingInterfaceAt = undefined;
+    pageIsHiding = false;
     pageView = view;
     if (fullscreen.open) fullscreen.close();
     session.hidden = video;
@@ -722,7 +733,7 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   });
   player.addEventListener("playing", () => saveReloadCheckpoint({ force: true }));
   player.addEventListener("timeupdate", () => { if (!player.paused && !player.ended) saveReloadCheckpoint(); });
-  player.addEventListener("pause", () => { if (!player.ended) saveReloadCheckpoint({ force: true }); });
+  player.addEventListener("pause", rememberPaused);
   player.addEventListener("seeked", () => saveReloadCheckpoint({ force: true }));
   player.addEventListener("error", clearReloadCheckpoint);
   document.addEventListener("visibilitychange", () => {
@@ -761,16 +772,21 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
     loadTrack(playbackQueue.current, { autoplay: recovered.playing, recovering: true, measurement: recovered.measurement });
   }
   window.addEventListener?.("pagehide", (event) => {
+    pageIsHiding = true;
     if (event.persisted || session.hidden) { clearReloadCheckpoint(); return; }
     const refreshAge = Date.now() - reloadingInterfaceAt;
     const interfaceRefresh = refreshAge >= 0 && refreshAge <= MusicReloadSession.MAX_AGE;
     if (!saveReloadCheckpoint({ force: true, pagehide: true, interfaceRefresh }) && interfaceRefresh) {
-      reloadSession.save(undefined, undefined, false, undefined, true);
+      const current = playbackQueue.current;
+      if (!current || !reloadSession.reviseCheckpoint(current, progress.measurementFor?.(current), { interfaceRefresh: true })) {
+        reloadSession.save(undefined, undefined, false, undefined, true);
+      }
     }
     // Some mobile browsers release the element before pagehide, or never
     // deliver that event. Keep the last still-valid checkpoint in that case;
     // STOP, source change, errors and video already cleared it synchronously.
   });
+  window.addEventListener?.("pageshow", (event) => { if (event.persisted) pageIsHiding = false; });
   expand.hidden = !canExpand;
   return { showPage, arrivedFromInterfaceRefresh: reloadSession.arrivedFromInterfaceRefresh,
     willReloadInterface() { reloadingInterfaceAt = Date.now(); } };

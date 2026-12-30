@@ -213,21 +213,51 @@ class MusicReloadSession {
   store(envelope) {
     try {
       const value = JSON.stringify(envelope);
-      if (value.length <= MusicReloadSession.MAX_BYTES) this.storage?.setItem(MusicReloadSession.key, value);
+      if (this.storage && value.length <= MusicReloadSession.MAX_BYTES) {
+        this.storage.setItem(MusicReloadSession.key, value);
+        return true;
+      }
     } catch { /* optional recovery; an already-written intent survives */ }
+    return false;
+  }
+
+  read() {
+    try {
+      const raw = this.storage?.getItem(MusicReloadSession.key);
+      if (raw && raw.length <= MusicReloadSession.MAX_BYTES) return JSON.parse(raw);
+    } catch { /* invalid or unavailable storage */ }
+  }
+
+  currentScope(envelope) {
+    if (!this.profile || envelope?.profile !== this.profile || envelope.pathname !== this.pathname() || !Number.isFinite(envelope.time)) return false;
+    const age = this.clock() - envelope.time;
+    return age >= 0 && age <= MusicReloadSession.MAX_AGE;
+  }
+
+  // Only alter intent of an already validated, recent observation of this
+  // exact occurrence and measured session. Never refresh its timestamp or
+  // fabricate coverage/position from a paused or tearing-down element.
+  reviseCheckpoint(track, measurement, { paused = false, interfaceRefresh = false } = {}) {
+    const envelope = this.read();
+    if (!this.currentScope(envelope) || !track || !measurement) return false;
+    const identity = this.encodeTrack(track);
+    const previous = envelope.queue?.tracks?.[envelope.queue.current];
+    const saved = envelope.measurement;
+    if (!identity || !previous || identity.id !== previous.id || identity.playlistEntryId !== previous.playlistEntryId ||
+        !saved || saved.trackId !== identity.id || measurement.trackId !== identity.id ||
+        typeof saved.playbackId !== "string" || !/^[0-9a-f]{32}$/.test(saved.playbackId) || saved.playbackId !== measurement.playbackId ||
+        saved.consumption?.id !== measurement.consumption?.id || typeof PlaybackConsumption === "undefined" || !PlaybackConsumption.restore(saved.consumption)) return false;
+    return this.store({ ...envelope, playing: paused ? false : envelope.playing,
+      interfaceRefresh: interfaceRefresh || envelope.interfaceRefresh === true });
   }
 
   take(reload, sameDestinationNavigation = false) {
     this.arrivedFromInterfaceRefresh = false;
-    let raw;
-    try { raw = this.storage?.getItem(MusicReloadSession.key); } catch { return; }
+    const envelope = this.read();
     this.clear();
-    if ((!reload && !sameDestinationNavigation) || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
+    if ((!reload && !sameDestinationNavigation) || !this.currentScope(envelope)) return;
     try {
-      const { profile, pathname, time, queue, position, playing, measurement, interfaceRefresh } = JSON.parse(raw);
-      const age = this.clock() - time;
-      if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(time) || !Number.isFinite(age) ||
-          age < 0 || age > MusicReloadSession.MAX_AGE) return;
+      const { queue, position, playing, measurement, interfaceRefresh } = envelope;
       this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true;
       if (!reload && !this.arrivedFromInterfaceRefresh) return;
       if (!Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||

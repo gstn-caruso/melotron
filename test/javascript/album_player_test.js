@@ -6,7 +6,9 @@ const vm = require("node:vm");
 
 function playerFixture({ storage, reload = false, sameDestinationNavigation = false, profile = "1", video = false, historicalPosition = 0, timestamp = Date.now() } = {}) {
   const calls = [];
-  const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
+  const documentEvents = new Map();
+  const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined,
+    addEventListener(event, fn) { documentEvents.set(event, fn); } };
   const pageEvents = new Map();
   let now = timestamp;
   class Control {
@@ -125,7 +127,7 @@ function playerFixture({ storage, reload = false, sameDestinationNavigation = fa
     button.focus();
     queueTracks.fire("click", { target: button });
   };
-  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, arrival: player.arrivedFromInterfaceRefresh, advance: (ms) => now += ms, timestamp: () => now, markRefresh: () => player.willReloadInterface(), pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
+  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, arrival: player.arrivedFromInterfaceRefresh, advance: (ms) => now += ms, timestamp: () => now, visibilityHidden: () => { document.visibilityState = "hidden"; documentEvents.get("visibilitychange")?.(); }, markRefresh: () => player.willReloadInterface(), pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
 }
 
 test("stop-after is first priority on actual ended event and is one-shot; navigation retains it", () => {
@@ -377,4 +379,32 @@ test("background checkpoint respects explicit pause/stop/skip/video and ordinary
   assert.deepEqual(playerFixture({ storage, reload: true }).calls, []);
   first.showPage(first.view); first.click(first.albumPlay); first.audio.fire("playing");
   assert.deepEqual(playerFixture({ storage, reload: false }).calls, []);
+});
+
+test("an explicit or native pause during an unsettled seek cannot leave an active reload checkpoint", () => {
+  for (const native of [false, true]) {
+    const storage = tabStorage();
+    const first = playerFixture({ storage });
+    first.showPage(first.view); first.click(first.albumPlay);
+    first.audio.currentTime = 14; first.audio.fire("playing");
+    first.audio.seeking = true;
+    if (native) { first.audio.paused = true; first.audio.fire("pause"); }
+    else first.click(first.dock.querySelector("[data-audio-play]"));
+    // No pagehide/visibility or later settled event: do not revive intent.
+    const restored = playerFixture({ storage, reload: true });
+    assert.equal(restored.audio.paused, true);
+  }
+});
+
+test("visibilitychange and late audio events after pagehide cannot overwrite a tracked refresh marker", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage }); first.showPage(first.view); first.click(first.albumPlay);
+  first.audio.currentTime = 21; first.audio.fire("playing"); first.click(first.stopAfter);
+  first.markRefresh(); first.pagehide();
+  first.visibilityHidden(); first.audio.fire("timeupdate"); first.audio.paused = true; first.audio.fire("pause");
+  const restored = playerFixture({ storage, sameDestinationNavigation: true });
+  assert.equal(restored.arrival, true);
+  assert.equal(restored.audio.currentTime, 21);
+  assert.equal(restored.audio.paused, false);
+  assert.equal(restored.stopAfter.getAttribute("aria-pressed"), "true");
 });

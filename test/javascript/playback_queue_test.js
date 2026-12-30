@@ -126,7 +126,8 @@ test("manual selection and stop clear the one-shot request, while moving the que
   assert.equal(queue.stopAfterCurrent, false);
 });
 
-const MusicReloadSession = vm.runInNewContext(script + "\nMusicReloadSession", { Array, Set, Math });
+const consumptionScript = fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts/playback_consumption.js"), "utf8");
+const MusicReloadSession = vm.runInNewContext(consumptionScript + "\n" + script + "\nMusicReloadSession", { Array, Set, Map, Math });
 const audioTrack = (id, entry) => ({ title: `Track ${id}`, artist: "Synthetic", filename: "sound.wav", playlistEntryId: entry,
   streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad`,
   detailsUrl: `/titulo/${id}`, release: { id: "album-3", title: "Synthetic Album", cover: `/coleccion/3/portada?v=PRIVATE-TOKEN` } });
@@ -239,4 +240,29 @@ test("explicit refresh intent survives an absent or oversized queue without rest
   marker(); f.advance(120001);
   const expired = f.session(); expired.take(false, true);
   assert.equal(expired.arrivedFromInterfaceRefresh, false);
+});
+
+
+test("a recent proven same-session checkpoint may change only intent; wrong identity, proof or age cannot be revised", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  const track = audioTrack(1, "11");
+  queue.select(queue.startPlaylist("album-3", [track]));
+  const measurement = { trackId: "1", playbackId: "a".repeat(32), consumption: { id: "b".repeat(32), months: {}, ranges: [] } };
+  const save = () => f.session().save(queue.snapshot(), 14, true, measurement);
+  save(); const original = JSON.parse(Array.from(f.values.values())[0]);
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { paused: true }), true);
+  const paused = JSON.parse(Array.from(f.values.values())[0]);
+  assert.equal(paused.time, original.time); assert.equal(paused.position, original.position);
+  assert.equal(paused.playing, false); assert.deepEqual(paused.measurement, original.measurement);
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { interfaceRefresh: true }), true);
+  const marked = f.session().take(false, true); assert.equal(marked.playing, false); assert.equal(marked.queue.tracks[0].resume, 14);
+  save(); assert.equal(f.session().reviseCheckpoint(audioTrack(1, "12"), measurement, { interfaceRefresh: true }), false);
+  assert.equal(f.session().reviseCheckpoint(track, { ...measurement, playbackId: "c".repeat(32) }, { paused: true }), false);
+  assert.equal(f.session("other").reviseCheckpoint(track, measurement, { paused: true }), false);
+  const key = Array.from(f.values.keys())[0];
+  const invalid = JSON.parse(f.values.get(key)); invalid.measurement.consumption.ranges = [[0, 90000]];
+  f.values.set(key, JSON.stringify(invalid));
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { interfaceRefresh: true }), false);
+  save(); f.advance(120001); assert.equal(f.session().reviseCheckpoint(track, measurement, { paused: true }), false);
 });
