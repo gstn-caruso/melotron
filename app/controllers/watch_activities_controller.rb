@@ -2,7 +2,8 @@ class WatchActivitiesController < ApplicationController
   before_action :load_favorite_selection
 
   def update
-    item = items.where(kind: MediaItem::SCREEN_KINDS).find(params[:id])
+    item = items.find(params[:id])
+    return head :not_found unless item.screen_feedback_supported?
     operation = params[:operation].presence_in(%w[dismiss watched unwatched])
     return head :unprocessable_content unless operation
 

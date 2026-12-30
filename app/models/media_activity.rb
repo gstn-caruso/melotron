@@ -44,7 +44,11 @@ class MediaActivity < ApplicationRecord
 
   def record_progress!(position:, duration:, completed:, playback_id:, stamp: nil, revision: 0, consumption: nil, report: nil)
     with_lock do
-      screen = MediaItem::SCREEN_KINDS.include?(media_item.kind)
+      # A recognized extra video can receive a manual watch operation. A
+      # positive revision records that capability even if its role is later
+      # edited, and avoids re-querying the saga on each progress heartbeat.
+      screen = MediaItem::SCREEN_KINDS.include?(media_item.kind) ||
+        (media_item.kind == "video" && progress_revision.positive?)
       return ProgressResult.new(:ignored, nil) if screen && revision != progress_revision
       progress = report&.progress_for(media_item, duration)
       return ProgressResult.new(:ignored, nil) if screen && position.zero? && !progress&.played? && (continue_dismissed? || !manual_watched.nil?)

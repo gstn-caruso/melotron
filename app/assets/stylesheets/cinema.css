@@ -537,11 +537,20 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .series-detail .series-primary-actions { gap: 8px; }
 }
 
-/* Extras reuse the work overview, with the cached frame taking the full row. */
-.extra-overview .detail-heading:has(.detail-landscape) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.extra-overview .detail-cover { grid-column: 1; grid-row: auto; width: 100%; max-width: none; height: auto; aspect-ratio: 16 / 9; }
+/* Extras use the same work introduction, with a natural landscape frame. */
+.extra-intro.catalog-work-background { grid-template-columns: minmax(0, 1fr); }
+.extra-intro > .extra-overview { padding: 0; margin: 0; background: none; min-width: 0; }
+.extra-overview .detail-heading:has(.detail-landscape) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+.extra-overview .detail-cover { width: 100%; max-width: none; }
 .extra-overview .detail-cover img { object-fit: contain; }
-.extra-overview .detail-copy { display: block; max-width: none; }
+.extra-overview .detail-copy { max-width: none; }
 .extra-overview .back-link[hidden] { display: none !important; }
-.extra-overview .extra-primary-actions { margin-block: 10px; }
 .extra-overview .extra-primary-actions .button { min-height: 44px; }
+@media (max-width: 640px) {
+  .extra-overview .detail-heading:has(.detail-landscape) { grid-template-columns: minmax(0, 1fr); }
+  .extra-overview .detail-cover { grid-row: auto; }
+  .extra-overview .detail-copy { display: block; }
+}

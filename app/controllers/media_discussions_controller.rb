@@ -25,8 +25,9 @@ class MediaDiscussionsController < ApplicationController
 
   def load_title
     @series = params[:tipo] == "serie"
-    scope = @series ? collections.where(kind: "series") : items.where(kind: MediaItem::SCREEN_KINDS)
+    scope = @series ? collections.where(kind: "series") : items
     @title = scope.find(params[:id])
+    raise ActiveRecord::RecordNotFound unless @series || @title.screen_feedback_supported?
   end
 
   def back_to_discussion(**messages)

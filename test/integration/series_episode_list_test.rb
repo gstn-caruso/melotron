@@ -196,6 +196,8 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     get media_item_path(@extra, temporada: "extra")
     assert_response :success
     assert_select ".extra-overview .detail-cover img[src=?]", media_art_path(@extra, extra_thumbnail: 1)
+    assert_select ".extra-intro.catalog-work-background .extra-overview h1", text: "Material adicional"
+    get media_item_path(@extra)
     assert_select ".extra-overview h1", text: "Material adicional"
     assert_select ".extra-primary-actions #watch-status-heading", count: 0
     assert_select ".extra-primary-actions [data-watch-toggle][aria-pressed=false]"
@@ -211,6 +213,45 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".extra-overview", count: 0
   ensure
     FileUtils.rm_f(file) if file
+  end
+
+  test "standalone saga extra video supports comments and manual watched while generic videos do not" do
+    video = episode("Entrevista", nil, nil, folder: "Extras", kind: "video", media_collection: nil)
+    generic = episode("Video general", nil, nil, kind: "video", media_collection: nil)
+    film = episode("Película", nil, nil, kind: "movie", media_collection: nil)
+    saga = CatalogSaga.create!(source_key: @source.key, title: "Saga de prueba", root_path: "Anime/Test")
+    saga.members.create!(media_collection: @series, role: "series", evidence: "manual")
+    saga.members.create!(media_item: film, role: "movie", evidence: "manual")
+    saga.members.create!(media_item: video, role: "extra", evidence: "manual")
+
+    [media_item_path(video), media_item_path(video, saga: saga.id)].each do |path|
+      get path
+      assert_response :success
+      assert_select ".extra-overview h1", text: "Entrevista"
+      assert_select ".extra-primary-actions [data-watch-toggle]"
+      assert_select ".extra-detail .discussion-composer"
+    end
+    patch media_watch_activity_path(video, saga: saga.id), params: { operation: "watched" }
+    assert_response :see_other
+    activity = @profile.media_activities.find_by!(media_item: video)
+    assert activity.watched?
+    assert_equal 1, activity.progress_revision
+    assert_equal :ignored, MediaActivity.record_progress(profile: @profile, media_item: video,
+      position: 30, duration: 120, completed: false, revision: 0).status
+    assert activity.reload.watched?
+    post media_discussion_comments_path(tipo: "titulo", id: video.id), params: { feedback: { body: "Comentario de prueba", rating: "4" } }
+    assert_response :see_other
+    assert_equal 1, video.media_comments.where(profile: @profile).count
+    assert_equal 4, video.media_ratings.find_by!(profile: @profile).rating
+    refute @other.media_activities.exists?(media_item: video)
+
+    get media_item_path(generic)
+    assert_select ".extra-overview, .discussion-composer", count: 0
+    patch media_watch_activity_path(generic), params: { operation: "watched" }
+    assert_response :not_found
+    post media_discussion_comments_path(tipo: "titulo", id: generic.id), params: { feedback: { body: "No permitido" } }
+    assert_response :not_found
+    refute @profile.media_activities.exists?(media_item: generic)
   end
 
   test "cached thumbnail is local and missing thumbnails never probe the original" do

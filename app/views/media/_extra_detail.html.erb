@@ -1,8 +1,9 @@
 <%# locals: (item:, activity:, discussion:, navigation:, series_context:) %>
-<% context = navigation&.item_params || series_context&.playback_params || {} %>
+<% context = navigation&.item_params || series_context&.playback_params || (item.media_collection&.kind == "series" ? { temporada: "extra" } : {}) %>
 <% back_path = navigation&.return_path(self) || (item.media_collection ? media_collection_path(item.media_collection, temporada: "extra", anchor: "episode-#{item.id}") : catalog_home_path) %>
 <% frame = extra_thumbnail_url(item) %>
 <article class="extra-detail">
+  <%= render layout: "shared/catalog_work_background", locals: { theme: "neutral", kind: :extra } do %>
   <%= render layout: "shared/detail_overview", locals: {
     overview_class: "extra-overview", back_path: back_path, return_exact: true, hide_back: true,
     back_label: t("sagas.roles.extra"), cover_url: frame, cover_icon: :film, landscape: true, poster: false,
@@ -18,6 +19,7 @@
       <%= render "media/watch_toggle", item: item, entry: activity, context: context %>
     </div>
     <%= render "shared/detail_synopsis", description: entry_description(item) %>
+  <% end %>
   <% end %>
   <%= render "discussion", entry: item, discussion: discussion if discussion %>
 </article>

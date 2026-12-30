@@ -33,6 +33,10 @@ class MediaItem < ApplicationRecord
     kind == "track"
   end
 
+  def screen_feedback_supported?
+    SCREEN_KINDS.include?(kind) || (kind == "video" && ExtraVideo.new(self).extra?)
+  end
+
   def series_or_self
     return self unless kind == "episode"
 
