@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function playerFixture({ storage, reload = false, profile = "1", video = false } = {}) {
+function playerFixture({ storage, reload = false, profile = "1", video = false, historicalPosition = 0 } = {}) {
   const calls = [];
   const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
   const pageEvents = new Map();
@@ -85,7 +85,7 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
     const row = new Control();
     const base = `/titulo/${index + 1}`;
     Object.assign(row.dataset, { title, artist: "Synthetic", streamUrl: `${base}/stream`, detailsUrl: base,
-      playbackUrl: `${base}/reproduccion`, progressUrl: `${base}/actividad` });
+      playbackUrl: `${base}/reproduccion`, progressUrl: `${base}/actividad`, resume: String(historicalPosition) });
     row.matches = (selector) => selector === "a";
     row.closest = () => ({ dataset: { releaseId: "playlist", releaseTitle: "Synthetic", releaseCover: "cover" } });
     return row;
@@ -113,7 +113,7 @@ function playerFixture({ storage, reload = false, profile = "1", video = false }
   const source = ["playback_queue.js", "album_player.js"].map((file) => fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts", file), "utf8")).join("\n");
   const initialize = vm.runInNewContext(source + "\ninitializeAlbumPlayer", {
     document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
-    clearTimeout() {}, trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
+    clearTimeout() {}, setTimeout() {}, trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
   });
   const player = initialize(session, { reload });
   const showPage = (page, video = false) => player.showPage(page, { video, autoplay: false });
@@ -272,4 +272,27 @@ test("entering video invalidates reload handoff and a different profile cannot r
   first.pagehide();
   const videoReload = playerFixture({ storage, reload: true, video: true });
   assert.deepEqual(videoReload.calls, []);
+});
+
+test("every fresh song selection starts at zero regardless of saved history; pause and resume keep the current position", () => {
+  const f = playerFixture({ historicalPosition: 64 });
+  f.showPage(f.view);
+  f.click(f.albumPlay);
+  assert.equal(f.audio.currentTime, 0);
+  f.audio.currentTime = 19;
+  f.click(f.dock.querySelector("[data-audio-play]"));
+  f.click(f.dock.querySelector("[data-audio-play]"));
+  assert.equal(f.audio.currentTime, 19);
+  f.click(f.dock.querySelector("[data-audio-next]"));
+  assert.equal(f.audio.currentTime, 0);
+  f.audio.currentTime = 17;
+  f.click(f.tracks[0]);
+  assert.equal(f.audio.currentTime, 0);
+  f.click(f.dock.querySelector("[data-queue-toggle]"));
+  f.queueAction(0, "play");
+  assert.equal(f.audio.currentTime, 0);
+  f.audio.currentTime = 23;
+  f.click(f.dock.querySelector("[data-audio-stop]"));
+  f.click(f.albumPlay);
+  assert.equal(f.audio.currentTime, 0);
 });

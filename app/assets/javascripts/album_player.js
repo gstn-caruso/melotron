@@ -298,12 +298,6 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     progress.playback.play();
   }
 
-  function rememberPosition() {
-    if (playbackQueue.current && player.readyState > 0) {
-      playbackQueue.current.resume = player.ended ? "" : player.currentTime;
-    }
-  }
-
   function selectTrack(track) {
     if (!track) return;
 
@@ -315,7 +309,6 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
       return;
     }
 
-    rememberPosition();
     playbackQueue.select(track);
     loadTrack(track);
   }
@@ -331,7 +324,9 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     fullscreenAlbum.hidden = !track.release.title;
     fullscreenAlbum.textContent = track.release.title || "";
     displayCover(cover, track.release.cover);
-    progress.changeSource(track, { autoplay, recovering, measurement });
+    // Listening history is not a bookmark for a new playback. Only this
+    // exact recovered session may resume at its previously measured position.
+    progress.changeSource({ ...track, resume: recovering ? track.resume : 0 }, { autoplay, recovering, measurement });
     dock.hidden = false;
     session.dataset.active = "true";
     syncPageTrack();
