@@ -25,19 +25,8 @@ class ArtistResearchDiscoveries
   private
 
   def local_artist(candidate, source)
-    key = ArtistCredit.new(candidate.fetch("name")).key
-    id = candidate.fetch("artist_id")
-    owned = false
-    [Album.where(source_key: source.key), MediaItem.where(source_key: source.key, kind: "track")].each do |scope|
-      records = scope.where(artist_key: key).or(scope.where(manual_artist_key: key))
-        .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') = ?", id))
-      records.find_each do |entry|
-        identity = MusicRecommendationSeeds.artist_for(entry)
-        exact = identity&.first == id
-        owned ||= exact || ArtistCredit.new(entry.display_artist).key == key
-        return [entry.display_artist, true] if exact && entry.available?
-      end
-    end
-    [nil, owned]
+    entries=LocalMusicIdentity.artist_entries(source.key,candidate.fetch("artist_id"))
+    exact=entries.find(&:available?)
+    [exact&.display_artist, entries.any?]
   end
 end

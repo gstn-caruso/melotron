@@ -79,6 +79,8 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_empty start.fetch(:environments)
     assert_equal "read-only", start.fetch(:sandbox)
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_equal "gpt-6.2-sol",start.fetch(:model)
+    assert_equal "medium",channel.requests.find { |message| message[:method]=="turn/start" }.fetch(:params).fetch(:effort)
     assert_equal 2, channel.requests.count { |message| [10, 11].include?(message[:id]) && message[:result] }
   end
 
@@ -124,6 +126,7 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     provider = AppServer.new(quota: quota, entity_research_quota: relaxed, entity_research_enabled: true,
       research_sources_factory: -> { sources }, channel_factory: -> { channel })
     receipt = provider.generate_entity_research(entity)
+    assert_equal "medium",channel.requests.find { |message| message[:method]=="turn/start" }.fetch(:params).fetch(:effort)
     assert_equal ARTIST, receipt.fetch("publication").fetch("recommendations").sole.fetch("artist_id")
     assert_equal({"turn_started"=>true,"tokens"=>TOKENS}, receipt.fetch("attempt"))
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
@@ -234,6 +237,8 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
       screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
     packet = provider.generate_screen_research(data)
     assert_equal %w[music artist web_video movie documentary], packet.fetch("recommendations").pluck("kind")
+    assert_equal "gpt-6.2-sol",channel.requests.find { |message| message[:method]=="thread/start" }.fetch(:params).fetch(:model)
+    assert_equal "medium",channel.requests.find { |message| message[:method]=="turn/start" }.fetch(:params).fetch(:effort)
     assert_equal %w[soundtrack composer video_about director subject], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
     assert_equal [["tt1000001", "movie"], ["Q1", "director"], ["Q1", "subject"], ["Q1", "music"], ["Q1", "video"]], sources.calls
     assert_equal ["related_works", "work_context"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)

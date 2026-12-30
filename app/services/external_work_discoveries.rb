@@ -48,14 +48,10 @@ class ExternalWorkDiscoveries
         .or(scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id))
         .with_catalog_metadata_identities.order(:id).find { |entry| CatalogPublicIdentity.imdb_reference(entry) == id }
     when "musicbrainz_release_group"
-      collections.where(kind: "album").where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", id)
-        .with_catalog_metadata_identities.order(:id).find { |entry| CatalogResearchSeed.for(entry)&.id == id }
+      LocalMusicIdentity.album_entries(@entry.source_key,id).find(&:available?)
     when "musicbrainz_artist"
-      key = ArtistCredit.new(candidate.fetch("title")).key
-      collections.where(kind: "album").where(artist_key: key).or(collections.where(kind: "album", manual_artist_key: key))
-        .order(:id).find { |entry| MusicRecommendationSeeds.artist_for(entry)&.first == id }
-      # Artist routes are grouped by the local display artist; return an
-      # exact credited reference, not a guessed text search.
+      LocalMusicIdentity.artist_entries(@entry.source_key,id).find(&:available?)
+      # Artist routes use the exact credited entry, never a title guess.
     end
   end
 
@@ -72,17 +68,9 @@ class ExternalWorkDiscoveries
       scope = kind == "series" ? collections.where(kind: "series") : items.where(kind: %w[movie video episode])
       owned_title?(scope, candidate)
     when "musicbrainz_artist"
-      [items.where(kind: "track"), collections.where(kind: "album")].any? do |scope|
-        key = ArtistCredit.new(candidate.fetch("title")).key
-        scope.where(artist_key: key).or(scope.where(manual_artist_key: key))
-          .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') = ?", id)).exists?
-      end
+      LocalMusicIdentity.artist_entries(@entry.source_key,id).any?
     when "musicbrainz_release_group"
-      scope = collections.where(kind: "album")
-      scope.where("json_extract(catalog_metadata, '$.sources.embedded.release_group_id') = ?", id)
-        .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", id))
-        .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.url') = ?", "https://musicbrainz.org/release-group/#{id}")).exists? ||
-        owned_title?(scope, candidate)
+      LocalMusicIdentity.album_entries(@entry.source_key,id).any?
     when "youtube"
       owned_title?(items.where(kind: %w[movie video]), candidate)
     else

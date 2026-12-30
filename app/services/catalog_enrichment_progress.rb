@@ -50,6 +50,7 @@ class CatalogEnrichmentProgress
         return false unless input_id == CatalogPublicIdentity.reference(@entry)
       end
 
+      music_fingerprint=LocalMusicRelationRequests.fingerprint(@entry)
       snapshot = @entry.catalog_metadata_snapshot
       document = snapshot.recording_enrichment(provider, @identity, outcome, at: at, reason: reason)
       if provider == "embedded"
@@ -79,6 +80,7 @@ class CatalogEnrichmentProgress
         document = CatalogMetadataSnapshot.new(@entry.catalog_identity, document).recording(provider, data, input_id: input_id, at: at)
       end
       @entry.update_columns(catalog_metadata: document)
+      LocalMusicRelationRequests.notify_entry(@entry,previous:music_fingerprint)
       yield @entry if block_given? && result.present?
       PrepareBriefSynopsisJob.notify(@entry) if result.present? && %w[wikipedia public_identity].include?(provider)
       true

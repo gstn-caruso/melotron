@@ -125,7 +125,11 @@ class ApplicationController < ActionController::Base
 
   def load_catalog_details(entry)
     @catalog_details = entry.catalog_details
-    @related_entries = RelatedMedia.new(source, items: visible_items).for(entry)
+    @related_entries = if %w[album track].include?(entry.kind)
+      LocalMusicRelationPlan.cards_for(entry,source:source)
+    else
+      RelatedMedia.new(source, items: visible_items).for(entry)
+    end
     load_research_recommendations(entry)
   end
 

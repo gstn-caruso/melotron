@@ -9,7 +9,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
   class FakeChannel
     attr_reader :requests, :closed
 
-    def initialize(result: CodexSagaModelTest.result, credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], omit_rate_limit_reached: false, windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } })
+    def initialize(result: CodexSagaModelTest.result, credits: false, isolated: true, failure: false, callback: false, tool: false, stall: false, environments: [], omit_rate_limit_reached: false, windows: { "primary" => { "usedPercent" => 10 }, "secondary" => { "usedPercent" => 25 } }, model: MelotronCodexSaga::AppServer::MODEL)
       @requests = []
       @messages = []
       @result = result
@@ -21,6 +21,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       @stall = stall
       @environments = environments
       @windows = windows
+      @model = model
       @omit_rate_limit_reached = omit_rate_limit_reached
     end
 
@@ -40,7 +41,7 @@ class CodexSagaModelTest < ActiveSupport::TestCase
         }.merge(@windows).merge(@omit_rate_limit_reached ? {} : { "rateLimitReachedType" => nil }) }
       when "thread/start"
         { "isolatedDynamicTools" => @isolated, "thread" => { "ephemeral" => true, "id" => "fictional-thread" }, "environments" => @environments,
-          "model" => MelotronCodexSaga::AppServer::MODEL, "modelProvider" => "openai", "approvalPolicy" => "never",
+          "model" => @model, "modelProvider" => "openai", "approvalPolicy" => "never",
           "sandbox" => { "type" => "readOnly", "networkAccess" => false } }
       when "turn/start"
         @messages << { "id" => 991, "method" => "item/tool/requestApproval" } if @callback
@@ -88,6 +89,31 @@ class CodexSagaModelTest < ActiveSupport::TestCase
       @calls << data
       @behavior.call(data)
     end
+  end
+
+  test "local music bridge uses fixed Sol without tools or permissive research quota" do
+    seed={"ref"=>"collection:1","title"=>"Seed","artist"=>"Band","year"=>1994}
+    candidate={"ref"=>"collection:2","title"=>"Other","artist"=>"Another","year"=>1995,"facts"=>[{"type"=>"genre","value"=>"Metal"}]}
+    contract=LocalMusicRelationsProtocol
+    envelope=contract.request(seed:seed,candidates:[candidate])
+    output={"selections"=>[{"ref"=>"collection:2","evidence"=>[0]}]}
+    channel=FakeChannel.new(result:output,model:contract::MODEL)
+    provider=AppServer.new(quota:quota,local_music_relations_enabled:true,local_music_relations_pilot:["collection:1"],channel_factory:->{channel})
+    bridge=BridgeServer.new(path:"/unused",provider:provider)
+    assert_equal({"result"=>output},bridge_request(bridge,envelope))
+    start=channel.requests.find { |r| r[:method]=="thread/start" }.fetch(:params)
+    assert_equal contract::MODEL,start[:model]
+    assert_equal true,start[:isolatedDynamicTools]
+    assert_empty start[:dynamicTools]
+    assert_empty start[:environments]
+    assert_equal false,start[:allowProviderModelFallback]
+    assert_equal "low",channel.requests.find { |r| r[:method]=="turn/start" }.fetch(:params).fetch(:effort)
+    bad=FakeChannel.new(model:contract::MODEL,windows:{"primary"=>{"usedPercent"=>1},"secondary"=>nil})
+    provider=AppServer.new(quota:quota,local_music_relations_enabled:true,local_music_relations_pilot:["collection:1"],channel_factory:->{bad})
+    assert_raises(UnverifiedQuotaWindow) { provider.generate_local_music_relations(contract.inventory(envelope)) }
+    refute bad.requests.any? { |r| r[:method]=="thread/start" }
+    disabled=AppServer.new(quota:quota,channel_factory:->{raise "not allowed"})
+    assert_raises(Unavailable) { disabled.generate_local_music_relations(contract.inventory(envelope)) }
   end
 
   def self.result

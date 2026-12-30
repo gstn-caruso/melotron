@@ -18,7 +18,9 @@ research_ids = ENV.fetch("MELOTRON_CODEX_MUSIC_RESEARCH_PILOT", "").split(",").m
 provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: ENV["MELOTRON_CODEX_SECTION_DESIGN_VERIFIED"] == "1",
   section_surfaces: surfaces, work_enabled: ENV["MELOTRON_CODEX_WORK_DESIGN_VERIFIED"] == "1", work_pilot: work_refs, context_enabled: ENV["MELOTRON_CODEX_LUNA_CONTEXT_VERIFIED"] == "1", context_pilot: context_refs,
   research_enabled: ENV["MELOTRON_CODEX_MUSIC_RESEARCH_VERIFIED"] == "1", research_pilot: research_ids, entity_research_enabled: entity_enabled, entity_research_quota: entity_quota,
-  screen_research_enabled: ENV["MELOTRON_CODEX_SCREEN_RESEARCH_VERIFIED"] == "1", screen_research_pilot: screen_research_refs)
+  screen_research_enabled: ENV["MELOTRON_CODEX_SCREEN_RESEARCH_VERIFIED"] == "1", screen_research_pilot: screen_research_refs,
+  local_music_relations_enabled: ENV["MELOTRON_CODEX_LOCAL_MUSIC_RELATIONS_VERIFIED"]=="1",
+  local_music_relations_pilot: ENV.fetch("MELOTRON_CODEX_LOCAL_MUSIC_RELATIONS_PILOT","").split(",").map(&:strip))
 begin
   MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider).run
 rescue StandardError

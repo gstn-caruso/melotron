@@ -35,14 +35,14 @@ class MusicRecommendationSeeds
   end
 
   def self.artist_for(entry)
-    credit = entry.imported_metadata.dig("musicbrainz", "credits", "artist")
-    return unless credit.is_a?(Array) && credit.one? && credit.first.is_a?(Hash)
-    artist = credit.first
-    id, name = artist.values_at("musicbrainz_id", "name")
-    return unless id.is_a?(String) && EmbeddedAudioMetadata::MUSICBRAINZ_ID.match?(id) && name.is_a?(String) &&
-      MediaText.normalize(entry.display_artist).present? && MediaText.normalize(entry.display_artist) == MediaText.normalize(name)
+    credits = LocalMusicIdentity.people(entry,"artist")
+    return unless credits.one?
+    artist = credits.first
+    id,name = artist.values_at("id","name")
+    return unless id && MediaText.normalize(entry.display_artist).present? &&
+      MediaText.normalize(entry.display_artist)==MediaText.normalize(name)
 
-    [id.downcase, name]
+    [id,name]
   end
 
   private

@@ -62,6 +62,42 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "external artist results exclude verified local relations without hiding a distinct homonym" do
+    with_source do |source|
+      owner=Profile.create!(name:"Owner")
+      seed=track(source,"Seed song","Seed Artist",SEED)
+      seed.record_catalog_metadata("embedded",{"genres"=>["Metal"]})
+      owner.media_activities.create!(media_item:seed,favorite:true,played_at:Time.current)
+      model=Model.new(publication,[],true)
+      assert PublicWorkResearch.refresh(kind:"artist",seed_id:SEED,model:model)
+      track(source,"Different artist song","Candidate",TRACK)
+      post sign_in_path,params:{profile_id:owner.id}
+      get music_recommendations_path
+      assert_select "article.music-recommendation-card",count:1
+      local=MediaCollection.create!(source_key:source.key,kind:"album",title:"Local album",artist:"Bandmates · Candidate alias",relative_path:"album",category:"Música",search_text:"local album",scan_token:"fixture")
+      local.record_catalog_metadata("musicbrainz",{"credits"=>{"artist"=>[{"name"=>"Bandmates","musicbrainz_id"=>TRACK},{"name"=>"Candidate alias","musicbrainz_id"=>ARTIST}]},"genres"=>["Metal"]})
+      input=LocalMusicRelationsInput.new(source:source,entry:seed.reload)
+      ref=LocalMusicRelationsInput.reference(local)
+      choice=input.candidates.find { |candidate| candidate["ref"]==ref }
+      selection={"selections"=>[{"ref"=>ref,"evidence"=>[choice.fetch("facts").index { |fact| fact["type"]=="genre" }]}]}
+      LocalMusicRelationPlan.create!(source_key:source.key,reference:LocalMusicRelationsInput.reference(seed),state:"completed",
+        signature:input.signature,seed_signature:input.seed_signature,publication:input.publication(selection))
+      assert_equal local,LocalMusicRelationPlan.cards_for(seed,source:source).sole.first
+      assert_no_enqueued_jobs do
+        get music_recommendations_path
+        assert_select "article.music-recommendation-card",count:0
+        get music_artist_path(nombre:"Seed Artist")
+        assert_select "section[aria-labelledby=artist-external-discoveries]",count:0
+        assert_select "section[aria-labelledby=artist-local-discoveries] .external-discovery-item",count:1
+      end
+      local.update!(available:false)
+      get music_recommendations_path
+      assert_select "article.music-recommendation-card",count:0
+      assert_equal [SEED],model.calls
+      assert_equal publication,PublicWorkResearch.sole.publication
+    end
+  end
+
   test "unverified artist credit never maps by name or triggers an external lookup" do
     with_source do |source|
       owner = Profile.create!(name: "Owner", avatar: "astronaut", accent_color: "#977bbf")

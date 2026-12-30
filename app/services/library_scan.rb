@@ -42,6 +42,7 @@ class LibraryScan
       snapshot = LibrarySnapshot.new(folders: tree.folders, collections: collections, entries: entries)
       count = changes ? @publisher.publish(snapshot, incremental: true) : @publisher.publish(snapshot)
       Rails.cache.clear
+      LocalMusicRelationRequests.notify_source(@source.key) if !changes || entries.any? { |entry| entry.attributes[:kind]=="track" }
       count
     end
   rescue SystemCallError => error

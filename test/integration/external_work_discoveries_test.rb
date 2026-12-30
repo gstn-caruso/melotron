@@ -61,6 +61,33 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     assert_select "[data-external-discovery-id]", count: 4
   end
 
+  test "external soundtrack distinguishes homonymous albums and excludes exact owned embedded group identity" do
+    source=MediaSource.new
+    profile=Profile.create!(name:"Fixture")
+    movie=item(source,"Seed film",SEED)
+    movie.create_imdb_title_match!(imdb_id:SEED,media_identity:movie.imdb_identity)
+    model=Model.new(packet,[])
+    assert PublicWorkResearch.refresh(kind:"movie",seed_id:SEED,model:model)
+    group="11111111-aaaa-aaaa-aaaa-111111111111"
+    other="22222222-aaaa-aaaa-aaaa-222222222222"
+    homonym=MediaCollection.create!(source_key:source.key,kind:"album",title:"Soundtrack",artist:"Other",relative_path:"other",category:"Música",search_text:"soundtrack",scan_token:"fixture")
+    homonym.record_catalog_metadata("embedded",{"release_group_id"=>other})
+    post sign_in_path,params:{profile_id:profile.id}
+    get media_item_path(movie)
+    assert_select "section[aria-labelledby=external-discovery-title] [data-external-discovery-id='musicbrainz_release_group:#{group}']",count:1
+    local=MediaCollection.create!(source_key:source.key,kind:"album",title:"Local alias",artist:"Artist",relative_path:"local",category:"Música",search_text:"local alias",scan_token:"fixture")
+    local.record_catalog_metadata("embedded",{"release_group_id"=>group})
+    assert_no_enqueued_jobs do
+      get media_item_path(movie)
+      assert_select "section[aria-labelledby=external-discovery-title] [data-external-discovery-id='musicbrainz_release_group:#{group}']",count:0
+      assert_select "section[aria-labelledby=local-discovery-title] [data-external-discovery-id='musicbrainz_release_group:#{group}']",count:1
+    end
+    local.update!(available:false)
+    get media_item_path(movie)
+    assert_select "[data-external-discovery-id='musicbrainz_release_group:#{group}']",count:0
+    assert_equal [SEED].map { |id| "movie:#{id}" },model.calls
+  end
+
   test "research tied to canonical identity and material source signature, not title guessing or checked_at" do
     source = MediaSource.new
     movie = item(source, "Seed film", SEED)

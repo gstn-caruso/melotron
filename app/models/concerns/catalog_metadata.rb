@@ -67,8 +67,11 @@ module CatalogMetadata
     stored = with_current_catalog_lock do
       next false unless available? && catalog_identity == identity
 
+      music_fingerprint=LocalMusicRelationRequests.fingerprint(self)
       document = catalog_metadata_snapshot.recording(provider, data, input_id: input_id, at: Time.current)
-      update_columns(catalog_metadata: document)
+      saved = update_columns(catalog_metadata: document)
+      LocalMusicRelationRequests.notify_entry(self, previous: music_fingerprint) if saved
+      saved
     end
     !!stored && (data.present? || input_id.present?)
   end

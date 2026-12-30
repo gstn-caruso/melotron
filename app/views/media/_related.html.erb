@@ -1,5 +1,23 @@
 <% title = t(movie ? "metadata.related_films" : "metadata.related_music") %>
-<% if entries.present? %>
+<% if !movie %>
+  <section class="shelf local-music-relations" aria-labelledby="related-media-title">
+    <h2 id="related-media-title"><%= title %></h2>
+    <% if entries.present? %>
+      <ul class="external-discovery-list">
+        <% entries.each do |entry,reason| %>
+          <li class="external-discovery-item">
+            <article><h3><%= link_to entry.display_title, (entry.is_a?(Album) ? media_collection_path(entry) : media_item_path(entry)), data: { remote_focus: true } %></h3>
+              <p class="muted"><%= entry.display_artist %></p>
+              <p class="external-discovery-reason"><%= reason %></p>
+            </article>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="muted"><%= t("metadata.related_music_empty") %></p>
+    <% end %>
+  </section>
+<% elsif entries.present? %>
   <%= render "catalog/grid_section", id: "related-media", entries: entries, show_posters: movie, title: title %>
 <% else %>
   <section class="shelf" aria-labelledby="related-media-title">
