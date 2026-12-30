@@ -385,6 +385,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   padding: clamp(14px, 2.4vw, 32px);
   margin-bottom: clamp(14px, 2.2vw, 32px);
 }
+.catalog-work-background.movie-theme--neutral .detail-cover { background: #242830; }
 .catalog-work-background > :is(.movie-overview,.saga-overview,.series-overview,.extra-overview) { padding: 0; margin: 0; background: none; min-width: 0; }
 .catalog-work-background > :is(.movie-information,.saga-information,.series-information,.extra-information) { min-width: 0; }
 .movie-theme--action-adventure { --movie-accent: #363020; --movie-base: #27241d; }
@@ -404,6 +405,27 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-palette--amber { --movie-base: #36251f; --movie-accent: #473127; --movie-ink: #efbf65; }
 .movie-palette--mono { --movie-base: #15171c; --movie-accent: #303237; --movie-ink: #d6d8db; }
 .movie-palette--burgundy { --movie-base: #351d31; --movie-accent: #463041; --movie-ink: #efb7a0; }
+/* Broad abstract shapes are palette treatments rather than narrative setting
+   claims. Keep them on the right, below the foreground reading plane. */
+.movie-scene--neutral:is(.movie-palette--forest, .movie-palette--ocean)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: .13;
+  mask-image: radial-gradient(ellipse at 95% 100%, #000, transparent 64%);
+}
+.movie-scene--neutral.movie-palette--forest::before {
+  background: linear-gradient(140deg, transparent 58%, var(--movie-ink) 58.15%, transparent 59%),
+    linear-gradient(160deg, transparent 73%, var(--movie-ink) 73.15%, transparent 74%),
+    linear-gradient(115deg, transparent 84%, var(--movie-ink) 84.15%, transparent 85%);
+}
+.movie-scene--neutral.movie-palette--ocean::before {
+  background: radial-gradient(ellipse at 88% 100%, transparent 26%, var(--movie-ink) 26.5%, transparent 28%,
+    transparent 45%, var(--movie-ink) 45.5%, transparent 47%);
+}
 .movie-scene--feudal-japan::before {
   content: "";
   position: absolute;
@@ -556,3 +578,17 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .detail-overview .watch-status h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .detail-overview .watch-status p { margin: 0; font-size: .86rem; }
 .detail-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
+
+/* Trusted optional curated scene, with the same protected reading plane. */
+.saga-intro.movie-scene--digital-network::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 90% 89%, var(--movie-ink), transparent 66%);
+  opacity: .32;
+  mask: url("saga-scene-digital.svg") right bottom / min(82vw, 960px) auto no-repeat;
+  -webkit-mask: url("saga-scene-digital.svg") right bottom / min(82vw, 960px) auto no-repeat;
+}

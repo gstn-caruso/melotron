@@ -1,7 +1,7 @@
 <%# locals: (collection:, episodes:, discussion:, details:, navigation:, sagas:, films:, external_discoveries:) %>
 <% theme = (GenreVocabulary.editorial_keys(collection.catalog_genres).first || :neutral).to_s.tr("_", "-") %>
 <article class="series-detail">
-  <%= render layout: "shared/catalog_work_background", locals: { theme: theme, kind: :series } do %>
+  <%= render layout: "shared/catalog_work_background", locals: { theme: theme, kind: :series, poster_entry: collection } do %>
     <%= render layout: "shared/detail_overview", locals: {
       back_path: (navigation&.return_path(self) || browse_path(tipo: "series")),
       back_label: (navigation&.saga&.display_title || t("ui.series")),

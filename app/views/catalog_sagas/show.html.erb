@@ -2,7 +2,7 @@
 <% content_for :cinema_page, "true" %>
 <% content_for :catalog_detail_page, "true" %>
 <% image = saga_artwork_url(@cover.entry) if @cover %>
-<%= render layout: "shared/catalog_work_background", locals: { theme: "neutral", kind: :saga, style: CatalogWorkDesign.background_style_for(@saga, poster_entry: @cover&.entry) } do %>
+<%= render layout: "shared/catalog_work_background", locals: { theme: "neutral", kind: :saga, style: (CatalogWorkDesign.background_style_for(@saga, poster_entry: @cover&.entry) || CuratedSagaScene.style_for(@saga, @cover&.entry)), poster_entry: @cover&.entry } do %>
 <%= render layout: "shared/detail_overview", locals: {
   overview_class: "saga-overview", work: @saga, original_entry: @cover&.entry,
   back_path: (@saga_navigation.origin || catalog_sagas_path), return_exact: true, hide_back: true,
