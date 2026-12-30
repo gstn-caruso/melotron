@@ -61,11 +61,19 @@ class CatalogEnrichmentProgress
         # If the provider identity changed, do not carry stale evidence forward.
         old = {} if input_id && snapshot.input_id(provider).present? && snapshot.input_id(provider) != input_id
         old = {} unless @entry.catalog_provider_identity_matches?(provider)
-        if old["url"].present? && result["url"].present? && old["url"] != result["url"]
-          # A different entity URL is not safe evidence for amending the old one.
-          document = snapshot.recording_enrichment(provider, @identity, "error", at: at)
-          @entry.update_columns(catalog_metadata: document)
-          return false
+        changed_url = old["url"].present? && result["url"].present? && old["url"] != result["url"]
+        changed_group = provider == "musicbrainz" && @entry.kind == "album" &&
+          old["release_group_id"].present? && result["release_group_id"].present? && old["release_group_id"] != result["release_group_id"]
+        if changed_url || changed_group
+          # A verified release-group transition is a replacement, not a merge:
+          # retaining credits from an arbitrary edition misattributes them.
+          if provider == "musicbrainz" && replace_album_evidence?(snapshot, old, result)
+            old = {}
+          else
+            document = snapshot.recording_enrichment(provider, @identity, "error", at: at)
+            @entry.update_columns(catalog_metadata: document)
+            return false
+          end
         end
         data = fill_missing(old, result)
         document = CatalogMetadataSnapshot.new(@entry.catalog_identity, document).recording(provider, data, input_id: input_id, at: at)
@@ -78,6 +86,34 @@ class CatalogEnrichmentProgress
   end
 
   private
+
+  def replace_album_evidence?(snapshot, old, result)
+    return false unless @entry.kind == "album"
+
+    old_url = album_musicbrainz_url(old["url"])
+    new_url = album_musicbrainz_url(result["url"])
+    group_id = result["release_group_id"]
+    return false unless old_url && new_url && EmbeddedAudioMetadata::MUSICBRAINZ_ID.match?(group_id.to_s)
+    return false if new_url[1] == "release-group" && new_url[2] != group_id
+
+    # An explicit current file identity is authoritative, including when
+    # it contradicts an old otherwise plausible group match.
+    embedded = snapshot.content("embedded") if snapshot.enrichment_attempt("embedded")["identity"] == @identity
+    explicit_group = embedded&.fetch("release_group_id", nil)
+    explicit_release = embedded&.fetch("musicbrainz_id", nil)
+    return false if explicit_group.present? && explicit_group != group_id
+    return false if explicit_release.present? && !(new_url[1] == "release" && explicit_release == new_url[2])
+
+    old_group = old["release_group_id"] || (old_url[2] if old_url[1] == "release-group")
+    return false if old_url[1] == "release-group" && old_group != old_url[2]
+    old_group == group_id || explicit_group == group_id || explicit_release.present?
+  end
+
+  def album_musicbrainz_url(url)
+    %r{\Ahttps://musicbrainz\.org/(release|release-group)/([0-9a-f-]+)\z}i.match(url.to_s)&.then do |match|
+      match if EmbeddedAudioMetadata::MUSICBRAINZ_ID.match?(match[2])
+    end
+  end
 
   def fill_missing(old, incoming)
     old.merge(incoming) do |_key, previous, next_value|

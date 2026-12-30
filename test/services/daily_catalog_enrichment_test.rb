@@ -158,6 +158,31 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "verified same-group downgrade and exact embedded correction replace stale edition evidence" do
+    with_source do |source|
+      group = "10000000-0000-4000-8000-000000000001"
+      old_release = "10000000-0000-4000-8000-000000000002"
+      corrected = "10000000-0000-4000-8000-000000000003"
+      album = MediaCollection.create!(kind:"album",source_key:source.key,relative_path:"album",category:"Música",title:"Disco",artist:"Artista",year:1994,search_text:"disco",scan_token:"scan")
+      old = {"url"=>"https://musicbrainz.org/release/#{old_release}","release_group_id"=>group,"credits"=>{"performer"=>[{"name"=>"Stale"}]}}
+      assert CatalogEnrichmentProgress.new(album).record("musicbrainz",old,outcome:"found")
+      current = {"url"=>"https://musicbrainz.org/release-group/#{group}","release_group_id"=>group,"genres"=>["Rock"]}
+      assert CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",current,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert_empty album.catalog_details[:credits]["performer"]
+      different = {"url"=>"https://musicbrainz.org/release-group/#{corrected}","release_group_id"=>corrected}
+      refute CatalogEnrichmentProgress.new(album).record("musicbrainz",different,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert CatalogEnrichmentProgress.new(album).record("embedded",{"release_group_id"=>corrected},outcome:"found")
+      refute CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",old,outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      refute CatalogEnrichmentProgress.new(album).record("musicbrainz",different.merge("url"=>"https://musicbrainz.org/release-group/#{group}"),outcome:"found")
+      assert_equal current,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+      assert CatalogEnrichmentProgress.new(album.reload).record("musicbrainz",different,outcome:"found")
+      assert_equal different,album.reload.catalog_metadata_snapshot.content("musicbrainz")
+    end
+  end
+
   test "targeted album enrichment inspects only that album and matching tracks, without moving cursor" do
     with_source do |source|
       albums = %w[Uno Dos].map do |title|

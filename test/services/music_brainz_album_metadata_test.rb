@@ -56,6 +56,32 @@ class MusicBrainzAlbumMetadataTest < ActiveSupport::TestCase
     assert_equal ["release-group/","release-group/#{GROUP}"],client.calls
   end
 
+  test "explicit group bypasses title search and missing or contradictory public identity fails closed" do
+    album = Artist.new("Disco","Banda",1994,"album")
+    client = PublicCatalog.new([{"id"=>RELEASE,"status"=>"Official"}])
+    provider = provider_for(client)
+    embedded = {"release_group_id"=>GROUP}
+    groups = provider.album_groups([album],{album=>embedded})
+    assert_empty client.calls
+    assert_equal "https://musicbrainz.org/release/#{RELEASE}",provider.details(album,embedded,group:groups[album]).fetch("url")
+    assert_equal ["release-group/#{GROUP}","release/#{RELEASE}"],client.calls
+
+    missing = PublicCatalog.new([])
+    missing.define_singleton_method(:get) { |url, **| @calls << url; nil }
+    provider = provider_for(missing)
+    group = provider.album_groups([album],{album=>embedded})[album]
+    assert_empty provider.details(album,embedded,group:group)
+    assert_equal 1,missing.calls.length
+    assert_match %r{/release-group/#{GROUP}$},missing.calls.sole
+
+    client = PublicCatalog.new([])
+    provider = provider_for(client)
+    contradictory = {"musicbrainz_id"=>RELEASE,"release_group_id"=>OTHER}
+    groups = provider.album_groups([album],{album=>contradictory})
+    assert_empty provider.details(album,contradictory,group:groups[album])
+    assert_equal ["release/#{RELEASE}"],client.calls
+  end
+
   private
 
   def provider_for(client)
