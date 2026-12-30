@@ -33,17 +33,23 @@ class WikidataFilmSources
   def verified_sources(entries)
     raise ArgumentError, "Invalid source batch" unless entries.size.between?(1, 25)
 
-    ids = entries.map { |entry| [entry, CatalogEnrichmentIdentity.screen(entry)] }
+    ids = entries.map { |entry| [entry, CatalogPublicIdentity.reference(entry)] }
     raise ArgumentError, "Unverified identity" unless ids.all? { |_, id| id.present? }
 
-    matches = lookup(ids.map { |entry, id| [entry, id.to_json] })
-    entries.to_h { |entry| [entry.id, sources_for(entry, matches.fetch(entry.id.to_s, []))] }
+    matches = lookup(ids.map { |entry, id| [entry, CatalogPublicIdentity::QID.match?(id) ? "wd:#{id}" : id.to_json] })
+    ids.to_h do |entry, ref|
+      rows = matches.fetch(entry.id.to_s, [])
+      rows = [] if CatalogPublicIdentity::QID.match?(ref) && rows.any? { |row| row["film"].to_s[ENTITY, 1] != ref }
+      [entry.id, sources_for(entry, rows)]
+    end
   end
 
   private
 
   def refresh_titles(scope, title_key)
     scope.filter_map do |title|
+      next if CatalogPublicIdentity.public_only?(title)
+
       identifier = lookup_identifier(title)
       [title, identifier] if identifier
     end.each_slice(25).sum do |titles|
@@ -72,9 +78,13 @@ class WikidataFilmSources
   end
 
   def lookup(films)
-    branches = films.group_by { |_film, identifier| identifier.start_with?('"') }.map do |by_imdb, entries|
+    branches = films.group_by { |_film, identifier| identifier.start_with?('"') ? :imdb : (identifier.start_with?("wd:") ? :entity : :article) }.map do |kind, entries|
       identifiers = entries.map { |film, identifier| "(#{film.id} #{identifier})" }.join(" ")
-      match = by_imdb ? "?film wdt:P345 ?identifier." : "?identifier schema:about ?film."
+      match = case kind
+      when :imdb then "?film wdt:P345 ?identifier."
+      when :entity then "BIND(?identifier AS ?film)"
+      else "?identifier schema:about ?film."
+      end
       "{ VALUES (?localId ?identifier) { #{identifiers} } #{match} }"
     end
     sparql = <<~SPARQL
@@ -136,7 +146,7 @@ class WikidataFilmSources
 
   def source_row(film, provider, url, entity, rating)
     score, date = rating
-    { media_identity: film.wikidata_film_identity, provider: provider, origin: "wikidata",
+    { media_identity: CatalogPublicIdentity.film_source_identity(film), provider: provider, origin: "wikidata",
       url: url, origin_url: "https://www.wikidata.org/wiki/#{entity}", rating: score, rating_date: date }
   end
 

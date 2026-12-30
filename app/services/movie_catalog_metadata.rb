@@ -8,13 +8,18 @@ class MovieCatalogMetadata
     @client = client
   end
 
-  def wikidata(films)
+  def wikidata(films, references: nil)
     input_ids = films.filter_map do |film|
-      id = imdb_id(film)
-      [film.id, id] if id
+      id = references ? references[film.id] : imdb_id(film)
+      [film.id, id] if ImdbItems::ID.match?(id.to_s)
     end.to_h
     identifiers = input_ids.map { |local_id, id| "(#{local_id} #{id.to_json})" }
-    entities = wikipedia_entities(films.reject { |film| input_ids.key?(film.id) }).map { |id, entity| "(#{id} wd:#{entity})" }
+    entities = if references
+      references.select { |_, ref| CatalogPublicIdentity::QID.match?(ref.to_s) }
+    else
+      wikipedia_entities(films.reject { |film| input_ids.key?(film.id) }).to_h
+    end
+    entities = entities.map { |id, entity| "(#{id} wd:#{entity})" }
     branches = []
     branches << "{ VALUES (?localId ?identifier) { #{identifiers.join(' ')} } ?film wdt:P345 ?identifier. }" if identifiers.any?
     branches << "{ VALUES (?localId ?film) { #{entities.join(' ')} } }" if entities.any?
@@ -55,11 +60,13 @@ class MovieCatalogMetadata
     by_id = films.index_by(&:id)
     # Record the actual lookup identity even when Wikidata returned no unique
     # IMDb ID (or no metadata at all). Wikipedia-only requests have no IMDb input.
-    results = input_ids.transform_values { |id| { "input_id" => id } }
+    results = (references || input_ids).transform_values { |id| { "input_id" => id } }
     rows.group_by { |row| row.fetch("localId").to_i }.each do |id, matches|
       film = by_id[id]
       next unless film
 
+      reference = references&.fetch(id, nil)
+      next if CatalogPublicIdentity::QID.match?(reference.to_s) && matches.any? { |row| row["film"].to_s[ENTITY, 1] != reference }
       data = matches.any? { |row| film.imdb_candidate_rejected?(row["imdb"]) } ? {} : wikidata_details(matches)
       results[id] = data.merge(results.fetch(id, {}))
     end

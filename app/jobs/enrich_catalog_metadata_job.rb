@@ -4,6 +4,6 @@ class EnrichCatalogMetadataJob < ApplicationJob
   def perform
     return unless ENV["MELOTRON_DAILY_ENRICHMENT_ENABLED"] == "1"
 
-    DailyCatalogEnrichment.new.call
+    DailyCatalogEnrichment.new.call(discover_identities: ENV["MELOTRON_CATALOG_IDENTITY_DISCOVERY_ENABLED"] == "1")
   end
 end

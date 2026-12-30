@@ -7,38 +7,43 @@ class DailyCatalogEnrichment
   SCREEN_KINDS = %w[movie series episode video].freeze
   MUSIC_KINDS = %w[album track].freeze
   KINDS = (SCREEN_KINDS + MUSIC_KINDS).freeze
+  PRIORITY = %w[movie video movie series movie episode video series episode album track].freeze
   DAILY_LIMITS = { "movie" => 8, "series" => 4, "episode" => 10, "video" => 4, "album" => 6, "track" => 8 }.freeze
-  DAILY_REQUESTS = { "wikidata" => 35, "wikipedia" => 35, "musicbrainz" => 30 }.freeze
+  DAILY_REQUESTS = { "wikidata" => 35, "wikipedia" => 35, "musicbrainz" => 30, "cinemeta" => 25 }.freeze
   MAX_ALBUM_TRACKS = 250
   MAX_ITEMS = 5_000
   MAX_REQUESTS = 10_000
   MAX_SECONDS = 6.hours.to_i
 
-  def initialize(source = MediaSource.new, client: CatalogMetadataClient.new, budget: nil, movies: nil, wiki: nil, film_sources: nil, music: nil)
+  def initialize(source = MediaSource.new, client: CatalogMetadataClient.new, budget: nil, movies: nil, wiki: nil, film_sources: nil, music: nil, identity_discovery: nil)
     @source, @client, @budget, @movies, @wiki, @film_sources, @music = source, client, budget, movies, wiki, film_sources, music
+    @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false)
     validate!(limit, requests, seconds)
     return {} unless @source.configured?
 
-    @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {} }
+    @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {}, identity_reasons: {}, identities_found: 0, identities_by_kind: {} }
+    @discover_identities = discover_identities
     state_file = Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json")
     FileUtils.mkdir_p(state_file.dirname)
     CatalogProviderLookupLock.synchronize do
       state = read_state(state_file)
-      @next_kind = state.fetch("next_kind", KINDS.first)
+      @next_slot = state.fetch("next_slot", PRIORITY.index(state["next_kind"]) || 0)
+      @next_slot = 0 if @discover_identities && !state["identity_mode"]
       limits = requests ? DAILY_REQUESTS.transform_values { requests } : DAILY_REQUESTS
       @budget ||= CatalogLookupBudget.new(client: @client, limits: limits, seconds: seconds, total_limit: requests, cooldowns: state.slice(*DAILY_REQUESTS.keys))
       @movies ||= MovieCatalogMetadata.new(@budget)
       @wiki ||= WikipediaFilmSynopses.new(@source, client: @budget)
       @film_sources ||= WikidataFilmSources.new(@source, client: @budget)
       @music ||= MusicBrainzCatalogMetadata.new(@budget)
+      @identity_discovery ||= CatalogIdentityDiscovery.new(@budget) if @discover_identities
       @remaining = limit
       begin
         run_pending(limit)
       ensure
-        persist_state(state_file, @budget.cooldowns.merge("next_kind" => @next_kind))
+        persist_state(state_file, @budget.cooldowns.merge("next_slot" => @next_slot, "identity_mode" => @discover_identities))
         @result[:requests] = @budget.counts.to_h
       end
     end
@@ -67,38 +72,46 @@ class DailyCatalogEnrichment
   def pending_screen(entries)
     entries.filter_map do |entry|
       progress = CatalogEnrichmentProgress.new(entry)
-      due = screen_due(progress)
+      due = screen_due(entry, progress)
       [entry, due.map { |provider| progress.attempted_at(provider) }.min] if due.any?
     end.sort_by { |entry, oldest| [oldest, entry.id] }.map(&:first)
   end
 
-  def screen_due(progress)
-    %w[wikidata wikipedia film_sources].select { |provider| progress.due?(provider, now: Time.current) }
+  def screen_due(entry, progress)
+    providers = if CatalogPublicIdentity.reference(entry)
+      %w[wikidata wikipedia film_sources]
+    elsif @discover_identities
+      ["public_identity"]
+    else
+      []
+    end
+    providers.select { |provider| progress.due?(provider, now: Time.current) }
   end
 
   def run_pending(limit)
     pools = screen_entries.transform_values do |entries|
-      eligible = entries.select { |entry| CatalogEnrichmentIdentity.screen(entry).present? }
+      eligible = entries.select { |entry| CatalogPublicIdentity.reference(entry).present? || @discover_identities }
       if entries.first&.kind == "episode"
-        conflicts = eligible.group_by { |entry| CatalogEnrichmentIdentity.screen(entry) }.filter_map do |id, variants|
+        conflicts = eligible.select { |entry| CatalogPublicIdentity.reference(entry) }.group_by { |entry| CatalogPublicIdentity.reference(entry) }.filter_map do |id, variants|
           id if variants.map { |entry| [entry.media_collection_id, entry.season, entry.episode] }.uniq.size > 1
         end.to_set
-        eligible.reject! { |entry| conflicts.include?(CatalogEnrichmentIdentity.screen(entry)) }
+        eligible.reject! { |entry| conflicts.include?(CatalogPublicIdentity.reference(entry)) }
       end
       @result[:skipped_identity] += entries.size - eligible.size
       pending_screen(eligible)
     end.merge(pending_music)
     selected = Hash.new(0)
-    order = KINDS.rotate(KINDS.index(@next_kind) || 0)
+    order = (0...PRIORITY.size).to_a.rotate(@next_slot)
     # Interleave categories within their independent quotas. The starting
     # category is persisted, so even a one-item interrupted bootstrap rotates.
     loop do
       advanced = false
-      order.each do |kind|
+      order.each do |slot|
+        kind = PRIORITY[slot]
         return if @remaining == 0
         next if !limit && selected[kind] >= DAILY_LIMITS.fetch(kind)
         group = SCREEN_KINDS.include?(kind) ? "wikidata" : "musicbrainz"
-        next unless @budget.available?(group)
+        next unless @budget.available?(group) || (@discover_identities && SCREEN_KINDS.include?(kind) && @budget.available?("cinemeta"))
 
         while (entry = pools.fetch(kind).shift)
           processed = SCREEN_KINDS.include?(kind) ? process_screen_entry(entry) : process_music_entry(entry)
@@ -107,7 +120,7 @@ class DailyCatalogEnrichment
           selected[kind] += 1
           @remaining -= 1 if @remaining
           @result[:inspected] += 1
-          @next_kind = KINDS[(KINDS.index(kind) + 1) % KINDS.length]
+          @next_slot = (slot + 1) % PRIORITY.size
           advanced = true
           break
         end
@@ -119,12 +132,14 @@ class DailyCatalogEnrichment
   def process_screen_entry(entry)
     entry.reload
     progress = CatalogEnrichmentProgress.new(entry)
-    due = screen_due(progress)
-    return false unless entry.available? && CatalogEnrichmentIdentity.screen(entry).present? && due.any? do |provider|
+    due = screen_due(entry, progress)
+    return false unless entry.available?
+    return discover_identity(entry, progress) if due.include?("public_identity")
+    return false unless CatalogPublicIdentity.reference(entry).present? && due.any? do |provider|
       provider == "wikipedia" ? (@budget.available?("wikidata") && @budget.available?("wikipedia")) : @budget.available?("wikidata")
     end
 
-    id = CatalogEnrichmentIdentity.screen(entry)
+    id = CatalogPublicIdentity.reference(entry)
     if due.include?("wikidata") && @budget.available?("wikidata")
       attempt(progress, "wikidata", id: id, after: ->(stored, data) {
         if %w[movie series].include?(stored.kind)
@@ -132,9 +147,13 @@ class DailyCatalogEnrichment
           CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([stored.reload], schedule_editorial: false)
         end
       }) do
-        result = @movies.wikidata([entry]).fetch(entry.id, {})
+        result = if CatalogEnrichmentIdentity.screen(entry)
+          @movies.wikidata([entry]).fetch(entry.id, {})
+        else
+          @movies.wikidata([entry], references: { entry.id => id }).fetch(entry.id, {})
+        end
         data = result.except("input_id")
-        result["input_id"] == id && data["imdb_id"].in?([nil, id]) ? data : {}
+        result["input_id"] == id && data["imdb_id"].in?([nil, CatalogPublicIdentity.imdb_reference(entry)]) ? data : {}
       end
     end
     if due.include?("wikipedia") && @budget.available?("wikidata") && @budget.available?("wikipedia")
@@ -163,6 +182,38 @@ class DailyCatalogEnrichment
     true
   end
 
+  def discover_identity(entry, progress)
+    return false unless @budget.available?("wikidata") || @budget.available?("cinemeta")
+    fingerprint = CatalogPublicIdentity.fingerprint(entry)
+    result = @identity_discovery.discover(entry)
+    data = result.data
+    if data.present?
+      saved = progress.record("public_identity", data.merge("kind" => entry.kind, "fingerprint" => fingerprint), outcome: "found", input_id: data["qid"] || data["imdb_id"] || data["episode_ref"])
+      if saved
+        @result[:identities_found] += 1
+        count_identity(entry.kind, "found")
+      end
+    else
+      progress.record("public_identity", {}, outcome: "absent", reason: result.reason)
+      count_identity(entry.kind, result.reason)
+    end
+    true
+  rescue CatalogLookupBudget::Deferred
+    @result[:deferred] += 1
+    true
+  rescue CatalogMetadataClient::Unavailable, KeyError, TypeError => error
+    progress.record("public_identity", {}, outcome: "error", reason: "provider_error")
+    @result[:errors] += 1
+    Rails.logger.warn("Catalog identity discovery: #{error.class}")
+    true
+  end
+
+  def count_identity(kind, reason)
+    counts = (@result[:identities_by_kind][kind] ||= {})
+    counts[reason] = counts.fetch(reason, 0) + 1
+    @result[:identity_reasons][reason] = @result[:identity_reasons].fetch(reason, 0) + 1 unless reason == "found"
+  end
+
   def pending_music
     tracks = MediaItem.in_source(@source).where(kind: "track")
     albums = MediaCollection.in_source(@source).where(kind: "album")
@@ -182,15 +233,25 @@ class DailyCatalogEnrichment
     members = entry.kind == "album" ? entry.available_items.where(kind: "track") : MediaItem.where(id: entry.id)
     embedded = EmbeddedAudioMetadata.new(members)
     tags = embedded.for(entry)
+    if @discover_identities && entry.year.blank? && tags["musicbrainz_id"].blank? && tags["release_group_id"].blank?
+      reason = entry.kind == "track" ? "missing_recording_evidence" : "missing_release_year"
+      progress.record("musicbrainz", {}, outcome: "absent", reason: reason)
+      count_identity(entry.kind, reason)
+      return true
+    end
     rows = nil
     expectations = members.includes(:file_metadata).to_h { |track| [track.id, CatalogEnrichmentIdentity.for(track)] } if entry.kind == "album"
     attempt(progress, "musicbrainz", id: tags["musicbrainz_id"], after: ->(stored, _) { enrich_album_tracks(stored, rows, embedded, expectations) if rows.present? }) do
       if entry.kind == "album"
-        groups = @music.album_groups([entry], { entry => tags })
+        groups = if @discover_identities
+          @music.album_groups([entry], { entry => tags }, strict: true)
+        else
+          @music.album_groups([entry], { entry => tags })
+        end
         details, rows = @music.album_with_tracks(entry, tags, group: groups[entry])
         details
       else
-        @music.details(entry, tags, group: nil)
+        @discover_identities ? @music.details(entry, tags, group: nil, strict: true) : @music.details(entry, tags, group: nil)
       end
     end
     true
@@ -242,6 +303,8 @@ class DailyCatalogEnrichment
 
     state = data.slice(*DAILY_REQUESTS.keys).select { |_, value| value.is_a?(Integer) }
     state["next_kind"] = data["next_kind"] if KINDS.include?(data["next_kind"])
+    state["next_slot"] = data["next_slot"] if data["next_slot"].is_a?(Integer) && (0...PRIORITY.size).cover?(data["next_slot"])
+    state["identity_mode"] = true if data["identity_mode"] == true
     state
   rescue JSON::ParserError, Errno::ENOENT
     {}

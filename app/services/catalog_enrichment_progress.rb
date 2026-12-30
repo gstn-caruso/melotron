@@ -15,6 +15,10 @@ class CatalogEnrichmentProgress
 
   def due?(provider, now:)
     attempt = @entry.catalog_metadata_snapshot.enrichment_attempt(provider)
+    if provider == "public_identity" && @entry.kind == "episode"
+      return true if attempt["outcome"] == "found" && CatalogPublicIdentity.current(@entry).nil?
+      return true if attempt["reason"] == "missing_parent_identity" && CatalogPublicIdentity.parent_reference(@entry).present?
+    end
     unless attempt["identity"] == @identity
       snapshot = @entry.catalog_metadata_snapshot
       id = CatalogEnrichmentIdentity.screen(@entry)
@@ -29,7 +33,7 @@ class CatalogEnrichmentProgress
 
   # All evidence is validated against the identity captured before the query.
   # No provider failure or empty result erases existing metadata.
-  def record(provider, result, outcome:, input_id: nil, at: Time.current)
+  def record(provider, result, outcome:, input_id: nil, at: Time.current, reason: nil)
     @entry.with_lock do
       @entry.association(:imdb_title_match).reset
       @entry.association(:imdb_match_decisions).reset
@@ -38,11 +42,17 @@ class CatalogEnrichmentProgress
         @entry.association(:file_metadata).reset
       end
       return false unless @entry.available? && CatalogEnrichmentIdentity.for(@entry) == @identity
+      if provider == "public_identity" && result.present? && @entry.kind == "episode"
+        return false unless result["parent"] == CatalogPublicIdentity.parent_reference(@entry)
+      end
+      if %w[wikidata wikipedia film_sources].include?(provider) && input_id.present?
+        return false unless input_id == CatalogPublicIdentity.reference(@entry)
+      end
 
       snapshot = @entry.catalog_metadata_snapshot
-      document = snapshot.recording_enrichment(provider, @identity, outcome, at: at)
+      document = snapshot.recording_enrichment(provider, @identity, outcome, at: at, reason: reason)
       if result.present?
-        old = snapshot.content(provider).except("input_id")
+        old = provider == "public_identity" ? {} : snapshot.content(provider).except("input_id")
         # If the provider identity changed, do not carry stale evidence forward.
         old = {} if input_id && snapshot.input_id(provider).present? && snapshot.input_id(provider) != input_id
         old = {} unless @entry.catalog_provider_identity_matches?(provider)

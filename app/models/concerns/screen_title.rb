@@ -136,7 +136,7 @@ module ScreenTitle
 
   def external_film_sources
     film_sources.select do |source|
-      identity = source.origin == "wikidata" ? wikidata_film_identity : imdb_identity
+      identity = source.origin == "wikidata" ? CatalogPublicIdentity.film_source_identity(self) : imdb_identity
       source.media_identity == identity
     end.sort_by(&:origin)
       .group_by(&:provider).transform_values do |sources|

@@ -84,7 +84,9 @@ class CatalogMetadataImport
   def refresh_films
     scope = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
     scope.find_in_batches(batch_size: 20).sum do |batch|
-      batch = take_pending(batch.reject { |film| fresh?(film, "wikidata") && fresh?(film, "cinemeta") })
+      # Public-only proof is owned by incremental enrichment. The legacy
+      # title-search path cannot replace a source bound to that stronger proof.
+      batch = take_pending(batch.reject { |film| CatalogPublicIdentity.public_only?(film) || (fresh?(film, "wikidata") && fresh?(film, "cinemeta")) })
       next 0 if batch.empty?
 
       updated = Set.new
@@ -112,6 +114,8 @@ class CatalogMetadataImport
     scope = MediaCollection.in_source(@source).where(kind: "series").with_catalog_metadata_identities
     scope.find_in_batches(batch_size: 20).sum do |batch|
       ids = batch.filter_map do |show|
+        next if CatalogPublicIdentity.public_only?(show)
+
         id = ImdbItems.id_from(show.catalog_imdb_id)
         [show, id] if id
       end.to_h
