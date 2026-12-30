@@ -166,3 +166,5 @@ anterior y requiere reintento explícito; la recuperación de encolado es
 acotada. El editor de administración permite corregir título/resumen/portada,
 excluir miembros o añadir una obra existente con su enlace local
 (`/titulo/ID` o `/coleccion/ID`) sin tocar otras fichas ni el NAS.
+
+- Inicio temático es opt-in con `MELOTRON_HOME_THEMES_ENABLED=1`. Cada película/serie/documental tiene como máximo un tema principal; sin evidencia vigente queda en **Otras**. Las sagas son una sección suplementaria sin reemplazar las obras individuales. Para inicializar una clasificación revisada, validar el manifiesto local exacto con `bin/rails 'melotron:home_themes[/ruta/manifiesto.json,plan]'` y sólo después ejecutar `...[...,apply]`; exige identidad, tipo, ID y biblioteca actuales por fila, sin llamadas a proveedores, y rechaza por entero un manifiesto ambiguo. No se copia un catálogo de ejemplo a producción.

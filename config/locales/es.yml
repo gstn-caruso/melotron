@@ -395,6 +395,19 @@ es:
       album: Álbum
       track: Canción
       video: Video
+    themes:
+      power: "Poder, ambición y lealtad"
+      identity: "Identidad, pertenencia y autonomía"
+      inequality: "Desigualdad, trabajo y exclusión"
+      bonds: "Amor, vínculos y pérdida"
+      survival: "Supervivencia y solidaridad"
+      truth: "Verdad, engaño y realidad percibida"
+      justice: "Justicia, culpa y venganza"
+      memory: "Memoria y responsabilidad histórica"
+      meaning: "Finitud y sentido de la existencia"
+      knowledge: "Tecnología y conocimiento"
+      art: "Arte y creación"
+      other: "Otras"
     categories:
       argentine_cinema: Cine argentino
       series: Series

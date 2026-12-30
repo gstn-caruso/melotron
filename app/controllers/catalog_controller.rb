@@ -3,6 +3,7 @@ class CatalogController < ApplicationController
 
   def index
     @source_configured = source.configured?
+    return themed_home if HomeTheme.enabled?
     catalog = HomeCatalog.new(items: visible_items, collections: collections, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
     return render_home_category(catalog) if params.key?(:categoria)
 
@@ -150,6 +151,18 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  def themed_home
+    @continue = ContinueWatching.new(profile: current_profile, items: visible_items).entries
+    pinned = @continue.map { |activity| HomeThemeCatalog.reference_for(activity.media_item) }
+    catalog = HomeThemeCatalog.new(items: visible_items, collections: collections, pinned: pinned,
+      source_key: source.key, hidden_ids: movie_preferences.hidden_ids)
+    return render_home_category(catalog) if params.key?(:categoria)
+
+    @cinema_home = catalog.present? || @continue.any?
+    @home_sagas = catalog.saga_cards
+    @home_categories = catalog.editorial_previews
+  end
 
   def published_section_plan(surface)
     CatalogSectionPlan.published_for(source_key: source.key, surface: surface, locale: I18n.locale.to_s) if surface
