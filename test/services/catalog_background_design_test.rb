@@ -128,6 +128,29 @@ class CatalogBackgroundDesignTest < ActiveSupport::TestCase
     assert_equal new_snapshot, design.poster_snapshot
   end
 
+  test "invalid response and unavailable provider cannot leave stale same-poster evidence" do
+    evidence = snapshot(@film)
+    @model.response = result(evidence)
+    token = request(@film, evidence)
+    design = CatalogWorkDesign.find_by!(reference: @ref)
+    assert generate(design, token, evidence)
+    prior = design.reload.published_payload
+    ["invalid", "unavailable"].each do |failure|
+      @film.update!(description: "New #{failure} metadata")
+      token = request(@film, snapshot(@film))
+      poster = Poster.new(evidence.slice("digest", "reference"))
+      @model.response = -> do
+        poster.current = { "reference" => @ref, "digest" => "b" * 64 }
+        raise CatalogWorkDesignModel::Unavailable if failure == "unavailable"
+        { "invalid" => true }
+      end
+      refute generate(design.reload, token, evidence, poster: poster)
+      assert_nil design.reload.poster_snapshot
+      assert_nil CatalogWorkDesign.background_style_for(@film)
+      assert_equal prior, design.published_payload
+    end
+  end
+
   test "saga shares canonical representative, different actual visible poster does not receive style" do
     member = film("Second")
     saga = CatalogSaga.create!(source_key: @film.source_key, root_path: "Fixture Saga", title: "Fixture saga")

@@ -16,6 +16,7 @@ class CatalogWorkDesignGeneration
     return @design.finish(token, generation_state: "disabled", generation_error: nil) if input.poster_snapshot && !@background_enabled
     return @design.invalidate_poster_snapshot(token, input.poster_snapshot) unless poster_current?(input)
     response = @model.generate(reference: input.reference, locale: input.locale, inventory: input.inventory)
+    return @design.invalidate_poster_snapshot(token, input.poster_snapshot) unless poster_current?(input)
     result = CatalogWorkDesignInput.normalize(response)
     return fail_with(token, "invalid_response") unless result
     if input.poster_snapshot
@@ -55,16 +56,16 @@ class CatalogWorkDesignGeneration
       published_identity_digest: input.identity_digest, published_signature: @design.input_signature,
       published_payload: result, published_model: CatalogWorkDesignModel::MODEL, artifact_digest: digest, generated_at: Time.current)
   rescue CatalogWorkDesignModel::Unavailable
-    fail_with(token, "unavailable")
+    fail_with(token, "unavailable", input: input)
   rescue CatalogWorkDesignArtifact::Invalid
-    fail_with(token, "artifact")
+    fail_with(token, "artifact", input: input)
   rescue StandardError => error
     # Only known renderer errors are converted into a bounded state; unexpected
     # exceptions must surface rather than being reported as a successful call.
     if defined?(CatalogCoverRenderer) && (error.is_a?(CatalogCoverRenderer::Invalid) || error.is_a?(CatalogCoverRenderer::Unavailable))
-      fail_with(token, "artifact")
+      fail_with(token, "artifact", input: input)
     else
-      fail_with(token, "unexpected")
+      fail_with(token, "unexpected", input: input)
       raise
     end
   end
@@ -75,7 +76,11 @@ class CatalogWorkDesignGeneration
     !input.poster_snapshot || @poster_artwork.fingerprint(input.entry) == input.poster_snapshot.slice("reference", "digest")
   end
 
-  def fail_with(token, reason)
+  def fail_with(token, reason, input: nil)
+    if input&.poster_snapshot && !poster_current?(input)
+      return @design.invalidate_poster_snapshot(token, input.poster_snapshot)
+    end
+
     @design.finish(token, generation_state: "failed", generation_error: reason)
     false
   end
