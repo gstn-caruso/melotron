@@ -15,7 +15,8 @@ class CatalogWorkBackground
     if CachedPosterPalette.enabled?
       palette = CachedPosterPalette.new(@poster_entry).palette if @poster_entry
       @theme = "neutral"
-      @style = CatalogBackgroundStyle.new("neutral", palette) if palette && @style&.palette != palette
+      valid_style = TEMPLATES.key?(@style&.template) && PALETTES.include?(@style&.palette)
+      @style = CatalogBackgroundStyle.new("neutral", palette) if palette && !valid_style
     end
     classes = ["catalog-work-background", "#{@kind}-intro", "movie-theme--#{@theme}"]
     template = TEMPLATES[@style&.template]

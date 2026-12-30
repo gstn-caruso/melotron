@@ -17,6 +17,8 @@ class CachedPosterPalette
     return unless current
 
     data = JSON.parse(File.binread(destination, 1024))
+    return unless data.is_a?(Hash) && data.keys.sort == %w[fingerprint palette]
+
     name = data["palette"]
     name if data["fingerprint"] == current && CatalogWorkBackground::PALETTES.include?(name)
   rescue JSON::ParserError, SystemCallError, IOError
