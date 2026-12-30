@@ -102,6 +102,16 @@ class CatalogController < ApplicationController
     navigate_catalog
   end
 
+  def person_portrait
+    identity = ScreenPersonIdentity.parse("provider" => params[:provider], "id" => params[:id])
+    return head :not_found unless identity&.provider == "wikidata"
+    person = CatalogPeople.new(items: visible_items, collections: collections).find(identity)
+    return head :not_found unless person
+    path = CatalogPersonProfile.new(identity).portrait_path
+    return head :not_found unless path
+    send_file path, type: "image/webp", disposition: "inline"
+  end
+
   def album
     @collection = Album.in_source(source).find(request.path_parameters.fetch(:id))
     @tab = "music"

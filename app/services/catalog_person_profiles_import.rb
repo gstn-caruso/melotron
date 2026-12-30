@@ -1,0 +1,105 @@
+require "uri"
+
+# Public evidence only: exact QID from existing director credit, P27/P18
+# from Wikidata and an explicitly reusable Commons image. No title searches.
+class CatalogPersonProfilesImport
+  WIKIDATA = "https://www.wikidata.org/w/api.php".freeze
+  COMMONS = "https://commons.wikimedia.org/w/api.php".freeze
+  MAX_PEOPLE = 2
+
+  def initialize(source, client:, portrait: CatalogPersonPortrait.new, cache_factory: ->(identity) { CatalogPersonProfile.new(identity) })
+    @source, @client, @portrait, @cache_factory = source, client, portrait, cache_factory
+  end
+
+  def call
+    directors = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors
+    imported = 0
+    directors.reject { |director| @cache_factory.call(director.identity).fresh? }.first(MAX_PEOPLE).each do |director|
+      break unless @client.available?("wikidata")
+      imported += 1 if import(director.identity)
+    end
+    imported
+  rescue CatalogLookupBudget::Deferred, CatalogMetadataClient::Unavailable
+    imported
+  end
+
+  def import(identity)
+    return false unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity
+    data = entity_data(identity.id, "descriptions|claims")
+    return false unless data
+    descriptions = %w[es en].filter_map do |language|
+      text = plain(data.dig("descriptions", language, "value"), 180)
+      [language, text] if text
+    end.to_h
+    countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
+    names = country_names(countries)
+    profile = { "descriptions" => descriptions, "citizenships" => names }
+    filenames = claims(data, "P18").grep(String).uniq
+    photo, image = portrait_for(filenames.first) if filenames.one?
+    profile["portrait"] = photo if photo && image
+    @cache_factory.call(identity).store(profile, image: image)
+  end
+
+  private
+
+  def entity_data(qid, props)
+    entity = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")&.dig("entities", qid)
+    entity if entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing")
+  end
+
+  def claims(data, property)
+    rows = Array(data.dig("claims", property)).select { |row| row.is_a?(Hash) && %w[preferred normal].include?(row["rank"]) && row.dig("mainsnak", "snaktype") == "value" }
+    rows = rows.select { |row| row["rank"] == "preferred" } if rows.any? { |row| row["rank"] == "preferred" }
+    rows.filter_map { |row| row.dig("mainsnak", "datavalue", "value") }
+  end
+
+  def country_names(ids)
+    return {} if ids.empty?
+    entities = @client.get(WIKIDATA, action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "es|en", format: "json")&.fetch("entities", {}) || {}
+    %w[es en].to_h do |language|
+      [language, ids.filter_map do |id|
+        entity = entities[id]
+        next unless entity.is_a?(Hash) && entity["id"] == id
+        name = plain(entity.dig("labels", language, "value"), 100)
+        { "qid" => id, "name" => name } if name
+      end]
+    end
+  end
+
+  def portrait_for(filename)
+    return unless filename.is_a?(String) && filename.length.between?(1, 240) && !filename.match?(/[\\\/\p{Cc}#?]/) && filename.match?(/\.(jpe?g|png)\z/i)
+    response = @client.get(COMMONS, action: "query", titles: "File:#{filename}", prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: 480, format: "json", formatversion: 2)
+    pages = response&.dig("query", "pages")
+    return unless pages.is_a?(Array) && pages.one?
+    page = pages.first
+    return unless page["title"].to_s.tr("_", " ") == "File:#{filename}".tr("_", " ") && page["ns"] == 6
+    info = Array(page["imageinfo"]).first
+    return unless info.is_a?(Hash) && %w[image/jpeg image/png].include?(info["mime"])
+    meta = info.fetch("extmetadata", {})
+    license = meta.dig("LicenseShortName", "value")
+    author = plain(meta.dig("Artist", "value"), 220, html: true)
+    return unless author && CatalogPersonProfile::LICENSES.key?(license) && meta.dig("Restrictions", "value").blank?
+    link = meta.dig("LicenseUrl", "value").to_s.sub(%r{\Ahttp://}, "https://")
+    return unless link == CatalogPersonProfile::LICENSES[license] || (license == "Public domain" && link.blank? && meta.dig("Copyrighted", "value") == "False")
+    uri = URI.parse(info.fetch("thumburl", ""))
+    return unless thumbnail?(uri, filename)
+    photo = { "author" => author, "license" => license, "file" => filename }
+    [photo, @portrait.render(@client.get_image(uri.to_s))]
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def thumbnail?(uri, filename)
+    return false unless uri.is_a?(URI::HTTPS) && uri.host == "upload.wikimedia.org" && uri.port == 443 && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
+    segments = URI::DEFAULT_PARSER.unescape(uri.path).split("/")
+    segments.size == 8 && segments[1..3] == %w[wikipedia commons thumb] && segments[4].match?(/\A[0-9a-f]\z/) &&
+      segments[5].match?(/\A[0-9a-f]{2}\z/) && segments[6] == filename.tr(" ", "_") && segments[7] == "480px-#{segments[6]}"
+  end
+
+  def plain(value, max, html: false)
+    return unless value.is_a?(String)
+    text = html ? ActionView::Base.full_sanitizer.sanitize(value) : value
+    text = text.squish
+    text if text.present? && text.length <= max && !text.match?(/[<>\p{Cc}]/)
+  end
+end

@@ -251,6 +251,8 @@ es:
       artista: Artista
       compositor: Composición
       interprete: Intérprete
+    person_portrait_resized: "Retrato redimensionado"
+    person_citizenships: "Nacionalidad (ciudadanía)"
     person_local_works: "Obras disponibles en tu biblioteca"
     featured: Destacado de tu biblioteca
     dismiss_continue: "Quitar de Seguí viendo"

@@ -289,6 +289,63 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_operator queries.size, :<, 12, queries.inspect
   end
 
+  test "Inicio and person page use attributed local portrait, optional public facts and no provider image URL" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654321")
+    profile = CatalogPersonProfile.new(identity)
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Portrait Director").merge("gender_claims" => ["Q6581072"])] } })
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .director-card .card-image img", count: 0
+    image = "RIFFfakeWEBPfixture".b
+    assert profile.store({ "descriptions" => { "es" => "Directora de prueba" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] },
+      "portrait" => { "author" => "Autor de prueba", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: image)
+    path = catalog_person_portrait_path(provider: "wikidata", id: identity.id)
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .director-card .card-image img[src=?]", path
+    assert_select "#home-directors .person-description", text: "Directora de prueba"
+    assert_select "#home-directors .person-citizenships", text: /País/
+    assert_select "#home-directors .portrait-credit", text: /Autor de prueba.*CC BY-SA 4.0.*Wikimedia Commons/
+    get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
+    assert_select ".detail-cover img[src=?]", path
+    assert_select ".person-description", text: "Directora de prueba"
+    get path
+    assert_response :success
+    assert_equal "image/webp", response.media_type
+    assert_equal image, response.body
+    ProfileMoviePreferences.new(@profile).update!(@film, "hide")
+    get path
+    assert_response :not_found
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
+  test "daily job imports due director profiles within its existing optional bounded provider run" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654322")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "New director").merge("gender_claims" => ["Q6581072"])] } })
+    calls = []
+    budget = Object.new
+    def budget.available?(_) = true
+    def budget.counts = {}
+    def budget.cooldowns = {}
+    budget.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } } } } }
+    end
+    runner = ->(enabled) { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: enabled) }
+    runner.call(false)
+    assert_empty calls
+    assert_equal 1, runner.call(true).fetch(:person_profiles)
+    assert_equal 1, calls.size
+    assert_equal identity.id, calls.first.last.fetch(:ids)
+    assert_equal 0, runner.call(true).fetch(:person_profiles)
+    assert_equal 1, calls.size
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .person-description", text: "Directora de cine"
+    assert_select "#home-directors img", count: 0
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
   private
 
   def film(title, **attributes)

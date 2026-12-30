@@ -232,6 +232,8 @@ en:
       artista: Artist
       compositor: Composer
       interprete: Performer
+    person_portrait_resized: "Resized portrait"
+    person_citizenships: "Citizenship"
     person_local_works: "Works available in your library"
     featured: Featured from your library
     dismiss_continue: "Remove from Continue watching"

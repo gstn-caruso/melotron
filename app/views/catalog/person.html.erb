@@ -1,9 +1,15 @@
 <% content_for :title, @person.name %>
+<% biography = CatalogPersonProfile.new(@person.identity) %>
+<% facts = biography.details %>
+<% portrait = biography.portrait(facts) %>
 <%= render layout: "shared/detail_overview", locals: {
-  back_path: catalog_home_path, back_label: t("ui.home"), cover_icon: :user, cover_url: nil,
+  back_path: catalog_home_path, back_label: t("ui.home"), cover_icon: :user, cover_url: (catalog_person_portrait_path(provider: @person.identity.provider, id: @person.identity.id) if portrait),
   title: @person.name, title_id: "person-name"
 } do %>
   <p class="detail-meta"><%= t("catalog.person_local_works") %></p>
+  <%= render "catalog/person_facts", biography: biography, facts: facts %>
+  <%= render "catalog/person_portrait_credit", biography: biography, portrait: portrait %>
+  <%= link_to "Wikidata", biography.evidence_url, class: "portrait-credit" if facts.present? && (biography.description(facts) || biography.citizenships(facts).any?) %>
 <% end %>
 <% @person.works.each do |role, entries| %>
   <%= render "catalog/grid_section", id: "person-#{role}", title: t("metadata.roles.#{role}"), entries: entries,

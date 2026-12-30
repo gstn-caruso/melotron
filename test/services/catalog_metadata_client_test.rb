@@ -1,4 +1,5 @@
 require "test_helper"
+require "net/http"
 
 class CatalogMetadataClientTest < ActiveSupport::TestCase
   Response = Data.define(:code, :headers, :body) do
@@ -53,4 +54,29 @@ class CatalogMetadataClientTest < ActiveSupport::TestCase
     assert_equal 301, error.status
     assert_equal "/other", error.location
   end
+  class ImageResponse < Net::HTTPOK
+    def initialize(type, bytes)
+      super("1.1", "200", "OK")
+      self["Content-Type"] = type
+      @fixture = bytes
+    end
+    def read_body = yield(@fixture)
+  end
+
+  test "portrait transfer is host restricted, raster MIME and bounded, no redirects" do
+    url = "https://upload.wikimedia.org/wikipedia/commons/thumb/test"
+    client = CatalogMetadataClient.new(http: Transport.new(ImageResponse.new("image/png", "fixture")))
+    assert_equal "fixture", client.get_image(url)
+    assert_raises(CatalogMetadataClient::Unavailable) { client.get_image("https://example.test/file") }
+    assert_raises(CatalogMetadataClient::Unavailable) do
+      CatalogMetadataClient.new(http: Transport.new(ImageResponse.new("image/svg+xml", "<svg/>"))).get_image(url)
+    end
+    assert_raises(CatalogMetadataClient::Unavailable) do
+      CatalogMetadataClient.new(http: Transport.new(ImageResponse.new("image/png", "a" * (CatalogPersonProfile::MAX_BYTES + 1)))).get_image(url)
+    end
+    assert_raises(CatalogMetadataClient::Unavailable) do
+      CatalogMetadataClient.new(http: Transport.new(Response.new("307", { "location" => "https://elsewhere.test/file" }, ""))).get_image(url)
+    end
+  end
+
 end

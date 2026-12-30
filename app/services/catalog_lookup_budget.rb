@@ -7,6 +7,7 @@ class CatalogLookupBudget
   class Deferred < CatalogMetadataClient::Unavailable; end
   HOST_GROUPS = {
     "query.wikidata.org" => "wikidata", "www.wikidata.org" => "wikidata",
+    "commons.wikimedia.org" => "wikidata", "upload.wikimedia.org" => "wikidata",
     "es.wikipedia.org" => "wikipedia", "en.wikipedia.org" => "wikipedia",
     "musicbrainz.org" => "musicbrainz", "v3.cinemeta.strem.io" => "cinemeta", "cinemeta-live.strem.io" => "cinemeta"
   }.freeze
@@ -22,6 +23,14 @@ class CatalogLookupBudget
   end
 
   def get(url, **parameters)
+    lookup(url) { @client.get(url, **parameters) }
+  end
+
+  def get_image(url)
+    lookup(url) { @client.get_image(url) }
+  end
+
+  def lookup(url)
     uri = URI.parse(url)
     group = HOST_GROUPS[uri.host] if uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && uri.port == 443
     raise Deferred, "Lookup host unsupported" unless group && @limits.key?(group)
@@ -33,7 +42,7 @@ class CatalogLookupBudget
 
     @counts[group] += 1
     @next_request = @monotonic.call + 1.1
-    data = Timeout.timeout([@deadline - @monotonic.call, 25.0].min) { @client.get(url, **parameters) }
+    data = Timeout.timeout([@deadline - @monotonic.call, 25.0].min) { yield }
     if group == "musicbrainz" && data.is_a?(Hash) && data["error"].to_s.match?(/currently busy/i)
       @cooldowns[group] = @clock.call.to_i + 1.hour.to_i
       raise Deferred, "#{group}: provider cooldown"
@@ -49,6 +58,8 @@ class CatalogLookupBudget
     end
     raise
   end
+
+  private :lookup
 
   def available?(group)
     @counts[group] < @limits.fetch(group, 0) && @counts.values.sum < @total_limit && @monotonic.call < @deadline && @cooldowns.fetch(group, 0).to_i <= @clock.call.to_i

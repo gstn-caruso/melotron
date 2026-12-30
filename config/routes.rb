@@ -11,6 +11,7 @@ Rails.application.routes.draw do
   end
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
+  get "persona/:provider/:id/retrato", to: "catalog#person_portrait", as: :catalog_person_portrait
   get "persona/:provider/:id", to: "catalog#person", as: :catalog_person
   get "series/:slug", to: "catalog#collection", as: :series, constraints: { slug: SeriesSlug::SEGMENT }
   get "albums/:id", to: "catalog#album", as: :album, constraints: { id: /[1-9]\d{0,18}/ }

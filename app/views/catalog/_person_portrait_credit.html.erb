@@ -1,0 +1,3 @@
+<% if portrait %>
+  <span class="portrait-credit"><%= portrait.fetch("author") %> · <%= link_to portrait.fetch("license"), CatalogPersonProfile::LICENSES.fetch(portrait.fetch("license")) %> · <%= link_to "Wikimedia Commons", biography.source_url(portrait) %> · <%= t("catalog.person_portrait_resized") %></span>
+<% end %>
