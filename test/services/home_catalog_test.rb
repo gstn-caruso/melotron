@@ -34,6 +34,29 @@ class HomeCatalogTest < ActiveSupport::TestCase
     assert_equal (1..240).map { |index| format("Movie %03d", index) }, catalog.category("1990").entries.map(&:title)
   end
 
+  test "special Argentine shelf sorts all candidates before applying preview limit and cannot be reordered by section plans" do
+    source = MediaSource.new(location: "argentine-fixture")
+    items = MediaItem.in_source(source)
+    15.times do |index|
+      entry = items.create!(title: format("Argentine %02d", index), relative_path: "Cine Argentino/#{index}.mp4",
+        kind: "movie", category: "Cine Argentino", search_text: "argentine #{index}", year: 1998, byte_size: 1,
+        file_modified_at: Time.current - index.days, scan_token: "test", genres: ["Drama"])
+      entry.update!(imdb_rating: 5 + index.fdiv(10)) unless index.zero?
+    end
+    normal = items.create!(title: "Other film", relative_path: "Películas/other.mp4", kind: "movie",
+      category: "Películas", search_text: "other", year: 1998, byte_size: 1, file_modified_at: Time.current,
+      scan_token: "test", genres: ["Drama"])
+    catalog = HomeCatalog.new(items: items, collections: CatalogGroup.in_source(source))
+    previews = catalog.editorial_previews
+    shelf = previews.find { |section| section.key.to_s == ArgentineCinema::KEY }
+    assert_equal (3..14).to_a.reverse.map { |i| format("Argentine %02d", i) }, shelf.preview_entries.map(&:title)
+    assert shelf.more_entries?
+    assert_equal (0..14).to_a.reverse.map { |i| format("Argentine %02d", i) }, catalog.category(ArgentineCinema::KEY).entries.map(&:title)
+    assert_equal [normal], previews.find { |section| section.key == :drama }.preview_entries
+    assert_equal 16, catalog.category("drama").entries.size
+    refute_includes CatalogSectionShelves.home(catalog: catalog, previews: previews).shelves.map(&:key), "home:argentine_cinema"
+  end
+
   test "exactly twelve entries do not suggest extra editorial entries" do
     source = MediaSource.new(location: "preview-boundary")
     items = MediaItem.in_source(source)

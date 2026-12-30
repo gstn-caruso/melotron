@@ -31,6 +31,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   font-size: clamp(17px, 2vw, 26px);
   letter-spacing: -.06em;
   line-height: 44px;
+  border-radius: 4px;
+  position: relative;
+}
+.cinema-brand:is([aria-current="page"], [aria-current="location"])::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: 2px;
+  height: 1px; background: var(--muted); pointer-events: none;
+}
+.cinema-brand:focus-visible, .cinema-brand:focus {
+  outline: 2px solid var(--text); outline-offset: 2px; background: var(--surface-hover);
 }
 .flat-catalog-navigation .main-nav {
   min-width: 0;
@@ -99,7 +108,6 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .cinema-page .media-grid:has(.media-poster):not(:has(.media-album, .media-track)) { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 420px) {
-  .flat-catalog-navigation .cinema-brand { display: none; }
   .flat-catalog-navigation .main-nav { width: 100%; gap: 0; padding: 0; }
   .flat-catalog-navigation .nav-link { padding-inline: 4px; font-size: 12px; }
   .flat-catalog-navigation .nav-link:has(svg) { width: 36px; }

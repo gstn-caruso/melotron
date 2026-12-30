@@ -24,6 +24,10 @@
     <% options["sagas"] = { id: "home-sagas", url: catalog_sagas_path } %>
     <section class="home-catalog" aria-labelledby="home-catalog-title">
       <h2 class="sr-only" id="home-catalog-title"><%= t("home.browse_categories") %></h2>
+      <% if (argentine = @home_categories.find { |category| category.key.to_s == ArgentineCinema::KEY }) %>
+        <%= render "grid_section", id: "category-#{argentine.key}", title: argentine.title, entries: argentine.preview_entries.first(HomeCatalog::SHELF_SIZE),
+          heading: :h3, show_posters: true, url: catalog_home_path(categoria: argentine.key) %>
+      <% end %>
       <%= render "catalog/planned_sections", composition: @section_composition, options_by_key: options, heading: :h3,
         all_url: catalog_home_path(categoria: HomeCatalog::ALL_KEY) %>
     </section>
@@ -36,7 +40,7 @@
       </div>
       <% @home_categories.each do |category| %>
         <%= render "grid_section", id: "category-#{category.key}", title: category.title, entries: category.preview_entries.first(HomeCatalog::SHELF_SIZE),
-          heading: :h3, show_posters: true, card_options: { thematic_metadata: HomeTheme.enabled? }, url: (catalog_home_path(categoria: category.key) if category.more_entries? || category.preview_entries.size > HomeCatalog::SHELF_SIZE) %>
+          heading: :h3, show_posters: true, card_options: { thematic_metadata: HomeTheme.enabled? }, url: (catalog_home_path(categoria: category.key) if category.key.to_s == ArgentineCinema::KEY || category.more_entries? || category.preview_entries.size > HomeCatalog::SHELF_SIZE) %>
       <% end %>
     </section>
   <% end %>

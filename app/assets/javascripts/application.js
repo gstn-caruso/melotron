@@ -55,8 +55,11 @@ function focusControl(element) {
 function directionalTarget(active, direction) {
   const navigation = active.closest(".topbar");
   if (navigation) {
-    if (direction[0] < 0) return active.previousElementSibling || active;
-    if (direction[0] > 0) return active.nextElementSibling || active;
+    if (direction[0]) {
+      const links = Array.from(navigation.querySelectorAll("a[href], button:not(:disabled)")).filter(visibleControl);
+      const index = links.indexOf(active);
+      return index < 0 ? active : links[index + direction[0]] || active;
+    }
     if (direction[1] < 0) return active;
   }
   const navigationBottom = navigation?.getBoundingClientRect().bottom;
@@ -239,7 +242,7 @@ document.addEventListener("keydown", (event) => {
     const controlledResults = resultsId && document.getElementById(resultsId);
     const controlledTarget = controlledResults && Array.from(controlledResults.querySelectorAll("a[href]")).find(visibleControl);
     const result = controlledTarget || Array.from(document.querySelectorAll("main [data-remote-grid] .media-card, main [data-remote-grid] a[href]")).find(visibleControl);
-    const navigation = document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search");
+    const navigation = document.querySelector(".topbar [aria-current]") || document.getElementById("nav-search");
     const target = result || navigation;
     if (visibleControl(target)) focusControl(target);
     else active.blur();
@@ -298,7 +301,7 @@ document.addEventListener("keydown", (event) => {
   const target = active === document.body
     ? document.querySelector("[data-remote-focus]") ||
       document.querySelector(".profile-choice, .hero-actions a, .media-card, .auth-form input:not([type=hidden]), .playback-header a") ||
-      document.querySelector(".main-nav [aria-current]") || document.getElementById("nav-search")
+      document.querySelector(".topbar [aria-current]") || document.getElementById("nav-search")
     : directionalTarget(active, direction);
   if (!visibleControl(target)) return;
 
@@ -363,7 +366,7 @@ document.addEventListener("turbo:before-stream-render", (event) => {
       if (index >= 0 && (!focused.isConnected || document.activeElement === document.body)) {
         const cards = document.getElementById(target)?.querySelectorAll(".media-card") || [];
         const next = cards[Math.min(index, cards.length - 1)] || document.querySelector("main [data-remote-grid] .media-card") ||
-          document.querySelector(".main-nav [aria-current=page]");
+          document.querySelector(".topbar [aria-current=page]");
         next?.focus({ preventScroll: true });
       }
     };
@@ -381,7 +384,7 @@ document.addEventListener("turbo:before-stream-render", (event) => {
     if (focusedInside && (!focused.isConnected || focused.closest("[hidden]"))) {
       const next = document.querySelector("[data-browse-favorites]:not([hidden]) #browse-favorites-title") ||
         document.querySelector("main [data-remote-grid] .media-card") ||
-        document.querySelector(".main-nav [aria-current=page]");
+        document.querySelector(".topbar [aria-current=page]");
       next?.focus({ preventScroll: true });
     }
   };

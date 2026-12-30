@@ -50,8 +50,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "title", text: "Inicio · Melotron"
     assert_select "main h1.sr-only", text: "Inicio", count: 1
     assert_select ".cinema-library-heading", count: 0
-    assert_select '.main-nav a[aria-current="page"]', text: "Inicio", count: 1
-    assert_select '.topbar a[href=?]', catalog_home_path, count: 1, text: "Inicio"
+    assert_select '.topbar a.cinema-brand[aria-current="page"]', text: "Melotron", count: 1
+    assert_select '.topbar a[href=?][aria-label="Melotron, ir a Inicio"]', catalog_home_path, count: 1, text: "Melotron"
     assert_select '.topbar a[href^=?]', legacy_browse_path, count: 0
     assert_select '#nav-browse', count: 0
     assert_select '.topbar a[href=?] svg', catalog_search_path(anchor: "catalog-search"), count: 1

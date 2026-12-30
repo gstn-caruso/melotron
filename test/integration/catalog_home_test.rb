@@ -129,17 +129,17 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         assert_select "a, button, input", count: 7
         assert_select "nav > a" do |links|
           assert_equal [
-            catalog_home_path, browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "series", carpeta: "Series"),
+            browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "series", carpeta: "Series"),
             browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
             catalog_search_path(anchor: "catalog-search")
           ], links.map { |link| link["href"] }
-          assert_equal ["Inicio", "Películas", "Series", "Documentales", "Música", "RECITALES", ""], links.map(&:text)
+          assert_equal ["Películas", "Series", "Documentales", "Música", "RECITALES", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
         assert_select 'a[href^=?]', legacy_browse_path, count: 0
         assert_select '#nav-browse', count: 0
-        assert_select 'a[href=?]', catalog_home_path, count: 1, text: "Inicio"
-        assert_select '.cinema-brand:not(a)', text: "Melotron"
+        assert_select 'a.cinema-brand[href=?][aria-label="Melotron, ir a Inicio"]', catalog_home_path, count: 1, text: "Melotron"
+        assert_select 'a.cinema-brand[aria-current]', count: 0
         assert_select 'a[aria-label="Buscar"] > svg[aria-hidden="true"]'
       end
       assert_select "main h1.sr-only", text: "Música"
@@ -205,7 +205,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
       get catalog_search_path
       assert_select ".main-nav a:not([aria-label])" do |links|
-        assert_equal %w[Inicio Películas Series Documental Música Recitales], links.map(&:text)
+        assert_equal %w[Películas Series Documental Música Recitales], links.map(&:text)
       end
 
       get browse_path(carpeta: "Anime")
@@ -239,7 +239,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select '.main-nav:not(.glass-surface)'
       get catalog_home_path(categoria: "anime"), headers: { "Accept-Language" => "es" }
       assert_select '[data-site-page].cinema-page.flat-catalog-navigation'
-      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Inicio"
+      assert_select '.topbar a.cinema-brand[aria-current="location"]', count: 1, text: "Melotron"
       assert_select "main h1", text: "Anime"
       assert_select ".media-grid .card-title", text: "Luna"
       assert_select ".media-grid .card-title", text: "Luna nueva"
@@ -370,9 +370,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select "#home-catalog-title", text: "Explorá por categoría"
       assert_select ".hero", count: 0
       assert_select '[aria-labelledby="category-argentine_cinema-title"] .card-title', text: "Faro"
-      assert_select '[aria-labelledby="category-action_adventure-title"] .card-title', text: "Faro"
-      assert_select '[aria-labelledby="category-suspense-title"] .card-title', text: "Faro"
-      assert_select '[aria-labelledby="category-classics-title"] .card-title', text: "Faro"
+      assert_select '[aria-labelledby="category-action_adventure-title"] .card-title', text: "Faro", count: 0
+      assert_select '[aria-labelledby="category-suspense-title"] .card-title', text: "Faro", count: 0
+      assert_select '[aria-labelledby="category-classics-title"] .card-title', text: "Faro", count: 0
       assert_select '[aria-labelledby="category-2020-title"] .card-title', text: "Bruma"
       assert_select '[aria-labelledby="category-movies-title"] .card-title', text: "Desconocida"
       assert_select '[aria-labelledby="category-anime-title"] .card-title', text: "Luna"
@@ -397,8 +397,11 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select ".media-grid .media-card", count: 1
       assert_select ".media-album .card-title", text: "Álbum"
 
+      get catalog_home_path(categoria: "action_adventure")
+      assert_response :success
+      assert_select ".media-card .card-title", text: "Faro"
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
-      assert_select '.main-nav a[aria-current="location"]', count: 1, text: "Inicio"
+      assert_select '.topbar a.cinema-brand[aria-current="location"]', count: 1, text: "Melotron"
       assert_select "h1.cinema-browse-title", text: "Todo el catálogo"
       assert_select ".media-track .card-title", text: "Canción"
       assert_select ".media-episode .card-title", text: "Caída"

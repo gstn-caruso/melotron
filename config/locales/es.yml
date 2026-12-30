@@ -58,6 +58,7 @@ es:
     formats:
       catalog_footer: "%d/%m/%Y %H:%M ART"
   ui:
+    brand_home: "Melotron, ir a Inicio"
     view_original_cover: "Ver carátula original"
     view_designed_cover: "Ver tapa diseñada"
     original_cover_unavailable: "Carátula original no disponible"

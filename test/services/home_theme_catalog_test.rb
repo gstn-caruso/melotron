@@ -40,6 +40,7 @@ class HomeThemeCatalogTest < ActiveSupport::TestCase
     catalog = HomeThemeCatalog.new(items: MediaItem.in_source(source), collections: MediaCollection.in_source(source))
     2.times { |n| item(source, "movie", "Películas", "Fixture #{n}") }
     count_queries = lambda do
+      catalog = HomeThemeCatalog.new(items: MediaItem.in_source(source), collections: MediaCollection.in_source(source))
       queries = 0
       callback = ->(*_, payload) { queries += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) || payload[:cached] }
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
@@ -56,6 +57,31 @@ class HomeThemeCatalogTest < ActiveSupport::TestCase
     assert_equal first, count_queries.call
     assert_equal 12, catalog.editorial_previews.first.preview_entries.size
     assert catalog.editorial_previews.first.more_entries?
+  end
+
+  test "themed Home projects enriched Argentine membership once per request catalog instance" do
+    source = MediaSource.new(location: "argentine-membership")
+    25.times do |index|
+      entry = item(source, "movie", "Películas", "Enriched #{index}")
+      entry.record_catalog_metadata("wikidata", { "countries" => [index.even? ? "Argentina" : "Chile"] })
+    end
+    queries = []
+    listener = ->(*_, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+    catalog = HomeThemeCatalog.new(items: MediaItem.in_source(source), collections: CatalogGroup.in_source(source), source_key: source.key)
+    ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+      assert catalog.present?
+      catalog.saga_cards
+      assert_equal 12, catalog.editorial_previews.find { |preview| preview.key == ArgentineCinema::KEY }.preview_entries.size
+    end
+    membership_queries = queries.select { |sql| sql.include?("json_type(manual_metadata, '$.countries')") }
+    assert_equal 1, membership_queries.size
+    # A fresh request still sees a new effective country, and no profile/source
+    # visibility is cached outside the catalog instance.
+    entry = Movie.in_source(source).find_by!(title: "Enriched 0")
+    entry.store_manual_metadata!("countries" => ["Chile"])
+    fresh = HomeThemeCatalog.new(items: MediaItem.in_source(source).where.not(id: Movie.in_source(source).find_by!(title: "Enriched 2").id),
+      collections: CatalogGroup.in_source(source), source_key: source.key)
+    assert_equal 11, fresh.category(ArgentineCinema::KEY).entries.size
   end
 
   test "manifest plan does not write and apply rejects duplicates or stale identity atomically" do
