@@ -11,13 +11,7 @@
   } do %>
     <p class="detail-meta"><%= item.extension.delete_prefix(".").upcase %></p>
     <%= render "screen_score", item: item if discussion && (item.imdb_score || @imdb&.fetch("community_rating", nil)) %>
-    <div class="detail-actions extra-primary-actions" id="watch-status">
-      <%= link_to media_item_path(item, reproducir: 1, **context), class: "button button-primary", data: { remote_focus: true } do %>
-        <%= icon(:play, size: 18) %> <%= t(activity&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
-      <% end %>
-      <%= render "shared/favorite_button", entry: item, style: :compact %>
-      <%= render "media/watch_toggle", item: item, entry: activity, context: context %>
-    </div>
+    <%= render "media/screen_primary_actions", item: item, activity: activity, context: context %>
     <%= render "shared/detail_synopsis", description: entry_description(item) %>
   <% end %>
   <% end %>

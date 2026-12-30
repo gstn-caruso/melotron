@@ -1,4 +1,15 @@
-<%# locals: (item:, entry:, context:) %>
-<%= button_to t(entry&.watched? ? "catalog.mark_unwatched" : "catalog.mark_watched"), media_watch_activity_path(item, **context), method: :patch,
-  params: { operation: (entry&.watched? ? "unwatched" : "watched") }, class: "button button-secondary",
-  data: { watch_toggle: true }, aria: { pressed: !!entry&.watched? } %>
+<%# locals: (item:, entry:, context:, compact: false) %>
+<% watched = !!entry&.watched? %>
+<% operation = watched ? "unwatched" : "watched" %>
+<% action_label = t(watched ? "catalog.mark_unwatched" : "catalog.mark_watched") %>
+<% if compact %>
+  <%= button_to media_watch_activity_path(item, **context), method: :patch,
+    params: { operation: operation }, class: "button button-secondary watch-toggle", title: action_label,
+    data: { watch_toggle: true }, aria: { label: action_label, pressed: watched } do %>
+    <%= icon(:check, size: 20) %> <%= t(watched ? "catalog.watched" : "catalog.unwatched") %>
+  <% end %>
+<% else %>
+  <%= button_to action_label, media_watch_activity_path(item, **context), method: :patch,
+    params: { operation: operation }, class: "button button-secondary",
+    data: { watch_toggle: true }, aria: { pressed: watched } %>
+<% end %>

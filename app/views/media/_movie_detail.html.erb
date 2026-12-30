@@ -15,15 +15,7 @@
       <% end %>
       <%= render "screen_score", item: item if @discussion %>
       <%= render "movie_external_scores" if @discussion %>
-      <div class="detail-actions movie-primary-actions">
-        <%= link_to media_item_path(item, reproducir: 1, **(@saga_navigation&.item_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
-          <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
-        <% end %>
-        <div class="movie-reactions">
-          <%= render "shared/favorite_button", entry: item, style: :compact %>
-          <%= render "movie_preferences", item: item, activity: @entry, context: @saga_navigation&.item_params || {} %>
-        </div>
-      </div>
+      <%= render "media/screen_primary_actions", item: item, activity: @entry, context: @saga_navigation&.item_params || {}, movie_preferences: true %>
       <% if @entry&.movie_hidden? %><p class="movie-hidden-status"><%= t("movie_preferences.hidden_status") %></p><% end %>
       <%= render "shared/detail_synopsis", description: entry_description(item) %>
       <% if presentation.directors.present? %>
@@ -31,9 +23,6 @@
           <div><dt><%= t("metadata.roles.director") %></dt><dd><%= safe_join(presentation.directors.map { |person| screen_person_credit(person, group: "director") }, " · ") %></dd></div>
         </dl>
       <% end %>
-      <div class="movie-utility">
-        <%= render "watch_status", item: item, entry: @entry %>
-      </div>
     <% end %>
 
     <div class="movie-information">

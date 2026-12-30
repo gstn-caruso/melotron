@@ -200,14 +200,14 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     get media_item_path(@extra)
     assert_select ".extra-overview h1", text: "Material adicional"
     assert_select ".extra-primary-actions #watch-status-heading", count: 0
-    assert_select ".extra-primary-actions [data-watch-toggle][aria-pressed=false]"
+    assert_select ".screen-primary-actions [data-watch-toggle].watch-toggle[aria-pressed=false]", text: /No visto/
     assert_select ".extra-primary-actions .favorite-button"
     assert_select ".extra-detail .discussion-composer"
     assert_select ".extra-detail .screen-file-details, .extra-detail .film-links", count: 0
     patch media_watch_activity_path(@extra, temporada: "extra"), params: { operation: "watched" }
     assert_redirected_to media_item_path(@extra, temporada: "extra", anchor: "watch-status")
     follow_redirect!
-    assert_select ".extra-primary-actions [data-watch-toggle][aria-pressed=true]"
+    assert_select ".screen-primary-actions [data-watch-toggle].watch-toggle[aria-pressed=true]", text: /Visto/
     assert_not @other.media_activities.exists?(media_item: @extra)
     get media_item_path(@first)
     assert_select ".extra-overview", count: 0

@@ -193,17 +193,17 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .screen-overview .film-score { margin: 0; }
 .screen-overview .film-score strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .screen-overview .detail-actions { margin-top: 10px; gap: 8px; }
-.screen-overview #watch-status {
+.screen-overview .watch-status {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
   margin-top: 10px; padding: 0;
 }
-.screen-overview #watch-status h2 {
+.screen-overview .watch-status h2 {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.screen-overview #watch-status .detail-actions { margin: 0; }
-.screen-overview #watch-status .button { min-height: 44px; }
-.screen-overview #watch-status p { margin: 0; font-size: .86rem; }
+.screen-overview .watch-status .detail-actions { margin: 0; }
+.screen-overview .watch-status .button { min-height: 44px; }
+.screen-overview .watch-status p { margin: 0; font-size: .86rem; }
 .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 14px; margin-bottom: 0; }
 .catalog-detail-page:has(.screen-overview) :is(.catalog-section, .catalog-details, .track-section, .shelf):not(#watch-status) {
   border-top: 1px solid var(--border); padding-top: clamp(15px, 2vw, 24px);
@@ -223,7 +223,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   .screen-overview .screen-score { grid-column: 2; margin: 0; }
   .screen-overview .detail-copy > :is(.detail-actions, #watch-status, .detail-description, .film-synopsis, .synopsis-source) { grid-column: 1 / -1; }
   .screen-overview .detail-actions { margin: 0; }
-  .screen-overview #watch-status { margin-top: 0; }
+  .screen-overview .watch-status { margin-top: 0; }
   .screen-overview .detail-copy > :is(.detail-description, .film-synopsis) { margin-top: 4px; }
 }
 
@@ -447,34 +447,16 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .movie-overview .detail-copy { max-width: none; }
 .movie-overview .detail-description { max-width: 90ch; }
 .movie-overview .detail-meta { color: #c5c6cb; }
-.movie-overview .movie-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
 .movie-reactions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; min-width: 0; }
 .movie-preference-form { margin: 0; }
 .movie-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
 .movie-hidden-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
-.movie-overview .movie-primary-actions > .button-primary {
-  min-height: 48px; min-width: min(100%, 150px); font-weight: 750;
-}
-.movie-overview .movie-primary-actions .icon-button {
-  display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px;
-  height: 44px; padding: 0; border-radius: 4px;
-}
-.movie-overview .movie-primary-actions .icon-button:focus-visible {
-  outline: 2px solid #fff; outline-offset: 3px;
-}
-.movie-overview #watch-status .button {
-  min-height: 44px; font-size: 13px; padding-inline: 12px;
-}
-.movie-overview .movie-utility { display: flex; flex-wrap: wrap; align-items: start; gap: 4px 16px; margin-top: 12px; }
-.movie-overview .movie-utility #watch-status { margin: 0; }
-.movie-overview #watch-status .button { background: transparent; border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
 .movie-overview .movie-director {
   margin: 12px 0 0; color: #e4e4e4; font-size: .92rem; overflow-wrap: anywhere;
 }
 .movie-overview .movie-director > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 0; border: 0; }
 .movie-overview .movie-director dt { color: #c5c6cb; font-weight: 500; }
 .movie-overview .movie-director dd { display: inline; margin: 0; }
-.movie-overview #watch-status { margin-top: 12px; }
 .movie-information, .movie-participation {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(18px, 2.3vw, 34px);
 }
@@ -503,10 +485,10 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 @media (max-width: 640px) {
   .catalog-work-background { padding: 12px; }
   .movie-overview .detail-heading { gap: 8px 12px; }
-  .movie-overview .detail-copy > :is(.movie-director, .movie-utility, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
-  .movie-overview .movie-primary-actions, .movie-overview #watch-status { margin-top: 0; }
-  .movie-overview .movie-primary-actions { column-gap: 14px; }
-  .movie-overview .movie-primary-actions > .button-primary { flex: 1 1 auto; }
+  .movie-overview .detail-copy > :is(.movie-director, .movie-hidden-status) { grid-column: 1 / -1; margin-top: 2px; }
+
+
+
 }
 
 .catalog-detail-page:has(.movie-detail) main.page { max-width: none; }
@@ -548,9 +530,20 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .extra-overview .detail-cover img { object-fit: contain; }
 .extra-overview .detail-copy { max-width: none; }
 .extra-overview .back-link[hidden] { display: none !important; }
-.extra-overview .extra-primary-actions .button { min-height: 44px; }
 @media (max-width: 640px) {
   .extra-overview .detail-heading:has(.detail-landscape) { grid-template-columns: minmax(0, 1fr); }
   .extra-overview .detail-cover { grid-row: auto; }
   .extra-overview .detail-copy { display: block; }
+}
+
+/* One primary control row on movies and extras, with the same watch state. */
+.detail-overview .screen-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
+.detail-overview .screen-primary-actions > .button-primary { min-height: 48px; min-width: min(100%, 150px); font-weight: 750; }
+.detail-overview .screen-primary-actions .icon-button { display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 4px; }
+.detail-overview .screen-primary-actions .watch-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.detail-overview .screen-primary-actions .watch-toggle[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
+.detail-overview .screen-primary-actions :is(.icon-button, .watch-toggle):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .detail-overview .screen-primary-actions { margin-top: 0; column-gap: 14px; }
+  .detail-overview .screen-primary-actions > .button-primary { flex: 1 1 auto; }
 }
