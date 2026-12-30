@@ -6,6 +6,7 @@ require_relative "section_protocol"
 require_relative "work_protocol"
 require_relative "context_protocol"
 require_relative "music_research_protocol"
+require_relative "screen_research_protocol"
 
 module MelotronCodexSaga
   class BridgeServer
@@ -75,6 +76,7 @@ module MelotronCodexSaga
       when "work_design" then WorkProtocol
       when "catalog_descriptions" then ContextProtocol
       when "music_research" then MusicResearchProtocol
+      when "screen_research" then ScreenResearchProtocol
       else raise Unavailable
       end
       data = contract.inventory(envelope)
@@ -86,6 +88,8 @@ module MelotronCodexSaga
         raise Unavailable unless @provider.respond_to?(:context_allowed?) && @provider.context_allowed?(data)
       elsif contract == MusicResearchProtocol
         raise Unavailable unless @provider.respond_to?(:research_allowed?) && @provider.research_allowed?(data)
+      elsif contract == ScreenResearchProtocol
+        raise Unavailable unless @provider.respond_to?(:screen_research_allowed?) && @provider.screen_research_allowed?(data)
       end
       raise Unavailable if @blocked || !admit_call?
 
@@ -98,6 +102,8 @@ module MelotronCodexSaga
           @provider.generate_context(data)
         elsif contract == MusicResearchProtocol
           @provider.generate_research(data)
+        elsif contract == ScreenResearchProtocol
+          @provider.generate_screen_research(data)
         else
           @provider.generate(data)
         end

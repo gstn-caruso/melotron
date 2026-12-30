@@ -4,8 +4,12 @@ require Rails.root.join("lib/melotron_codex_saga/music_research_protocol")
 class MusicResearchModel
   Contract = MelotronCodexSaga::MusicResearchProtocol
 
+  def self.pilot
+    Contract.pilot_ids(ENV.fetch("MELOTRON_MUSIC_RESEARCH_PILOT", "").split(",").map(&:strip).reject(&:empty?))
+  end
+
   def initialize(path: ENV["MELOTRON_MUSIC_RESEARCH_SOCKET"], enabled: ENV["MELOTRON_MUSIC_RESEARCH_ENABLED"] == "1",
-    pilot: ArtistResearch.pilot, transport: nil)
+    pilot: self.class.pilot, transport: nil)
     @path, @enabled = path.to_s.strip, enabled
     @pilot = Contract.pilot_ids(pilot)
     @transport = transport || MelotronCodexSaga::BridgeClient.new(path: @path)

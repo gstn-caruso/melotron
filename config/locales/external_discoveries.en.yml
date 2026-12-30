@@ -1,0 +1,23 @@
+en:
+  external_discoveries:
+    title: Related discoveries
+    intro: Beyond your library, selected for their documented connections to this work.
+    evidence: Wikidata · discovery
+    seed_evidence: Wikidata · current work
+    discover: Explore external details
+    kinds:
+      movie: Movie
+      series: Series
+      short: Short film
+      documentary: Documentary
+      web_video: YouTube video
+      artist: Artist
+      album: Album
+      music: Soundtrack
+    reasons:
+      director: Shares director %{label}.
+      subject: Covers the documented subject “%{label}”.
+      franchise: Belongs to %{label}.
+      composer: A credited composer of this work.
+      soundtrack: A release of this work's soundtrack.
+      video_about: Wikidata identifies this work as the video's main subject.

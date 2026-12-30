@@ -33,4 +33,5 @@
     <%= render "discussion", entry: item, discussion: @discussion if @discussion %>
   </div>
   <%= render "related", entries: @related_entries, movie: true if @related_entries %>
+  <%= render "shared/external_work_discoveries", cards: @external_discoveries if @external_discoveries.present? %>
 </article>

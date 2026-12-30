@@ -5,8 +5,8 @@ class RefreshArtistResearchesJob < ApplicationJob
     model = MusicResearchModel.new
     return unless model.enabled?
 
-    ArtistResearch.pilot.each do |artist_id|
-      ArtistResearch.refresh(artist_id, model: model)
+    MusicResearchModel.pilot.each do |artist_id|
+      PublicWorkResearch.refresh(kind: "artist", seed_id: artist_id, model: model)
     end
   end
 end

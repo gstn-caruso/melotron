@@ -24,10 +24,10 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
       local = track(source, "A seed track", "Seed Artist", SEED)
       owner.media_activities.create!(media_item: local, favorite: true, played_at: Time.current)
       model = Model.new(publication, [], true)
-      assert ArtistResearch.refresh(SEED, model: model)
-      assert_nil ArtistResearch.refresh(SEED, model: model)
+      assert PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: model)
+      assert_nil PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: model)
       assert_equal [SEED], model.calls
-      assert_equal 1, ArtistResearch.count
+      assert_equal 1, PublicWorkResearch.count
 
       post sign_in_path, params: { profile_id: owner.id }
       assert_no_enqueued_jobs { get music_recommendations_path, headers: { "Accept-Language" => "es" } }
@@ -61,7 +61,7 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
       local.record_catalog_metadata("musicbrainz", { "url" => "https://musicbrainz.org/recording/#{TRACK}",
         "credits" => { "artist" => [{ "name" => "Seed Artist" }] } })
       owner.media_activities.create!(media_item: local, favorite: true, played_at: Time.current)
-      ArtistResearch.refresh(SEED, model: Model.new(publication, [], true))
+      PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: Model.new(publication, [], true))
       assert_empty MusicRecommendationSeeds.new(owner, source).seeds
       post sign_in_path, params: { profile_id: owner.id }
       assert_no_enqueued_jobs { get music_recommendations_path }
@@ -74,13 +74,13 @@ class MusicRecommendationFeedTest < ActionDispatch::IntegrationTest
   test "failed refresh preserves last valid research and is not automatically retried" do
     model = Model.new(publication, [], true)
     now = Time.utc(2026, 12, 29)
-    assert ArtistResearch.refresh(SEED, model: model, now: now)
-    persisted = ArtistResearch.find_by!(artist_id: SEED)
+    assert PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: model, now: now)
+    persisted = PublicWorkResearch.find_by!(seed_kind: "artist", seed_id: SEED)
     model.result = nil
-    refute ArtistResearch.refresh(SEED, model: model, now: now + 1.day)
+    refute PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: model, now: now + 1.day)
     assert_equal publication, persisted.reload.publication
     assert_equal "failed", persisted.state
-    assert_nil ArtistResearch.refresh(SEED, model: model, now: now + 2.days)
+    assert_nil PublicWorkResearch.refresh(kind: "artist", seed_id: SEED, model: model, now: now + 2.days)
     assert_equal [SEED, SEED], model.calls
   end
 

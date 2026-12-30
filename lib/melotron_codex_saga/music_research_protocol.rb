@@ -113,6 +113,7 @@ module MelotronCodexSaga
     end
 
     def tools = Contract::TOOLS
+    def max_calls = MAX_CONTEXTS + 1
 
     def call(tool, arguments)
       case tool

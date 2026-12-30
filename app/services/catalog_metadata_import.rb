@@ -20,7 +20,7 @@ class CatalogMetadataImport
     return { updated: 0, errors: [] } unless @source.configured?
 
     path = Rails.root.join("storage", "catalog-metadata-#{@source.key}-#{kind}.lock")
-    File.open(path, "a") do |lock|
+    outcome = File.open(path, "a") do |lock|
       lock.flock(File::LOCK_EX)
       @errors = []
       @force = force
@@ -32,6 +32,8 @@ class CatalogMetadataImport
       end
       { updated: updated, errors: @errors.uniq }.tap { |result| result[:next_cursor] = @next_cursor if limit }
     end
+    ScreenResearchRequests.notify_source(@source.key, kind: kind == "films" ? "movie" : "series") if kind.in?(%w[films series])
+    outcome
   end
 
   private

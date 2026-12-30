@@ -1,0 +1,68 @@
+require "securerandom"
+require Rails.root.join("lib/melotron_codex_saga/music_research_protocol")
+require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
+
+# A public dossier is independent of local files and profiles. All kinds use
+# the same request claim, token, publication and failure semantics.
+class PublicWorkResearch < ApplicationRecord
+  MUSIC = MelotronCodexSaga::MusicResearchProtocol
+  SCREEN = MelotronCodexSaga::ScreenResearchProtocol
+  validates :seed_kind, inclusion: { in: %w[artist movie series] }
+  validates :seed_id, presence: true
+  validate :public_identity
+  validates :state, inclusion: { in: %w[idle running completed failed] }
+
+  def self.refresh(kind:, seed_id:, model:, signature: nil, now: Time.current)
+    reference = kind == "artist" ? seed_id : "#{kind}:#{seed_id}"
+    return unless model.enabled? && model.allows?(reference)
+
+    row = create_or_find_by!(seed_kind: kind, seed_id: seed_id)
+    token = row.with_lock do
+      next unless row.due?(signature: signature, now: now)
+      token = SecureRandom.hex(16)
+      row.update!(state: "running", attempted_at: now, request_token: token, input_signature: signature)
+      token
+    end
+    return unless token
+
+    begin
+      contract, input = row.contract_input
+      value = contract.validate_result(input, model.generate(**input.transform_keys(&:to_sym)))
+      row.with_lock do
+        next false unless row.request_token == token && row.state == "running"
+        row.update!(state: "completed", result: value, published_at: now, request_token: nil)
+      end
+    rescue MelotronCodexSaga::Unavailable
+      row.with_lock { row.update!(state: "failed", request_token: nil) if row.request_token == token && row.state == "running" }
+      false
+    end
+  end
+
+  def due?(signature:, now: Time.current)
+    # Failure may represent uncertain usage. No automatic retries, even after
+    # a material change, until an operator verifies and explicitly resets it.
+    return false if %w[running failed].include?(state)
+    return true unless attempted_at
+    return attempted_at <= now - 1.day if seed_kind == "artist"
+    input_signature != signature
+  end
+
+  def publication
+    return unless published_at && result
+    contract, input = contract_input
+    contract.validate_result(input, result)
+  rescue MelotronCodexSaga::Unavailable
+    nil
+  end
+
+  def contract_input
+    seed_kind == "artist" ? [MUSIC, { "artist_id" => seed_id }] : [SCREEN, { "reference" => "#{seed_kind}:#{seed_id}" }]
+  end
+
+  private
+
+  def public_identity
+    valid = seed_kind == "artist" ? MUSIC.uuid?(seed_id) : SCREEN::PILOT.match?("#{seed_kind}:#{seed_id}")
+    errors.add(:seed_id, :invalid) unless valid
+  end
+end

@@ -111,6 +111,68 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_equal [[:artist, SEED], [:similar, SEED]], sources.calls
   end
 
+  class ScreenSources
+    attr_reader :calls
+    def initialize = @calls = []
+    def resolve(imdb, kind:)
+      @calls << [imdb, kind]
+      { "qid" => "Q1", "name" => "Seed film" }
+    end
+    def discover(qid, relation:)
+      @calls << [qid, relation]
+      case relation
+      when "director"
+        [{ "qid" => "Q2", "title" => "Other film", "kind" => "movie", "imdb_id" => "tt1000002", "year" => 2020,
+          "evidence" => [{ "relation" => "director", "value_id" => "Q99", "label" => "Director" }] }]
+      when "subject"
+        [{ "qid" => "Q3", "title" => "Documentary", "kind" => "documentary", "imdb_id" => "tt1000003",
+          "evidence" => [{ "relation" => "subject", "value_id" => "Q98", "label" => "Topic" }] }]
+      when "music"
+        [{ "qid" => "Q4", "title" => "Soundtrack", "kind" => "music", "external_id" => ARTIST,
+          "evidence" => [{ "relation" => "soundtrack", "value_id" => "Q4", "label" => "Soundtrack" }] }]
+      when "video"
+        [{ "qid" => "Q5", "title" => "Video analysis", "kind" => "web_video", "external_id" => "abcdefghijk",
+          "evidence" => [{ "relation" => "video_about", "value_id" => "Q5", "label" => "Video analysis" }] }]
+      else []
+      end
+    end
+  end
+
+  test "same isolated research client lets Sol choose varied screen music and video evidence in one turn" do
+    sources = ScreenSources.new
+    contract = ScreenResearchProtocol
+    data = contract.inventory(contract.request(reference: "movie:tt1000001"))
+    callbacks = %w[director subject music video].each_with_index.map { |relation, index| callback("related_works", { "relation" => relation }, 10 + index) }
+    selection = { "recommendations" => (2..5).map { |number| { "candidate_qid" => "Q#{number}", "evidence_refs" => ["e#{number - 1}"] } } }
+    channel = Channel.new(callbacks: callbacks, selection: selection)
+    provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    packet = provider.generate_screen_research(data)
+    assert_equal %w[movie documentary music web_video], packet.fetch("recommendations").pluck("kind")
+    assert_equal %w[director subject soundtrack video_about], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
+    assert_equal [["tt1000001", "movie"], ["Q1", "director"], ["Q1", "subject"], ["Q1", "music"], ["Q1", "video"]], sources.calls
+    assert_equal ["related_works"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_equal "https://www.youtube.com/watch?v=abcdefghijk", packet.fetch("recommendations").last.fetch("external_url")
+    assert_raises(Unavailable) do
+      contract.validate_result(data, packet.merge("recommendations" => packet.fetch("recommendations") + [packet.fetch("recommendations").first]))
+    end
+  end
+
+  test "screen tools reject free query or unauthorized reference before source calls" do
+    data = ScreenResearchProtocol.inventory(ScreenResearchProtocol.request(reference: "movie:tt1000001"))
+    sources = ScreenSources.new
+    channel = Channel.new(callbacks: [callback("related_works", { "relation" => "http://localhost" }, 10)],
+      selection: { "recommendations" => [] })
+    provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    assert_raises(Uncertain) { provider.generate_screen_research(data) }
+    assert_empty sources.calls
+    unauthorized = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000002"],
+      screen_research_sources_factory: -> { raise "should not create source" }, channel_factory: -> { raise "should not connect" })
+    assert_raises(Unavailable) { unauthorized.generate_screen_research(data) }
+  end
+
   private
 
   def callback(tool, args, id, thread: "thread", turn: "turn")

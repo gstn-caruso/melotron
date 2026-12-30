@@ -9,7 +9,7 @@ class MusicRecommendationFeed
 
   def cards
     seeds = MusicRecommendationSeeds.new(@profile, @source).seeds
-    researches = ArtistResearch.where(artist_id: seeds.map(&:artist_id)).index_by(&:artist_id)
+    researches = PublicWorkResearch.where(seed_kind: "artist", seed_id: seeds.map(&:artist_id)).index_by(&:seed_id)
     candidates = seeds.flat_map do |seed|
       research = researches[seed.artist_id]
       publication = research&.publication

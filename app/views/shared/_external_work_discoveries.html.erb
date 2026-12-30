@@ -1,0 +1,27 @@
+<%# locals: (cards:) %>
+<section class="external-work-discoveries" aria-labelledby="external-discovery-title">
+  <div class="page-heading music-recommendations-heading">
+    <h2 id="external-discovery-title"><%= t("external_discoveries.title") %></h2>
+    <p><%= t("external_discoveries.intro") %></p>
+  </div>
+  <div class="external-discovery-grid">
+    <% cards.each do |card| %>
+      <article class="music-recommendation-card external-discovery-card" data-external-discovery-id="<%= card.fetch("canonical_id") %>">
+        <p class="muted"><%= [t("external_discoveries.kinds.#{card.fetch('kind')}"), card["year"]].compact.join(" · ") %></p>
+        <h3><%= card.fetch("title") %></h3>
+        <ul>
+          <% card.fetch("evidence").each do |fact| %>
+            <li><%= t("external_discoveries.reasons.#{fact.fetch('relation')}", label: fact.fetch("label")) %></li>
+          <% end %>
+        </ul>
+        <div class="music-recommendation-sources">
+          <%= link_to t("external_discoveries.seed_evidence"), card.fetch("evidence").first.fetch("sources").first,
+            rel: "noopener noreferrer", data: { remote_focus: true } %>
+          <%= link_to t("external_discoveries.evidence"), card.fetch("source_url"), rel: "noopener noreferrer", data: { remote_focus: true } %>
+        </div>
+        <%= link_to t("external_discoveries.discover"), card.fetch("external_url"), class: "button button-secondary",
+          rel: "noopener noreferrer", data: { remote_focus: true } %>
+      </article>
+    <% end %>
+  </div>
+</section>

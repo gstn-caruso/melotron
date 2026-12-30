@@ -3,5 +3,5 @@
   <%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
 <% else %>
   <%= render "catalog/series_detail", collection: @collection, episodes: @episodes, discussion: @discussion,
-    details: @catalog_details, navigation: @saga_navigation, sagas: @series_sagas, films: @saga_films %>
+    details: @catalog_details, navigation: @saga_navigation, sagas: @series_sagas, films: @saga_films, external_discoveries: @external_discoveries %>
 <% end %>
