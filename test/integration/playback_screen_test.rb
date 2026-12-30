@@ -42,6 +42,11 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select ".playback-header [data-remote-return][href=?]", browse_path(tipo: "music")
       assert_select ".audio-view [data-start-track]"
       assert_select "[data-music-session] audio[src=?]", media_stream_path(loose)
+      assert_select ".album-dock > .album-dock-body", count: 1
+      assert_select ".album-dock-body.glass-surface", count: 0
+      assert_select "button[data-audio-stop-after][aria-pressed=false][disabled]", count: 1
+      assert_select "template[data-queue-entry-template] [data-queue-action=move-up]", count: 1
+      assert_select "template[data-queue-entry-template] [data-queue-action=move-down]", count: 1
 
       get media_collection_path(first.media_collection)
       assert_response :success
@@ -72,6 +77,9 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       get media_item_path(episode, reproducir: 1)
       assert_response :success
       assert_select "video[data-resume='20.0'] track[default][src=?]", media_subtitle_path(episode, "file-0")
+      assert_select ".video-view > .video-header + .video-stage + [data-video-controls]", count: 1
+      assert_select ".video-stage > video + canvas[data-video-seek-frame]", count: 1
+      assert_select "[data-video-controls] .video-transport [data-video-toggle]", count: 1
       assert_select ".video-episodes a[aria-current=true][href=?]", media_item_path(episode, reproducir: 1)
       assert_select ".video-episodes a[href=?]", media_item_path(next_episode, reproducir: 1)
       assert_select "main.playback-page"

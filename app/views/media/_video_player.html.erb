@@ -5,9 +5,6 @@
 <% series_context = local_assigns[:series_context] %>
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
   data-saved-subtitle="<%= screen.selected_subtitle %>">
-  <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
-  <canvas class="video-seek-frame" data-video-seek-frame width="0" height="0" aria-hidden="true" hidden></canvas>
-
   <header class="playback-header video-header" data-video-overlay>
     <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "player.back") %>
     <%= link_to (favorites_return || concert_return || saga_return || series_context&.return_path(self) || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true, remote_return_exact: true },
@@ -22,15 +19,25 @@
     </div>
   </header>
 
-  <%= render "playback_error", item: item %>
-  <noscript>
-    <div class="player-error">
-      <%= link_to t("player.download_original"), media_stream_path(item), class: "back-link",
-        download: File.basename(item.relative_path) %>
-    </div>
-  </noscript>
+  <div class="video-stage">
+    <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
+    <canvas class="video-seek-frame" data-video-seek-frame width="0" height="0" aria-hidden="true" hidden></canvas>
+
+    <%= render "playback_error", item: item %>
+    <noscript>
+      <div class="player-error">
+        <%= link_to t("player.download_original"), media_stream_path(item), class: "back-link",
+          download: File.basename(item.relative_path) %>
+      </div>
+    </noscript>
+  </div>
 
   <div data-video-controls role="group" aria-label="<%= t("player.controls") %>">
+    <div class="video-timeline" data-video-overlay data-video-enhanced hidden>
+      <input type="range" data-video-timeline min="0" max="0" value="0" step="1" aria-label="<%= t("player.seek") %>" disabled>
+      <span class="video-time"><span data-video-elapsed>0:00</span><span aria-hidden="true"> / </span><span data-video-duration>0:00</span></span>
+    </div>
+
     <div class="video-transport" data-video-overlay data-video-enhanced hidden>
       <% rewind = t("player.rewind_seconds", seconds: 10) %>
       <button type="button" class="video-icon video-skip" data-video-seek="-10" aria-label="<%= rewind %>" title="<%= rewind %>" disabled>
@@ -49,11 +56,6 @@
     </div>
 
     <div class="video-footer" data-video-overlay>
-      <div class="video-timeline" data-video-enhanced hidden>
-        <input type="range" data-video-timeline min="0" max="0" value="0" step="1" aria-label="<%= t("player.seek") %>" disabled>
-        <span class="video-time"><span data-video-elapsed>0:00</span><span aria-hidden="true"> / </span><span data-video-duration>0:00</span></span>
-      </div>
-
       <div class="video-tools">
         <% if screen.episodes&.many? %>
           <details class="video-options" data-video-enhanced hidden>
