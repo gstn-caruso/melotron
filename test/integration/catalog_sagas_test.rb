@@ -54,6 +54,8 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     get catalog_home_path
     card = css_select("a#catalog_saga_#{@saga.id}").first
     assert card
+    assert_select "a#catalog_saga_#{@saga.id}.media-poster .card-heading .card-title", text: @saga.display_title
+    assert_select "a#catalog_saga_#{@saga.id} > .card-meta", count: 1
     get card["href"]
     assert_response :success
     assert_select '.topbar .cinema-brand[aria-current="location"]', text: "Melotron", count: 1

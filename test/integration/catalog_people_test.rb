@@ -302,7 +302,8 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
       "portrait" => { "author" => "Autor de prueba", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: image)
     path = catalog_person_portrait_path(provider: "wikidata", id: identity.id)
     get catalog_home_path, headers: { "Accept-Language" => "es" }
-    assert_select "#home-directors .director-card .card-image img[src=?]", path
+    assert_select "#home-directors .director-card .media-poster .card-image img[src=?]", path
+    assert_select "#home-directors .media-poster .card-heading .card-title", count: 1
     assert_select "#home-directors .person-description", count: 0
     assert_select "#home-directors .person-citizenships, #home-directors .card-meta", count: 0
     assert_select "#home-directors-title", text: "Dirección"

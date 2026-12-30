@@ -8,6 +8,7 @@
 }
 /* The existing card roles determine frame proportions: square audio, portrait poster, landscape video. */
 .media-card .card-image img { object-fit: contain; object-position: center; }
+.media-card:is(.media-poster, .media-album) .card-image img { object-fit: cover; }
 .catalog-surface .media-card .card-heading { margin-top: 7px; }
 .catalog-surface .media-card .card-title { font-size: clamp(13px, 1.05vw, 16px); font-weight: 700; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .catalog-surface .media-card .card-meta { font-size: 12px; line-height: 1.35; }
@@ -60,7 +61,7 @@
    letterboxing or stretching. A missing or failed portrait keeps the fallback. */
 .director-card .card-image:has(img:not([hidden])) { background: transparent; }
 .director-card .card-image:has(img:not([hidden])) > .card-fallback { display: none; }
-.director-card .media-card .card-image img { object-fit: cover; object-position: center 20%; }
+.director-card .media-card .card-image img { object-position: center 20%; }
 /* On their own ficha, portraits keep the original aspect and a wider column. */
 .person-overview .detail-cover:has(img:not([hidden])) {
   aspect-ratio: auto;

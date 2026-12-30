@@ -302,7 +302,7 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .catalog-grid--featured_grid > .media-card-shell:first-child .card-image {
   grid-column: 1; grid-row: 1 / span 4; max-block-size: 196px;
 }
-.catalog-grid--featured_grid > .media-card-shell:first-child .card-image img { object-fit: contain; }
+.catalog-grid--featured_grid > .media-card-shell:first-child .media-card:not(.media-poster, .media-album) .card-image img { object-fit: contain; }
 .catalog-grid--featured_grid > .media-card-shell:first-child :is(.card-heading, .card-title, .card-meta, .card-description) {
   grid-column: 2; margin: 0;
 }
