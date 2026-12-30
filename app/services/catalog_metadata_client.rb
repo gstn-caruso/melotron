@@ -29,8 +29,7 @@ class CatalogMetadataClient
   end
 
   def get_image(url)
-    uri = URI(url)
-    raise Unavailable, "Unsupported image host" unless uri.is_a?(URI::HTTPS) && uri.host == "upload.wikimedia.org" && uri.port == 443 && uri.userinfo.nil?
+    raise Unavailable, "Unsupported image URL" unless CommonsThumbnail.valid?(url)
     fetch(url, parameters: {}, image: true)
   end
 

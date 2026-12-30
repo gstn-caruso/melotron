@@ -20,11 +20,15 @@ class DailyCatalogEnrichment
     @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false, person_profiles: false)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false, person_profiles: false, person_portrait_retry: nil)
     validate!(limit, requests, seconds)
     raise ArgumentError, "Invalid music-only scope" unless [true, false].include?(music_only)
     raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit || music_only)
     raise ArgumentError, "MusicBrainz request budget exceeds daily limit" if music_only && requests && requests > DAILY_REQUESTS.fetch("musicbrainz")
+    if person_portrait_retry
+      raise ArgumentError, "Invalid isolated portrait retry" unless CatalogPersonProfilesImport.valid_retry_qids?(person_portrait_retry) &&
+        !album_id && !music_only && !limit && !person_profiles && !discover_identities && requests && (1..18).cover?(requests) && seconds <= 300
+    end
     return {} unless @source.configured?
 
     @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {}, identity_reasons: {}, identities_found: 0, identities_by_kind: {} }
@@ -37,6 +41,7 @@ class DailyCatalogEnrichment
       @next_slot = 0 if @discover_identities && !state["identity_mode"]
       limits = requests ? DAILY_REQUESTS.transform_values { requests } : DAILY_REQUESTS
       limits = limits.slice("musicbrainz") if music_only
+      limits = limits.slice("wikidata") if person_portrait_retry
       @budget ||= CatalogLookupBudget.new(client: @client, limits: limits, seconds: seconds, total_limit: requests, cooldowns: state.slice(*DAILY_REQUESTS.keys))
       @movies ||= MovieCatalogMetadata.new(@budget)
       @wiki ||= WikipediaFilmSynopses.new(@source, client: @budget)
@@ -46,12 +51,14 @@ class DailyCatalogEnrichment
       @remaining = limit
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds if music_only
       begin
-        if person_profiles && !album_id && !music_only && @budget.available?("wikidata")
+        if person_portrait_retry
+          @result[:portrait_retry] = CatalogPersonProfilesImport.new(@source, client: @budget).retry_portraits(person_portrait_retry)
+        elsif person_profiles && !album_id && !music_only && @budget.available?("wikidata")
           @result[:person_profiles] = CatalogPersonProfilesImport.new(@source, client: @budget).call
         end
-        album_id ? run_album(album_id) : run_pending(limit, music_only: music_only, deadline: deadline)
+        (album_id ? run_album(album_id) : run_pending(limit, music_only: music_only, deadline: deadline)) unless person_portrait_retry
       ensure
-        cursor = (album_id || music_only) ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
+        cursor = (album_id || music_only || person_portrait_retry) ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
         persist_state(state_file, @budget.cooldowns.merge(cursor))
         @result[:requests] = @budget.counts.to_h
       end

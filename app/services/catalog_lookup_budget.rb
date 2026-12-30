@@ -7,7 +7,7 @@ class CatalogLookupBudget
   class Deferred < CatalogMetadataClient::Unavailable; end
   HOST_GROUPS = {
     "query.wikidata.org" => "wikidata", "www.wikidata.org" => "wikidata",
-    "commons.wikimedia.org" => "wikidata", "upload.wikimedia.org" => "wikidata",
+    "commons.wikimedia.org" => "wikidata",
     "es.wikipedia.org" => "wikipedia", "en.wikipedia.org" => "wikipedia",
     "musicbrainz.org" => "musicbrainz", "v3.cinemeta.strem.io" => "cinemeta", "cinemeta-live.strem.io" => "cinemeta"
   }.freeze
@@ -27,12 +27,16 @@ class CatalogLookupBudget
   end
 
   def get_image(url)
-    lookup(url) { @client.get_image(url) }
+    lookup(url, image: true) { @client.get_image(url) }
   end
 
-  def lookup(url)
+  def lookup(url, image: false)
     uri = URI.parse(url)
-    group = HOST_GROUPS[uri.host] if uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && uri.port == 443
+    if image
+      group = "wikidata" if CommonsThumbnail.valid?(uri)
+    else
+      group = HOST_GROUPS[uri.host] if uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && uri.port == 443
+    end
     raise Deferred, "Lookup host unsupported" unless group && @limits.key?(group)
     raise Deferred, "#{group}: daily quota or cooldown" unless available?(group)
 
