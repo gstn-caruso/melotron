@@ -40,8 +40,7 @@ class MovieDetailHierarchyTest < ActionDispatch::IntegrationTest
     assert_select ".movie-more-actions",count:0
     assert_select ".movie-overview .movie-director",text:/Dirección de prueba/
     assert_select ".movie-overview .detail-description",text:/Una historia sintética/
-    assert_select ".movie-overview .screen-primary-actions#watch-status[data-watched=false] [data-watch-toggle].watch-toggle[aria-pressed=false]", text: /No visto/
-    assert_select ".movie-overview #watch-status-heading", count: 0
+    assert_select ".movie-overview #watch-status[data-watched=false] [data-watch-toggle][aria-pressed=false]", text: /Marcar como visto/
     assert_select ".movie-information .catalog-details dd",text:/Reparto de prueba/
     assert_select ".movie-information .catalog-details dt",text:"Dirección",count:0
     assert_select ".movie-information .catalog-credit-sources",count:0

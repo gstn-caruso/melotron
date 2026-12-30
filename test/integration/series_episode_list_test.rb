@@ -199,15 +199,15 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".extra-intro.catalog-work-background .extra-overview h1", text: "Material adicional"
     get media_item_path(@extra)
     assert_select ".extra-overview h1", text: "Material adicional"
-    assert_select ".extra-primary-actions #watch-status-heading", count: 0
-    assert_select ".screen-primary-actions [data-watch-toggle].watch-toggle[aria-pressed=false]", text: /No visto/
+    assert_select ".extra-overview .watch-status #watch-status-heading", count: 1
+    assert_select ".extra-overview .watch-status [data-watch-toggle][aria-pressed=false]", text: /Marcar como visto/
     assert_select ".extra-primary-actions .favorite-button"
     assert_select ".extra-detail .discussion-composer"
     assert_select ".extra-detail .screen-file-details, .extra-detail .film-links", count: 0
     patch media_watch_activity_path(@extra, temporada: "extra"), params: { operation: "watched" }
     assert_redirected_to media_item_path(@extra, temporada: "extra", anchor: "watch-status")
     follow_redirect!
-    assert_select ".screen-primary-actions [data-watch-toggle].watch-toggle[aria-pressed=true]", text: /Visto/
+    assert_select ".extra-overview .watch-status [data-watch-toggle][aria-pressed=true]", text: /Marcar como no visto/
     assert_not @other.media_activities.exists?(media_item: @extra)
     get media_item_path(@first)
     assert_select ".extra-overview", count: 0
@@ -215,7 +215,7 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     FileUtils.rm_f(file) if file
   end
 
-  test "standalone saga extra video supports comments and manual watched while generic videos do not" do
+  test "standalone saga extra and generic videos support watched; only extra supports comments" do
     video = episode("Entrevista", nil, nil, folder: "Extras", kind: "video", media_collection: nil)
     generic = episode("Video general", nil, nil, kind: "video", media_collection: nil)
     film = episode("Película", nil, nil, kind: "movie", media_collection: nil)
@@ -228,7 +228,7 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
       get path
       assert_response :success
       assert_select ".extra-overview h1", text: "Entrevista"
-      assert_select ".extra-primary-actions [data-watch-toggle]"
+      assert_select ".extra-overview .watch-status [data-watch-toggle]"
       assert_select ".extra-detail .discussion-composer"
     end
     patch media_watch_activity_path(video, saga: saga.id), params: { operation: "watched" }
@@ -248,10 +248,36 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     get media_item_path(generic)
     assert_select ".extra-overview, .discussion-composer", count: 0
     patch media_watch_activity_path(generic), params: { operation: "watched" }
-    assert_response :not_found
+    assert_response :see_other
     post media_discussion_comments_path(tipo: "titulo", id: generic.id), params: { feedback: { body: "No permitido" } }
     assert_response :not_found
-    refute @profile.media_activities.exists?(media_item: generic)
+    assert @profile.media_activities.find_by!(media_item: generic).watched?
+  end
+
+  test "extra and episode preferences share real controls and hidden chapters are excluded from own playback" do
+    get media_item_path(@extra, temporada: "extra")
+    assert_select ".screen-primary-actions .favorite-button"
+    assert_select ".screen-primary-actions form.movie-preference-form", count: 3
+    patch movie_preference_path(@extra, temporada: "extra"), params: { operation: "like", profile_id: @profile.id }
+    assert_redirected_to media_item_path(@extra, temporada: "extra")
+    assert_equal "liked", @profile.media_activities.find_by!(media_item: @extra).movie_reaction
+    patch movie_preference_path(@extra, temporada: "extra"), params: { operation: "hide", profile_id: @profile.id }
+    assert_redirected_to media_collection_path(@series, temporada: "extra")
+    assert @profile.media_activities.find_by!(media_item: @extra).movie_hidden?
+    patch movie_preference_path(@second), params: { operation: "hide", profile_id: @profile.id }
+    get media_collection_path(@series, temporada: 1)
+    assert_select ".episode-card[href=?]", media_item_path(@second), count: 0
+    get media_item_path(@first, reproducir: 1, desde_serie: 1, temporada: 1)
+    assert_select ".video-tools a[href=?]", media_item_path(@second, reproducir: 1, desde_serie: 1), count: 0
+    get hidden_movies_profiles_path
+    assert_select "form[action=?]", movie_preference_path(@second)
+    second = open_session
+    second.post sign_in_path, params: { profile_id: @other.id }
+    second.get media_collection_path(@series, temporada: 1)
+    second.assert_select ".episode-card[href=?]", media_item_path(@second)
+    patch movie_preference_path(@second), params: { operation: "restore", profile_id: @profile.id, from: "profile" }
+    get media_collection_path(@series, temporada: 1)
+    assert_select ".episode-card[href=?]", media_item_path(@second)
   end
 
   test "cached thumbnail is local and missing thumbnails never probe the original" do

@@ -226,8 +226,8 @@ class MediaController < ApplicationController
       @audio_screen = AudioPlaybackScreen.new(@item, profile: current_profile, source: source, favorites: @favorites)
       load_catalog_details(@audio_screen.catalog_entry) if @audio_screen.catalog_entry
     else
-      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites)
-      @series_playback_context = SeriesPlaybackContext.for(@item, params) unless @saga_navigation || @favorites.active?
+      @video_screen = VideoPlaybackScreen.new(@item, files: @files, activity: @entry, favorites: @favorites, hidden_ids: movie_preferences.hidden_ids)
+      @series_playback_context = SeriesPlaybackContext.for(@item, params, hidden_ids: movie_preferences.hidden_ids) unless @saga_navigation || @favorites.active?
       if @item.kind == "video" && params[:de_recital] == "1" && ConcertCatalog.category?(@item.category)
         @concert_return = browse_path(tipo: "concerts", vista: params[:vista], categoria: params[:categoria], recital: @item.id,
           anchor: helpers.dom_id(@item, "recording"))
@@ -236,7 +236,7 @@ class MediaController < ApplicationController
   end
 
   def prepare_detail_screen
-    @series_playback_context = SeriesPlaybackContext.for(@item, params) unless @saga_navigation
+    @series_playback_context = SeriesPlaybackContext.for(@item, params, hidden_ids: movie_preferences.hidden_ids) unless @saga_navigation
     @extra_detail = ExtraVideo.new(@item).extra?
     if MediaItem::SCREEN_KINDS.include?(@item.kind) || (@item.kind == "video" && @extra_detail)
       load_discussion(@item)

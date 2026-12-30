@@ -540,10 +540,15 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .detail-overview .screen-primary-actions { margin-top: 14px; gap: 12px clamp(16px, 2vw, 24px); align-items: center; }
 .detail-overview .screen-primary-actions > .button-primary { min-height: 48px; min-width: min(100%, 150px); font-weight: 750; }
 .detail-overview .screen-primary-actions .icon-button { display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 4px; }
-.detail-overview .screen-primary-actions .watch-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
-.detail-overview .screen-primary-actions .watch-toggle[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }
-.detail-overview .screen-primary-actions :is(.icon-button, .watch-toggle):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.detail-overview .screen-primary-actions .icon-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (max-width: 640px) {
   .detail-overview .screen-primary-actions { margin-top: 0; column-gap: 14px; }
   .detail-overview .screen-primary-actions > .button-primary { flex: 1 1 auto; }
 }
+
+.detail-overview .watch-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 0; }
+.detail-overview .watch-status .button { min-height: 44px; font-size: 13px; padding-inline: 0; background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.detail-overview .watch-status .detail-actions { margin: 0; }
+.detail-overview .watch-status h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.detail-overview .watch-status p { margin: 0; font-size: .86rem; }
+.detail-overview .movie-reactions .movie-preference-button[aria-pressed="true"] { background: #f5f5f5; color: #141414; border-color: #f5f5f5; }

@@ -42,15 +42,18 @@
     <% else %>
       <%= render "screen_score", item: @item if @discussion %>
     <% end %>
+    <% unless @item.audio? %>
+      <%= render "media/screen_primary_actions", item: @item, activity: @entry, context: @saga_navigation&.item_params || @series_playback_context&.playback_params || {}, preferences: @item.video_preferences_supported?, watch: @item.video_preferences_supported? %>
+    <% end %>
     <div class="detail-actions" <%= "data-queue-source" if @item.audio? %>>
+      <% if @item.audio? %>
       <%= link_to media_item_path(@item, reproducir: 1, **(@saga_navigation&.item_params || @series_playback_context&.playback_params || {})), class: "button button-primary", data: { remote_focus: true } do %>
         <%= icon(:play, size: 18) %> <%= t(@entry&.resume_position.to_f.positive? ? "ui.resume" : "ui.play") %>
       <% end %>
-      <% if @item.audio? %>
         <%= tag.span hidden: true, data: audio_track_data(@item, artist: @item.artist.presence || @item.category, entry: @entry) %>
         <%= render "media/queue_add", track: @item, compact: false %>
-      <% end %>
       <%= render "shared/favorite_button", entry: @item %>
+      <% end %>
       <%= render "media/rating_link", discussion: @discussion if @discussion %>
       <% unless @item.audio? %>
         <% entry_sagas(@item).each do |saga| %>
@@ -61,7 +64,6 @@
       <%= render "shared/manual_metadata_link", entry: @item %>
     </div>
     <% unless @item.audio? %>
-      <%= render "watch_status", item: @item, entry: @entry if MediaItem::SCREEN_KINDS.include?(@item.kind) %>
       <%= render "shared/detail_synopsis", description: entry_description(@item) %>
     <% end %>
   <% end %>

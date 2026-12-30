@@ -15,7 +15,7 @@
       <% end %>
       <%= render "screen_score", item: item if @discussion %>
       <%= render "movie_external_scores" if @discussion %>
-      <%= render "media/screen_primary_actions", item: item, activity: @entry, context: @saga_navigation&.item_params || {}, movie_preferences: true %>
+      <%= render "media/screen_primary_actions", item: item, activity: @entry, context: @saga_navigation&.item_params || {}, action_class: "movie-primary-actions", preferences: true, watch: true %>
       <% if @entry&.movie_hidden? %><p class="movie-hidden-status"><%= t("movie_preferences.hidden_status") %></p><% end %>
       <%= render "shared/detail_synopsis", description: entry_description(item) %>
       <% if presentation.directors.present? %>

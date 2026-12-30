@@ -6,6 +6,7 @@ class MediaItem < ApplicationRecord
   include ArtistCredited
 
   SCREEN_KINDS = %w[movie episode].freeze
+  VIDEO_KINDS = %w[movie episode video].freeze
 
   belongs_to :media_collection, optional: true
   has_many :media_activities, dependent: :destroy
@@ -32,6 +33,8 @@ class MediaItem < ApplicationRecord
   def audio?
     kind == "track"
   end
+
+  def video_preferences_supported? = VIDEO_KINDS.include?(kind)
 
   def screen_feedback_supported?
     SCREEN_KINDS.include?(kind) || (kind == "video" && ExtraVideo.new(self).extra?)

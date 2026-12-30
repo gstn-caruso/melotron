@@ -2,14 +2,14 @@
 # not to a caller-supplied URL. An episode-detail play retains its section.
 class SeriesPlaybackContext
   attr_reader :section
-  def self.for(item, params)
+  def self.for(item, params, hidden_ids: Set.new)
     from_list = params[:desde_serie] == "1"
     return unless from_list || SeriesEpisodes.valid_section_key?(params[:temporada])
 
     collection = item.media_collection
     return unless collection&.kind == "series" && collection.available? && collection.source_key == item.source_key
 
-    entries = collection.available_items.includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
+    entries = collection.available_items.where.not(id: hidden_ids.to_a).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
     ratings = ImdbEpisodeRatings.new(collection, entries)
     episodes = SeriesEpisodes.new(collection, entries: entries, progress: {}, ratings: ratings, requested: nil)
     section = episodes.sections.find { |_, cards| cards.any? { |card| card.entry.id == item.id } }&.first

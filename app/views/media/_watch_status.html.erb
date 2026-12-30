@@ -1,10 +1,11 @@
+<%# locals: (item:, entry:, context: {}) %>
 <section id="watch-status" class="catalog-section watch-status" aria-labelledby="watch-status-heading" tabindex="-1" data-watched="<%= !!entry&.watched? %>">
   <h2 id="watch-status-heading"><%= t("catalog.watch_status") %></h2>
   <p class="muted" role="status"><%= t(entry&.watched? ? "catalog.watched" : "catalog.unwatched") %></p>
   <div class="detail-actions">
-    <%= render "media/watch_toggle", item: item, entry: entry, context: @saga_navigation&.item_params || {} %>
+    <%= render "media/watch_toggle", item: item, entry: entry, context: context %>
     <% if entry&.continuing? %>
-      <%= button_to t("catalog.dismiss_continue"), media_watch_activity_path(item, **(@saga_navigation&.item_params || {})), method: :patch,
+      <%= button_to t("catalog.dismiss_continue"), media_watch_activity_path(item, **(context)), method: :patch,
         params: { operation: "dismiss" }, class: "button button-secondary" %>
     <% end %>
   </div>
