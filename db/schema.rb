@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_160800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_160900) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -485,6 +485,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_160800) do
     t.string "accent_color"
     t.integer "favorites_revision", default: 0, null: false
     t.index ["name"], name: "index_profiles_on_name", unique: true
+  end
+
+  create_table "public_work_researches", force: :cascade do |t|
+    t.string "seed_kind", null: false
+    t.string "seed_id", null: false
+    t.string "state", default: "idle", null: false
+    t.string "request_token"
+    t.string "input_signature"
+    t.datetime "attempted_at"
+    t.datetime "published_at"
+    t.json "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
   end
 
   create_table "track_listens", force: :cascade do |t|

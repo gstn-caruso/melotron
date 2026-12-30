@@ -104,7 +104,8 @@ class MusicBrainzCatalogMetadata
   def artist_credits(data)
     people = Array(data["artist-credit"]).filter_map do |credit|
       name = credit["name"].presence || credit.dig("artist", "name")
-      { "name" => name } if name.present?
+      id = credit.dig("artist", "id")
+      { "name" => name, "musicbrainz_id" => (id.downcase if musicbrainz_id?(id)) }.compact if name.present?
     end
     { "artist" => people }
   end

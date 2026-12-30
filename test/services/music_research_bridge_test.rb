@@ -1,0 +1,199 @@
+require "test_helper"
+require Rails.root.join("lib/melotron_codex_saga/app_server")
+
+class MusicResearchBridgeTest < ActiveSupport::TestCase
+  include MelotronCodexSaga
+  SEED = "11111111-aaaa-aaaa-aaaa-111111111111"
+  ARTIST = "22222222-aaaa-aaaa-aaaa-222222222222"
+  TRACK = "33333333-aaaa-aaaa-aaaa-333333333333"
+  Contract = MusicResearchProtocol
+
+  class Sources
+    attr_reader :calls
+    def initialize = @calls = []
+    def artist(id)
+      @calls << [:artist, id]
+      { "artist_id" => id, "name" => id == SEED ? "Seed" : "Candidate", "genres" => ["jazz"], "relations" => [] }
+    end
+    def similar(id)
+      @calls << [:similar, id]
+      [{ "artist_id" => ARTIST, "name" => "Candidate", "seed_artist_id" => id,
+        "relation" => "listenbrainz_similar_artist", "sample_recording_id" => TRACK, "sample_recording_listens" => 42 }]
+    end
+  end
+
+  class Channel
+    attr_reader :messages, :requests
+    def initialize(callbacks:, selection:, secondary: { "usedPercent" => 20 })
+      @callbacks, @selection, @secondary = callbacks, selection, secondary
+      @messages, @requests = [], []
+    end
+    def send_message(message)
+      @requests << message
+      return unless message[:method]
+      result = case message[:method]
+      when "initialize" then {}
+      when "initialized" then return
+      when "account/read" then { "account" => { "type" => "chatgpt" } }
+      when "account/rateLimits/read"
+        { "accountId" => "fake-account", "ordinaryUsageAllowed" => true,
+          "rateLimits" => { "primary" => { "usedPercent" => 10 }, "secondary" => @secondary,
+            "spendControlReached" => false, "rateLimitReachedType" => nil,
+            "credits" => { "hasCredits" => false, "unlimited" => false, "balance" => 0 } } }
+      when "thread/start"
+        { "thread" => { "id" => "thread", "ephemeral" => true }, "isolatedDynamicTools" => true,
+          "model" => message.fetch(:params).fetch(:model), "modelProvider" => "openai", "approvalPolicy" => "never",
+          "sandbox" => { "type" => "readOnly", "networkAccess" => false }, "environments" => [] }
+      when "turn/start" then { "turn" => { "id" => "turn" } }
+      when "turn/interrupt" then {}
+      else raise "Unexpected method"
+      end
+      @messages << { "id" => message[:id], "result" => result }
+      if message[:method] == "turn/start"
+        @messages.concat(@callbacks)
+        @messages << { "method" => "item/completed", "params" => { "threadId" => "thread", "turnId" => "turn",
+          "item" => { "type" => "agentMessage", "phase" => "final_answer", "text" => @selection.to_json } } }
+        @messages << { "method" => "turn/completed", "params" => { "threadId" => "thread", "turn" => { "id" => "turn", "status" => "completed" } } }
+      end
+    end
+    def receive = @messages.shift || raise(Unavailable)
+    def close = nil
+  end
+
+  test "one isolated turn can select public lookup tools and publish only observed evidence" do
+    sources = Sources.new
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10), callback("artist_context", { "artist_id" => ARTIST }, 11)], selection: selection)
+    packet = provider(channel, sources).generate_research(data)
+    assert_equal "Seed", packet.fetch("seed_name")
+    candidate = packet.fetch("recommendations").sole
+    assert_equal ARTIST, candidate.fetch("artist_id")
+    assert_equal %w[listenbrainz_similar_artist shared_genre], candidate.fetch("evidence").pluck("relation")
+    assert_equal [[:artist, SEED], [:similar, SEED], [:artist, ARTIST]], sources.calls
+    start = channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params)
+    assert_equal %w[similar_artists artist_context], start.fetch(:dynamicTools).pluck(:name)
+    assert_equal true, start.fetch(:isolatedDynamicTools)
+    assert_empty start.fetch(:environments)
+    assert_equal "read-only", start.fetch(:sandbox)
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_equal 2, channel.requests.count { |message| [10, 11].include?(message[:id]) && message[:result] }
+  end
+
+  test "foreign callbacks arbitrary tools and unobserved candidate IDs cannot reach public sources" do
+    [
+      callback("shell", {}, 12),
+      callback("similar_artists", { "url" => "http://localhost" }, 12),
+      callback("artist_context", { "artist_id" => ARTIST }, 12),
+      callback("similar_artists", {}, 12, thread: "other"),
+      callback("similar_artists", {}, 12, turn: "other")
+    ].each do |message|
+      sources = Sources.new
+      channel = Channel.new(callbacks: [message], selection: selection)
+      assert_raises(Uncertain) { provider(channel, sources).generate_research(data) }
+      assert_empty sources.calls
+      assert channel.requests.any? { |request| request[:method] == "turn/interrupt" }
+    end
+  end
+
+  test "unverified quota and unauthorized scope block before any public search or inference" do
+    sources = Sources.new
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10)], selection: selection, secondary: nil)
+    assert_raises(UnverifiedQuotaWindow) { provider(channel, sources).generate_research(data) }
+    assert_empty sources.calls
+    refute channel.requests.any? { |request| request[:method] == "thread/start" }
+    assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { raise "should not connect" }).generate_research(data) }
+  end
+
+  test "invalid model evidence cannot be published even after valid public research" do
+    sources = Sources.new
+    invalid = { "recommendations" => [{ "artist_id" => ARTIST, "evidence_refs" => ["forged"] }] }
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10)], selection: invalid)
+    assert_raises(Unavailable) { provider(channel, sources).generate_research(data) }
+    assert_equal [[:artist, SEED], [:similar, SEED]], sources.calls
+  end
+
+  class ScreenSources
+    attr_reader :calls
+    def initialize = @calls = []
+    def resolve(imdb, kind:)
+      @calls << [imdb, kind]
+      { "qid" => "Q1", "name" => "Seed film" }
+    end
+    def discover(qid, relation:)
+      @calls << [qid, relation]
+      case relation
+      when "director"
+        [{ "qid" => "Q2", "title" => "Other film", "kind" => "movie", "imdb_id" => "tt1000002", "year" => 2020,
+          "evidence" => [{ "relation" => "director", "value_id" => "Q99", "label" => "Director" }] }]
+      when "subject"
+        [{ "qid" => "Q3", "title" => "Documentary", "kind" => "documentary", "imdb_id" => "tt1000003",
+          "evidence" => [{ "relation" => "subject", "value_id" => "Q98", "label" => "Topic" }] }]
+      when "music"
+        [{ "qid" => "Q4", "title" => "Soundtrack", "kind" => "music", "external_id" => ARTIST,
+          "evidence" => [{ "relation" => "soundtrack", "value_id" => "Q4", "label" => "Soundtrack" }] },
+          { "qid" => "Q6", "title" => "Composer", "kind" => "artist", "external_id" => TRACK,
+          "evidence" => [{ "relation" => "composer", "value_id" => "Q6", "label" => "Composer" }] }]
+      when "video"
+        [{ "qid" => "Q5", "title" => "Video analysis", "kind" => "web_video", "external_id" => "abcdefghijk",
+          "evidence" => [{ "relation" => "video_about", "value_id" => "Q5", "label" => "Video analysis" }] }]
+      else []
+      end
+    end
+  end
+
+  test "same isolated research client lets Sol choose varied screen music and video evidence in one turn" do
+    sources = ScreenSources.new
+    contract = ScreenResearchProtocol
+    data = contract.inventory(contract.request(reference: "movie:tt1000001"))
+    callbacks = %w[director subject music video].each_with_index.map { |relation, index| callback("related_works", { "relation" => relation }, 10 + index) }
+    selection = { "recommendations" => [2, 3, 4, 6, 5].each_with_index.map { |number, index| { "candidate_qid" => "Q#{number}", "evidence_refs" => ["e#{index + 1}"] } } }
+    channel = Channel.new(callbacks: callbacks, selection: selection)
+    provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    packet = provider.generate_screen_research(data)
+    assert_equal %w[music artist web_video movie documentary], packet.fetch("recommendations").pluck("kind")
+    assert_equal %w[soundtrack composer video_about director subject], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
+    assert_equal [["tt1000001", "movie"], ["Q1", "director"], ["Q1", "subject"], ["Q1", "music"], ["Q1", "video"]], sources.calls
+    assert_equal ["related_works"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_equal "https://www.youtube.com/watch?v=abcdefghijk", packet.fetch("recommendations").find { |row| row.fetch("kind") == "web_video" }.fetch("external_url")
+    assert_raises(Unavailable) do
+      contract.validate_result(data, packet.merge("recommendations" => packet.fetch("recommendations") + [packet.fetch("recommendations").first]))
+    end
+  end
+
+  test "screen tools reject free query or unauthorized reference before source calls" do
+    data = ScreenResearchProtocol.inventory(ScreenResearchProtocol.request(reference: "movie:tt1000001"))
+    sources = ScreenSources.new
+    channel = Channel.new(callbacks: [callback("related_works", { "relation" => "http://localhost" }, 10)],
+      selection: { "recommendations" => [] })
+    provider = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000001"],
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    assert_raises(Uncertain) { provider.generate_screen_research(data) }
+    assert_empty sources.calls
+    unauthorized = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000002"],
+      screen_research_sources_factory: -> { raise "should not create source" }, channel_factory: -> { raise "should not connect" })
+    assert_raises(Unavailable) { unauthorized.generate_screen_research(data) }
+  end
+
+  test "expanded screen motive vocabulary does not expand lookup budget" do
+    sources = ScreenSources.new
+    research = ScreenResearch.new("movie:tt1000001", sources: sources)
+    %w[director subject franchise music video].each { |relation| research.call("related_works", { "relation" => relation }) }
+    assert_raises(Unavailable) { research.call("related_works", { "relation" => "adaptation" }) }
+    assert_equal 6, sources.calls.size
+  end
+
+  private
+
+  def callback(tool, args, id, thread: "thread", turn: "turn")
+    { "method" => "item/tool/call", "id" => id, "params" => { "threadId" => thread, "turnId" => turn,
+      "callId" => "call-#{id}", "tool" => tool, "arguments" => args } }
+  end
+  def selection = { "recommendations" => [{ "artist_id" => ARTIST, "evidence_refs" => %w[e1 e2] }] }
+  def data = Contract.inventory(Contract.request(artist_id: SEED))
+  def quota = IncludedQuota.new(account: "fake-account", verified: true)
+  def provider(channel, sources)
+    AppServer.new(quota: quota, research_enabled: true, research_pilot: [SEED],
+      research_sources_factory: -> { sources }, channel_factory: -> { channel })
+  end
+end

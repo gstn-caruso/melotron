@@ -827,3 +827,23 @@ img { display: block; width: 100%; }
 .statistics-table td { min-width: 6rem; }
 .statistics-table meter { display: block; width: 100%; }
 .statistics-table:focus-visible { outline: 2px solid currentColor; }
+
+.music-recommendations-heading { display: grid; gap: .5rem; }
+.music-recommendations-heading p { max-width: 72ch; }
+.music-recommendation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.music-recommendation-card { border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: grid; gap: .8rem; align-content: start; }
+.music-recommendation-card h3 { font-size: 1rem; }
+.music-recommendation-card ul { padding-inline-start: 1.2rem; display: grid; gap: .5rem; }
+.music-recommendation-card a:not(.button) { text-decoration: underline; }
+.music-recommendation-sources { display: flex; flex-wrap: wrap; gap: .35rem .7rem; font-size: .82rem; margin-top: .2rem; }
+.external-work-discoveries { margin-block-start: 2rem; }
+.external-discovery-list { list-style: none; padding: 0; margin: 0; max-width: 88ch; }
+.external-discovery-item { border-block-start: 1px solid var(--border); padding-block: 1rem; }
+.external-discovery-item article { display: grid; gap: .4rem; }
+.external-discovery-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
+.external-discovery-heading h3 { font-size: 1.1rem; margin: 0; }
+.external-discovery-heading p { font-size: .85rem; margin: 0; }
+.external-discovery-reason { margin: 0; line-height: 1.5; }
+.external-discovery-sources { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; }
+.external-discovery-sources a { text-decoration: underline; }
+.external-discovery-sources a:first-child { font-weight: 600; }

@@ -1,4 +1,4 @@
-<%# locals: (collection:, episodes:, discussion:, details:, navigation:, sagas:, films:) %>
+<%# locals: (collection:, episodes:, discussion:, details:, navigation:, sagas:, films:, external_discoveries:) %>
 <% theme = (GenreVocabulary.editorial_keys(collection.catalog_genres).first || :neutral).to_s.tr("_", "-") %>
 <article class="series-detail">
   <%= render layout: "shared/catalog_work_background", locals: { theme: theme, kind: :series } do %>
@@ -45,4 +45,5 @@
   <%= render "catalog/grid_section", id: "series-saga-films", entries: films, title: t("sagas.series_films"),
     results: true, show_posters: true, card_options: { action_icon: :info }, saga_navigation: navigation %>
   <%= render "media/discussion", entry: collection, discussion: discussion %>
+  <%= render "shared/external_work_discoveries", cards: external_discoveries if external_discoveries.present? %>
 </article>

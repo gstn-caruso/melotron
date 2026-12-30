@@ -122,6 +122,7 @@ class ApplicationController < ActionController::Base
   def load_catalog_details(entry)
     @catalog_details = entry.catalog_details
     @related_entries = RelatedMedia.new(source, items: visible_items).for(entry)
+    @external_discoveries = ExternalWorkDiscoveries.new(entry).cards if entry.kind.in?(%w[movie series])
   end
 
   def prevent_shared_cache

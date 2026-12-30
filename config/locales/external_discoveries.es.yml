@@ -1,0 +1,27 @@
+es:
+  external_discoveries:
+    title: Recomendaciones
+    intro: Fuera de tu biblioteca, seleccionados por sus vínculos documentados con esta obra.
+    evidence: Wikidata · descubrimiento
+    seed_evidence: Wikidata · obra actual
+    discover: Ficha externa
+    kinds:
+      movie: Película
+      series: Serie
+      short: Cortometraje
+      documentary: Documental
+      web_video: Video en YouTube
+      artist: Artista
+      album: Álbum
+      music: Banda sonora
+    reasons:
+      director: "Mismo director: %{label}."
+      subject: Trata el tema documentado «%{label}».
+      franchise: Forma parte de %{label}.
+      composer: Es un compositor acreditado de esta obra.
+      soundtrack: Es una publicación de la banda sonora de esta obra.
+      video_about: Wikidata identifica esta obra como tema principal del video.
+      adaptation: "Obra de base compartida: %{label}."
+      screenwriter: "Mismo guionista: %{label}."
+      cinematographer: "Misma dirección de fotografía: %{label}."
+      cast: "Comparte en el reparto a %{label}."
