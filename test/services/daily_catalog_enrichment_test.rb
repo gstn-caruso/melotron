@@ -214,6 +214,32 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "dedicated music pass shares the lock and budgets but never inspects video or changes general cursor" do
+    with_source do |source|
+      album = MediaCollection.create!(kind:"album",source_key:source.key,relative_path:"album",category:"Música",title:"Disco",artist:"Artista",year:1994,search_text:"disco",scan_token:"scan")
+      track = MediaItem.create!(kind:"track",source_key:source.key,media_collection:album,relative_path:"album/track.flac",category:"Música",title:"Tema",artist:"Artista",disc:1,track:1,byte_size:1,file_modified_at:Time.current,search_text:"tema",scan_token:"scan")
+      screen = film(source,"Faro","tt1234567")
+      state_file = Rails.root.join("storage","catalog-enrichment-#{source.key}.json")
+      cursor = {"next_slot"=>7,"identity_mode"=>true}
+      File.write(state_file,cursor.to_json)
+      music = Music.new
+      movies = Movies.new
+      CatalogProviderLookupLock.synchronize do
+        assert runner(source,music:music,movies:movies).call(music_only:true,limit:20,requests:3)[:busy]
+      end
+      assert_empty music.calls
+      result = runner(source,music:music,movies:movies).call(music_only:true,limit:20,requests:3)
+      assert_equal [album.id],music.calls
+      assert_empty movies.calls
+      assert_empty screen.reload.imported_metadata
+      assert_equal cursor,JSON.parse(File.read(state_file))
+      assert_equal 2,result[:inspected]
+      assert_equal "https://musicbrainz.org/recording/de305d54-75b4-431b-adb2-eb6b9e546014",track.reload.imported_metadata.dig("musicbrainz","url")
+      assert_equal 0,runner(source,music:music,movies:movies).call(music_only:true,limit:20,requests:3)[:inspected]
+      assert_raises(ArgumentError) { runner(source).call(music_only:true,requests:31) }
+    end
+  end
+
   test "failed and absent attempts rotate behind never-inspected works" do
     with_source do |source|
       failed = film(source, "Faro", "tt1234567")

@@ -134,8 +134,10 @@ module CatalogMetadata
       provider = identity["provider"] == "wikidata" ? "wikidata" : "cinemeta_public"
       links[provider] ||= identity["entity_url"]
     end
+    labels = kind == "album" ? Array(sources.dig("musicbrainz", "record_labels")).grep(String) : []
     {
-      **topics_from(data), countries: countries_from(data), credits: credits, screen_people: screen_people, sources: links
+      **topics_from(data), countries: countries_from(data), credits: credits, screen_people: screen_people, sources: links,
+      record_labels: labels
     }
 
   end

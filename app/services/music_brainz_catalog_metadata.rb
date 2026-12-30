@@ -2,7 +2,7 @@ class MusicBrainzCatalogMetadata
   class Busy < CatalogMetadataClient::Unavailable; end
 
   ENDPOINT = "https://musicbrainz.org/ws/2".freeze
-  RELEASE_INCLUDES = "recordings+release-groups+artist-credits+artist-rels+recording-level-rels+genres+tags".freeze
+  RELEASE_INCLUDES = "recordings+release-groups+artist-credits+artist-rels+recording-level-rels+genres+tags+labels".freeze
   RELATIONSHIP_GROUPS = {
     "instrument" => "performer", "vocal" => "performer", "performer" => "performer", "performing orchestra" => "performer",
     "conductor" => "conductor", "chorus master" => "conductor", "composer" => "composer",
@@ -96,6 +96,15 @@ class MusicBrainzCatalogMetadata
     data = metadata(source_type, source_id, [group, release], credits, id)
     group_id = release.dig("release-group", "id") || group["id"]
     data["release_group_id"] = group_id if musicbrainz_id?(group_id)
+    if release.present?
+      labels = Array(release["label-info"]).filter_map do |record|
+        next unless record.is_a?(Hash) && record["label"].is_a?(Hash)
+
+        name = record["label"]["name"]
+        name.squish.presence if name.is_a?(String)
+      end.uniq.first(24)
+      data["record_labels"] = labels if labels.any?
+    end
     data
   end
 
