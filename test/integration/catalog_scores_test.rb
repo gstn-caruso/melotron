@@ -83,7 +83,7 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
 
         entity = "https://www.wikidata.org/entity/"
         [{ "localId" => series.id.to_s, "film" => "#{entity}Q123", "rottenTomatoes" => "tv/orbita",
-          "provider" => "#{entity}Q105584", "method" => "#{entity}Q108403393", "score" => "97%" }]
+          "provider" => "#{entity}Q105584", "method" => "#{entity}Q108403393", "score" => "97%", "date" => "2021-05-01T00:00:00Z" }]
       end
       assert_equal 1, importer.refresh
       profile = Profile.create!(name: "Ana")
@@ -99,6 +99,8 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
         assert_select 'svg.tomatometer-icon[aria-hidden=true]', count: 1
         assert_select "strong", text: "97%"
       end
+      assert_select ".screen-external-scores time[datetime='2021-05-01']", count: 0
+      assert_equal Date.new(2021, 5, 1), series.reload.external_film_sources.fetch("rotten_tomatoes").rating_date
       assert_select ".film-links, .imdb-episode-ratings", count: 0
       assert_select ".episode-imdb-score", text: "IMDb 9,3/10"
       get media_item_path(episode)

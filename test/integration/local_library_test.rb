@@ -502,7 +502,8 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       assert_select '.movie-external-scores a[href="https://letterboxd.com/film/aurora/"] strong', text: "3,8/5"
       assert_select '.movie-external-scores a[href="https://www.rottentomatoes.com/m/aurora"] strong', text: "91%"
       assert_select '.tomatometer-score[aria-label="Rotten Tomatoes: 91%"] svg.tomatometer-icon[aria-hidden=true]', count: 1
-      assert_select ".movie-external-scores time[datetime='2021-05-01']", text: "01/05/2021"
+      assert_select ".movie-external-scores time[datetime='2021-05-01']", count: 0
+      assert_equal Date.new(2021, 5, 1), film.reload.external_film_sources.fetch("rotten_tomatoes").rating_date
       assert_select '.movie-overview a[href="https://www.wikidata.org/wiki/Q123"]'
     end
   end
