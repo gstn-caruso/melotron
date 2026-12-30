@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function playerFixture({ storage, reload = false, profile = "1", video = false, historicalPosition = 0 } = {}) {
+function playerFixture({ storage, reload = false, sameDestinationNavigation = false, profile = "1", video = false, historicalPosition = 0 } = {}) {
   const calls = [];
   const document = { body: { dataset: { profileId: profile } }, activeElement: undefined, querySelector: () => undefined, addEventListener() {} };
   const pageEvents = new Map();
@@ -115,7 +115,7 @@ function playerFixture({ storage, reload = false, profile = "1", video = false, 
     document, window: { sessionStorage: storage, location: { pathname: "/inicio" }, addEventListener: (event, fn) => pageEvents.set(event, fn), matchMedia: () => ({ matches: false, addEventListener() {} }) }, navigator: {},
     clearTimeout() {}, setTimeout() {}, trackPlaybackProgress: () => progress, playbackTime: String, showMediaMetadata() {}, focusControl: (control) => control.focus()
   });
-  const player = initialize(session, { reload });
+  const player = initialize(session, { reload, sameDestinationNavigation });
   const showPage = (page, video = false) => player.showPage(page, { video, autoplay: false });
   const end = () => { audio.ended = true; audio.paused = true; audio.fire("ended"); };
   const click = (control) => control.fire("click", { button: 0, preventDefault() {} });
@@ -124,7 +124,7 @@ function playerFixture({ storage, reload = false, profile = "1", video = false, 
     button.focus();
     queueTracks.fire("click", { target: button });
   };
-  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
+  return { calls, audio, dock, session, repeat, stopAfter, tracks, albumPlay, view, showPage, end, click, queue, queueTracks, queueAction, document, arrival: player.arrivedFromInterfaceRefresh, markRefresh: () => player.willReloadInterface(), pagehide: () => pageEvents.get("pagehide")?.({ persisted: false }) };
 }
 
 test("stop-after is first priority on actual ended event and is one-shot; navigation retains it", () => {
@@ -295,4 +295,30 @@ test("every fresh song selection starts at zero regardless of saved history; pau
   f.click(f.dock.querySelector("[data-audio-stop]"));
   f.click(f.albumPlay);
   assert.equal(f.audio.currentTime, 0);
+});
+
+test("a marked interface reload restores paused music once, while normal navigation does not", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage });
+  first.showPage(first.view);
+  first.click(first.albumPlay);
+  first.audio.currentTime = 33;
+  first.click(first.stopAfter);
+  first.click(first.dock.querySelector("[data-audio-play]"));
+  first.pagehide();
+  const arbitrary = playerFixture({ storage, sameDestinationNavigation: true });
+  assert.deepEqual(arbitrary.calls, []);
+  assert.equal(arbitrary.arrival, false);
+  first.markRefresh(); first.pagehide();
+  const marked = playerFixture({ storage, sameDestinationNavigation: true });
+  assert.deepEqual(marked.calls, ["source:A"]);
+  assert.equal(marked.arrival, true);
+  assert.equal(marked.audio.currentTime, 33);
+  assert.equal(marked.audio.paused, true);
+  assert.equal(marked.stopAfter.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(playerFixture({ storage, sameDestinationNavigation: true }).calls, []);
+  // If a same-document navigation occurs instead of the intended reload, its
+  // marker is retired and cannot authorize a later arbitrary pagehide.
+  first.markRefresh(); first.showPage(undefined); first.pagehide();
+  assert.deepEqual(playerFixture({ storage, sameDestinationNavigation: true }).calls, []);
 });

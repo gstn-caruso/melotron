@@ -193,25 +193,29 @@ class MusicReloadSession {
     try { this.storage?.removeItem(MusicReloadSession.key); } catch { /* optional recovery */ }
   }
 
-  save(snapshot, position, playing, measurement) {
+  save(snapshot, position, playing, measurement, interfaceRefresh = false) {
     this.clear();
     if (!this.profile || !Number.isFinite(position) || position < 0 || snapshot.current < 0 || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
     const tracks = snapshot.tracks.map((track) => this.encodeTrack(track));
     if (tracks.some((track) => !track)) return;
     const value = JSON.stringify({ profile: this.profile, pathname: this.pathname(), time: this.clock(),
-      queue: { ...snapshot, tracks }, position, playing: playing === true,
+      queue: { ...snapshot, tracks }, position, playing: playing === true, interfaceRefresh: interfaceRefresh === true,
       measurement: measurement?.trackId === tracks[snapshot.current]?.id ? measurement : undefined });
     if (value.length > MusicReloadSession.MAX_BYTES) return;
     try { this.storage?.setItem(MusicReloadSession.key, value); } catch { /* optional recovery */ }
   }
 
-  take(reload) {
+  take(reload, sameDestinationNavigation = false) {
+    this.arrivedFromInterfaceRefresh = false;
     let raw;
     try { raw = this.storage?.getItem(MusicReloadSession.key); } catch { return; }
     this.clear();
-    if (!reload || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
+    if ((!reload && !sameDestinationNavigation) || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
     try {
-      const { profile, pathname, time, queue, position, playing, measurement } = JSON.parse(raw);
+      const { profile, pathname, time, queue, position, playing, measurement, interfaceRefresh } = JSON.parse(raw);
+      this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true && Boolean(this.profile) &&
+        profile === this.profile && pathname === this.pathname();
+      if (!reload && !this.arrivedFromInterfaceRefresh) return;
       const age = this.clock() - time;
       if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(age) || age < 0 || age > MusicReloadSession.MAX_AGE ||
           !Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||

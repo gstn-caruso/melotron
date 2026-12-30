@@ -180,3 +180,27 @@ test("reload handoff fails closed for other profiles, navigation, stale or unsup
   queue.current.streamUrl = "https://example.invalid/token";
   save(); assert.equal(f.values.size, 0);
 });
+
+test("a tracked asset invalidation can consume a marked interface-refresh handoff on the same destination only", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album-3", [audioTrack(1, "1")]));
+  const save = (explicit) => f.session().save(queue.snapshot(), 14, false, undefined, explicit);
+  save(false);
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  assert.equal(f.session().take(false, false), undefined);
+  save(true);
+  assert.equal(f.session("other").take(false, true), undefined);
+  save(true);
+  f.navigate("/buscar");
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  f.advance(120001);
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  const recovered = f.session().take(false, true);
+  assert.equal(recovered.queue.tracks[0].resume, 14);
+  assert.equal(recovered.playing, false);
+  assert.equal(f.session().take(false, true), undefined);
+});

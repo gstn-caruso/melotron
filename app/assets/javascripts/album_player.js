@@ -1,4 +1,4 @@
-function initializeAlbumPlayer(session, { reload = false } = {}) {
+function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigation = false } = {}) {
   const player = session.querySelector("[data-music-audio]");
   const dock = session.querySelector("[data-album-dock]");
   const fullscreen = session.querySelector("[data-album-fullscreen]");
@@ -54,6 +54,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   let albumPlay;
   let fullscreenOpener;
   let queueOpener;
+  let reloadingInterfaceAt;
 
   function openFullscreen() {
     if (!canExpand || fullscreen.open) return;
@@ -412,6 +413,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   }
 
   function showPage(view, { video, autoplay, signal }) {
+    reloadingInterfaceAt = undefined;
     pageView = view;
     if (fullscreen.open) fullscreen.close();
     session.hidden = video;
@@ -710,7 +712,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     }
   }
 
-  const recovered = reloadSession.take(reload && !session.hidden);
+  const recovered = reloadSession.take(reload && !session.hidden, sameDestinationNavigation && !session.hidden);
   if (recovered && playbackQueue.restore(recovered.queue)) {
     delete player.dataset.progressUrl;
     player.preload = "metadata";
@@ -720,10 +722,12 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     reloadSession.clear();
     if (event.persisted || session.hidden || !playbackQueue.current || player.error || player.readyState === 0 ||
         player.currentSrc !== player.src || !Number.isFinite(player.currentTime)) return;
+    const refreshAge = Date.now() - reloadingInterfaceAt;
     reloadSession.save(playbackQueue.snapshot(), player.ended ? 0 : player.currentTime,
       !player.paused && !player.ended && !player.seeking && !progress.playback.seeking(),
-      progress.measurementFor?.(playbackQueue.current));
+      progress.measurementFor?.(playbackQueue.current), refreshAge >= 0 && refreshAge <= MusicReloadSession.MAX_AGE);
   });
   expand.hidden = !canExpand;
-  return { showPage };
+  return { showPage, arrivedFromInterfaceRefresh: reloadSession.arrivedFromInterfaceRefresh,
+    willReloadInterface() { reloadingInterfaceAt = Date.now(); } };
 }
