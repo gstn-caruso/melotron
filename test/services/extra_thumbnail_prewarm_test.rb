@@ -14,14 +14,14 @@ class ExtraThumbnailPrewarmTest < ActiveSupport::TestCase
     arguments = []
     files.define_singleton_method(:original) { "/fixture/read-only.mp4" }
     files.define_singleton_method(:current_original?) { |_revision| true }
-    files.define_singleton_method(:ffmpeg) do |*args|
+    files.define_singleton_method(:ffmpeg) do |*args, timeout: nil|
       arguments << args
       frame_size = MediaFiles::EXTRA_FRAME_BYTES
       black = "\x00".b * frame_size
       useful = ("\x32\xC0".b * (frame_size / 2))
       File.binwrite(args.last, black + useful)
     end
-    files.define_singleton_method(:extract_webp) do |*args|
+    files.define_singleton_method(:extract_webp) do |*args, timeout: nil|
       arguments << args
       File.binwrite(args.last, "RIFF\x00\x00\x00\x00WEBP".b)
     end
@@ -44,7 +44,7 @@ class ExtraThumbnailPrewarmTest < ActiveSupport::TestCase
     assert_nil files.cached_extra_thumbnail
     # Even when sampling finds no useful frame, fallback remains bounded.
     files.define_singleton_method(:current_original?) { |_revision| true }
-    files.define_singleton_method(:ffmpeg) do |*args|
+    files.define_singleton_method(:ffmpeg) do |*args, timeout: nil|
       arguments << args
       File.binwrite(args.last, "\x00".b * MediaFiles::EXTRA_FRAME_BYTES)
     end

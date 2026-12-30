@@ -419,7 +419,7 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY)
       assert_select ".media-card.media-poster", count: 3
       assert_select ".media-video:not(.media-poster)", count: 2
-      assert_select ".media-video:not(.media-poster) img[src=?]", media_art_path(video)
+      assert_select ".media-video:not(.media-poster)[href=?] img", media_item_path(video), count: 0
       assert_select ".media-movie.media-poster img[src=?]", media_art_path(movie, poster: 1)
       assert_select ".media-series.media-poster img[src=?]", collection_art_path(series, poster: 1)
 
@@ -434,7 +434,9 @@ class LocalLibraryTest < ActionDispatch::IntegrationTest
         assert_equal portrait.binread, response.body
       end
       get media_art_path(without_poster, poster: 1)
-      assert_response :not_found
+      assert_response :success
+      assert_equal "image/png", response.media_type
+      assert_equal landscape.binread, response.body
     end
   end
 

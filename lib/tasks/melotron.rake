@@ -23,6 +23,31 @@ namespace :melotron do
     abort error.is_a?(ActiveRecord::RecordNotFound) ? "Saga inválida." : error.message
   end
 
+  desc "Reporta videos sin previsualización; modo plan (por defecto), apply o backfill finito de episodios con límite 1 a 20"
+  task :video_previews, [:mode, :limit, :series_id] => :environment do |_task, args|
+    mode = args[:mode].presence || "plan"
+    raise ArgumentError, "Modo plan, apply o backfill." unless %w[plan apply backfill].include?(mode)
+    limit = args[:limit].present? ? Integer(args[:limit], 10) : VideoPreviewRequests::MAX_APPLY
+    source = MediaSource.new
+    abort "Biblioteca no configurada." unless source.configured?
+
+    series_id = Integer(args[:series_id], 10) if args[:series_id].present?
+    raise ArgumentError, "Serie inválida." if series_id && !series_id.positive?
+    if mode == "backfill"
+      if series_id && !MediaCollection.in_source_key(source.key).where(kind: "series", id: series_id).exists?
+        raise ArgumentError, "Serie inválida."
+      end
+      started = VideoPreviewRequests.start_episode_backfill(source.key, limit: limit, series_id: series_id)
+      puts(started ? "Backfill de episodios iniciado en segundo plano." : "No se inició otro backfill: ya existe uno o no hay episodios.")
+      next
+    end
+    result = VideoPreviewRequests.report(source.key, apply: mode == "apply", limit: limit, series_id: series_id)
+    puts "Sin previsualización: #{result[:missing].map { |kind, count| "#{kind}=#{count}" }.join(", ")}."
+    puts "Encoladas: #{result[:queued]}; ya pendientes: #{result[:pending]}; fallos al encolar: #{result[:enqueue_failures]}."
+  rescue ArgumentError => error
+    abort error.message
+  end
+
   desc "Detecta sagas sobre el catálogo persistido por lotes; no recorre el NAS"
   task :sagas, [:limit, :after] => :environment do |_task, args|
     limit = args[:limit].present? ? Integer(args[:limit], 10) : 20

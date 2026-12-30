@@ -48,7 +48,9 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         assert_select '.topbar a[href=?]', catalog_home_path, count: 1
         assert_select '.page-backdrop', count: 0
         assert_select "[data-shelf], [data-shelf-row], [data-scroll], .shelf-row, .shelf-arrow", count: 0
-        assert_select '.detail-overview .detail-cover img', count: 1
+        missing = [media_item_path(episode), media_item_path(items.find_by!(title: "Noche")), media_item_path(video),
+          browse_path(tipo: "concerts", recital: concert.id), media_item_path(concert_video)].include?(path)
+        assert_select '.detail-overview .detail-cover img', count: (missing ? 0 : 1)
       end
     end
   end
@@ -88,7 +90,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
         get path, headers: { "Accept-Language" => "es" }
         assert_response :success
         assert_select ".page-backdrop", count: 0
-        assert_select ".detail-overview .detail-cover img", count: 1
+        missing = [media_item_path(episode), browse_path(tipo: "concerts", recital: concert.id), media_item_path(video)].include?(path)
+        assert_select ".detail-overview .detail-cover img", count: (missing ? 0 : 1)
         assert_select "main header" do
           assert_select "h1", text: title
           assert_select "p", text: metadata
@@ -481,7 +484,8 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get catalog_home_path(categoria: HomeCatalog::ALL_KEY, pagina: 2)
       assert_select ".page-heading p", text: "42 entradas"
       assert_select ".media-grid .media-card", count: 42
-      assert_select ".media-grid .media-card img[loading=lazy]", count: 42
+      assert_select ".media-grid .media-card img[loading=lazy]", count: 40
+      assert_select ".media-grid .media-card.media-video img", count: 0
       assert_select 'a.back-link[href=?]', catalog_home_path
       assert_select ".pagination", count: 0
 

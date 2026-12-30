@@ -104,7 +104,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
         [favorite_media_path(film), media_item_path(film), media_art_path(film, poster: 1)],
         [favorite_collection_path(series), media_collection_path(series), collection_art_path(series, poster: 1)],
         [favorite_collection_path(album), media_collection_path(album), collection_art_path(album)],
-        [favorite_concert_path(concert.identity), browse_path(tipo: "concerts", recital: concert.identity), media_art_path(concert.artwork)]
+        [favorite_concert_path(concert.identity), browse_path(tipo: "concerts", recital: concert.identity), nil]
       ]
       cases.each { |form, _, _| post form, params: { favorite: true }, as: :json }
       get favorites_path
@@ -112,7 +112,12 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       cases.each do |form, destination, artwork|
         shell = css_select(".media-card-shell").find { |card| card.at_css("a.media-card")["href"] == destination }
         assert shell, "Missing card for #{destination}"
-        assert_equal artwork, shell.at_css("a.media-card img")["src"]
+        if artwork
+          assert_equal artwork, shell.at_css("a.media-card img")["src"]
+        else
+          assert_nil shell.at_css("a.media-card img")
+          assert shell.at_css("a.media-card .card-fallback")
+        end
         assert_equal form, shell.at_css("form")["action"]
         assert_equal "true", shell.at_css("form button")["aria-pressed"]
       end

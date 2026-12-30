@@ -1,6 +1,7 @@
 require "digest"
 require "fileutils"
 require "securerandom"
+require "timeout"
 
 class MediaFiles
   class ConversionError < StandardError; end
@@ -22,6 +23,7 @@ class MediaFiles
   EXTRA_FRAME_CACHE = "extra-first-visible-frame-v2.webp"
   EXTRA_FRAME_SAMPLE = "fps=2"
   EXTRA_FRAME_SAMPLE_LIMIT = 20
+  EXTRA_FRAME_PROCESS_TIMEOUT = 20
   EXTRA_FRAME_BYTES = 96 * 54
 
   def initialize(item, source = MediaSource.new)
@@ -79,10 +81,10 @@ class MediaFiles
       if index
         filter = "#{EXTRA_FRAME_SAMPLE},select=eq(n\\,#{index}),scale='min(1080,iw)':-2"
         extract_webp("-t", "10", "-i", original, "-map", "0:V:0", "-frames:v", "1",
-          "-fps_mode", "vfr", "-an", "-vf", filter, "-c:v", "libwebp", "-quality", "83", target)
+          "-fps_mode", "vfr", "-an", "-vf", filter, "-c:v", "libwebp", "-quality", "83", target, timeout: EXTRA_FRAME_PROCESS_TIMEOUT)
       else
         extract_webp("-t", "10", "-i", original, "-map", "0:V:0", "-frames:v", "1",
-          "-an", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libwebp", "-quality", "83", target)
+          "-an", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libwebp", "-quality", "83", target, timeout: EXTRA_FRAME_PROCESS_TIMEOUT)
       end
       raise ConversionError unless current_original?(revision)
     end
@@ -182,7 +184,7 @@ class MediaFiles
     sample = "#{target}.raw"
     ffmpeg("-t", "10", "-i", original, "-map", "0:V:0", "-an",
       "-vf", "#{EXTRA_FRAME_SAMPLE},scale=96:54,format=gray", "-frames:v", EXTRA_FRAME_SAMPLE_LIMIT.to_s,
-      "-f", "rawvideo", sample)
+      "-f", "rawvideo", sample, timeout: EXTRA_FRAME_PROCESS_TIMEOUT)
     File.open(sample, "rb") do |io|
       EXTRA_FRAME_SAMPLE_LIMIT.times do |index|
         bytes = io.read(EXTRA_FRAME_BYTES)
@@ -226,8 +228,8 @@ class MediaFiles
     Array(metadata["streams"]).select { |stream| stream["codec_type"] == type }
   end
 
-  def extract_webp(*arguments)
-    ffmpeg(*arguments)
+  def extract_webp(*arguments, timeout: nil)
+    timeout ? ffmpeg(*arguments, timeout: timeout) : ffmpeg(*arguments)
     raise ConversionError unless webp?(arguments.last)
   end
 
@@ -286,9 +288,20 @@ class MediaFiles
     path
   end
 
-  def ffmpeg(*arguments)
-    success = system("ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-      "-protocol_whitelist", "file,pipe", "-threads", "2", *arguments, out: File::NULL, err: File::NULL)
+  def ffmpeg(*arguments, timeout: nil)
+    command = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
+      "-protocol_whitelist", "file,pipe", "-threads", "2", *arguments]
+    success = if timeout
+      pid = Process.spawn(*command, out: File::NULL, err: File::NULL)
+      _, status = Timeout.timeout(timeout) { Process.wait2(pid) }
+      status.success?
+    else
+      system(*command, out: File::NULL, err: File::NULL)
+    end
     raise ConversionError unless success && File.size?(arguments.last)
+  rescue Timeout::Error
+    Process.kill("KILL", pid) rescue nil
+    Process.wait(pid) rescue nil
+    raise ConversionError
   end
 end
