@@ -2,7 +2,7 @@ class ApplicationController < ActionController::Base
   around_action :use_locale
   before_action :prevent_shared_cache
   before_action :require_user
-  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status, :administration_allowed?
+  helper_method :current_profile, :catalog_navigation, :favorite_selection, :catalog_status, :administration_allowed?, :performance_allowed?
 
   rescue_from MediaSource::Unavailable do |error|
     render plain: error.message, status: :not_found
@@ -54,6 +54,10 @@ class ApplicationController < ActionController::Base
 
   def administration_allowed?
     AdminAccess.new(profile: current_profile, password_proof: session[:admin_password_proof]).allowed?
+  end
+
+  def performance_allowed?
+    MelotronPerformance.enabled? && LocalPerformanceAccess.new(request).allowed?
   end
 
   def source
