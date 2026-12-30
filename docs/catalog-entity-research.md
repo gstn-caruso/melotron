@@ -14,7 +14,12 @@ La programación no se registra cuando está deshabilitada. Los controles
   `MELOTRON_ENTITY_RESEARCH_SOCKET` (socket privado existente).
 - Host: `MELOTRON_CODEX_ENTITY_RESEARCH_VERIFIED=1`, además de la guardia ya
   existente de cuenta ChatGPT, verificación de inclusión, ambas ventanas de
-  cuota numéricas por debajo del 80%, ningún crédito pago ni fallback.
+  cuota numéricas por debajo del 80%, ningún crédito pago ni fallback. Si el
+  titular confirma expresamente la política incluida sin recarga, el host puede
+  optar sólo para el tipo de solicitud `catalog_entity_research` por
+  `MELOTRON_CODEX_ENTITY_RESEARCH_NULL_SECONDARY_VERIFIED=1`: primary numérica
+  bajo 80%, secondary explícitamente null o numérica bajo 80%; clave ausente,
+  valor inválido o consumo alto bloquean. Los demás agentes siguen estrictos.
 - Presupuesto diario: `MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT` entero 1–120,
   default 24. El puente mantiene también su límite agregado de 20 intentos/hora.
   No se prometen tres llamadas reales/minuto: cada turno puede durar más y

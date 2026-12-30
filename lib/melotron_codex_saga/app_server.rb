@@ -7,6 +7,7 @@ require_relative "work_protocol"
 require_relative "context_protocol"
 require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
+require_relative "entity_research_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -213,9 +214,10 @@ module MelotronCodexSaga
   class IncludedQuota
     LIMIT = 80
 
-    def initialize(account:, verified:)
+    def initialize(account:, verified:, allow_reported_null_secondary: false)
       @account = account.to_s
       @verified = verified
+      @allow_reported_null_secondary = allow_reported_null_secondary == true
     end
 
     def verify!(client)
@@ -229,7 +231,12 @@ module MelotronCodexSaga
         zero_credits?(limits["credits"])
       # Codex reports both windows as nullable; absence is not a percentage
       # and cannot prove the user's conservative included-usage cap.
-      raise UnverifiedQuotaWindow unless window?(limits["primary"]) && window?(limits["secondary"])
+      # Only the separately authorized entity policy may accept the server's
+      # explicit null. An absent key, malformed value, primary unknown or
+      # known high secondary are never a permitted observation.
+      secondary_valid = limits.key?("secondary") &&
+        (window?(limits["secondary"]) || (@allow_reported_null_secondary && limits["secondary"].nil?))
+      raise UnverifiedQuotaWindow unless window?(limits["primary"]) && secondary_valid
     end
 
     private
@@ -248,7 +255,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -258,6 +265,7 @@ module MelotronCodexSaga
       @context_pilot = ContextProtocol.pilot_references(context_pilot)
       @research_enabled = research_enabled
       @entity_research_enabled = entity_research_enabled
+      @entity_research_quota = entity_research_quota || quota
       @research_pilot = MusicResearchProtocol.pilot_ids(research_pilot)
       @research_sources_factory = research_sources_factory
       @screen_research_enabled = screen_research_enabled
@@ -304,7 +312,7 @@ module MelotronCodexSaga
     end
 
     def research_allowed?(data)
-      MusicResearchProtocol.uuid?(data["artist_id"]) && (@entity_research_enabled || (@research_enabled && @research_pilot.include?(data["artist_id"])))
+      MusicResearchProtocol.uuid?(data["artist_id"]) && @research_enabled && @research_pilot.include?(data["artist_id"])
     end
 
     def generate_research(data)
@@ -316,7 +324,7 @@ module MelotronCodexSaga
     end
 
     def screen_research_allowed?(data)
-      ScreenResearchProtocol.reference?(data["reference"]) && (@entity_research_enabled || (@screen_research_enabled && @screen_research_pilot.include?(data["reference"])))
+      ScreenResearchProtocol.reference?(data["reference"]) && @screen_research_enabled && @screen_research_pilot.include?(data["reference"])
     end
 
     def generate_screen_research(data)
@@ -327,12 +335,33 @@ module MelotronCodexSaga
         contract: ScreenResearchProtocol, research: research)
     end
 
+    def entity_research_allowed?(data)
+      return false unless @entity_research_enabled
+      return false unless data.is_a?(Hash)
+      envelope = EntityResearchProtocol.request(reference: data["reference"], artist_id: data["artist_id"], wikidata_qid: data["wikidata_qid"])
+      EntityResearchProtocol.inventory(envelope) == data
+    rescue Unavailable
+      false
+    end
+
+    def generate_entity_research(data)
+      raise Unavailable unless entity_research_allowed?(data)
+      contract, input = EntityResearchProtocol.contract_data(data)
+      research = if contract == MusicResearchProtocol
+        MusicResearch.new(input.fetch("artist_id"), sources: @research_sources_factory.call)
+      else
+        ScreenResearch.new(input.fetch("reference"), sources: @screen_research_sources_factory.call, wikidata_qid: input["wikidata_qid"])
+      end
+      generate_request(input, model: contract::MODEL, effort: contract::EFFORT,
+        contract: contract, research: research, quota: @entity_research_quota)
+    end
+
     private
 
-    def generate_request(data, model:, effort:, contract:, research: nil)
+    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota)
       channel = @channel_factory.call
       client = research ? PublicResearchClient.new(channel, research: research) : @client_factory.call(channel)
-      @quota.verify!(client)
+      quota.verify!(client)
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
         baseInstructions: (research ? contract::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",
         model: model, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)

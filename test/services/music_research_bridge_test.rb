@@ -103,6 +103,33 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_raises(Unavailable) { AppServer.new(quota: quota, channel_factory: -> { raise "should not connect" }).generate_research(data) }
   end
 
+  test "reported null exception authorizes only distinct scheduled entity request, never legacy or disabled agents" do
+    sources = Sources.new
+    relaxed = IncludedQuota.new(account: "fake-account", verified: true, allow_reported_null_secondary: true)
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10)], selection: selection, secondary: nil)
+    provider = AppServer.new(quota: quota, entity_research_quota: relaxed, entity_research_enabled: true,
+      research_enabled: true, research_pilot: [SEED], research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    assert_raises(UnverifiedQuotaWindow) { provider.generate_research(data) }
+    assert_empty sources.calls
+    refute channel.requests.any? { |message| message[:method] == "thread/start" }
+
+    entity = EntityResearchProtocol.inventory(EntityResearchProtocol.request(artist_id: SEED))
+    channel = Channel.new(callbacks: [callback("similar_artists", {}, 10), callback("artist_context", {"artist_id"=>ARTIST}, 11)], selection: selection, secondary: nil)
+    provider = AppServer.new(quota: quota, entity_research_quota: relaxed, entity_research_enabled: true,
+      research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    assert_equal ARTIST, provider.generate_entity_research(entity).fetch("recommendations").sole.fetch("artist_id")
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+
+    assert_raises(Unavailable) { AppServer.new(quota: quota, entity_research_quota: relaxed, channel_factory: -> { raise "unexpected connection" }).generate_entity_research(entity) }
+    assert_raises(Unavailable) { EntityResearchProtocol.request(artist_id: SEED, reference: "movie:tt1000001") }
+    assert_raises(Unavailable) { EntityResearchProtocol.inventory(EntityResearchProtocol.request(reference: "movie:tt1000001").merge("wikidata_qid"=>nil)) }
+    blocked_channel = Channel.new(callbacks: [], selection: selection, secondary: nil)
+    assert_raises(UnverifiedQuotaWindow) do
+      AppServer.new(quota: quota, entity_research_enabled: true, channel_factory: -> { blocked_channel }).generate_entity_research(entity)
+    end
+    refute blocked_channel.requests.any? { |message| message[:method] == "thread/start" }
+  end
+
   test "invalid model evidence cannot be published even after valid public research" do
     sources = Sources.new
     invalid = { "recommendations" => [{ "artist_id" => ARTIST, "evidence_refs" => ["forged"] }] }
@@ -199,11 +226,11 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
   test "provider throttling survives the isolated callback path as safe timed cooldown, without retry" do
     sources = ScreenSources.new
     sources.define_singleton_method(:resolve) { |*| raise ProviderCooldown.new("wikidata", 7200) }
-    contract = ScreenResearchProtocol
+    contract = EntityResearchProtocol
     channel = Channel.new(callbacks: [callback("related_works", {"relation"=>"director"}, 10)], selection: {"recommendations"=>[]})
     provider = AppServer.new(quota: quota, entity_research_enabled: true,
       screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
-    error = assert_raises(ProviderCooldown) { provider.generate_screen_research(contract.inventory(contract.request(reference: "movie:tt1000001"))) }
+    error = assert_raises(ProviderCooldown) { provider.generate_entity_research(contract.inventory(contract.request(reference: "movie:tt1000001"))) }
     assert_equal ["wikidata",7200], [error.group,error.seconds]
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
     assert_raises(Unavailable) { ProviderCooldown.new("http://localhost", 7200) }
