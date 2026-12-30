@@ -21,13 +21,16 @@ class CatalogPersonProfilesImport
     imported = 0
     pending = directors.filter_map.with_index do |director, rank|
       profile = @cache_factory.call(director.identity)
-      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due?
+      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due? && !profile.identity_facts_due?
     end
     # New biographies cannot be starved by recurring portrait-only failures.
     pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
       break unless @client.available?("wikidata")
       profile = @cache_factory.call(identity)
       changed = !profile.fresh? && import(identity)
+      if @client.available?("wikidata") && profile.biography_fresh? && profile.identity_facts_due?
+        changed = enrich_identity_facts(identity, profile) || changed
+      end
       if @client.available?("wikidata") && @client.available?("wikipedia") && profile.biography_fresh? && profile.biography_due?
         changed = enrich_biography(identity, profile) || changed
       end
@@ -99,7 +102,10 @@ class CatalogPersonProfilesImport
     end.to_h
     countries = claims(data, "P27").filter_map { |value| value["id"] if value.is_a?(Hash) }.uniq.grep(/\AQ[1-9]\d*\z/).first(8)
     names = country_names(countries)
-    facts = profile.slice("biographies", "biography_checked_at", "portrait_retry_version").merge("descriptions" => descriptions, "citizenships" => names)
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version").merge("descriptions" => descriptions, "citizenships" => names)
+    if (verified = CatalogPersonIdentityFacts.from(data, identity: identity))
+      facts.merge!("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i)
+    end
     filenames = claims(data, "P18").grep(String).uniq
     if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       facts["portrait_file"] = filenames.first
@@ -109,6 +115,16 @@ class CatalogPersonProfilesImport
     return false unless cache.store(facts)
     return true unless facts["portrait_file"]
     refresh_portrait(cache, cache.details)
+  end
+
+  def enrich_identity_facts(identity, cache)
+    profile = cache.details
+    return false unless cache.biography_fresh?(profile) && cache.identity_facts_due?(profile)
+    data = entity_data(identity.id, "claims")
+    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
+    return false unless verified
+    cache.store(profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i),
+      at: Time.at(profile.fetch("checked_at")))
   end
 
   def enrich_biography(identity, cache)

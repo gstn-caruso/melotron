@@ -265,6 +265,8 @@ es:
       interprete: Intérprete
     person_biography_excerpt: "Extracto"
     person_portrait_resized: "Retrato redimensionado"
+    person_birth: "Nacimiento"
+    person_death: "Fallecimiento"
     person_citizenships: "Nacionalidad (ciudadanía)"
     person_details_and_credits: Ver ficha y créditos
     person_local_works: "Obras disponibles en tu biblioteca"

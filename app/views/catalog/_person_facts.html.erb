@@ -1,3 +1,12 @@
+<% native = biography.native_name(facts) %>
+<% if native.present? && native != local_assigns[:display_name] %>
+  <%= tag.span native, class: "card-meta person-native-name", lang: biography.native_name_language(facts), dir: "auto" %>
+<% end %>
+<% %w[birth death].each do |event| %>
+  <% if (date = biography.life_date(facts, event: event)) %>
+    <span class="card-meta person-life-date"><%= t("catalog.person_#{event}") %>: <%= date %></span>
+  <% end %>
+<% end %>
 <% citizenships = biography.citizenships(facts) %>
 <% if citizenships.any? %>
   <span class="card-meta person-citizenships"><%= t("catalog.person_citizenships") %>: <%= citizenships.join(" · ") %></span>

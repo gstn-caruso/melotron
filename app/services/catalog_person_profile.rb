@@ -52,6 +52,32 @@ class CatalogPersonProfile
     data["biography_checked_at"].to_i <= (at - 90.days).to_i
   end
 
+  def native_name(data = details)
+    data.dig("identity_facts", "native_name", "text")
+  end
+
+  def native_name_language(data = details)
+    data.dig("identity_facts", "native_name", "language")
+  end
+
+  def life_dates(data = details)
+    data.dig("identity_facts", "life_dates") || {}
+  end
+
+  def life_date(data = details, event:)
+    date = life_dates(data)[event.to_s]
+    return unless date
+    case date.fetch("precision")
+    when 11 then format("%02d/%02d/%04d", date.fetch("day"), date.fetch("month"), date.fetch("year"))
+    when 10 then format("%02d/%04d", date.fetch("month"), date.fetch("year"))
+    when 9 then date.fetch("year").to_s
+    end
+  end
+
+  def identity_facts_due?(data = details, at: Time.current)
+    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
   def citizenships(data = details, locale: I18n.locale.to_s)
     Array(data.dig("citizenships", locale).presence || data.dig("citizenships", "en")).map { |country| country.fetch("name") }
   end
@@ -128,7 +154,7 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
@@ -144,6 +170,11 @@ class CatalogPersonProfile
             text?(extract["title"], 250) && extract["revision"].is_a?(Integer) && extract["revision"].positive? &&
             (!extract.key?("card") || (text?(extract["card"], 200) && extract["text"].include?(extract["card"])))
         end
+    end
+    if data.key?("identity_facts") || data.key?("identity_facts_checked_at")
+      checked = data["identity_facts_checked_at"]
+      return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i &&
+        CatalogPersonIdentityFacts.valid?(data["identity_facts"])
     end
     return false if data.key?("portrait") && !valid_photo?(data["portrait"])
     return false if data.key?("portrait_retry_version") && !PORTRAIT_RETRY_VERSIONS.include?(data["portrait_retry_version"])

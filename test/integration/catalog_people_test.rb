@@ -360,7 +360,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     def budget.cooldowns = {}
     budget.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
-      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } } } } }
+      { "entities" => { identity.id => { "id" => identity.id, "descriptions" => { "es" => { "value" => "Directora de cine" } }, "claims" => {} } } }
     end
     runner = ->(enabled) { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: enabled) }
     runner.call(false)
@@ -597,7 +597,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     profile = CatalogPersonProfile.new(identity)
     old_at = 2.hours.ago.change(usec: 0)
     facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
-    assert profile.store(facts, at: old_at)
+    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i), at: old_at)
     excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
     calls = []
     client = Object.new
@@ -643,6 +643,55 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia", count: 1
     assert_select "a[href=?]", "https://creativecommons.org/licenses/by-sa/4.0/", text: "CC BY-SA 4.0"
     assert_equal 6, calls.size
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "daily updates native name and dates on a fresh legacy profile without repeating biography or portrait" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654326")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Identity fixture").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    old_at = 2.hours.ago.change(usec: 0)
+    facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => {}, "biographies" => {}, "biography_checked_at" => old_at.to_i }
+    assert profile.store(facts, at: old_at)
+    assert_nil profile.native_name
+    assert_empty profile.life_dates
+    assert profile.identity_facts_due?
+    calls = []
+    client = Object.new
+    native = { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value",
+      "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => "架空人物" } } } }
+    birth = { "rank" => "normal", "mainsnak" => { "property" => "P569", "datatype" => "time", "snaktype" => "value",
+      "datavalue" => { "type" => "time", "value" => { "time" => "+1912-03-23T00:00:00Z", "precision" => 11,
+        "timezone" => 0, "before" => 0, "after" => 0, "calendarmodel" => "http://www.wikidata.org/entity/Q1985727" } } } }
+    client.define_singleton_method(:get) do |url, **params|
+      calls << [url, params]
+      { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P1559" => [native], "P569" => [birth] } } } }
+    end
+    runner = -> { DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 1, seconds: 30) }
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 1, calls.size
+    assert_equal "claims", calls.first.last.fetch(:props)
+    assert_equal identity.id, calls.first.last.fetch(:ids)
+    assert_equal "架空人物", profile.native_name
+    assert_equal "ja", profile.native_name_language
+    assert_equal "23/03/1912", profile.life_date(event: :birth)
+    assert_nil profile.life_date(event: :death)
+    assert_equal old_at.to_i, profile.details.fetch("checked_at")
+    assert_equal facts, profile.details.slice(*facts.keys)
+    refute profile.identity_facts_due?
+    assert_equal 0, runner.call.fetch(:person_profiles)
+    assert_equal 1, calls.size
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_select "#home-directors .person-native-name[lang=ja]", text: "架空人物"
+    assert_select "#home-directors .person-life-date", text: "Nacimiento: 23/03/1912"
+    assert_select "#home-directors .person-life-date", count: 1
+    get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
+    assert_select ".person-native-name", text: "架空人物"
+    assert_select ".person-life-date", text: "Nacimiento: 23/03/1912"
+    assert_select ".person-life-date", count: 1
+    assert_equal 1, calls.size
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
