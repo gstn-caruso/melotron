@@ -111,7 +111,7 @@ class SeriesReleaseDeclarationTest < ActiveSupport::TestCase
   end
 
   def index_catalog(root)
-    %w[Anime/Fiction/S01E01.mkv Anime/Fiction/OAD/Archive-01.mkv Anime/Fiction/OAD/Archive-02.mkv].each do |relative|
+    %w[Anime/Fiction/S01E01.mkv Anime/Fiction/OAD/OAD_01.mkv Anime/Fiction/OAD/OAD_02.mkv].each do |relative|
       path = Pathname(root).join(relative)
       path.dirname.mkpath
       path.write("fixture")

@@ -77,6 +77,10 @@ class SeriesEpisodes
   end
 
   def folder_role(entry)
+    # In a declared release these explicitly selected files are the work's
+    # own chapters, even when the filename starts with its distribution type.
+    return if @series.declared_release?
+
     root = "#{@series.relative_path}/"
     return unless entry.relative_path.start_with?(root)
 
