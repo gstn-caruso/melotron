@@ -35,7 +35,7 @@ class CatalogEnrichmentProgress
   # All evidence is validated against the identity captured before the query.
   # No provider failure or empty result erases existing metadata.
   def record(provider, result, outcome:, input_id: nil, at: Time.current, reason: nil)
-    @entry.with_lock do
+    recorded = @entry.with_current_catalog_lock do
       @entry.association(:imdb_title_match).reset
       @entry.association(:imdb_match_decisions).reset
       if @entry.is_a?(MediaItem)
@@ -83,8 +83,9 @@ class CatalogEnrichmentProgress
       LocalMusicRelationRequests.notify_entry(@entry,previous:music_fingerprint)
       yield @entry if block_given? && result.present?
       PrepareBriefSynopsisJob.notify(@entry) if result.present? && %w[wikipedia public_identity].include?(provider)
+      true
     end
-    true
+    recorded == true
   end
 
   private

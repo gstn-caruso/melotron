@@ -59,7 +59,7 @@ class CatalogSagasController < ApplicationController
     work = @saga.independent_works(@members).first
     return catalog_sagas_path unless work
 
-    if work.is_a?(MediaCollection)
+    if work.is_a?(CatalogGroup)
       section = params[:seccion]
       season = SagaEpisodeSections.series_section(section, work.id) if SagaEpisodeSections.valid_key?(section)
       media_collection_path(work, **({ temporada: season }.compact))

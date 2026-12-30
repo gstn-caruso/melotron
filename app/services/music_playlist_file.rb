@@ -24,7 +24,7 @@ class MusicPlaylistFile
 
       [number, relative_path(content)]
     end
-    raise Invalid if lines.size > MusicPlaylist::MAX_TRACKS
+    raise Invalid if lines.size > Playlist::MAX_ITEMS
 
     paths = lines.filter_map(&:last).uniq
     by_path = @tracks.where(relative_path: paths).index_by(&:relative_path)
@@ -41,9 +41,9 @@ class MusicPlaylistFile
 
   def self.write(entries, source:)
     paths = entries.map do |entry|
-      raise Invalid unless entry.track.audio? && entry.track.source_key == source.key
+      raise Invalid unless entry.media_item.audio? && entry.media_item.source_key == source.key
 
-      path = entry.track.relative_path
+      path = entry.media_item.relative_path
       raise Invalid unless safe_path(path) == path && path.bytesize <= MAX_LINE - 2
 
       "./#{path}"

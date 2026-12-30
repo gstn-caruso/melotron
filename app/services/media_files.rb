@@ -6,18 +6,6 @@ require "timeout"
 class MediaFiles
   class ConversionError < StandardError; end
 
-  STREAM_TYPES = {
-    ".aac" => "audio/aac",
-    ".flac" => "audio/flac",
-    ".m4a" => "audio/mp4",
-    ".mka" => "audio/matroska",
-    ".mkv" => "video/matroska",
-    ".m2ts" => "video/mp2t",
-    ".m4v" => "video/mp4",
-    ".ogg" => "audio/ogg",
-    ".opus" => "audio/ogg",
-    ".wav" => "audio/wav"
-  }.freeze
   TEXT_SUBTITLES = %w[subrip ass ssa webvtt mov_text text].freeze
   CACHE_VERSION = 1
   EXTRA_FRAME_CACHE = "extra-first-visible-frame-v2.webp"
@@ -32,14 +20,14 @@ class MediaFiles
   end
 
   def original
-    @original ||= @source.file(@item.relative_path)
+    @original ||= @item.media_file.path_in(@source)
   end
 
   def self.stream_type(extension)
-    STREAM_TYPES.fetch(extension) { Rack::Mime.mime_type(extension) }
+    MediaFile.stream_type(extension)
   end
 
-  def stream_type = self.class.stream_type(@item.extension)
+  def stream_type = @item.media_file.stream_type
 
   def metadata
     @metadata ||= MediaProbe.new(@source).read(@item) || {}
@@ -221,7 +209,7 @@ class MediaFiles
   end
 
   def current_original?(revision)
-    MediaFileRevision.from_stat(File.stat(original)) == revision
+    @item.media_file.current_at?(original, expected_revision: revision)
   rescue MediaSource::Unavailable, SystemCallError
     false
   end

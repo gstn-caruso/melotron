@@ -9,7 +9,7 @@ class CatalogRecommendations
 
   def initialize(source)
     @items = MediaItem.in_source(source)
-    @collections = MediaCollection.in_source(source)
+    @collections = CatalogGroup.in_source(source)
     @candidates = Hash.new { |groups, tab| groups[tab] = [] }
     @candidate_by_item = {}
     index_catalog

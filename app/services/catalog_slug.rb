@@ -15,7 +15,7 @@ class CatalogSlug
     title = entry.title.to_s.tr("_", " ").parameterize(locale: :en).first(MAX_BASE_LENGTH).sub(/-+\z/, "")
     year = entry.year&.to_s if entry.year&.between?(1000, 9999)
     base = title.presence || [@fallback, year].compact.join("-")
-    scope = entry.class.unscoped.where(source_key: entry.source_key)
+    scope = entry.class.base_class.unscoped.where(source_key: entry.source_key)
     return base unless scope.exists?(@column => base)
 
     qualified = year && title.present? ? "#{base}-#{year}" : base

@@ -55,7 +55,7 @@ class CatalogController < ApplicationController
       compose_sections(CatalogSectionShelves.browse(listing: @listing, filter: @browse_filter), payload)
     end
     if @browse_filter.music? && @listing.category.blank?
-      @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
+      @music_playlists = current_profile.playlists.in_source(source).select(:id, :title).order(:title, :id)
     end
     render :browse
   end
@@ -102,7 +102,7 @@ class CatalogController < ApplicationController
   end
 
   def album
-    @collection = collections.where(kind: "album").find(request.path_parameters.fetch(:id))
+    @collection = Album.in_source(source).find(request.path_parameters.fetch(:id))
     @tab = "music"
     @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
     load_catalog_details(@collection)
@@ -114,7 +114,7 @@ class CatalogController < ApplicationController
       slug = request.path_parameters.fetch(:slug)
       raise ActiveRecord::RecordNotFound unless SeriesSlug.valid?(slug)
 
-      collections.where(kind: "series").find_by!(series_slug: slug)
+      Series.in_source(source).find_by!(series_slug: slug)
     else
       collections.find(request.path_parameters.fetch(:id))
     end

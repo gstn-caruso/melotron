@@ -12,7 +12,7 @@ class ManualMetadataController < ApplicationController
       :artist, :performer, :composer, :conductor, :arranger, :producer, :artwork, { reset: [] }
     ]))
     if @editor.save
-      redirect_to (@entry.is_a?(MediaCollection) ? media_collection_path(@entry) : media_item_path(@entry)), notice: t("manual_metadata.saved"), status: :see_other
+      redirect_to (@entry.is_a?(CatalogGroup) ? media_collection_path(@entry) : media_item_path(@entry)), notice: t("manual_metadata.saved"), status: :see_other
     else
       render :edit, status: :unprocessable_content
     end

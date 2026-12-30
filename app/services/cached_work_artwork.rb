@@ -8,7 +8,7 @@ class CachedWorkArtwork
   end
 
   def path
-    if @entry.is_a?(MediaCollection)
+    if @entry.is_a?(CatalogGroup)
       @entry.available_items.limit(CANDIDATE_LIMIT).each do |item|
         files = MediaFiles.new(item, @source)
         cached = files.cached_extra_thumbnail || files.cached_thumbnail

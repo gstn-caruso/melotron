@@ -2,11 +2,12 @@ module ScreenTitle
   extend ActiveSupport::Concern
 
   included do
-    has_many :media_comments, dependent: :delete_all
-    has_many :media_ratings, dependent: :delete_all
-    has_many :film_sources, dependent: :delete_all
-    has_one :imdb_title_match, dependent: :delete
-    has_many :imdb_match_decisions, dependent: :delete_all
+    title_key = table_name == "media_collections" ? :media_collection_id : :media_item_id
+    has_many :media_comments, foreign_key: title_key, dependent: :delete_all
+    has_many :media_ratings, foreign_key: title_key, dependent: :delete_all
+    has_many :film_sources, foreign_key: title_key, dependent: :delete_all
+    has_one :imdb_title_match, foreign_key: title_key, dependent: :delete
+    has_many :imdb_match_decisions, foreign_key: title_key, dependent: :delete_all
   end
 
   def rate_by(profile, value)

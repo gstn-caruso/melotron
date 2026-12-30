@@ -11,14 +11,14 @@
     <ol class="album-track-list playlist-edit-list">
       <% @entries.each_with_index do |entry, index| %>
         <li class="playlist-edit-row">
-          <span class="playlist-edit-label"><strong><%= index + 1 %>. <%= entry.track.display_title %></strong><small><%= entry.track.display_artist.presence || entry.track.media_collection&.display_artist || entry.track.category %></small></span>
+          <span class="playlist-edit-label"><strong><%= index + 1 %>. <%= entry.media_item.display_title %></strong><small><%= entry.media_item.display_artist.presence || entry.media_item.media_collection&.display_artist || entry.media_item.category %></small></span>
           <div class="playlist-edit-actions">
             <%= button_to t("playlists.move_up"), music_playlist_entry_path(@playlist, entry), method: :patch, params: { direction: "up", q: @query },
-              disabled: index.zero?, class: "button button-secondary", aria: { label: t("playlists.move_up_title", title: entry.track.display_title) } %>
+              disabled: index.zero?, class: "button button-secondary", aria: { label: t("playlists.move_up_title", title: entry.media_item.display_title) } %>
             <%= button_to t("playlists.move_down"), music_playlist_entry_path(@playlist, entry), method: :patch, params: { direction: "down", q: @query },
-              disabled: index == @entries.size - 1, class: "button button-secondary", aria: { label: t("playlists.move_down_title", title: entry.track.display_title) } %>
+              disabled: index == @entries.size - 1, class: "button button-secondary", aria: { label: t("playlists.move_down_title", title: entry.media_item.display_title) } %>
             <%= button_to t("playlists.remove"), music_playlist_entry_path(@playlist, entry), method: :delete, params: { q: @query },
-              class: "button button-secondary", aria: { label: t("playlists.remove_title", title: entry.track.display_title) } %>
+              class: "button button-secondary", aria: { label: t("playlists.remove_title", title: entry.media_item.display_title) } %>
           </div>
         </li>
       <% end %>

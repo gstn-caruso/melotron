@@ -16,9 +16,9 @@ Rails.application.routes.draw do
   get "albums/:id", to: "catalog#album", as: :album, constraints: { id: /[1-9]\d{0,18}/ }
   get "coleccion/:id", to: "catalog#collection", as: :legacy_media_collection
   direct :media_collection do |collection, options|
-    if collection.is_a?(MediaCollection) && collection.has_attribute?(:series_slug) && collection.series_slug.present? && collection.kind == "series"
+    if collection.is_a?(CatalogGroup) && collection.has_attribute?(:series_slug) && collection.series_slug.present? && collection.kind == "series"
       route, identifier = :series, collection.series_slug
-    elsif collection.is_a?(MediaCollection) && collection.has_attribute?(:kind) && collection.kind == "album"
+    elsif collection.is_a?(CatalogGroup) && collection.has_attribute?(:kind) && collection.kind == "album"
       route, identifier = :album, collection
     else
       route, identifier = :legacy_media_collection, collection

@@ -69,7 +69,7 @@ class DailyCatalogEnrichment
   def screen_entries
     {
       "movie" => MediaItem.in_source(@source).where(kind: "movie").with_catalog_metadata_identities.to_a,
-      "series" => MediaCollection.in_source(@source).where(kind: "series").with_catalog_metadata_identities.to_a,
+      "series" => Series.in_source(@source).with_catalog_metadata_identities.to_a,
       "episode" => MediaItem.in_source(@source).where(kind: "episode").with_catalog_metadata_identities.to_a,
       "video" => MediaItem.in_source(@source).where(kind: "video").with_catalog_metadata_identities.to_a
     }
@@ -95,7 +95,7 @@ class DailyCatalogEnrichment
   end
 
   def run_album(id)
-    album = MediaCollection.in_source(@source).find_by(id: id, kind: "album")
+    album = CatalogGroup.in_source(@source).find_by(id: id, kind: "album")
     @result[:inspected] += 1 if album && process_music_entry(album)
   end
 
@@ -151,7 +151,7 @@ class DailyCatalogEnrichment
   end
 
   def process_screen_entry(entry)
-    entry.reload
+    return false unless entry.reload_current_catalog_entry
     progress = CatalogEnrichmentProgress.new(entry)
     due = screen_due(entry, progress)
     return false unless entry.available?
@@ -165,7 +165,8 @@ class DailyCatalogEnrichment
       attempt(progress, "wikidata", id: id, after: ->(stored, data) {
         if %w[movie series].include?(stored.kind)
           CatalogSagaRelationship.retain_provider_evidence(stored, data)
-          CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([stored.reload], schedule_editorial: false)
+          fresh = stored.reload_current_catalog_entry
+          CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([fresh], schedule_editorial: false) if fresh
         end
       }) do
         result = if CatalogEnrichmentIdentity.screen(entry)
@@ -177,9 +178,11 @@ class DailyCatalogEnrichment
         result["input_id"] == id && data["imdb_id"].in?([nil, CatalogPublicIdentity.imdb_reference(entry)]) ? data : {}
       end
     end
+    return true unless entry.reload_current_catalog_entry
     if due.include?("wikipedia") && @budget.available?("wikidata") && @budget.available?("wikipedia")
       attempt(progress, "wikipedia", id: id) { @wiki.verified_synopses(id) }
     end
+    return true unless entry.reload_current_catalog_entry
     if due.include?("film_sources") && @budget.available?("wikidata")
       rows = nil
       attempt(progress, "film_sources", id: id, after: ->(stored, _) {
@@ -237,7 +240,7 @@ class DailyCatalogEnrichment
 
   def pending_music
     tracks = MediaItem.in_source(@source).where(kind: "track")
-    albums = MediaCollection.in_source(@source).where(kind: "album")
+    albums = Album.in_source(@source)
     @embedded_pending = Set.new
     [albums, tracks.includes(:file_metadata)].zip(MUSIC_KINDS).to_h do |scope, kind|
       pending = scope.to_a.map { |entry| [entry, CatalogEnrichmentProgress.new(entry)] }
@@ -252,14 +255,14 @@ class DailyCatalogEnrichment
   end
 
   def process_music_entry(entry)
-    entry.reload
+    return false unless entry.reload_current_catalog_entry
     progress = CatalogEnrichmentProgress.new(entry)
     return false unless entry.available?
     embedded_due = progress.due?("embedded", now: Time.current)
     music_due = progress.due?("musicbrainz", now: Time.current) && @budget.available?("musicbrainz")
     return false unless embedded_due || music_due
 
-    members = entry.kind == "album" ? entry.available_items.where(kind: "track") : MediaItem.where(id: entry.id)
+    members = entry.is_a?(Album) ? entry.tracks : MediaItem.where(id: entry.id)
     embedded = EmbeddedAudioMetadata.new(members)
     tags = embedded.for(entry)
     checked = false
@@ -295,7 +298,7 @@ class DailyCatalogEnrichment
   end
 
   def enrich_album_tracks(album, rows, embedded, expectations)
-    tracks = album.available_items.where(kind: "track").includes(:file_metadata).to_a
+    tracks = album.tracks.includes(:file_metadata).to_a
     return unless tracks.size.between?(1, MAX_ALBUM_TRACKS) && tracks.size == rows.size && expectations == tracks.to_h { |track| [track.id, CatalogEnrichmentIdentity.for(track)] }
 
     positions = rows.group_by { |row| [row[:disc], row[:track]] }

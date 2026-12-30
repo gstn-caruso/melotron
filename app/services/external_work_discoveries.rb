@@ -38,7 +38,7 @@ class ExternalWorkDiscoveries
 
   def local_target(candidate)
     prefix, id = candidate.fetch("canonical_id").split(":", 2)
-    collections = MediaCollection.where(source_key: @entry.source_key, available: true)
+    collections = CatalogGroup.where(source_key: @entry.source_key, available: true)
     case prefix
     when "imdb"
       scope, field = candidate["kind"] == "series" ? [collections.where(kind: "series"), :media_collection_id] :
@@ -60,7 +60,7 @@ class ExternalWorkDiscoveries
     prefix, id = candidate.fetch("canonical_id").split(":", 2)
     # Include unavailable/hidden records, since they remain in the library.
     items = MediaItem.where(source_key: @entry.source_key)
-    collections = MediaCollection.where(source_key: @entry.source_key)
+    collections = CatalogGroup.where(source_key: @entry.source_key)
     case prefix
     when "imdb"
       return true if owned_imdb?(items.where(kind: %w[movie video episode]), id, :media_item_id) ||

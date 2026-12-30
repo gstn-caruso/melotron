@@ -5,7 +5,7 @@
     <div class="media-grid" data-remote-grid>
       <% members.each_with_index do |member, index| %>
         <% entry = member.entry %>
-        <% if entry.is_a?(MediaCollection) %>
+        <% if entry.is_a?(CatalogGroup) %>
           <% options = { destination: media_collection_path(entry, **navigation.item_params), focus_prefix: "saga-series" } %>
         <% else %>
           <% context = (navigation.for_destination(entry) || navigation).item_params %>

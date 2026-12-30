@@ -60,7 +60,7 @@ class CommercialPosters
   def import
     with_import_directory do |directory|
       films = MediaItem.in_source(@source).where(kind: "movie").includes(:imdb_title_match, :imdb_match_decisions)
-      series = MediaCollection.in_source(@source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
+      series = Series.in_source(@source).includes(:imdb_match_decisions, :imdb_title_match)
       films.find_each.count { |film| import_entry(film, directory) } + series.find_each.count { |show| import_entry(show, directory) }
     end
   end
@@ -73,7 +73,7 @@ class CommercialPosters
 
     with_import_directory do |directory|
       entries.count do |entry|
-        entry.reload
+        next false unless entry.reload_current_catalog_entry
         next false unless eligible?(entry)
         next false if CatalogSagaArtwork.new(entry).cover_route_params
 
@@ -102,7 +102,7 @@ class CommercialPosters
   end
 
   def eligible?(entry)
-    ((entry.is_a?(MediaItem) && entry.kind == "movie") || (entry.is_a?(MediaCollection) && entry.kind == "series")) &&
+    ((entry.is_a?(MediaItem) && entry.kind == "movie") || (entry.is_a?(CatalogGroup) && entry.kind == "series")) &&
       entry.source_key == @source.key && entry.available?
   end
 
@@ -144,6 +144,7 @@ class CommercialPosters
   end
 
   def store_poster(entry, directory, verified_id: nil, target: nil)
+    expected_destination = self.class.destination(entry)
     Tempfile.create("poster-", directory) do |file|
       file.binmode
       yield file
@@ -151,8 +152,8 @@ class CommercialPosters
       extension = portrait_format(file.path)
       return false unless extension
 
+      return false unless entry.reload_current_catalog_entry && self.class.destination(entry) == expected_destination
       if verified_id
-        entry.reload
         return false unless eligible?(entry) && self.class.verified_imdb_id(entry) == verified_id &&
           self.class.verified_destination(entry, verified_id) == target
         FileUtils.mkdir_p(File.dirname(target))

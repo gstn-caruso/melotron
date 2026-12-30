@@ -27,7 +27,7 @@ class LocalMusicIdentity
 
   def self.artist_entries(source_key,id)
     return [] unless MBID.match?(id.to_s)
-    [MediaCollection.where(source_key:source_key,kind:"album"),MediaItem.where(source_key:source_key,kind:"track")].flat_map do |scope|
+    [Album.where(source_key:source_key),Track.where(source_key:source_key)].flat_map do |scope|
       scope.where(<<~SQL.squish,id).order(:id).select { |entry| artist_ids(entry).include?(id) }
         EXISTS (SELECT 1 FROM json_each(catalog_metadata, '$.sources.musicbrainz.credits.artist') AS artist
           WHERE CASE WHEN artist.type = 'object' THEN lower(json_extract(artist.value, '$.musicbrainz_id')) END = ?)
@@ -54,7 +54,7 @@ class LocalMusicIdentity
 
   def self.album_entries(source_key,id)
     return [] unless MBID.match?(id.to_s)
-    scope=MediaCollection.where(source_key:source_key,kind:"album")
+    scope=Album.where(source_key:source_key)
     scope.where("lower(json_extract(catalog_metadata, '$.sources.embedded.release_group_id')) = ?",id)
       .or(scope.where("lower(json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id')) = ?",id))
       .or(scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.url') = ?", "https://musicbrainz.org/release-group/#{id}"))

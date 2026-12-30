@@ -12,7 +12,7 @@ class EpisodeThumbnailPrewarm
   def call(series_id:, season:, limit: DEFAULT_LIMIT)
     raise ArgumentError, "Límite entre 1 y #{MAX_LIMIT}." unless limit.is_a?(Integer) && (1..MAX_LIMIT).cover?(limit)
 
-    series = MediaCollection.in_source(@source).where(kind: "series").find(series_id)
+    series = Series.in_source(@source).find(series_id)
     entries = series.available_items.includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
     list = SeriesEpisodes.new(series, entries: entries, progress: {}, ratings: ImdbEpisodeRatings.new(series, entries), requested: season)
     raise ArgumentError, "Temporada inválida." unless list.selected == season && (list.seasons.key?(season) || season == "extra" && list.sections.key?(season))

@@ -18,7 +18,7 @@ class ImdbCurrentRatingsImport
         rating, votes = ratings[expected_id]
         next false unless rating && votes
 
-        entry.with_lock do
+        entry.with_current_catalog_lock do
           next false unless entry.available? && entry.source_key == @source.key &&
             entry.imdb_history_id == expected_id
 
@@ -31,7 +31,7 @@ class ImdbCurrentRatingsImport
   private
 
   def linked_entries
-    scopes = [MediaItem.in_source(@source).where(kind: "movie"), MediaCollection.in_source(@source).where(kind: "series")]
+    scopes = [MediaItem.in_source(@source).where(kind: "movie"), Series.in_source(@source)]
     scopes.flat_map do |scope|
       scope.with_catalog_metadata_identities.find_each.filter_map do |entry|
         id = entry.imdb_history_id

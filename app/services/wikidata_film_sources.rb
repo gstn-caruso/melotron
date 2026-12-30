@@ -15,7 +15,7 @@ class WikidataFilmSources
   def initialize(source = MediaSource.new, client: nil)
     @client = client
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_title_match, :imdb_match_decisions)
+    @series = Series.in_source(source).includes(:imdb_title_match, :imdb_match_decisions)
   end
 
   def refresh
@@ -51,14 +51,20 @@ class WikidataFilmSources
       next if CatalogPublicIdentity.public_only?(title)
 
       identifier = lookup_identifier(title)
-      [title, identifier] if identifier
+      [title, identifier, title.wikidata_film_identity] if identifier
     end.each_slice(25).sum do |titles|
       matches = lookup(titles)
-      records = titles.flat_map do |title, _identifier|
-        sources_for(title, matches.fetch(title.id.to_s, [])).each { |record| record[title_key] = title.id }
+      FilmSource.transaction do
+        records = titles.flat_map do |title, identifier, identity|
+          title.with_current_catalog_lock do
+            next [] unless title.available? && title.wikidata_film_identity == identity && lookup_identifier(title) == identifier
+
+            sources_for(title, matches.fetch(title.id.to_s, [])).each { |record| record[title_key] = title.id }
+          end || []
+        end
+        FilmSource.upsert_all(records, unique_by: [title_key, :provider, :origin]) if records.present?
+        records.map { |record| record.fetch(title_key) }.uniq.size
       end
-      FilmSource.upsert_all(records, unique_by: [title_key, :provider, :origin]) if records.present?
-      records.map { |record| record.fetch(title_key) }.uniq.size
     end
   end
 

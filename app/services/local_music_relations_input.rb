@@ -7,13 +7,13 @@ class LocalMusicRelationsInput
   attr_reader :seed, :candidates
 
   def self.reference(entry)
-    "#{entry.is_a?(MediaCollection) ? 'collection' : 'item'}:#{entry.id}"
+    "#{entry.is_a?(Album) ? 'collection' : 'item'}:#{entry.id}"
   end
 
   def self.resolve(source,ref)
     return unless CONTRACT.reference?(ref)
     type,id=ref.split(":")
-    scope=type=="collection" ? MediaCollection.in_source(source).where(kind:"album") : MediaItem.in_source(source).where(kind:"track",media_collection_id:nil)
+    scope=type=="collection" ? Album.in_source(source) : Track.in_source(source).where(media_collection_id:nil)
     scope.find_by(id:id)
   end
 
@@ -23,8 +23,8 @@ class LocalMusicRelationsInput
     @candidates=[]
     return unless @seed
     seed_features=features(entry)
-    entries=MediaCollection.in_source(source).where(kind:"album").to_a +
-      MediaItem.in_source(source).where(kind:"track",media_collection_id:nil).to_a
+    entries=Album.in_source(source).to_a +
+      Track.in_source(source).where(media_collection_id:nil).to_a
     rows=entries.reject { |candidate| self.class.reference(candidate)==@seed["ref"] || title_key(candidate)==title_key(entry) }.filter_map do |candidate|
       description=descriptor(candidate)
       next unless description

@@ -5,10 +5,10 @@ class CatalogResearchInventory
 
   def seeds
     result = {}
-    screens(MediaCollection, "series", :media_collection_id).find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
+    screens(CatalogGroup, "series", :media_collection_id).find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
     screens(MediaItem, %w[movie video episode], :media_item_id).find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
     albums.find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
-    [artist_entries(MediaCollection, "album"), artist_entries(MediaItem, "track")].each do |scope|
+    [artist_entries(CatalogGroup, "album"), artist_entries(MediaItem, "track")].each do |scope|
       scope.find_each { |entry| remember(result, CatalogResearchSeed.artist(entry)) }
     end
     sagas.find_each { |saga| remember(result, CatalogResearchSeed.for(saga)) }
@@ -21,14 +21,14 @@ class CatalogResearchInventory
     result = {}
     case seed.kind
     when "movie", "episode", "video", "series"
-      model, field = seed.kind == "series" ? [MediaCollection, :media_collection_id] : [MediaItem, :media_item_id]
+      model, field = seed.kind == "series" ? [CatalogGroup, :media_collection_id] : [MediaItem, :media_item_id]
       scope = screens(model, seed.kind, field, id: seed.id)
       scope.find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
     when "album"
       albums.where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", seed.id)
         .find_each { |entry| remember(result, CatalogResearchSeed.for(entry)) }
     when "artist"
-      [artist_entries(MediaCollection, "album"), artist_entries(MediaItem, "track")].each do |scope|
+      [artist_entries(CatalogGroup, "album"), artist_entries(MediaItem, "track")].each do |scope|
         scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') = ?", seed.id)
           .find_each { |entry| remember(result, CatalogResearchSeed.artist(entry)) }
       end
@@ -57,7 +57,7 @@ class CatalogResearchInventory
   end
 
   def albums
-    MediaCollection.in_source(@source).where(kind: "album")
+    Album.in_source(@source)
       .where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') IS NOT NULL")
   end
 

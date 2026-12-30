@@ -65,7 +65,7 @@ class CatalogDescriptionsPolicy
           if type == "saga"
             CatalogSaga.in_source_key(source_key).find_by(id: id)&.request_generation!
           else
-            series = MediaCollection.in_source_key(source_key).find_by(id: id, kind: "series")
+            series = CatalogGroup.in_source_key(source_key).find_by(id: id, kind: "series")
             SeriesSynopsis.new(series).request if standalone_allowed?(series)
           end
         rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError, ActiveRecord::ActiveRecordError => error

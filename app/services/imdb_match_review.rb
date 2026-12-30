@@ -10,7 +10,7 @@ class ImdbMatchReview
     entry = target(kind, local_id)
     identity = entry.imdb_match_identity
     match = @catalog.verified_match(directory: directory, kind: kind, imdb_id: imdb_id)
-    entry.with_lock do
+    accepted = entry.with_current_catalog_lock do
       unless entry.available? && entry.source_key == @source.key && entry.imdb_match_identity == identity
         raise ArgumentError, "El título local cambió durante la verificación."
       end
@@ -20,9 +20,11 @@ class ImdbMatchReview
       else
         reject(entry, identity, match.imdb_id)
       end
-      CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([entry.reload])
+      fresh = entry.reload_current_catalog_entry
+      CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([fresh]) if fresh
       decision
     end
+    accepted || raise(ArgumentError, "El título local cambió durante la verificación.")
   end
 
   private
@@ -30,7 +32,7 @@ class ImdbMatchReview
   def target(kind, id)
     model = case kind
     when "movie" then MediaItem
-    when "series" then MediaCollection
+    when "series" then CatalogGroup
     else raise ArgumentError, "Usá movie o series."
     end
     model.in_source(@source).find_by!(id: id, kind: kind)

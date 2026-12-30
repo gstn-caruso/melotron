@@ -4,7 +4,7 @@ class AudioPlaybackScreen
   def initialize(item, profile:, source:, favorites:)
     return if favorites.active?
 
-    album = item.media_collection
+    album = item.album
     @catalog_entry = album || item
     if album
       @album_playback = AlbumPlayback.new(album: album, profile: profile, source: source, selected_track: item)

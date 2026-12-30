@@ -1,4 +1,7 @@
 class MediaItem < ApplicationRecord
+  self.inheritance_column = :kind
+
+  include Reproducible
   include ScreenTitle
   include CatalogMetadata
   include CatalogEntry
@@ -8,16 +11,30 @@ class MediaItem < ApplicationRecord
   SCREEN_KINDS = %w[movie episode].freeze
   VIDEO_KINDS = %w[movie episode video].freeze
 
-  belongs_to :media_collection, optional: true
+  belongs_to :media_collection, class_name: "CatalogGroup", optional: true
   has_many :media_activities, dependent: :destroy
   has_many :concert_favorites, dependent: :delete_all
   has_one :file_metadata, class_name: "MediaFileMetadata", dependent: :delete
   has_one :library_audit_observation, dependent: :delete
 
-  before_save :allocate_movie_slug, if: -> { kind == "movie" && (new_record? || movie_slug.nil?) }
+  validates :kind, inclusion: { in: %w[movie episode track video] }
+  # Reclassification keeps the original ID. Existing callers can update the
+  # indexed kind; a fresh base-table read resolves its concrete type.
+  before_save :allocate_reclassified_movie_slug, if: -> { persisted? && will_save_change_to_kind? && kind == "movie" && movie_slug.nil? }
 
-  private def allocate_movie_slug
-    self.movie_slug = MovieSlug.allocate(self)
+  def self.sti_class_for(name)
+    case name
+    when "movie" then Movie
+    when "episode" then Episode
+    when "track" then Track
+    when "video" then Video
+    else raise ActiveRecord::SubclassNotFound, "Unknown media item kind"
+    end
+  end
+
+  # Keep the existing DOM/form key for persisted catalogue references.
+  def self.model_name
+    @model_name ||= ActiveModel::Name.new(self, nil, "MediaItem")
   end
 
   scope :in_playback_order, -> {
@@ -25,66 +42,35 @@ class MediaItem < ApplicationRecord
   }
 
   def collection_members
-    return self.class.none unless media_collection_id
+    return MediaItem.none unless media_collection_id
 
-    self.class.in_source_key(source_key).where(media_collection_id: media_collection_id).in_playback_order
+    MediaItem.in_source_key(source_key).where(media_collection_id: media_collection_id).in_playback_order
   end
 
-  def audio?
-    kind == "track"
+  def album
+    media_collection if media_collection.is_a?(Album)
   end
 
-  def video_preferences_supported? = VIDEO_KINDS.include?(kind)
-
-  def screen_feedback_supported?
-    SCREEN_KINDS.include?(kind) || (kind == "video" && ExtraVideo.new(self).extra?)
+  def series
+    media_collection if media_collection.is_a?(Series)
   end
 
-  def series_or_self
-    return self unless kind == "episode"
+  def audio? = false
+  def video_preferences_supported? = false
+  def screen_feedback_supported? = false
+  def series_or_self = self
 
-    series = media_collection
-    return self unless series&.kind == "series" && series.available? && series.source_key == source_key
-
-    series
-  end
-
-  def local_imdb_id
-    return super unless kind == "episode"
-    return imdb_id if imdb_id && imdb_id != media_collection&.local_imdb_id
-
-    ImdbItems.id_from(File.basename(relative_path))
-  end
-
-  def film_synopsis
-    wikipedia = wikipedia_synopsis_current? ? wikipedia_synopses.fetch("translations") : {}
-
-    [I18n.locale.to_s, "en"].uniq.each do |language|
-      local_text = localized_descriptions[language].presence
-      return { "text" => local_text, "language" => language } if local_text
-      return wikipedia[language] if wikipedia[language].present?
-    end
-
-    return { "text" => description } if description.present?
-
-    catalog_wikipedia_synopsis
-  end
-
-  def wikipedia_synopsis_current?
-    return false unless wikipedia_synopses["identity"] == imdb_identity
-
-    manual_id = manually_confirmed_imdb_id
-    stored_id = wikipedia_synopses["imdb_id"]
-    !imdb_candidate_rejected?(stored_id) && (manual_id.nil? || stored_id == manual_id)
-  end
-
-  def extension
-    File.extname(relative_path).downcase
-  end
+  # Only Movie owns the external movie synopsis. The generic coverage
+  # projection can ask any media item whether such evidence is current.
+  def wikipedia_synopsis_current? = false
 
   def subtitle_label(index)
     language = subtitles.fetch(index).split(".")[-2]
     self.class.subtitle_language(language, index)
+  end
+
+  private def allocate_reclassified_movie_slug
+    self.movie_slug = MovieSlug.allocate(self)
   end
 
   def self.subtitle_language(language, index)

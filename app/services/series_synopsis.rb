@@ -48,7 +48,7 @@ class SeriesSynopsis
   def request
     return unless CatalogDescriptionsPolicy.standalone_allowed?(@series) && CatalogSagaEditorial.model.enabled?
 
-    token = @series.with_lock do
+    token = @series.with_current_catalog_lock do
       next unless supported? && CatalogDescriptionsPolicy.standalone_allowed?(@series)
       document = @series.editorial_overview || {}
       current = document["request"] || {}
@@ -74,7 +74,7 @@ class SeriesSynopsis
   end
 
   def claim(token)
-    @series.with_lock do
+    @series.with_current_catalog_lock do
       document = @series.editorial_overview || {}
       current = document["request"] || {}
       next unless token.present? && current["token"] == token && current["state"] == "pending"
@@ -88,7 +88,7 @@ class SeriesSynopsis
   end
 
   def finish_request(token, text, expected_signature:)
-    @series.with_lock do
+    @series.with_current_catalog_lock do
       document = @series.editorial_overview || {}
       current = document["request"] || {}
       next false unless token.present? && current["token"] == token && current["state"] == "running"
@@ -104,7 +104,7 @@ class SeriesSynopsis
   end
 
   def fail_request(token, reason)
-    @series.with_lock do
+    @series.with_current_catalog_lock do
       document = @series.editorial_overview || {}
       current = document["request"] || {}
       next false unless token.present? && current["token"] == token && %w[pending running].include?(current["state"])
@@ -118,7 +118,7 @@ class SeriesSynopsis
   # Caller must already have a response from a scoped Luna request. Recheck
   # the exact evidence under lock before saving, not at request/render time.
   def publish(text, expected_signature:)
-    @series.with_lock do
+    @series.with_current_catalog_lock do
       attributes = publication_attributes(text, expected_signature: expected_signature)
       next false unless attributes
 

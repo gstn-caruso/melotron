@@ -30,7 +30,7 @@ class ImdbCatalog
       max_uncompressed_bytes: MAX_UNCOMPRESSED_BYTES, max_line_bytes: MAX_LINE_BYTES,
       max_download_seconds: MAX_DOWNLOAD_SECONDS, max_read_seconds: MAX_READ_SECONDS)
     @items = MediaItem.in_source(source).where(kind: MediaItem::SCREEN_KINDS).includes(:imdb_match_decisions, :imdb_title_match)
-    @series = MediaCollection.in_source(source).where(kind: "series").includes(:imdb_match_decisions, :imdb_title_match)
+    @series = Series.in_source(source).includes(:imdb_match_decisions, :imdb_title_match)
   end
 
   def refresh(directory: nil, dry_run: false, limit: nil)
@@ -74,7 +74,7 @@ class ImdbCatalog
   end
 
   def publish_verified_match(entry, match)
-    key = entry.is_a?(MediaCollection) ? :media_collection_id : :media_item_id
+    key = entry.is_a?(CatalogGroup) ? :media_collection_id : :media_item_id
     publish_entry(entry, match, entry.imdb_title_match, key)
   end
 
@@ -280,10 +280,10 @@ class ImdbCatalog
   def publish(titles, matches)
     ImdbTitleMatch.transaction do
       titles.group_by(&:class).sum do |model, entries|
-        key = model == MediaCollection ? :media_collection_id : :media_item_id
-        scope = model == MediaCollection ? @series : @items
+        key = model <= CatalogGroup ? :media_collection_id : :media_item_id
+        scope = model <= CatalogGroup ? @series : @items
         current = scope.where(id: entries.map(&:id))
-        current = current.includes(media_collection: :imdb_match_decisions) if model == MediaItem
+        current = current.includes(media_collection: :imdb_match_decisions) if model <= MediaItem
         current = current.index_by(&:id)
         stored = ImdbTitleMatch.where(key => current.keys).index_by(&key)
         changed_relationships = []
@@ -298,7 +298,7 @@ class ImdbCatalog
           identity_may_change = entry.kind.in?(%w[movie series]) &&
             (match ? entry.catalog_imdb_id != match.imdb_id : stored[title.id] && !entry.imdb_identity_matches?(stored[title.id].media_identity))
           publish_entry(entry, match, stored[title.id], key)
-          changed_relationships << entry.reload if identity_may_change
+          changed_relationships << entry if identity_may_change && entry.reload_current_catalog_entry
           match.present?
         end
         changed_relationships.group_by(&:source_key).each do |source_key, changed|

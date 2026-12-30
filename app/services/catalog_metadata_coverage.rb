@@ -24,7 +24,7 @@ class CatalogMetadataCoverage
   def collect
     report = {}
     items = MediaItem.in_source(@source).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions)
-    collections = MediaCollection.in_source(@source).includes(:imdb_title_match, :imdb_match_decisions)
+    collections = CatalogGroup.in_source(@source).includes(:imdb_title_match, :imdb_match_decisions)
     [items, collections].each do |scope|
       scope.find_each do |entry|
         evidence = Evidence.new(entry)

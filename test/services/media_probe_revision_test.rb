@@ -105,6 +105,21 @@ class MediaProbeRevisionTest < ActiveSupport::TestCase
     assert_equal item.byte_size, item.file_metadata.byte_size
   end
 
+  test "a retyped row during the probe rejects the stale response and still probes the next item" do
+    @root.join("First.flac").binwrite("bytes")
+    @root.join("Next.flac").binwrite("bytes")
+    LibraryScan.new(@source).call
+    first = MediaItem.in_source(@source).find_by!(title: "First")
+    next_item = MediaItem.in_source(@source).find_by!(title: "Next")
+    probe = Probe.new(@source, data: metadata("Old")) do |path|
+      MediaItem.where(id: first.id).update_all(kind: "video") if File.basename(path) == "First.flac"
+    end
+    assert_equal 1, probe.refresh
+    assert_instance_of Video, MediaItem.find(first.id)
+    assert_nil MediaItem.find(first.id).file_metadata
+    assert_equal metadata("Old"), next_item.reload.file_metadata.data
+  end
+
   test "unattended metadata probe kills and reaps a hanging subprocess without publishing" do
     @root.join("Hanging.mp4").write("bytes")
     LibraryScan.new(@source).call

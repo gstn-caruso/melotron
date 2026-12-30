@@ -15,7 +15,7 @@ class LibraryIndexPublisher
     design_works = []
     MediaItem.transaction(requires_new: true) do
       design_enabled = CatalogSectionDesignPolicy.enabled_surfaces.any?
-      known_collection_ids = MediaCollection.where(source_key: @source_key).ids.to_set if design_enabled
+      known_collection_ids = CatalogGroup.where(source_key: @source_key).ids.to_set if design_enabled
       known_revisions = MediaItem.where(source_key: @source_key).pluck(:id, :byte_size, :file_modified_at)
         .to_h { |id, size, modified| [id, MediaFileRevision.new(size, modified)] }
       changed_video_ids = []
@@ -33,11 +33,11 @@ class LibraryIndexPublisher
       # Snapshot just derived members' prior identities; an updated or moved
       # file can otherwise retain a relation from a mismatched provider.
       known_movie_identities = relationship_identities(MediaItem, relationship_members.pluck(:media_item_id).compact)
-      known_series_identities = relationship_identities(MediaCollection, relationship_members.pluck(:media_collection_id).compact)
+      known_series_identities = relationship_identities(CatalogGroup, relationship_members.pluck(:media_collection_id).compact)
       new_paths = []
       collection_ids = snapshot.collections.each_slice(BATCH_SIZE).flat_map do |batch|
         collections = batch.map { |attributes| standard_fields.merge(attributes) }
-        MediaCollection.upsert_all(collections, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
+        CatalogGroup.upsert_all(collections, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
       end.to_h
       if BriefSynopsis.enabled?
         synopsis_collection_ids = snapshot.collections.filter_map do |collection|
@@ -80,13 +80,13 @@ class LibraryIndexPublisher
       end
 
       MovieSlug.assign_missing!(MediaItem.where(source_key: @source_key))
-      SeriesSlug.assign_missing!(MediaCollection.where(source_key: @source_key))
+      SeriesSlug.assign_missing!(CatalogGroup.where(source_key: @source_key))
 
       if incremental
         folders = LibraryIndex.folders_for_key(@source_key) | snapshot.folders
       else
         MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
-        MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
+        CatalogGroup.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
         folders = snapshot.folders
       end
       LibraryIndex.upsert({ source_key: @source_key, folders: folders, scan_token: scan_token }, unique_by: :source_key)
@@ -96,15 +96,15 @@ class LibraryIndexPublisher
         entries = MediaItem.in_source_key(@source_key).where(id: ids, kind: "movie").with_catalog_metadata_identities
         CatalogSagaRelationshipDiscovery.new(@source_key).incorporate(entries)
       end
-      changed_identity_ids(MediaCollection, known_series_identities).each_slice(BATCH_SIZE) do |ids|
-        entries = MediaCollection.in_source_key(@source_key).where(id: ids, kind: "series").with_catalog_metadata_identities
+      changed_identity_ids(CatalogGroup, known_series_identities).each_slice(BATCH_SIZE) do |ids|
+        entries = CatalogGroup.in_source_key(@source_key).where(id: ids, kind: "series").with_catalog_metadata_identities
         CatalogSagaRelationshipDiscovery.new(@source_key).incorporate(entries)
       end
       VideoPreviewRequests.notify(@source_key, changed_video_ids, source: @source)
       if synopsis_ids.any? || synopsis_collection_ids.any?
         ActiveRecord.after_all_transactions_commit do
           PrepareBriefSynopsisJob.notify_scope(MediaItem.in_source_key(@source_key).where(id: synopsis_ids), @source_key)
-          PrepareBriefSynopsisJob.notify_scope(MediaCollection.in_source_key(@source_key).where(id: synopsis_collection_ids), @source_key)
+          PrepareBriefSynopsisJob.notify_scope(CatalogGroup.in_source_key(@source_key).where(id: synopsis_collection_ids), @source_key)
         end
       end
       surfaces = CatalogSectionDesignPolicy.affected_surfaces(design_works)

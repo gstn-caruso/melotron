@@ -101,7 +101,7 @@ class HomeCatalog
   def folder_shelves(name:)
     collections = @collections.where(category: name)
     items = standalone_items.where(category: name)
-    rows = collections.pluck(:id, MediaCollection.display_title_expression, :kind, :category).map { |row| [:collection, *row] } +
+    rows = collections.pluck(:id, CatalogGroup.display_title_expression, :kind, :category).map { |row| [:collection, *row] } +
       items.pluck(:id, MediaItem.display_title_expression, :kind, :category).map { |row| [:item, *row] }
 
     groups = Hash.new { |categories, key| categories[key] = [] }
@@ -147,7 +147,7 @@ class HomeCatalog
       add_to_categories(groups, Reference.new(:item, entry.id), keys, limit: limit, target: target)
     end
 
-    albums = collections.where(kind: "album").where(MediaCollection.display_year_expression.lt(1980)).order_display_year.order_display_title
+    albums = collections.where(kind: "album").where(CatalogGroup.display_year_expression.lt(1980)).order_display_year.order_display_title
     albums = albums.limit(limit) if limit
     albums.ids.each do |id|
       add_to_categories(groups, Reference.new(:collection, id), [:vintage_albums], limit: limit, target: target)

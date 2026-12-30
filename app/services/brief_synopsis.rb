@@ -33,7 +33,7 @@ class BriefSynopsis
   end
 
   def prepare
-    @entry.with_lock do
+    @entry.with_current_catalog_lock do
       return false unless @entry.available?
 
       publications = LOCALES.filter_map do |locale|

@@ -12,7 +12,7 @@ class Profile < ApplicationRecord
 
   has_secure_password validations: false
   has_many :media_activities, dependent: :destroy
-  has_many :music_playlists, dependent: :destroy
+  has_many :playlists, dependent: :destroy
   has_many :collection_favorites, dependent: :delete_all
   has_many :concert_favorites, dependent: :delete_all
   has_many :catalog_recommendations, dependent: :delete_all
@@ -20,6 +20,9 @@ class Profile < ApplicationRecord
   has_many :media_ratings, dependent: :delete_all
   has_many :integration_items, dependent: :delete_all
   has_many :weekly_editions, dependent: :delete_all
+
+  # Legacy public audio association.
+  def music_playlists = playlists
 
   encrypts :lastfm_api_key, :lastfm_api_secret
   serialize :letterboxd_oauth, coder: JSON, type: Hash

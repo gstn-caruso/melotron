@@ -54,7 +54,7 @@ class CatalogSagaFranchiseImport
       # a later cursor traversal will skip a work whose saga was never saved.
       CatalogSaga.transaction(requires_new: true) do
         saved = entries.filter_map do |entry, id|
-          entry.with_lock do
+          entry.with_current_catalog_lock do
             next unless entry.available? && entry.catalog_imdb_id == id && pending?(entry, id)
 
             relation = matches.fetch(id)
@@ -62,7 +62,7 @@ class CatalogSagaFranchiseImport
             entry if entry.record_catalog_metadata("wikidata_franchise", data, input_id: id)
           end
         end
-        discovery.incorporate(saved.map(&:reload), schedule_editorial: false)
+        discovery.incorporate(saved.filter_map(&:reload_current_catalog_entry), schedule_editorial: false)
         outcome.merge(queried: ids.size, confirmed: saved.count { |entry| CatalogSagaRelationship.for(entry) })
       end
     end

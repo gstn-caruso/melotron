@@ -3,10 +3,10 @@ class MusicPlaylistEntriesController < ApplicationController
 
   def create
     track = items.where(kind: "track").find(params[:media_item_id])
-    @playlist.append_tracks([track])
+    @playlist.append_items([track])
     return_to_editor
-  rescue MusicPlaylist::LimitExceeded
-    return_to_editor(alert: t("playlists.track_limit", count: MusicPlaylist::MAX_TRACKS))
+  rescue Playlist::LimitExceeded
+    return_to_editor(alert: t("playlists.track_limit", count: Playlist::MAX_ITEMS))
   end
 
   def update
@@ -25,7 +25,7 @@ class MusicPlaylistEntriesController < ApplicationController
   private
 
   def load_playlist
-    @playlist = current_profile.music_playlists.in_source(source).find(params[:music_playlist_id])
+    @playlist = current_profile.playlists.in_source(source).find(params[:music_playlist_id])
   end
 
   def return_to_editor(**options)

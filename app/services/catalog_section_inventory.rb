@@ -24,7 +24,7 @@ class CatalogSectionInventory
 
   def shelves
     items = MediaItem.in_source_key(@source_key)
-    collections = MediaCollection.in_source_key(@source_key)
+    collections = CatalogGroup.in_source_key(@source_key)
     if @surface == "home"
       catalog = if HomeTheme.enabled?
         HomeThemeCatalog.new(items: items, collections: collections, source_key: @source_key)

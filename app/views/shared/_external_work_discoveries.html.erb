@@ -13,7 +13,7 @@
         <% target = card.fetch("local_entry") %>
         <% path = if card["kind"] == "artist"
           music_artist_path(nombre: target.display_artist)
-        elsif target.is_a?(MediaCollection)
+        elsif target.is_a?(CatalogGroup)
           media_collection_path(target)
         else
           media_item_path(target)

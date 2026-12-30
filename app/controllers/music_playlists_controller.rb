@@ -17,8 +17,8 @@ class MusicPlaylistsController < ApplicationController
   end
 
   def show
-    @entries = @playlist.entries.includes(track: [:file_metadata, :media_collection]).to_a
-    tracks = @entries.map(&:track).select { |track| track.audio? && track.available? && track.source_key == source.key }.uniq
+    @entries = @playlist.entries.includes(media_item: [:file_metadata, :media_collection]).to_a
+    tracks = @entries.map(&:media_item).select { |track| track.audio? && track.available? && track.source_key == source.key }.uniq
     @progress = current_profile.media_activities.with_listen_totals.where(media_item_id: tracks.map(&:id)).index_by(&:media_item_id)
     @durations = MediaProbe.new(source).audio_durations(tracks, cached_only: true)
   end
@@ -44,7 +44,7 @@ class MusicPlaylistsController < ApplicationController
   end
 
   def export
-    text = MusicPlaylistFile.write(@playlist.entries.includes(:track), source: source)
+    text = MusicPlaylistFile.write(@playlist.entries.includes(:media_item), source: source)
     filename = @playlist.title.parameterize.presence || "playlist-#{@playlist.id}"
     send_data text, type: "audio/x-mpegurl; charset=utf-8", filename: "#{filename}.m3u8"
   rescue MusicPlaylistFile::Invalid
@@ -59,11 +59,11 @@ class MusicPlaylistsController < ApplicationController
 
     playlist = playlists.transaction do
       created = playlists.create!(title: params[:title])
-      created.append_tracks(result.tracks)
+      created.append_items(result.tracks)
       created
     end
     redirect_to music_playlist_path(playlist), notice: import_message(result), status: :see_other
-  rescue MusicPlaylistFile::Invalid, MusicPlaylist::LimitExceeded
+  rescue MusicPlaylistFile::Invalid, Playlist::LimitExceeded
     redirect_to music_playlists_path, alert: t("playlists.invalid_import"), status: :see_other
   rescue ActiveRecord::RecordInvalid => error
     redirect_to music_playlists_path, alert: error.record.errors.full_messages.to_sentence, status: :see_other
@@ -72,7 +72,7 @@ class MusicPlaylistsController < ApplicationController
   private
 
   def playlists
-    current_profile.music_playlists.in_source(source)
+    current_profile.playlists.in_source(source)
   end
 
   def load_playlist
@@ -106,7 +106,7 @@ class MusicPlaylistsController < ApplicationController
   end
 
   def prepare_edit
-    @entries = @playlist.entries.includes(track: :media_collection)
+    @entries = @playlist.entries.includes(media_item: :media_collection)
     @query = params[:q].to_s.strip.first(120)
     candidates = items.where(kind: "track")
     if @query.present?
