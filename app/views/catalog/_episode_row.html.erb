@@ -18,6 +18,9 @@
     <div class="episode-copy">
       <div class="episode-title-line">
         <h3 class="episode-title"><%= card.label %></h3>
+        <% if (score = card.imdb_score) %>
+          <span class="episode-imdb-score">IMDb <strong><%= number_with_precision(score, precision: 1) %>/10</strong></span>
+        <% end %>
         <% if (minutes = card.duration_minutes) %>
           <span class="episode-duration"><%= t("metadata.imdb_runtime", count: minutes) %></span>
         <% end %>

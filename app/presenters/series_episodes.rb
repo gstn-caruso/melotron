@@ -159,6 +159,8 @@ class SeriesEpisodes
       minutes if minutes.is_a?(Integer) && minutes.positive?
     end
 
+    def imdb_score = @verified&.rating
+
     def continuing? = activity&.continuing? || false
     def resumable? = activity&.resume_position.to_f.positive?
     def watched? = activity&.watched? || false

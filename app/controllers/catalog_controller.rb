@@ -113,9 +113,9 @@ class CatalogController < ApplicationController
       @saga_navigation = SagaNavigation.for_series(@collection, params, hidden_ids: movie_preferences.hidden_ids)
       @catalog_details = @collection.catalog_details
       @entries = movie_preferences.visible_items(@collection.available_items).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
-      @imdb_episode_ratings = ImdbEpisodeRatings.new(@collection, @entries)
+      ratings = ImdbEpisodeRatings.new(@collection, @entries)
       @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
-      @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: @imdb_episode_ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)
+      @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)
       @saga_navigation = @saga_navigation&.with_series_rows(@episodes.rows)
       @series_sagas = CatalogSaga.in_source_key(@collection.source_key).joins(:members)
         .where(catalog_saga_members: { media_collection_id: @collection.id, role: "series" })

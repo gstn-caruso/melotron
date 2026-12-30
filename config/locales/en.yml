@@ -457,7 +457,6 @@ en:
     show_more: Show more
     show_less: Show less
   metadata:
-    imdb_details: IMDb title data
     imdb_runtime:
       one: "%{count} minute"
       other: "%{count} minutes"
@@ -467,12 +466,6 @@ en:
       release_years: Release
       runtime: Runtime
       genres: Genre
-    imdb_fields:
-      original_title: Original title
-      primary_title: Primary title
-      release_years: Release year or series years
-      runtime: Runtime according to IMDb
-      genres: IMDb genres
     credits: Credits and tags
     album_credits: Album credits and tags
     tags: Tags
@@ -497,18 +490,6 @@ en:
       imdb: IMDb
       musicbrainz: MusicBrainz
   reviews:
-    imdb_episodes:
-      title: "IMDb scores by episode"
-      caption: "Comparison of local episodes with scores and numbering confirmed by IMDb. Averages include only episodes with data."
-      scale: "IMDb rating scale"
-      no_data: "No data"
-      unknown_season: "Unconfirmed season"
-      unknown_number: "Episode #?"
-      number: "E%{number}"
-      average: "Average: %{rating}/10"
-      coverage:
-        one: "%{rated} of %{count} episode with data"
-        other: "%{rated} of %{count} episodes with data"
     imdb_votes:
       one: "%{votes} vote"
       other: "%{votes} votes"
@@ -516,17 +497,8 @@ en:
     review: Review
     comment: Comment
     spoilers: Contains spoilers
-    public_opinions: Ratings and reviews
-    imdb_your_score: Your IMDb rating
     imdb_score: IMDb rating
-    rate_imdb: Rate on IMDb
-    read_imdb: Read IMDb reviews
-    find_imdb: Search IMDb
     comments: Comments
-    letterboxd_score: Letterboxd rating
-    rotten_tomatoes_score: Rotten Tomatoes Tomatometer
-    view_rotten_tomatoes: View on Rotten Tomatoes
-    find_rotten_tomatoes: Search Rotten Tomatoes
     wikidata_sources: View records on Wikidata
     no_comments: No comments yet.
   community:

@@ -69,7 +69,6 @@
   <% end %>
   <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>
   <% if @discussion %>
-    <%= render "film_links", item: @item %>
     <%= render "discussion", entry: @item, discussion: @discussion %>
   <% end %>
   <% unless @item.audio? %>

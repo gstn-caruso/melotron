@@ -1,4 +1,4 @@
-<% community_rating = item.imdb_score || @imdb&.fetch("community_rating", nil) %>
+<% community_rating = item.imdb_score || ImdbItems.community_rating(@imdb&.fetch("community_rating", nil)) %>
 <% if community_rating %>
   <div class="film-scores screen-score">
     <p class="film-score">

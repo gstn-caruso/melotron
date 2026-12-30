@@ -208,7 +208,6 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .catalog-detail-page:has(.screen-overview) :is(.catalog-section, .catalog-details, .track-section, .shelf):not(#watch-status) {
   border-top: 1px solid var(--border); padding-top: clamp(15px, 2vw, 24px);
 }
-.catalog-detail-page:has(.screen-overview) .imdb-metadata { border-top: 0; }
 @media (max-width: 640px) {
   .screen-overview .detail-heading {
     grid-template-columns: clamp(72px, 23vw, 112px) minmax(0, 1fr);
@@ -264,11 +263,10 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
 .episode-copy { min-width: 0; }
 .episode-title-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; }
 .episode-title { font-size: clamp(15px, 1.5vw, 18px); font-weight: 750; overflow-wrap: anywhere; }
-.episode-duration, .episode-status { font-size: 12px; color: var(--muted); }
+.episode-duration, .episode-status, .episode-imdb-score { font-size: 12px; color: var(--muted); }
+.episode-imdb-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .episode-status { display: inline-flex; gap: 4px; align-items: center; margin-block: 3px; }
 .episode-description { font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 5px; overflow-wrap: anywhere; }
-.imdb-episode-disclosure > summary { font-size: clamp(18px, 1.8vw, 24px); font-weight: 750; cursor: pointer; padding-block: 10px; }
-.imdb-episode-disclosure .imdb-episode-ratings { margin-top: 12px; }
 @media (max-width: 640px) {
   .episode-card { grid-template-columns: clamp(90px, 30vw, 138px) minmax(0, 1fr); gap: 8px; align-items: start; }
   .episode-card > svg { display: none; }

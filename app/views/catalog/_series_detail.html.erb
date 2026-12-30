@@ -1,4 +1,4 @@
-<%# locals: (collection:, episodes:, discussion:, details:, navigation:, sagas:, films:, ratings:) %>
+<%# locals: (collection:, episodes:, discussion:, details:, navigation:, sagas:, films:) %>
 <% theme = (GenreVocabulary.editorial_keys(collection.catalog_genres).first || :neutral).to_s.tr("_", "-") %>
 <article class="series-detail">
   <%= render layout: "shared/catalog_work_background", locals: { theme: theme, kind: :series } do %>
@@ -44,12 +44,5 @@
   <%= render "catalog/series_episodes", episodes: episodes, collection: collection, films_present: films.any?, navigation: navigation %>
   <%= render "catalog/grid_section", id: "series-saga-films", entries: films, title: t("sagas.series_films"),
     results: true, show_posters: true, card_options: { action_icon: :info }, saga_navigation: navigation %>
-  <% if ratings.seasons.any? %>
-    <details class="imdb-episode-disclosure catalog-section">
-      <summary><%= t("reviews.imdb_episodes.title") %></summary>
-      <%= render "catalog/imdb_episode_ratings", ratings: ratings, navigation: navigation %>
-    </details>
-  <% end %>
-  <%= render "media/film_links", item: collection %>
   <%= render "media/discussion", entry: collection, discussion: discussion %>
 </article>
