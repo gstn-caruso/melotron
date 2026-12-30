@@ -57,7 +57,7 @@ class ManualMetadataEdit
       document["artwork"] = ManualArtwork.new(entry).store(@upload)
     end
 
-    entry.with_lock do
+    saved = entry.with_current_catalog_lock do
       return conflict unless entry.available? && current_baseline?(previous)
 
       if document != entry.manual_metadata
@@ -69,8 +69,9 @@ class ManualMetadataEdit
         CatalogBackgroundRequests.notify(entry)
         CatalogDescriptionsPolicy.notify_source(entry.source_key) if entry.kind.in?(%w[movie series])
       end
+      true
     end
-    true
+    saved || conflict
   rescue ManualArtwork::Invalid
     errors << I18n.t("manual_metadata.invalid_artwork")
     false

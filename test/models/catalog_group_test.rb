@@ -40,6 +40,18 @@ class CatalogGroupTest < ActiveSupport::TestCase
     assert_equal series, GlobalID::Locator.locate(series.to_global_id.to_s)
   end
 
+  test "a stale typed lock rejects reclassification but never hides an error from its work" do
+    album = Album.create!(attributes("album", "Retyped"))
+    assert_raises(ActiveRecord::RecordNotFound) do
+      album.with_current_catalog_lock { raise ActiveRecord::RecordNotFound, "unrelated lookup" }
+    end
+    CatalogGroup.where(id: album.id).update_all(kind: "series")
+    assert_nil album.reload_current_catalog_entry
+    assert_nil album.with_current_catalog_lock { flunk "Stale work must not run" }
+    assert_instance_of Series, CatalogGroup.find(album.id)
+    assert_equal album.id, CatalogGroup.find(album.id).id
+  end
+
   private
 
   def media(name, kind, group, source_key: "synthetic")

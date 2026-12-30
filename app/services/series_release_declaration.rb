@@ -18,7 +18,7 @@ class SeriesReleaseDeclaration
   def call
     LibraryScanLock.synchronize do
       CatalogGroup.transaction do
-        @parent.lock!
+        invalid! unless @parent.lock_current_catalog_entry
         @saga.lock!
         validate_declaration!
         invalid! unless @parent.available? && @parent.kind == "series" && @saga.source_key == @parent.source_key

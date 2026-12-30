@@ -101,6 +101,51 @@ class DailyCatalogEnrichmentTest < ActiveSupport::TestCase
     end
   end
 
+  test "retyped entries during a provider request are discarded and remaining daily candidates continue" do
+    with_source do |source|
+      first = film(source, "First", "tt1234567")
+      queued = film(source, "Queued", "tt1234568")
+      next_film = film(source, "Next", "tt1234569")
+      provider = Movies.new
+      provider.define_singleton_method(:wikidata) do |entries|
+        result = super(entries)
+        if entries.first.id == first.id
+          MediaItem.where(id: [first.id, queued.id]).update_all(kind: "video")
+        end
+        result
+      end
+      runner(source, movies: provider).call(limit: 3)
+      assert_equal [first.id, next_film.id], provider.calls
+      [first, queued].each do |stale|
+        entry = MediaItem.find(stale.id)
+        assert_instance_of Video, entry
+        assert_empty entry.imported_metadata
+        assert_empty entry.film_sources
+        refute stale.record_catalog_metadata("wikidata", { "genres" => ["Stale"] })
+      end
+      assert_equal ["Argentina"], next_film.reload.catalog_countries
+    end
+  end
+
+  test "retyped music candidates do not publish recording evidence or stop the following track" do
+    with_source do |source|
+      tracks = %w[First Queued Next].map do |name|
+        Track.create!(source_key: source.key, relative_path: "#{name}.flac", category: "Music", title: name,
+          search_text: name, byte_size: 1, file_modified_at: Time.current, scan_token: "test")
+      end
+      provider = Music.new
+      provider.define_singleton_method(:details) do |entry, tags, group:|
+        super(entry, tags, group: group)
+        MediaItem.where(id: tracks.first(2).map(&:id)).update_all(kind: "video") if entry.id == tracks.first.id
+        { "genres" => ["Rock"] }
+      end
+      runner(source, music: provider).call(limit: 3, music_only: true)
+      assert_equal [tracks.first.id, tracks.last.id], provider.calls
+      tracks.first(2).each { |track| assert_empty MediaItem.find(track.id).imported_metadata.fetch("musicbrainz", {}) }
+      assert_equal ["Rock"], tracks.last.reload.catalog_genres
+    end
+  end
+
   test "album response enriches its uniquely matching recording without a separate query" do
     with_source do |source|
       album = MediaCollection.create!(kind: "album", source_key: source.key, relative_path: "album", category: "Música", title: "Disco", artist: "Artista", search_text: "disco", scan_token: "scan")

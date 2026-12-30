@@ -151,7 +151,7 @@ class DailyCatalogEnrichment
   end
 
   def process_screen_entry(entry)
-    entry.reload
+    return false unless entry.reload_current_catalog_entry
     progress = CatalogEnrichmentProgress.new(entry)
     due = screen_due(entry, progress)
     return false unless entry.available?
@@ -165,7 +165,8 @@ class DailyCatalogEnrichment
       attempt(progress, "wikidata", id: id, after: ->(stored, data) {
         if %w[movie series].include?(stored.kind)
           CatalogSagaRelationship.retain_provider_evidence(stored, data)
-          CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([stored.reload], schedule_editorial: false)
+          fresh = stored.reload_current_catalog_entry
+          CatalogSagaRelationshipDiscovery.new(@source.key).incorporate([fresh], schedule_editorial: false) if fresh
         end
       }) do
         result = if CatalogEnrichmentIdentity.screen(entry)
@@ -177,9 +178,11 @@ class DailyCatalogEnrichment
         result["input_id"] == id && data["imdb_id"].in?([nil, CatalogPublicIdentity.imdb_reference(entry)]) ? data : {}
       end
     end
+    return true unless entry.reload_current_catalog_entry
     if due.include?("wikipedia") && @budget.available?("wikidata") && @budget.available?("wikipedia")
       attempt(progress, "wikipedia", id: id) { @wiki.verified_synopses(id) }
     end
+    return true unless entry.reload_current_catalog_entry
     if due.include?("film_sources") && @budget.available?("wikidata")
       rows = nil
       attempt(progress, "film_sources", id: id, after: ->(stored, _) {
@@ -252,7 +255,7 @@ class DailyCatalogEnrichment
   end
 
   def process_music_entry(entry)
-    entry.reload
+    return false unless entry.reload_current_catalog_entry
     progress = CatalogEnrichmentProgress.new(entry)
     return false unless entry.available?
     embedded_due = progress.due?("embedded", now: Time.current)

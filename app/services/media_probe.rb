@@ -44,9 +44,9 @@ class MediaProbe
     data = probe(path)
     return unless data && file.current_at?(path)
 
-    item.with_lock do
+    item.with_current_catalog_lock do
       # The catalog may have changed while ffprobe was reading the file.
-      if item.available? && MediaFileRevision.of(item) == revision
+      if item.available? && item.media_file == file
         MediaFileMetadata.upsert({ media_item_id: item.id, **revision.to_h, data: data }, unique_by: :media_item_id)
         data
       end

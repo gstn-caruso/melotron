@@ -73,7 +73,7 @@ class CommercialPosters
 
     with_import_directory do |directory|
       entries.count do |entry|
-        entry.reload
+        next false unless entry.reload_current_catalog_entry
         next false unless eligible?(entry)
         next false if CatalogSagaArtwork.new(entry).cover_route_params
 
@@ -144,6 +144,7 @@ class CommercialPosters
   end
 
   def store_poster(entry, directory, verified_id: nil, target: nil)
+    expected_destination = self.class.destination(entry)
     Tempfile.create("poster-", directory) do |file|
       file.binmode
       yield file
@@ -151,8 +152,8 @@ class CommercialPosters
       extension = portrait_format(file.path)
       return false unless extension
 
+      return false unless entry.reload_current_catalog_entry && self.class.destination(entry) == expected_destination
       if verified_id
-        entry.reload
         return false unless eligible?(entry) && self.class.verified_imdb_id(entry) == verified_id &&
           self.class.verified_destination(entry, verified_id) == target
         FileUtils.mkdir_p(File.dirname(target))

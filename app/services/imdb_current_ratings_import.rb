@@ -18,7 +18,7 @@ class ImdbCurrentRatingsImport
         rating, votes = ratings[expected_id]
         next false unless rating && votes
 
-        entry.with_lock do
+        entry.with_current_catalog_lock do
           next false unless entry.available? && entry.source_key == @source.key &&
             entry.imdb_history_id == expected_id
 

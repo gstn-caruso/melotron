@@ -29,7 +29,7 @@ class LibraryAuditObservation < ApplicationRecord
   end
 
   def self.record_for(item, revision)
-    item.with_lock do
+    item.with_current_catalog_lock do
       next false unless MediaFileRevision.of(item) == revision
 
       observation = find_or_initialize_by(media_item: item)

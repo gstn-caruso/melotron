@@ -67,7 +67,7 @@ class CatalogSagaContextInput
 
     @series.sort_by(&:reference).map do |synopsis|
       entry = synopsis.series
-      entry.lock!
+      return unless entry.lock_current_catalog_entry
       row = overviews.fetch(synopsis.reference)
       attributes = synopsis.publication_attributes(row.fetch(:summary), expected_signature: row.fetch(:signature))
       return unless attributes

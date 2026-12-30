@@ -19,7 +19,7 @@ class HomeThemeImport
 
       if apply
         entries.each do |entry, row|
-          entry.lock!
+          raise ArgumentError, "Identidad cambió" unless entry.lock_current_catalog_entry
           raise ArgumentError, "Identidad cambió" unless current?(entry, row)
           if row.key?("exclude")
             HomeTheme.exclude(entry, reason: row.fetch("exclude"), source: "editorial_review")

@@ -34,7 +34,8 @@ class CatalogPosterArtwork
 
     pixels = @decoder.call(bytes, format(bytes))
     palette = CatalogPosterPalette.new(pixels).name
-    return unless fingerprint(entry.reload) == { "reference" => reference, "digest" => digest } &&
+    fresh = reload_work(entry)
+    return unless fresh && fingerprint(fresh) == { "reference" => reference, "digest" => digest } &&
       CatalogWorkDesignInput.new(entry, locale: :es).poster_identity(reference) == identity
 
     { "digest" => digest, "identity" => identity, "palette" => palette, "reference" => reference, "version" => CatalogPosterPalette::VERSION }
@@ -43,6 +44,12 @@ class CatalogPosterArtwork
   end
 
   private
+
+  def reload_work(entry)
+    entry.respond_to?(:reload_current_catalog_entry) ? entry.reload_current_catalog_entry : entry.reload
+  rescue ActiveRecord::RecordNotFound
+    nil
+  end
 
   def poster_entry(entry)
     if entry.is_a?(CatalogSaga)

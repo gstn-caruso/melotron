@@ -74,8 +74,8 @@ class CatalogMetadataImport
         details = fetch { @music.details(entry, data, group: groups&.[](entry)) }
         next unless details
 
-        entry.record_catalog_metadata("musicbrainz", details.compact, input_id: data["musicbrainz_id"])
-        updated << entry if details.present?
+        stored = entry.record_catalog_metadata("musicbrainz", details.compact, input_id: data["musicbrainz_id"])
+        updated << entry if stored && details.present?
       end
     end
     updated.size
@@ -104,7 +104,7 @@ class CatalogMetadataImport
         lookup.each do |film|
           updated << film if record_screen_metadata(film, "wikidata", matches.fetch(film.id, {}))
         end
-        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
+        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.filter_map(&:reload_current_catalog_entry))
       end
       updated.size
     end
@@ -136,7 +136,7 @@ class CatalogMetadataImport
         lookup.each do |show|
           updated << show if record_screen_metadata(show, "wikidata", matches.fetch(show.id, {}), input_id: ids.fetch(show))
         end
-        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.map(&:reload))
+        CatalogSagaRelationshipDiscovery.new(@source.key).incorporate(lookup.filter_map(&:reload_current_catalog_entry))
       end
       updated.size
     end

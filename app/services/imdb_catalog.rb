@@ -298,7 +298,7 @@ class ImdbCatalog
           identity_may_change = entry.kind.in?(%w[movie series]) &&
             (match ? entry.catalog_imdb_id != match.imdb_id : stored[title.id] && !entry.imdb_identity_matches?(stored[title.id].media_identity))
           publish_entry(entry, match, stored[title.id], key)
-          changed_relationships << entry.reload if identity_may_change
+          changed_relationships << entry if identity_may_change && entry.reload_current_catalog_entry
           match.present?
         end
         changed_relationships.group_by(&:source_key).each do |source_key, changed|

@@ -64,13 +64,13 @@ module CatalogMetadata
 
   def record_catalog_metadata(provider, data, input_id: nil)
     identity = catalog_identity
-    with_lock do
-      return false unless available? && catalog_identity == identity
+    stored = with_current_catalog_lock do
+      next false unless available? && catalog_identity == identity
 
       document = catalog_metadata_snapshot.recording(provider, data, input_id: input_id, at: Time.current)
       update_columns(catalog_metadata: document)
     end
-    data.present? || input_id.present?
+    !!stored && (data.present? || input_id.present?)
   end
 
   def catalog_wikipedia_synopsis
