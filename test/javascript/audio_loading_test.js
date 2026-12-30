@@ -79,6 +79,8 @@ test("browser autoplay denial leaves the track paused with a clear resume action
   assert.equal(f.loading.hidden, true);
   const other = fixture(); other.load("audio/flac", "https://other.invalid/stream");
   assert.deepEqual(other.sources, []);
+  const mismatch = fixture(); mismatch.load("audio/flac", "/titulo/2/stream");
+  assert.deepEqual(mismatch.sources, []);
 });
 
 test("late metadata and rejected play from a previous selection cannot revive STOP or change the next source", async () => {

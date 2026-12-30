@@ -74,13 +74,16 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal, onS
     updateAudioState();
   }
 
-  function directAudioUrl(originalUrl, type) {
+  function directAudioUrl(originalUrl, type, metadataUrl) {
     // These formats have an original variant independent of codec metadata on
     // the server. Everything else waits for its verified codec negotiation.
     if (video || !["audio/aac", "audio/flac", "audio/mpeg", "audio/wav"].includes(type) || !player.canPlayType(type)) return;
     try {
       const url = new URL(originalUrl, location.href);
-      if (url.origin === new URL(location.href).origin && /^\/titulo\/[1-9][0-9]*\/stream$/.test(url.pathname) && !url.search && !url.hash) return url.href;
+      const metadata = new URL(metadataUrl, location.href);
+      if (url.origin === new URL(location.href).origin && metadata.origin === url.origin &&
+          /^\/titulo\/[1-9][0-9]*\/stream$/.test(url.pathname) && metadata.pathname === url.pathname.replace(/\/stream$/, "/reproduccion") &&
+          !url.search && !url.hash && !metadata.search && !metadata.hash) return url.href;
     } catch { /* use ordinary metadata negotiation */ }
   }
 
@@ -97,7 +100,7 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal, onS
     request = controller;
     updateAudioState();
 
-    const directUrl = directAudioUrl(originalUrl, directType);
+    const directUrl = directAudioUrl(originalUrl, directType, url);
     // Start the original inside the click's user activation (especially
     // important on WebKit), but still fetch metadata to build fallback
     // variants and persist probe evidence for real listening history.
