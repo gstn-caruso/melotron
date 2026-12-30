@@ -60,6 +60,11 @@ class CatalogSaga < ApplicationRecord
       if input.is_a?(CatalogSagaContextInput) && %w[pending running].include?(generation_state)
         next if input_signature == CatalogSagaEditorialInput.new(self).signature
       end
+      # Disabling/removing a contextual pilot cannot spend a fresh legacy
+      # call on the same membership, regardless of prior request outcome.
+      if !force && input.is_a?(CatalogSagaEditorialInput)
+        next if CatalogSagaContextInput.same_membership?(input_signature, signature)
+      end
       next if !force && signature == input_signature
 
       request = SecureRandom.hex(16)

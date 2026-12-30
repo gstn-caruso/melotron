@@ -19,8 +19,16 @@ class CatalogSagaContextInput
 
   def supported? = @base.supported?
 
+  # Keep membership recognizable even if the contextual pilot is disabled.
+  # Legacy signatures remain exactly the original 64-character hash.
   def signature
-    Digest::SHA256.hexdigest([@base.signature, inventory.except(:cover_candidates), "saga-context-v2"].to_json)
+    digest = Digest::SHA256.hexdigest([@base.signature, inventory.except(:cover_candidates),
+      @series.map(&:signature), "saga-context-v2"].to_json)
+    "context-v2:#{@base.signature}:#{digest}"
+  end
+
+  def self.same_membership?(context_signature, membership_signature)
+    context_signature.to_s.match?(/\Acontext-v2:#{Regexp.escape(membership_signature)}:[0-9a-f]{64}\z/)
   end
 
   def inventory

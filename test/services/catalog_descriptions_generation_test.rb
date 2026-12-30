@@ -71,6 +71,53 @@ class CatalogDescriptionsGenerationTest < ActiveSupport::TestCase
     assert_nil @series.reload.editorial_overview
   end
 
+  test "series identity correction requests a new context even with unchanged textual facts" do
+    @series.update!(imdb_id: "tt1234567")
+    token = @saga.request_generation!(enabled: true)
+    model = Model.new(context_result, [])
+    assert CatalogSagaEditorial.new(@saga, model: model).generate(token)
+    previous = @saga.input_signature
+    @series.update!(imdb_id: "tt2345678")
+    assert_equal @series.description, @series.reload.display_synopsis.fetch("text")
+    token = @saga.reload.request_generation!(enabled: true)
+    assert token
+    refute_equal previous, @saga.reload.input_signature
+    assert CatalogSagaEditorial.new(@saga, model: model).generate(token)
+    assert_equal short_description, @series.reload.display_synopsis.fetch("text")
+  end
+
+  test "disabling context preserves pending request and never re-requests legacy for same membership" do
+    token = @saga.request_generation!(enabled: true)
+    previous = @saga.input_signature
+    ENV["MELOTRON_LUNA_CONTEXT_ENABLED"] = "0"
+    assert_nil @saga.request_generation!(enabled: true)
+    assert_equal previous, @saga.reload.input_signature
+    model = Model.new(context_result, [])
+    refute CatalogSagaEditorial.new(@saga, model: model).generate(token)
+    assert_empty model.calls
+    assert_equal "failed", @saga.reload.generation_state
+    assert_nil @saga.request_generation!(enabled: true)
+    assert_equal previous, @saga.reload.input_signature
+    new_film = MediaItem.create!(source_key: @film.source_key, title: "Third", kind: "movie",
+      relative_path: "Third.mp4", category: "Películas", search_text: "third", scan_token: "test", byte_size: 5, file_modified_at: Time.current)
+    @saga.members.create!(media_item: new_film, role: "movie", evidence: "manual")
+    assert @saga.reload.request_generation!(enabled: true)
+    assert_equal CatalogSagaEditorialInput.new(@saga).signature, @saga.input_signature
+  end
+
+  test "completed context does not switch to legacy when removed from pilot without membership change" do
+    token = @saga.request_generation!(enabled: true)
+    model = Model.new(context_result, [])
+    assert CatalogSagaEditorial.new(@saga, model: model).generate(token)
+    previous = @saga.input_signature
+    ENV["MELOTRON_LUNA_CONTEXT_PILOT"] = @ref
+    assert_nil @saga.request_generation!(enabled: true)
+    assert_equal previous, @saga.reload.input_signature
+    assert_equal "completed", @saga.generation_state
+    assert @saga.request_generation!(force: true, enabled: true)
+    assert_equal CatalogSagaEditorialInput.new(@saga).signature, @saga.input_signature
+  end
+
   test "changed series input during model response prevents any saga or series publication" do
     token = @saga.request_generation!(enabled: true)
     model = Model.new(-> { @series.update!(description: "A different premise supplied while the request was in flight."); context_result }, [])
