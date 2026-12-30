@@ -35,7 +35,10 @@ test("finished video replay resets its measured playback session; ordinary pause
   const calls = [];
   const progress = {
     restart() { calls.push("restart"); },
-    playback: { play() { calls.push("play"); }, pause() { calls.push("pause"); } }
+    playback: {
+      timeline: () => ({ position: player.currentTime, duration: player.duration }),
+      play() { calls.push("play"); }, pause() { calls.push("pause"); }
+    }
   };
   initialize(view, player, progress);
   const toggle = view.querySelector("[data-video-toggle]");

@@ -77,7 +77,11 @@ class PlaybackScreenTest < ActionDispatch::IntegrationTest
       assert_select "main.playback-page"
       assert_select "[data-site-page].catalog-detail-page, .topbar", count: 0
       assert_select ".video-tools > a[href=?]", media_item_path(next_episode, reproducir: 1)
-      assert_select ".playback-header [data-remote-return-exact][href=?]", media_item_path(episode)
+      assert_select ".playback-header [data-remote-return-exact][href=?]", media_item_path(episode), text: "Volver"
+      assert_select ".video-header a[href=?]", catalog_home_path, count: 0
+      assert_select ".video-home", count: 0
+      assert_select "[data-player-loading][data-seek-label=?][hidden]", "Buscando…"
+      assert_select "canvas[data-video-seek-frame][width='0'][height='0'][aria-hidden=true][hidden]", count: 1
 
       get media_item_path(concert, reproducir: 1, de_recital: 1, vista: "artist", categoria: "Rock")
       assert_response :success

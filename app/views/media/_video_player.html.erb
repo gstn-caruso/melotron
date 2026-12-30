@@ -5,9 +5,10 @@
 <div class="video-view" data-video-view data-subtitle-preference-url="<%= media_subtitle_preference_path(item) %>"
   data-saved-subtitle="<%= screen.selected_subtitle %>">
   <%= render "playback_element", player: :video, item: item, entry: entry, tracks: screen.tracks, selected_subtitle: screen.selected_subtitle %>
+  <canvas class="video-seek-frame" data-video-seek-frame width="0" height="0" aria-hidden="true" hidden></canvas>
 
   <header class="playback-header video-header" data-video-overlay>
-    <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "ui.details") %>
+    <% back_label = t(favorites_return ? "ui.favorites" : concert_return ? "catalog.recordings" : saga_return ? "sagas.title" : "player.back") %>
     <%= link_to (favorites_return || concert_return || saga_return || media_item_path(item)), class: "video-icon video-back", data: { remote_return: true, remote_return_exact: true },
       aria: { label: back_label }, title: back_label do %>
       <%= icon(:left, size: 24) %><span><%= back_label %></span>
@@ -18,9 +19,6 @@
         <p><%= t("player.episode_position", season: item.season, episode: item.episode) %></p>
       <% end %>
     </div>
-    <%= link_to catalog_home_path, class: "video-icon video-home", aria: { label: t("ui.home") }, title: t("ui.home") do %>
-      <%= icon(:home, size: 22) %>
-    <% end %>
   </header>
 
   <%= render "playback_error", item: item %>

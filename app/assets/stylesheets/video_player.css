@@ -13,6 +13,16 @@
 .video-view:fullscreen { width: 100%; height: 100%; }
 .video-view.is-idle { cursor: none; }
 .video-view video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-view video[data-video-seeking] { filter: brightness(0); }
+.video-seek-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  pointer-events: none;
+}
 
 .video-view.is-ready::after {
   content: "";
@@ -78,13 +88,12 @@
   background: #ffffff24;
 }
 
-.video-header .video-back, .video-header .video-home {
+.video-header .video-back {
   border-color: #ffffff36;
   background: #131316b8;
 }
 
 .video-back { justify-self: start; padding-inline: 9px 13px; font-size: 13px; font-weight: 750; }
-.video-home { justify-self: end; }
 .video-view .video-transport {
   top: 48%;
   display: grid;
@@ -131,6 +140,10 @@
 }
 
 .video-view .player-error a { margin: 8px 0 0; }
+.video-view [data-player-loading] { pointer-events: none; }
+.video-view video[data-video-seeking] ~ [data-player-loading] {
+  clip-path: inset(50%);
+}
 
 .video-timeline {
   display: flex;
@@ -148,7 +161,8 @@
   gap: 2px clamp(8px, 1.5vw, 20px);
 }
 
-.video-time { flex: none; font-size: clamp(12px, 1.1vw, 16px); font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.video-time { display: inline-grid; grid-template-columns: 1fr auto 1fr; gap: .25em; flex: none; font-size: clamp(12px, 1.1vw, 16px); font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.video-time [data-video-elapsed] { text-align: end; }
 .video-time [data-video-duration] { color: #ded8df; }
 .video-tools { display: flex; flex: none; align-items: center; gap: clamp(2px, .7vw, 12px); margin-inline-start: auto; }
 .video-tools:not(:has(> :not([hidden]))) { display: none; }
@@ -189,7 +203,7 @@
   background: var(--range-color);
   box-shadow: 0 0 0 1px #fff9, 0 1px 5px #0008;
 }
-.video-view [data-video-timeline] { flex: 1; }
+.video-view [data-video-timeline] { flex: 1; touch-action: none; }
 
 .video-options { position: relative; }
 .video-options summary { display: flex; list-style: none; }

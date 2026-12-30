@@ -406,6 +406,8 @@ es:
     cinema: Cine para descubrir
     series: Series para empezar
   player:
+    seeking: Buscando…
+    back: Volver
     audio_tracks: Pistas de audio
     audio_track: "Pista %{index}"
     adapting: Adaptando el archivo para este navegador…
