@@ -207,6 +207,72 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     ENV["MELOTRON_HOME_THEMES_ENABLED"] = original
   end
 
+  test "daily Wikidata refresh updates and removes P21 claims for existing verified director credits" do
+    @film.create_imdb_title_match!(imdb_id: "tt1234567", media_identity: @film.imdb_match_identity)
+    @film.reload
+    url = "https://www.wikidata.org/wiki/Q123"
+    prior = credit("Q100", "Ana López")
+    assert CatalogEnrichmentProgress.new(@film).record("wikidata", {
+      "url" => url, "imdb_id" => "tt1234567", "credits" => { "director" => [prior] }
+    }, outcome: "found", input_id: "tt1234567", at: 91.days.ago)
+    get catalog_home_path
+    assert_select "#home-directors", count: 0
+    budget = Object.new
+    def budget.available?(_) = true
+    def budget.counts = {}
+    def budget.cooldowns = {}
+    movies = Object.new
+    incoming = credit("Q100", "New spelling").merge("gender_claims" => ["Q6581072"])
+    movies.define_singleton_method(:wikidata) do |entries|
+      entries.to_h { |entry| [entry.id, { "url" => url, "input_id" => "tt1234567", "imdb_id" => "tt1234567", "credits" => { "director" => [incoming] } }] }
+    end
+    wiki = Object.new
+    def wiki.verified_synopses(_) = {}
+    sources = Object.new
+    def sources.verified_sources(entries) = entries.to_h { |entry| [entry.id, []] }
+    run = -> { DailyCatalogEnrichment.new(@source, budget: budget, movies: movies, wiki: wiki, film_sources: sources).call(limit: 1) }
+    assert_equal 1, run.call.fetch(:updated)
+    get catalog_home_path
+    assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q100", rol: "director"), text: /Ana López/
+    assert_equal ["Q6581072"], @film.reload.imported_metadata.dig("wikidata", "credits", "director", 0, "gender_claims")
+    travel 91.days do
+      incoming.delete("gender_claims")
+      assert_equal 1, run.call.fetch(:updated)
+      get catalog_home_path
+      assert_select "#home-directors", count: 0
+      assert_equal [prior], @film.reload.imported_metadata.dig("wikidata", "credits", "director")
+    end
+  ensure
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "director ranking materializes only credited movies and counts matching works without P21" do
+    MediaItem.insert_all!(205.times.map do |index|
+      title = "Uncredited #{index}"
+      { source_key: @source.key, title: title, kind: "movie", category: "Películas",
+        search_text: title.downcase, relative_path: "Películas/#{title}.mp4", byte_size: 1,
+        file_modified_at: Time.current, scan_token: "test",
+        catalog_metadata: { identity: ["movie", title, nil, nil, nil, nil], sources: {
+          wikidata: { credits: { cast: [credit("Q700", "Director")] } }
+        } } }
+    end)
+    director = credit("Q700", "Director")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [director.merge("gender_claims" => ["Q6581072"])] } })
+    @other.record_catalog_metadata("wikidata", { "credits" => { "director" => [director] } })
+    loaded = 0
+    queries = []
+    records = ->(*args) { payload = args.last; loaded += payload[:record_count] if payload[:class_name] == "MediaItem" }
+    sql = ->(*args) { payload = args.last; queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+    result = ActiveSupport::Notifications.subscribed(records, "instantiation.active_record") do
+      ActiveSupport::Notifications.subscribed(sql, "sql.active_record") do
+        CatalogPeople.new(items: MediaItem.in_source(@source), collections: MediaCollection.in_source(@source)).featured_directors
+      end
+    end
+    assert_equal 2, result.sole.count
+    assert_operator loaded, :<, 10
+    assert_operator queries.size, :<, 12, queries.inspect
+  end
+
   private
 
   def film(title, **attributes)

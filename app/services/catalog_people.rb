@@ -45,8 +45,9 @@ class CatalogPeople
     counts = Hash.new(0)
     names = {}
     claims = Hash.new { |hash, identity| hash[identity] = Set.new }
-    scopes.first.find_each(batch_size: 100) do |entry|
-      directors = entry.catalog_details.fetch(:credits).fetch("director")
+    director_candidates.find_each(batch_size: 100) do |entry|
+      sources = entry.imported_metadata
+      directors = entry.catalog_directors(sources: sources)
       identities = directors.filter_map do |credit|
         identity = ScreenPersonIdentity.from_credit(credit)
         next unless identity&.provider == "wikidata"
@@ -55,7 +56,7 @@ class CatalogPeople
         identity
       end.uniq
       identities.each { |identity| counts[identity] += 1 }
-      Array(entry.imported_metadata.dig("wikidata", "credits", "director")).each do |credit|
+      Array(sources.dig("wikidata", "credits", "director")).each do |credit|
         identity = ScreenPersonIdentity.from_credit(credit)
         next unless identities.include?(identity)
 
@@ -79,6 +80,23 @@ class CatalogPeople
   def scopes
     [@items.where(kind: "movie").with_catalog_metadata_identities,
       @collections.where(kind: "series").with_catalog_metadata_identities]
+  end
+
+  def director_candidates
+    # Include any movie with an identified director, even if P21 was absent
+    # on that work: all visible works contribute to the ranking. The entry
+    # still checks metadata identity and manual override before counting it.
+    scopes.first.where(<<~SQL)
+      EXISTS (SELECT 1 FROM json_each(nfo_metadata, '$.credits.director') AS director
+        WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END) OR
+      EXISTS (SELECT 1 FROM json_each(manual_metadata, '$.credits.director') AS director
+        WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END) OR
+      EXISTS (SELECT 1 FROM json_each(catalog_metadata, '$.sources') AS provider
+        WHERE CASE WHEN provider.type = 'object' THEN EXISTS (
+          SELECT 1 FROM json_each(provider.value, '$.credits.director') AS director
+          WHERE CASE WHEN director.type = 'object' THEN json_extract(director.value, '$.person.provider') = 'wikidata' END
+        ) END)
+    SQL
   end
 
   def candidates(scope, identity)
