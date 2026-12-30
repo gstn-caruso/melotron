@@ -461,33 +461,47 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert profile.store(facts, at: old_at)
     excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
     calls = []
-    budget = Object.new
-    def budget.available?(_) = true
-    def budget.counts = {}
-    def budget.cooldowns = {}
-    budget.define_singleton_method(:get) do |url, **params|
+    client = Object.new
+    client.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
       if url.include?("wikidata.org")
-        { "entities" => { identity.id => { "id" => identity.id, "sitelinks" => { "eswiki" => { "site" => "eswiki", "title" => "Persona fixture" } } } } }
+        { "entities" => { identity.id => { "id" => identity.id, "sitelinks" => { "eswiki" => { "site" => "eswiki", "title" => "Persona fixture" }, "enwiki" => { "site" => "enwiki", "title" => "Fixture person" } } } } }
       else
         { "query" => { "pages" => [{ "ns" => 0, "title" => "Persona fixture", "lastrevid" => 123456, "pageprops" => { "wikibase_item" => identity.id }, "extract" => excerpt }] } }
       end
     end
-    runner = -> { DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: true) }
-    assert_equal 1, runner.call.fetch(:person_profiles)
-    assert_equal 2, calls.size
+    runner = ->(cap) do
+      time = 0.0
+      budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => 1, "wikipedia" => 2 }, total_limit: cap,
+        seconds: 30, monotonic: -> { time }, sleeper: ->(delay) { time += delay })
+      DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: true)
+    end
+    assert_equal 0, runner.call(1).fetch(:person_profiles)
+    assert_equal 1, calls.size
+    assert profile.biography_due?
+    assert_nil profile.details["biography_checked_at"]
+    assert_nil profile.biography(locale: "es")
+    assert_equal 1, runner.call(2).fetch(:person_profiles)
+    assert_equal 3, calls.size
+    assert profile.biography_due?
+    assert_equal ["es"], profile.details.fetch("biographies").keys
+    assert_nil profile.details["biography_checked_at"]
+    assert_equal 1, runner.call(3).fetch(:person_profiles)
+    assert_equal 6, calls.size
+    refute profile.biography_due?
+    assert_equal %w[en es], profile.details.fetch("biographies").keys.sort
     assert_equal "sitelinks", calls.first.last.fetch(:props)
     assert_equal old_at.to_i, profile.details.fetch("checked_at")
     assert_equal facts, profile.details.slice("descriptions", "citizenships")
-    assert_equal 0, runner.call.fetch(:person_profiles)
-    assert_equal 2, calls.size
+    assert_equal 0, runner.call(3).fetch(:person_profiles)
+    assert_equal 6, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .person-description", text: /La persona dirigió obras independientes/
     assert_select "#home-directors a[href=?]", "https://es.wikipedia.org/w/index.php?oldid=123456", text: "Wikipedia"
     get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }
     assert_select ".person-description", text: excerpt
     assert_select "a[href=?]", "https://creativecommons.org/licenses/by-sa/4.0/", text: "CC BY-SA 4.0"
-    assert_equal 2, calls.size
+    assert_equal 6, calls.size
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))

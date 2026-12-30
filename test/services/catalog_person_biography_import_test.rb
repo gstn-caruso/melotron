@@ -23,7 +23,7 @@ class CatalogPersonBiographyImportTest < ActiveSupport::TestCase
   test "exact public sitelink and page identity select complete bounded excerpt with revision" do
     client = Client.new
     identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
-    biography = CatalogPersonBiographyImport.new(client).for(identity).fetch("es")
+    biography = CatalogPersonBiographyImport.new(client).for(identity).extracts.fetch("es")
     assert_equal client.extract, biography.fetch("text")
     assert_equal client.extract.split(". ").first + ".", biography.fetch("card")
     assert_equal 123456, biography.fetch("revision")
@@ -32,9 +32,19 @@ class CatalogPersonBiographyImportTest < ActiveSupport::TestCase
     assert_equal "https://es.wikipedia.org/w/api.php", client.calls.last.first
     assert_equal "Persona fixture", client.calls.last.last.fetch(:titles)
     client.page_qid = "Q456"
-    assert_empty CatalogPersonBiographyImport.new(client).for(identity)
+    assert_empty CatalogPersonBiographyImport.new(client).for(identity).extracts
     client.page_qid = "Q123"
     client.extract = "x" * 500 + "."
-    assert_empty CatalogPersonBiographyImport.new(client).for(identity)
+    assert_empty CatalogPersonBiographyImport.new(client).for(identity).extracts
   end
+  test "abbreviations do not truncate a sentence into a false fragment" do
+    client = Client.new
+    client.extract = "Viajó a EE. UU. y dirigió obras independientes durante una etapa extensa de su carrera. Sus películas posteriores exploraron el conflicto entre tradición y modernidad."
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+    result = CatalogPersonBiographyImport.new(client).for(identity)
+    assert result.complete
+    assert_equal client.extract, result.extracts.fetch("es").fetch("text")
+    assert_match(/EE\. UU\. y dirigió/, result.extracts.fetch("es").fetch("card"))
+  end
+
 end

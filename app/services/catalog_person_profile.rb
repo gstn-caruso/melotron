@@ -131,8 +131,11 @@ class CatalogPersonProfile
         country.is_a?(Hash) && country.keys.sort == %w[name qid] && qid?(country["qid"]) && text?(country["name"], 100)
       end }
     if data.key?("biographies") || data.key?("biography_checked_at")
-      return false unless data["biography_checked_at"].is_a?(Integer) && data["biography_checked_at"].positive? &&
-        data["biography_checked_at"] <= 5.minutes.from_now.to_i && localized?(data["biographies"]) do |extract|
+      if data.key?("biography_checked_at")
+        return false unless data["biography_checked_at"].is_a?(Integer) && data["biography_checked_at"].positive? &&
+          data["biography_checked_at"] <= 5.minutes.from_now.to_i
+      end
+      return false unless localized?(data["biographies"]) do |extract|
           extract.is_a?(Hash) && (extract.keys - %w[text card title revision]).empty? && text?(extract["text"], 400) &&
             text?(extract["title"], 250) && extract["revision"].is_a?(Integer) && extract["revision"].positive? &&
             (!extract.key?("card") || (text?(extract["card"], 200) && extract["text"].include?(extract["card"])))

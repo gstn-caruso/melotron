@@ -4,24 +4,32 @@ class CatalogPersonBiographyImport
   WIKIDATA = "https://www.wikidata.org/w/api.php".freeze
   MAX_TEXT = 400
   MAX_CARD = 200
+  Result = Data.define(:extracts, :complete)
 
   def initialize(client)
     @client = client
   end
 
   def for(identity)
-    return {} unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity
+    extracts = {}
+    return Result.new(extracts, false) unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity
     response = @client.get(WIKIDATA, action: "wbgetentities", ids: identity.id, props: "sitelinks", sitefilter: "eswiki|enwiki", format: "json")
     raise CatalogMetadataClient::Unavailable, "Invalid public biography identity" unless response.is_a?(Hash) && !response.key?("error")
     entity = response.dig("entities", identity.id)
     raise CatalogMetadataClient::Unavailable, "Invalid public biography identity" unless entity.is_a?(Hash) && entity["id"] == identity.id && !entity.key?("missing")
-    %w[es en].filter_map do |language|
+    %w[es en].each do |language|
       site = "#{language}wiki"
       link = entity.dig("sitelinks", site)
-      next unless link.is_a?(Hash) && link["site"] == site && text?(link["title"], 250) && @client.available?("wikipedia")
+      next unless link.is_a?(Hash) && link["site"] == site && text?(link["title"], 250)
+      # A provider we did not query is not a negative result. Preserve
+      # any already verified locale and leave the shared expiry due.
+      return Result.new(extracts, false) unless @client.available?("wikipedia")
       extract = article(identity, language, link["title"])
-      [language, extract] if extract
-    end.to_h
+      extracts[language] = extract if extract
+    end
+    Result.new(extracts, true)
+  rescue CatalogMetadataClient::Unavailable
+    Result.new(extracts, false)
   end
 
   private
@@ -38,7 +46,9 @@ class CatalogPersonBiographyImport
       text?(page["title"], 250) && page["lastrevid"].is_a?(Integer) && page["lastrevid"].positive?
     excerpt = page["extract"]
     return unless excerpt.is_a?(String) && excerpt.length <= 4000
-    sentences = excerpt.squish.split(/(?<=[.!?])\s+/)
+    # Avoid cutting initials, common honorifics and abbreviations such as
+    # EE. UU. Ambiguous boundaries remain joined, never invented fragments.
+    sentences = excerpt.squish.split(/(?<=[.!?])(?<!\b[[:upper:]]\.)(?<!\b[[:upper:]]{2}\.)(?<!\bSr\.)(?<!\bSra\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bMr\.)(?<!\bMrs\.)\s+(?=[[:upper:]])/)
     complete = ->(sentence) { text?(sentence, MAX_TEXT) && sentence.match?(/[.!?]\z/) && sentence.length >= 45 }
     # Prefer a complete contiguous pair. Do not join separated fragments or
     # cut a sentence in half to reach a character budget.

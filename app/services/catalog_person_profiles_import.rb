@@ -105,9 +105,11 @@ class CatalogPersonProfilesImport
   def enrich_biography(identity, cache)
     profile = cache.details
     return false unless cache.biography_fresh?(profile) && cache.biography_due?(profile)
-    extracts = CatalogPersonBiographyImport.new(@client).for(identity)
-    cache.store(profile.merge("biographies" => profile.fetch("biographies", {}).merge(extracts), "biography_checked_at" => Time.current.to_i),
-      at: Time.at(profile.fetch("checked_at")))
+    result = CatalogPersonBiographyImport.new(@client).for(identity)
+    return false unless result.complete || result.extracts.any?
+    updated = profile.merge("biographies" => profile.fetch("biographies", {}).merge(result.extracts))
+    updated["biography_checked_at"] = Time.current.to_i if result.complete
+    cache.store(updated, at: Time.at(profile.fetch("checked_at")))
   end
 
   # The biography is durable before a separate Commons request. A temporary
