@@ -67,6 +67,7 @@ class CatalogEnrichmentProgress
       end
       @entry.update_columns(catalog_metadata: document)
       yield @entry if block_given? && result.present?
+      PrepareBriefSynopsisJob.notify(@entry) if result.present? && %w[wikipedia public_identity].include?(provider)
     end
     true
   end

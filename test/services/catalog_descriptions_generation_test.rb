@@ -1,6 +1,7 @@
 require "test_helper"
 
 class CatalogDescriptionsGenerationTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
   Model = Struct.new(:result, :calls) do
     def enabled? = true
     def generate_context(**input)
@@ -25,7 +26,7 @@ class CatalogDescriptionsGenerationTest < ActiveSupport::TestCase
     @saga.members.create!(media_item: @film, role: "movie", evidence: "manual")
     @ref = "collection:#{@series.id}"
     @saga_ref = "saga:#{@saga.id}"
-    @previous = %w[MELOTRON_LUNA_CONTEXT_ENABLED MELOTRON_LUNA_CONTEXT_PILOT MELOTRON_SAGA_CODEX_SOCKET].to_h { |key| [key, ENV[key]] }
+    @previous = %w[MELOTRON_LUNA_CONTEXT_ENABLED MELOTRON_LUNA_CONTEXT_PILOT MELOTRON_SAGA_CODEX_SOCKET MELOTRON_BRIEF_SYNOPSIS_ENABLED].to_h { |key| [key, ENV[key]] }
     ENV["MELOTRON_LUNA_CONTEXT_ENABLED"] = "1"
     ENV["MELOTRON_LUNA_CONTEXT_PILOT"] = [@saga_ref, @ref].join(",")
     ENV["MELOTRON_SAGA_CODEX_SOCKET"] = "/tmp/no-real-transport.sock"
@@ -43,6 +44,18 @@ class CatalogDescriptionsGenerationTest < ActiveSupport::TestCase
     assert_equal short_description, @series.reload.display_synopsis.fetch("text")
     refute CatalogDescriptionsPolicy.standalone_allowed?(@series)
     assert_nil @saga.request_generation!(enabled: true)
+  end
+
+  test "accepted contextual Luna series publication queues the local brief without another model request" do
+    ENV["MELOTRON_BRIEF_SYNOPSIS_ENABLED"] = "1"
+    token = @saga.request_generation!(enabled: true)
+    model = Model.new(context_result, [])
+    assert_enqueued_with(job: PrepareBriefSynopsisJob, args: [@series.source_key, @ref]) do
+      assert CatalogSagaEditorial.new(@saga, model: model).generate(token)
+    end
+    perform_enqueued_jobs(only: PrepareBriefSynopsisJob)
+    assert_equal short_description, @series.reload.brief_synopses.fetch("es").fetch("text")
+    assert_equal 1, model.calls.size
   end
 
   test "only one authorized saga owns a shared series description" do

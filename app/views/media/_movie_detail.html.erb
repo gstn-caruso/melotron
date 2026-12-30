@@ -17,7 +17,7 @@
       <%= render "movie_external_scores" if @discussion %>
       <%= render "media/screen_primary_actions", item: item, activity: @entry, context: @saga_navigation&.item_params || {}, action_class: "movie-primary-actions", preferences: true, watch: true %>
       <% if @entry&.movie_hidden? %><p class="movie-hidden-status"><%= t("movie_preferences.hidden_status") %></p><% end %>
-      <%= render "shared/detail_synopsis", description: entry_description(item) %>
+      <%= render "shared/detail_synopsis", description: brief_detail_description(item) %>
       <% if presentation.directors.present? %>
         <dl class="movie-director catalog-credits">
           <div><dt><%= t("metadata.roles.director") %></dt><dd><%= safe_join(presentation.directors.map { |person| screen_person_credit(person, group: "director") }, " · ") %></dd></div>

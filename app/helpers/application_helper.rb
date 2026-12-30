@@ -182,6 +182,11 @@ module ApplicationHelper
     catalog_entry(entry).description
   end
 
+  def brief_detail_description(entry)
+    source = entry_description(entry)
+    BriefSynopsis.enabled? ? BriefSynopsis.new(entry).published_description(source) : source
+  end
+
   def audio_track_data(track, artist:, entry:)
     { audio_track: true, title: track.title, artist: artist, progress_url: media_activity_path(track),
       resume: (entry.position if entry && !entry.completed?), details_url: media_item_path(track),
