@@ -1,0 +1,77 @@
+require "digest"
+
+# A short editorial description of a series from its own recorded synopsis.
+# The original description and manual overrides have distinct provenance.
+class SeriesSynopsis
+  MODEL = "gpt-6-luna"
+  SUMMARY_LIMIT = 400
+  SOURCE_LIMIT = 1200
+
+  def initialize(series)
+    @series = series
+  end
+
+  def supported?
+    @series.kind == "series" && @series.available? &&
+      !@series.manual_metadata.key?("synopsis") && source_text.present?
+  end
+
+  def reference = "collection:#{@series.id}"
+
+  def identity
+    digest([@series.source_key, reference, @series.catalog_identity, @series.display_title, @series.display_year, @series.catalog_imdb_id])
+  end
+
+  def inventory
+    return unless supported?
+
+    { "ref" => reference, "title" => @series.display_title.to_s.first(120),
+      "year" => @series.display_year, "synopsis" => source_text }.compact
+  end
+
+  def signature
+    digest([identity, inventory, "series-synopsis-v1"])
+  end
+
+  def self.normalize(text)
+    return unless text.is_a?(String) && text.valid_encoding? && text.strip.present? &&
+      text.length <= SUMMARY_LIMIT && !text.match?(/[<>\p{Cc}]/)
+
+    text.strip
+  end
+
+  # Caller must already have a response from a scoped Luna request. Recheck
+  # the exact evidence under lock before saving, not at request/render time.
+  def publish(text, expected_signature:)
+    summary = self.class.normalize(text)
+    return false unless summary
+
+    @series.with_lock do
+      next false unless supported? && signature == expected_signature
+
+      @series.update!(editorial_overview: { "identity" => identity, "signature" => signature,
+        "summary" => summary, "model" => MODEL, "source" => "local_series_synopsis", "generated_at" => Time.current.iso8601 })
+      true
+    end
+  end
+
+  def published_description
+    return unless supported?
+    publication = @series.editorial_overview
+    return unless publication.is_a?(Hash) && publication["identity"] == identity &&
+      publication["source"] == "local_series_synopsis" && publication["model"] == MODEL &&
+      publication["signature"].to_s.match?(/\A[0-9a-f]{64}\z/)
+    summary = self.class.normalize(publication["summary"])
+    { "text" => summary, "language" => "es", "editorial" => true } if summary
+  end
+
+  private
+
+  def source_text
+    text = @series.original_synopsis&.fetch("text", nil)
+    cleaned = text.to_s.scrub.gsub(/[\p{Cc}]/, " ").squish.first(SOURCE_LIMIT)
+    cleaned if cleaned.length >= 40
+  end
+
+  def digest(value) = Digest::SHA256.hexdigest(value.to_json)
+end
