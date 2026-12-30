@@ -61,6 +61,7 @@ en:
     source: Local library
     manage_source: Manage source
     library: Library
+    refresh_interface: Refresh interface
     main_menu: Main menu
     install: Install app
     skip: Skip to content

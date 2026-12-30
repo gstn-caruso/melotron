@@ -173,7 +173,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       assert_select "main .media-card", count: 0
       assert_select ".catalog-filter-row form[role=search][action=?] input#catalog-search[name=q]", catalog_search_path
       assert_select "footer .catalog-footer-links a" do |links|
-        expected = [favorites_path, catalog_sagas_path, history_path, profiles_path, library_path]
+        expected = [favorites_path, catalog_sagas_path, history_path, profiles_path, library_path, catalog_search_path]
         expected << administration_performance_path if MelotronPerformance.enabled?
         assert_equal expected, links.map { |link| link["href"] }
       end
