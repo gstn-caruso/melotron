@@ -9,8 +9,8 @@
 <% latency = ->(stat, percentile) { stat[percentile] ? "≤ #{number_with_precision(stat[percentile] * 1000, precision: 0)} ms" : (stat[:count].positive? ? "> #{number_with_precision(stat[:upper_bound] * 1000, precision: 0)} ms" : t("performance.no_sample")) } %>
 <div class="administration-audit performance-dashboard">
   <div class="page-heading performance-heading">
-    <div><%= link_to t("administration.title"), administration_path, class: "muted performance-back" %><h1><%= t("performance.title") %></h1><p><%= t("performance.scope", minutes: 60) %></p></div>
-    <div class="performance-actions"><%= link_to t("performance.refresh"), administration_performance_path, class: "button button-secondary" %><%= link_to t("performance.export"), administration_metrics_path, class: "button button-secondary", target: "_blank", rel: "noopener" %></div>
+    <div><%= link_to t("administration.title"), administration_path, class: "muted performance-back" if administration_allowed? %><h1><%= t("performance.title") %></h1><p><%= t("performance.scope", minutes: 60) %></p></div>
+    <div class="performance-actions"><%= link_to t("performance.refresh"), administration_performance_path, class: "button button-secondary" %><%= link_to t("performance.export"), administration_metrics_path, class: "button button-secondary", target: "_blank", rel: "noopener" if administration_allowed? %></div>
   </div>
   <p class="muted"><%= t("performance.observed", seconds: window.fetch(:observed_seconds)) %> · <%= activity_date(window.fetch(:started_at), include_time: true) %> · <%= t("performance.bucket_note") %></p>
   <section class="performance-grid" aria-label="<%= t('performance.request_metrics') %>">

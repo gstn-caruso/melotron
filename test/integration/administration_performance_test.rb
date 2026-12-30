@@ -4,6 +4,10 @@ class AdministrationPerformanceTest < ActionDispatch::IntegrationTest
   setup do
     @old_flag = ENV["MELOTRON_PERFORMANCE_ENABLED"]
     @old_admins = ENV["MELOTRON_ADMIN_PROFILE_IDS"]
+    @old_networks = ENV["MELOTRON_PERFORMANCE_LOCAL_NETWORKS"]
+    @old_proxy = ENV["MELOTRON_PERFORMANCE_TRUSTED_PROXY"]
+    ENV.delete("MELOTRON_PERFORMANCE_TRUSTED_PROXY")
+    ENV["MELOTRON_PERFORMANCE_LOCAL_NETWORKS"] = "192.168.91.0/24"
     @admin = Profile.create!(name: "Synthetic admin", password: "synthetic-pass")
     @viewer = Profile.create!(name: "Private viewer profile", password: "synthetic-pass")
     ENV["MELOTRON_ADMIN_PROFILE_IDS"] = @admin.id.to_s
@@ -13,20 +17,65 @@ class AdministrationPerformanceTest < ActionDispatch::IntegrationTest
   teardown do
     ENV["MELOTRON_PERFORMANCE_ENABLED"] = @old_flag
     ENV["MELOTRON_ADMIN_PROFILE_IDS"] = @old_admins
+    ENV["MELOTRON_PERFORMANCE_LOCAL_NETWORKS"] = @old_networks
+    ENV["MELOTRON_PERFORMANCE_TRUSTED_PROXY"] = @old_proxy
   end
 
-  test "feature disabled and ordinary profiles cannot access dashboard or metrics export" do
-    sign_in(@viewer)
-    get administration_performance_path
+  test "ordinary passwordless profiles can see the local dashboard but not protected administration or export" do
+    viewer = Profile.create!(name: "Ordinary local viewer")
+    post sign_in_path, params: { profile_id: viewer.id }
+    get administration_performance_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
+    assert_response :success
+    assert_select "a[href=?]", administration_metrics_path, count: 0
+    assert_select "a[href=?]", administration_path, count: 0
+    assert_select "footer a[href=?]", administration_performance_path
+    get administration_metrics_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
     assert_response :forbidden
-    get administration_metrics_path
+    get administration_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
     assert_response :forbidden
-    sign_in(@admin)
+    post audit_library_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
+    assert_response :forbidden
     ENV["MELOTRON_PERFORMANCE_ENABLED"] = "0"
-    get administration_performance_path
+    get administration_performance_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
     assert_response :not_found
+    sign_in(@admin)
     get administration_metrics_path
     assert_response :not_found
+  end
+
+  test "only direct peers in explicit local networks can see the dashboard" do
+    sign_in(@viewer)
+    %w[203.0.113.5 192.168.92.1 172.18.0.1].each do |address|
+      get administration_performance_path, env: { "REMOTE_ADDR" => address }, headers: { "X-Forwarded-For" => "192.168.91.25", "Forwarded" => "for=127.0.0.1" }
+      assert_response :forbidden
+    end
+    get administration_performance_path, env: { "REMOTE_ADDR" => "192.168.91.25" }, headers: { "X-Forwarded-For" => "203.0.113.5" }
+    assert_response :forbidden
+    get administration_performance_path, env: { "REMOTE_ADDR" => "192.168.91.25" }
+    assert_response :success
+    ENV["MELOTRON_PERFORMANCE_LOCAL_NETWORKS"] = "0.0.0.0/0,invalid"
+    get administration_performance_path, env: { "REMOTE_ADDR" => "203.0.113.5" }
+    assert_response :forbidden
+  end
+
+  test "trusted edge accepts only matching overwritten local client headers" do
+    sign_in(@viewer)
+    ENV["MELOTRON_PERFORMANCE_TRUSTED_PROXY"] = "172.17.0.1"
+    peer = { "REMOTE_ADDR" => "172.17.0.1" }
+    valid = { "X-Forwarded-For" => "192.168.91.25", "X-Real-IP" => "192.168.91.25" }
+    get administration_performance_path, env: peer, headers: valid
+    assert_response :success
+    get administration_metrics_path, env: peer, headers: valid
+    assert_response :forbidden
+    [ {}, valid.merge("X-Forwarded-For" => "203.0.113.5"),
+      { "X-Forwarded-For" => "203.0.113.5", "X-Real-IP" => "203.0.113.5" },
+      valid.merge("X-Forwarded-For" => "192.168.91.25, 203.0.113.5"),
+      valid.merge("Forwarded" => "for=192.168.91.25") ].each do |headers|
+      get administration_performance_path, env: peer, headers: headers
+      assert_response :forbidden
+    end
+    get administration_performance_path, env: { "REMOTE_ADDR" => "172.17.0.2" }, headers: valid
+    assert_response :forbidden
   end
 
   test "authorized dashboard and export contain aggregate data and no sensitive input" do

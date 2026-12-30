@@ -1,5 +1,5 @@
 class AdministrationController < ApplicationController
-  before_action :require_administration
+  before_action :require_administration, except: :performance
 
   def show
     @report = LibraryAuditReport.new(source, page: params[:pagina], size: params[:tamano])
@@ -7,6 +7,7 @@ class AdministrationController < ApplicationController
 
   def performance
     return head :not_found unless MelotronPerformance.enabled?
+    return head :forbidden unless performance_allowed?
 
     @performance = PerformanceReport.new
   end

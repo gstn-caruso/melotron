@@ -1,6 +1,6 @@
 # Rendimiento de Melotron
 
-Panel de lectura en `/administracion/rendimiento` y exposición Prometheus en `/administracion/metricas`, exclusivamente con el mismo permiso de administrador y prueba de contraseña del panel de auditoría. Activación explícita al arrancar el servidor: `MELOTRON_PERFORMANCE_ENABLED=1`. Deshabilitado por defecto. No requiere un exporter, Redis, Prometheus servidor ni dependencia nueva.
+Panel de lectura en `/administracion/rendimiento` y exposición Prometheus en `/administracion/metricas`, El panel HTML de sólo lectura requiere un perfil normal y acceso por red local; la exportación Prometheus y las demás funciones de Administración conservan el permiso de administrador y la prueba de contraseña. Activación explícita al arrancar el servidor: `MELOTRON_PERFORMANCE_ENABLED=1`. Deshabilitado por defecto. No requiere un exporter, Redis, Prometheus servidor ni dependencia nueva.
 
 ## Convenciones y alcance
 
@@ -12,3 +12,9 @@ Panel de lectura en `/administracion/rendimiento` y exposición Prometheus en `/
 - Investigación: se consultan conteos de dossiers por estado y agregados SQL de intentos de investigación general iniciados en las últimas 24 horas: totalTokens oficial de los intentos medidos, número de intentos medidos, desconocidos y sin turno iniciado. Si no hay mediciones, el total se omite del export y se indica sin muestras; no se interpreta desconocido como cero. No incluye otros modelos, trabajos anteriores o consumo total de la cuenta. La cuota oficial figura sin verificar. No se consulta Codex ni proveedores desde la página o export.
 
 La captura es pasiva, por notificaciones Rails y ciclo Rack, con un mutex corto y estructuras acotadas. Desactivar la variable al reiniciar elimina captura y acceso al panel. La exposición usa `Cache-Control: no-store`; un recolector externo necesitaría autenticación administrativa específica, no se abre una ruta pública de scraping.
+
+## Acceso local
+
+Por defecto el panel HTML autoriza sólo conexiones directas de loopback. Configure `MELOTRON_PERFORMANCE_LOCAL_NETWORKS` con los CIDR privados de la red local (separados por coma). No se aceptan CIDR públicos o amplios como `0.0.0.0/0`.
+
+Si se usa un proxy inverso, configure `MELOTRON_PERFORMANCE_TRUSTED_PROXY` con su IP de peer exacta, **sólo** cuando el backend no esté accesible desde esa red directamente y el proxy restrinja acceso a la LAN, sobrescriba `X-Forwarded-For` y `X-Real-IP` con la misma IP del cliente (sin concatenar valores) y elimine `Forwarded`. El panel rechaza encabezados ambiguos o reenviados por peers no confiables. En Bastión se verifica esa topología antes de activar; el proxy escucha únicamente en la interfaz LAN y el puerto backend se publica sólo en loopback. El export Prometheus no se abre a la LAN sin contraseña.
