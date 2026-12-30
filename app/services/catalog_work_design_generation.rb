@@ -14,7 +14,7 @@ class CatalogWorkDesignGeneration
       return @design.finish(token, generation_state: "disabled", generation_error: nil)
     end
     return @design.finish(token, generation_state: "disabled", generation_error: nil) if input.poster_snapshot && !@background_enabled
-    return fail_with(token, "stale") unless poster_current?(input)
+    return @design.invalidate_poster_snapshot(token, input.poster_snapshot) unless poster_current?(input)
     response = @model.generate(reference: input.reference, locale: input.locale, inventory: input.inventory)
     result = CatalogWorkDesignInput.normalize(response)
     return fail_with(token, "invalid_response") unless result
@@ -45,7 +45,7 @@ class CatalogWorkDesignGeneration
     if input.poster_snapshot
       result.fetch("background")["poster_digest"] = input.poster_snapshot.fetch("digest")
       result.fetch("background")["poster_identity"] = input.poster_snapshot.fetch("identity")
-      return fail_with(token, "stale") unless poster_current?(input)
+      return @design.invalidate_poster_snapshot(token, input.poster_snapshot) unless poster_current?(input)
     elsif prior.publication_valid?(input)
       previous = CatalogWorkDesignInput.new(input.entry, locale: input.locale, poster_snapshot: prior.poster_snapshot)
       style = CatalogBackgroundStyle.from_payload(prior.published_payload, poster: previous.poster_snapshot)

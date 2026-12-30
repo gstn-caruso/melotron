@@ -43,7 +43,7 @@ Las visitas no extraen paleta, encolan, descargan ni llaman agentes.
 El importador, actualización de metadatos manual y cambios de saga notifican sólo
 obras incluidas en el piloto explícito existente de trabajos Sol (máximo 3 refs,
 películas o sagas); no hay barrido global. Si hay una redacción Luna pendiente
-de saga, se espera su resultado antes de diseñar. La firma deduplica solicitudes
+de saga, se espera su resultado antes de diseñar. Si esa redacción falla, no se inicia automáticamente otro turno: el siguiente evento material de importación puede volver a evaluar la evidencia. La firma deduplica solicitudes
 idénticas, y no hay repetición automática de intentos fallidos de la misma firma.
 La preparación captura evidencia local; el job ya existente de diseño se mantiene
 serializado para ambos contratos. No se agrega frecuencia periódica.

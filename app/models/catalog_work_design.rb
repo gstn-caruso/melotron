@@ -130,6 +130,18 @@ class CatalogWorkDesign < ApplicationRecord
     end
   end
 
+  # A changed or missing cache image invalidates only the evidence that
+  # belonged to this exact in-flight request. The published cover/payload
+  # stay intact, and a newer token keeps its own snapshot.
+  def invalidate_poster_snapshot(token, expected_snapshot)
+    with_lock do
+      if request_token == token && generation_state == "running" && poster_snapshot == expected_snapshot
+        update!(poster_snapshot: nil, generation_state: "failed", generation_error: "stale")
+      end
+    end
+    false
+  end
+
   def finish(token, attributes)
     with_lock do
       next false unless request_token == token && generation_state == "running"

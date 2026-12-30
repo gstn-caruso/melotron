@@ -100,6 +100,34 @@ class CatalogBackgroundDesignTest < ActiveSupport::TestCase
     assert_nil CatalogWorkDesign.background_style_for(@film)
   end
 
+  test "same-poster metadata refresh detects changed cache and invalidates stale published style only" do
+    evidence = snapshot(@film)
+    @model.response = result(evidence)
+    token = request(@film, evidence)
+    design = CatalogWorkDesign.find_by!(reference: @ref)
+    assert generate(design, token, evidence)
+    prior_cover = design.reload.artifact_digest
+    prior_payload = design.published_payload
+    @film.update!(description: "New evidence for the same identified work")
+    next_evidence = snapshot(@film)
+    assert_equal evidence, next_evidence
+    token = request(@film, next_evidence)
+    poster = Poster.new(evidence.slice("digest", "reference"))
+    assert CatalogWorkDesign.background_style_for(@film)
+    @model.response = -> { poster.current = { "digest" => "b" * 64, "reference" => @ref }; result(evidence) }
+    refute generate(design.reload, token, evidence, poster: poster)
+    assert_nil design.reload.poster_snapshot
+    assert_nil CatalogWorkDesign.background_style_for(@film)
+    assert_equal prior_cover, design.artifact_digest
+    assert_equal prior_payload, design.published_payload
+
+    new_snapshot = snapshot(@film, digest: "b" * 64)
+    new_token = request(@film, new_snapshot)
+    refute design.invalidate_poster_snapshot(token, evidence)
+    assert_equal new_token, design.reload.request_token
+    assert_equal new_snapshot, design.poster_snapshot
+  end
+
   test "saga shares canonical representative, different actual visible poster does not receive style" do
     member = film("Second")
     saga = CatalogSaga.create!(source_key: @film.source_key, root_path: "Fixture Saga", title: "Fixture saga")
