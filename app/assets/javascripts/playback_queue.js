@@ -228,6 +228,7 @@ class MusicReloadSession {
 
   text(value) { return typeof value === "string" ? value.slice(0, 512) : ""; }
   position(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0; }
+  audioType(value) { return ["audio/aac", "audio/flac", "audio/mpeg", "audio/wav"].includes(value) ? value : undefined; }
   id(value) { return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value) ? value : undefined; }
   cover(value, id) {
     const path = typeof value === "string" ? value.split("?")[0] : "";
@@ -238,7 +239,7 @@ class MusicReloadSession {
     const id = typeof track.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
     if (!id || track.progressUrl !== `/titulo/${id}/actividad` || track.playbackUrl !== `/titulo/${id}/reproduccion`) return;
     return { id, title: this.text(track.title), artist: this.text(track.artist),
-      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
+      streamType: this.audioType(track.streamType), playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) } };
   }
 
@@ -246,7 +247,7 @@ class MusicReloadSession {
     const id = this.id(track?.id);
     if (!id) return;
     return { title: this.text(track.title), artist: this.text(track.artist), filename: "",
-      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
+      streamType: this.audioType(track.streamType), playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) },
       detailsUrl: `/titulo/${id}`, streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad` };
   }

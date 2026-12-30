@@ -3,4 +3,4 @@
   <%= tag.a t("player.download_original"), href: (media_stream_path(item) if item), class: "back-link",
     download: (File.basename(item.relative_path) if item), data: { download_link: true } %>
 </div>
-<div class="player-error" data-player-loading data-seek-label="<%= t("player.seeking") %>" role="status" hidden><%= t("player.adapting") %></div>
+<div class="player-error" data-player-loading <%= tag.attributes(data: { blocked_label: t("player.audio_resume_required") }) if local_assigns[:audio] %> data-seek-label="<%= t("player.seeking") %>" role="status" hidden><%= t(local_assigns[:audio] ? "player.loading_audio" : "player.adapting") %></div>

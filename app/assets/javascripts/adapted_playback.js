@@ -1,4 +1,4 @@
-function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = {}) {
+function createMediaPlayback(player, { feedback, loading, seekFrame, signal, onStateChange } = {}) {
   const MediaSourceClass = window.MediaSource || window.ManagedMediaSource;
   let request;
   let active;
@@ -8,6 +8,10 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
   let wantsPlayback = false;
   let failed = false;
   let pendingSeek;
+  let metadataPending = false;
+  let fallbackPosition;
+  let audioLoading = false;
+  let autoplayBlocked = false;
   const video = player.tagName === "VIDEO";
   const loadingText = loading?.textContent;
 
@@ -21,33 +25,93 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
     player.load();
   }
 
+  function updateAudioState() {
+    if (video) return;
+    if (loading) {
+      loading.textContent = autoplayBlocked ? (loading.dataset.blockedLabel || loadingText) : loadingText;
+      loading.hidden = !autoplayBlocked && !(wantsPlayback && audioLoading);
+    }
+    onStateChange?.();
+  }
+
   function stop() {
+    wantsPlayback = false;
+    metadataPending = false;
+    fallbackPosition = undefined;
+    audioLoading = false;
+    autoplayBlocked = false;
     finishSeek(false);
     request?.abort();
     closeSource();
     if (loading) loading.hidden = true;
     if (feedback) feedback.hidden = true;
+    updateAudioState();
   }
 
   function play() {
     wantsPlayback = true;
+    autoplayBlocked = false;
+    audioLoading = !video && player.readyState < 3;
+    updateAudioState();
     if (failed && selection) return load(selection.url, { ...selection, autoplay: true });
-    if (player.getAttribute("src")) player.play().catch(() => {});
+    if (!player.getAttribute("src")) return;
+
+    const source = active;
+    player.play().catch((error) => {
+      if (video || source !== active || !source || source.controller.signal.aborted || !wantsPlayback || error?.name !== "NotAllowedError") return;
+      wantsPlayback = false;
+      audioLoading = false;
+      autoplayBlocked = true;
+      updateAudioState();
+    });
   }
 
   function pause() {
     wantsPlayback = false;
+    audioLoading = false;
+    autoplayBlocked = false;
     player.pause();
+    updateAudioState();
   }
 
-  function load(url, { position = 0, autoplay = true, originalUrl } = {}) {
+  function directAudioUrl(originalUrl, type) {
+    // These formats have an original variant independent of codec metadata on
+    // the server. Everything else waits for its verified codec negotiation.
+    if (video || !["audio/aac", "audio/flac", "audio/mpeg", "audio/wav"].includes(type) || !player.canPlayType(type)) return;
+    try {
+      const url = new URL(originalUrl, location.href);
+      if (url.origin === new URL(location.href).origin && /^\/titulo\/[1-9][0-9]*\/stream$/.test(url.pathname) && !url.search && !url.hash) return url.href;
+    } catch { /* use ordinary metadata negotiation */ }
+  }
+
+  function load(url, { position = 0, autoplay = true, originalUrl, directType } = {}) {
     stop();
     wantsPlayback = autoplay;
-    selection = { url, position, originalUrl };
+    audioLoading = autoplay;
+    selection = { url, position, originalUrl, directType };
     failed = false;
+    description = {};
+    candidates = [];
+    metadataPending = true;
     const controller = new AbortController();
     request = controller;
+    updateAudioState();
 
+    const directUrl = directAudioUrl(originalUrl, directType);
+    // Start the original inside the click's user activation (especially
+    // important on WebKit), but still fetch metadata to build fallback
+    // variants and persist probe evidence for real listening history.
+    if (directUrl) openSource({ url: directUrl, direct: true, type: directType }, position);
+    function finishMetadata(variants) {
+      metadataPending = false;
+      candidates = directUrl ? variants.filter((variant) => !variant.direct) : variants;
+      if (!directUrl) nextSource(position);
+      else if (fallbackPosition !== undefined) {
+        const fallback = fallbackPosition;
+        fallbackPosition = undefined;
+        nextSource(fallback);
+      }
+    }
     fetch(url, { signal: controller.signal }).then((response) => {
       if (!response.ok) throw new Error("Playback metadata unavailable");
       return response.json();
@@ -55,25 +119,30 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
       if (controller.signal.aborted) return;
 
       description = metadata;
-      candidates = metadata.variants.filter((variant) => variant.direct
+      const variants = metadata.variants.filter((variant) => variant.direct
         ? player.canPlayType(variant.type)
         : MediaSourceClass?.isTypeSupported(variant.type));
       if (!MediaSourceClass) {
         const native = metadata.variants.find((variant) => !variant.direct && player.canPlayType(variant.type));
-        if (native) candidates.push({ ...native, native: true });
+        if (native) variants.push({ ...native, native: true });
       }
-      nextSource(position);
+      finishMetadata(variants);
     }).catch(() => {
       if (controller.signal.aborted) return;
 
       description = {};
-      candidates = originalUrl ? [{ url: originalUrl, direct: true }] : [];
-      nextSource(position);
+      finishMetadata(originalUrl && !directUrl ? [{ url: originalUrl, direct: true }] : []);
     });
   }
 
   function nextSource(position) {
     closeSource();
+    if (metadataPending) {
+      fallbackPosition = position;
+      audioLoading = true;
+      updateAudioState();
+      return;
+    }
     const variant = candidates.shift();
     if (!variant) {
       failed = true;
@@ -81,6 +150,9 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
       if (loading) loading.hidden = true;
       if (feedback) feedback.hidden = false;
       finishSeek(false);
+      if (!video) {
+        wantsPlayback = false; audioLoading = false; autoplayBlocked = false; updateAudioState();
+      }
       return;
     }
     openSource(variant, position);
@@ -105,9 +177,10 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
     };
     player.addEventListener("error", onError, { signal: sourceSignal });
     player.addEventListener("loadeddata", () => {
-      if (loading && !pendingSeek) loading.hidden = true;
+      if (video && loading && !pendingSeek) loading.hidden = true;
     }, { once: true, signal: sourceSignal });
-    if (loading) loading.hidden = !pendingSeek && variant.direct;
+    if (video && loading) loading.hidden = !pendingSeek && variant.direct;
+    if (!video) { audioLoading = wantsPlayback; updateAudioState(); }
 
     if (variant.direct || variant.native) {
       const url = new URL(variant.url, location.href);
@@ -301,8 +374,27 @@ function createMediaPlayback(player, { feedback, loading, seekFrame, signal } = 
     }
     restartAt(position);
   }, { signal });
+  if (!video) {
+    player.addEventListener("playing", () => {
+      if (!active || player.paused || player.currentSrc !== player.src) return;
+      wantsPlayback = true; audioLoading = false; autoplayBlocked = false; updateAudioState();
+    }, { signal });
+    player.addEventListener("waiting", () => {
+      if (active && wantsPlayback) { audioLoading = true; updateAudioState(); }
+    }, { signal });
+    player.addEventListener("pause", () => {
+      // Source replacement also emits pause. Do not cancel a new pending
+      // request because an old element/source was just released.
+      if (active && !active.awaitingStart && player.paused && player.readyState > 0 && player.currentSrc === player.src) {
+        wantsPlayback = false; audioLoading = false; updateAudioState();
+      }
+    }, { signal });
+    player.addEventListener("ended", () => {
+      wantsPlayback = false; audioLoading = false; autoplayBlocked = false; updateAudioState();
+    }, { signal });
+  }
   signal?.addEventListener("abort", stop, { once: true });
-  return { load, play, pause, stop, seek, timeline, seeking: () => Boolean(pendingSeek) };
+  return { load, play, pause, stop, seek, timeline, seeking: () => Boolean(pendingSeek), requested: () => wantsPlayback };
 }
 
 async function appendAdaptedMedia(mediaSource, source, player, duration) {

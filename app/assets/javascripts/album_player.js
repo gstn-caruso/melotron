@@ -33,7 +33,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   const queueEntryTemplate = queue.querySelector("[data-queue-entry-template]");
   const queueStatus = session.querySelector("[data-queue-status]");
   const narrowScreen = window.matchMedia("(max-width: 760px)");
-  const progress = trackPlaybackProgress(player, { feedback, loading, onListen: updateTrackListens });
+  const progress = trackPlaybackProgress(player, { feedback, loading, onListen: updateTrackListens, onStateChange: updatePlaying });
   const playbackQueue = new PlaybackQueue();
   let storage;
   try { storage = window.sessionStorage; } catch { /* browser may disable storage */ }
@@ -255,16 +255,17 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   }
 
   function updatePlaying() {
-    const playing = Boolean(playbackQueue.current && !player.paused && !player.ended && !player.error);
+    const playing = Boolean(playbackQueue.current && !player.paused && !player.ended && !player.error && player.readyState >= 2);
+    const requested = Boolean(playbackQueue.current && (progress.playback.requested?.() || playing));
     const pauseLabel = dock.dataset.pauseLabel;
-    const playLabel = playing ? pauseLabel : play.dataset.playLabel;
-    dock.dataset.playing = String(playing);
+    const playLabel = requested ? pauseLabel : play.dataset.playLabel;
+    dock.dataset.playing = String(requested);
     pageView?.toggleAttribute("data-track-playing", playing);
     queueCurrent.toggleAttribute("data-track-playing", playing);
     play.setAttribute("aria-label", playLabel);
     play.title = playLabel;
     if (albumPlay) {
-      const playingOnPage = playing && currentIsFromPage();
+      const playingOnPage = requested && currentIsFromPage();
       albumPlay.closest("[data-album-player]").dataset.playing = String(playingOnPage);
       albumPlay.querySelector("[data-play-text]").textContent = playingOnPage ? pauseLabel : albumPlay.dataset.playLabel;
     }
@@ -342,10 +343,10 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   function togglePlayback(restartPlaylist = false) {
     if (!playbackQueue.current || (restartPlaylist && player.ended && playbackQueue.next() === undefined)) {
       selectTrack(playbackQueue.first);
-    } else if (player.paused || player.ended) {
-      playCurrent();
-    } else {
+    } else if (!player.ended && (progress.playback.requested?.() || !player.paused)) {
       progress.playback.pause();
+    } else {
+      playCurrent();
     }
   }
 

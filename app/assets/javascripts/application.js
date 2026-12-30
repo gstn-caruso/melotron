@@ -406,8 +406,8 @@ function playbackTime(seconds) {
 
 const nextProgressStamp = progressStamps();
 
-function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, onListen } = {}) {
-  const playback = createMediaPlayback(player, { feedback, loading, seekFrame, signal });
+function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, onListen, onStateChange } = {}) {
+  const playback = createMediaPlayback(player, { feedback, loading, seekFrame, signal, onStateChange });
   const delivery = new ProgressDelivery({
     nextStamp: nextProgressStamp,
     send: async ({ url, csrf, ...body }) => {
@@ -487,7 +487,7 @@ function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, o
       const continuing = resetProgress(recovering && trackId && measurement?.trackId === trackId ? measurement : undefined);
       if (recovering && !continuing) autoplay = false;
       player.dataset.progressUrl = track.progressUrl;
-      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, autoplay });
+      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, directType: track.streamType, autoplay });
     }
   };
 }
