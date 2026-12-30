@@ -592,3 +592,12 @@ html:has(.flat-catalog-navigation .topbar) { scroll-padding-top: calc(76px + env
   mask: url("saga-scene-digital.svg") right bottom / min(82vw, 960px) auto no-repeat;
   -webkit-mask: url("saga-scene-digital.svg") right bottom / min(82vw, 960px) auto no-repeat;
 }
+
+.screen-external-scores .tomatometer-score {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 30px;
+}
+.tomatometer-icon { flex: none; display: inline-block; }
+.tomatometer-score:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (forced-colors: active) {
+  .tomatometer-score:focus-visible { outline-color: Highlight; }
+}
