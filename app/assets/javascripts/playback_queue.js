@@ -195,14 +195,25 @@ class MusicReloadSession {
 
   save(snapshot, position, playing, measurement, interfaceRefresh = false) {
     this.clear();
-    if (!this.profile || !Number.isFinite(position) || position < 0 || snapshot.current < 0 || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
+    if (!this.profile) return;
+    const intent = { profile: this.profile, pathname: this.pathname(), time: this.clock(), interfaceRefresh: interfaceRefresh === true };
+    // An explicit interface refresh still suppresses route autoplay after STOP
+    // or an unavailable/oversized queue. Keep this tiny marker even if the
+    // recoverable audio snapshot cannot be written or validated.
+    if (intent.interfaceRefresh) this.store(intent);
+    if (!Number.isFinite(position) || position < 0 || !Number.isInteger(snapshot?.current) || snapshot.current < 0 ||
+        !Array.isArray(snapshot.tracks) || snapshot.current >= snapshot.tracks.length || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
     const tracks = snapshot.tracks.map((track) => this.encodeTrack(track));
     if (tracks.some((track) => !track)) return;
-    const value = JSON.stringify({ profile: this.profile, pathname: this.pathname(), time: this.clock(),
-      queue: { ...snapshot, tracks }, position, playing: playing === true, interfaceRefresh: interfaceRefresh === true,
+    this.store({ ...intent, queue: { ...snapshot, tracks }, position, playing: playing === true,
       measurement: measurement?.trackId === tracks[snapshot.current]?.id ? measurement : undefined });
-    if (value.length > MusicReloadSession.MAX_BYTES) return;
-    try { this.storage?.setItem(MusicReloadSession.key, value); } catch { /* optional recovery */ }
+  }
+
+  store(envelope) {
+    try {
+      const value = JSON.stringify(envelope);
+      if (value.length <= MusicReloadSession.MAX_BYTES) this.storage?.setItem(MusicReloadSession.key, value);
+    } catch { /* optional recovery; an already-written intent survives */ }
   }
 
   take(reload, sameDestinationNavigation = false) {
@@ -213,12 +224,12 @@ class MusicReloadSession {
     if ((!reload && !sameDestinationNavigation) || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
     try {
       const { profile, pathname, time, queue, position, playing, measurement, interfaceRefresh } = JSON.parse(raw);
-      this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true && Boolean(this.profile) &&
-        profile === this.profile && pathname === this.pathname();
-      if (!reload && !this.arrivedFromInterfaceRefresh) return;
       const age = this.clock() - time;
-      if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(age) || age < 0 || age > MusicReloadSession.MAX_AGE ||
-          !Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
+      if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(time) || !Number.isFinite(age) ||
+          age < 0 || age > MusicReloadSession.MAX_AGE) return;
+      this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true;
+      if (!reload && !this.arrivedFromInterfaceRefresh) return;
+      if (!Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
           !queue.tracks.length || queue.tracks.length > MusicReloadSession.MAX_TRACKS || !Number.isInteger(queue.current) ||
           queue.current < 0 || queue.current >= queue.tracks.length) return;
       const tracks = queue.tracks.map((track) => this.decodeTrack(track));
@@ -240,7 +251,7 @@ class MusicReloadSession {
   }
 
   encodeTrack(track) {
-    const id = typeof track.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
+    const id = typeof track?.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
     if (!id || track.progressUrl !== `/titulo/${id}/actividad` || track.playbackUrl !== `/titulo/${id}/reproduccion`) return;
     return { id, title: this.text(track.title), artist: this.text(track.artist),
       streamType: this.audioType(track.streamType), playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),

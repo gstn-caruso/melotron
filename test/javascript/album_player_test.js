@@ -322,3 +322,18 @@ test("a marked interface reload restores paused music once, while normal navigat
   first.markRefresh(); first.showPage(undefined); first.pagehide();
   assert.deepEqual(playerFixture({ storage, sameDestinationNavigation: true }).calls, []);
 });
+
+test("STOP followed by an explicit asset refresh retains intent without restarting song or queue", () => {
+  const storage = tabStorage();
+  const first = playerFixture({ storage });
+  first.showPage(first.view);
+  first.click(first.albumPlay);
+  first.click(first.dock.querySelector("[data-audio-stop]"));
+  first.audio.readyState = 0;
+  first.markRefresh(); first.pagehide();
+  const next = playerFixture({ storage, sameDestinationNavigation: true });
+  assert.deepEqual(next.calls, []);
+  assert.equal(next.arrival, true);
+  assert.equal(next.audio.paused, true);
+  assert.deepEqual(playerFixture({ storage, sameDestinationNavigation: true }).calls, []);
+});

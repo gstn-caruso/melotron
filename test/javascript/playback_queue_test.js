@@ -204,3 +204,39 @@ test("a tracked asset invalidation can consume a marked interface-refresh handof
   assert.equal(recovered.playing, false);
   assert.equal(f.session().take(false, true), undefined);
 });
+
+test("explicit refresh intent survives an absent or oversized queue without restoring any audio", () => {
+  const f = handoffFixture();
+  const marker = (snapshot, position) => f.session().save(snapshot, position, false, undefined, true);
+  const longText = "x".repeat(512);
+  const longTrack = { ...audioTrack(1, "1"), title: longText, artist: longText, release: { title: longText } };
+  for (const [snapshot, position] of [[undefined, undefined], [{ current: 0, tracks: Array(2001).fill(audioTrack(1, "1")) }, 8],
+    [{ current: 0, tracks: Array(400).fill(longTrack) }, 8],
+    [{ current: 0, tracks: [null] }, 8],
+    [{ current: 0, tracks: [{ streamUrl: "https://invalid.example/token" }] }, 5]]) {
+    marker(snapshot, position);
+    const arrival = f.session();
+    assert.equal(arrival.take(false, true), undefined);
+    assert.equal(arrival.arrivedFromInterfaceRefresh, true);
+    assert.equal(f.values.size, 0);
+  }
+  // Browser quota failure must leave the tiny intent instead of losing it.
+  const write = f.storage.setItem;
+  f.storage.setItem = (key, value) => { if (value.includes('"queue"')) throw new Error("quota"); write(key, value); };
+  marker({ current: 0, tracks: [audioTrack(1, "1")] }, 8);
+  const quota = f.session(); assert.equal(quota.take(false, true), undefined);
+  assert.equal(quota.arrivedFromInterfaceRefresh, true);
+  f.storage.setItem = write;
+  marker(); f.navigate("/buscar");
+  const changedPath = f.session(); changedPath.take(false, true);
+  assert.equal(changedPath.arrivedFromInterfaceRefresh, false);
+  marker();
+  const arbitrary = f.session(); arbitrary.take(false, false);
+  assert.equal(arbitrary.arrivedFromInterfaceRefresh, false);
+  marker();
+  const other = f.session("other"); other.take(false, true);
+  assert.equal(other.arrivedFromInterfaceRefresh, false);
+  marker(); f.advance(120001);
+  const expired = f.session(); expired.take(false, true);
+  assert.equal(expired.arrivedFromInterfaceRefresh, false);
+});

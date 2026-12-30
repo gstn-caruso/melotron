@@ -720,12 +720,16 @@ function initializeAlbumPlayer(session, { reload = false, sameDestinationNavigat
   }
   window.addEventListener?.("pagehide", (event) => {
     reloadSession.clear();
-    if (event.persisted || session.hidden || !playbackQueue.current || player.error || player.readyState === 0 ||
-        player.currentSrc !== player.src || !Number.isFinite(player.currentTime)) return;
+    if (event.persisted || session.hidden) return;
     const refreshAge = Date.now() - reloadingInterfaceAt;
+    const interfaceRefresh = refreshAge >= 0 && refreshAge <= MusicReloadSession.MAX_AGE;
+    if (!playbackQueue.current || player.error || player.readyState === 0 || player.currentSrc !== player.src || !Number.isFinite(player.currentTime)) {
+      if (interfaceRefresh) reloadSession.save(undefined, undefined, false, undefined, true);
+      return;
+    }
     reloadSession.save(playbackQueue.snapshot(), player.ended ? 0 : player.currentTime,
       !player.paused && !player.ended && !player.seeking && !progress.playback.seeking(),
-      progress.measurementFor?.(playbackQueue.current), refreshAge >= 0 && refreshAge <= MusicReloadSession.MAX_AGE);
+      progress.measurementFor?.(playbackQueue.current), interfaceRefresh);
   });
   expand.hidden = !canExpand;
   return { showPage, arrivedFromInterfaceRefresh: reloadSession.arrivedFromInterfaceRefresh,
