@@ -2,7 +2,7 @@ development: &recurring
 <% if ENV["MELOTRON_ENTITY_RESEARCH_ENABLED"] == "1" && ENV["MELOTRON_ENTITY_RESEARCH_SOCKET"].to_s.start_with?("/") %>
   research_catalog_entity:
     class: ResearchCatalogEntityJob
-    schedule: "*/20 * * * * *"
+    schedule: every minute
 <% end %>
   refresh_catalog_recommendations:
     class: RefreshCatalogRecommendationsJob

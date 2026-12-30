@@ -5,29 +5,39 @@ class CatalogResearchSchedule
   TTL = 30.days
   MAX_DAY = 120
   DEFAULT_DAY = 24
+  MAX_HOUR = 20
+  attr_reader :last_outcome
   PREFIX = "entity:"
-  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, sleeper: ->(seconds) { sleep(seconds) })
-    @source, @inventory, @model_factory, @sleeper = source, inventory, model_factory, sleeper
+  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) })
+    @source, @inventory, @model_factory, @sleeper, @cooldowns = source, inventory, model_factory, sleeper, cooldowns
   end
 
   def tick(now: Time.current)
+    @last_outcome = :disabled
     return unless CatalogEntityResearchModel.enabled?
     CatalogProviderLookupLock.synchronize do
       return unless MediaSource.new.key == @source.key
-      return if blocked? || attempts_today(now) >= daily_limit
+      @last_outcome = :blocked
+      return if blocked?
+      @last_outcome = :budget
+      return if attempts_since(now.utc.beginning_of_day) >= daily_limit || attempts_since(now - 1.hour) >= MAX_HOUR
+      @last_outcome = :idle
       seed = due_seed(now)
       return unless seed
       # Respect provider pacing across the transition between the ordinary
       # metadata process and the separate host research process.
       @sleeper.call(1.1)
       begin
-        PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
+        result = PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
           signature: signature(seed), now: now, ttl: TTL)
+        @last_outcome = result ? :published : :failed
+        result
       ensure
         @sleeper.call(1.1)
       end
     end
   rescue CatalogProviderLookupLock::Busy
+    @last_outcome = :busy
     nil
   end
 
@@ -41,8 +51,13 @@ class CatalogResearchSchedule
     rows.where(state: %w[running failed]).exists?
   end
 
-  def attempts_today(now)
-    rows.where("attempted_at >= ?", now.utc.beginning_of_day).count
+  def attempts_since(since)
+    # New general attempts are durable even across host restarts. Old general
+    # claims predating telemetry still count conservatively, without counting
+    # the same dossier twice.
+    ledger = PublicWorkResearchAttempt.all
+    legacy = rows.where.not(id: ledger.select(:public_work_research_id))
+    ledger.where("started_at >= ?", since).count + legacy.where("attempted_at >= ?", since).count
   end
 
   def daily_limit
@@ -53,8 +68,7 @@ class CatalogResearchSchedule
   def signature(seed) = "#{PREFIX}#{seed.signature}"
 
   def due_seed(now)
-    cooldowns = CatalogResearchCooldowns.new(@source)
-    seeds = @inventory.seeds.select { |seed| cooldowns.permits?(seed, now: now) }
+    seeds = @inventory.seeds.select { |seed| @cooldowns.permits?(seed, now: now) }
     keys = seeds.group_by(&:kind)
     records = keys.flat_map { |kind, values| PublicWorkResearch.where(seed_kind: kind, seed_id: values.map(&:id)).to_a }
       .index_by { |row| [row.seed_kind, row.seed_id] }

@@ -61,15 +61,21 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
     assert_equal 1, @calls.size
   end
 
-  test "recurrence uses supported 20 second Cron interval" do
+  test "one minute heartbeat and dedicated pool are configured only while enabled" do
     config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml"))
     schedule = Fugit.parse(config.fetch("production").fetch("research_catalog_entity").fetch("schedule"))
     assert_instance_of Fugit::Cron, schedule
     first = schedule.next_time(@now)
-    assert_equal 20, schedule.next_time(first).to_i - first.to_i
+    assert_equal 60, schedule.next_time(first).to_i - first.to_i
+    queue = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml")).fetch("production").fetch("workers")
+    assert_equal ["default","solid_queue_recurring","mailers"], queue.first.fetch("queues")
+    assert_equal "catalog_research", queue.last.fetch("queues")
+    assert_equal 1, queue.last.fetch("threads")
+    assert_equal "catalog_research", ResearchCatalogEntityJob.queue_name
     ENV["MELOTRON_ENTITY_RESEARCH_ENABLED"] = "0"
     config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml"))
     refute config.fetch("production").key?("research_catalog_entity")
+    assert_equal "*", ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml")).fetch("production").fetch("workers").sole.fetch("queues")
   end
 
   test "shared cooldown is consulted and remembered without overwriting other provider or cursor" do
@@ -87,10 +93,35 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
     end
   end
 
+  test "durable hourly cap stops before seed selection and expires without bypassing host ceiling" do
+    ENV["MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT"] = "120"
+    previous = PublicWorkResearch.create!(seed_kind:"movie", seed_id:"tt9999999", state:"completed", attempted_at:@now-10.minutes, input_signature:"entity:prior")
+    20.times do |index|
+      previous.attempts.create!(started_at:@now-10.minutes, finished_at:@now-9.minutes,
+        state:"completed", request_token:"attempt-#{index}")
+    end
+    schedule = scheduler
+    assert_nil schedule.tick(now:@now)
+    assert_equal :budget, schedule.last_outcome
+    assert_empty @calls
+    assert schedule.tick(now:@now+1.hour)
+    assert_equal ["movie:tt1000001"], @calls
+  end
+
+  test "all provider cooldowns suppress calls and do not spin" do
+    cooldowns = Object.new
+    cooldowns.define_singleton_method(:permits?) { |*, **| false }
+    schedule = scheduler(cooldowns: cooldowns)
+    assert_nil schedule.tick(now:@now)
+    assert_equal :idle, schedule.last_outcome
+    assert_empty @calls
+    assert_equal 0, PublicWorkResearch.count
+  end
+
   private
 
-  def scheduler(fail: false)
+  def scheduler(fail: false, cooldowns: CatalogResearchCooldowns.new(MediaSource.new))
     CatalogResearchSchedule.new(source: MediaSource.new, inventory: Inventory.new(@seeds),
-      model_factory: ->(seed) { Model.new(seed, @calls, fail) }, sleeper: ->(_seconds) {})
+      model_factory: ->(seed) { Model.new(seed, @calls, fail) }, cooldowns: cooldowns, sleeper: ->(_seconds) {})
   end
 end

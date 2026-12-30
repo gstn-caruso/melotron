@@ -1,8 +1,12 @@
 class ResearchCatalogEntityJob < ApplicationJob
+  queue_as :catalog_research
   limits_concurrency key: "catalog-entity-research", duration: 10.minutes, on_conflict: :discard
 
-  def perform
+  # An explicitly isolated admin pilot can exercise exactly one existing tick.
+  # Recurrence uses a bounded heartbeat loop with no per-second queue records.
+  def perform(once: false)
     return unless CatalogEntityResearchModel.enabled?
-    CatalogResearchSchedule.new(source: MediaSource.new).tick
+    schedule = CatalogResearchSchedule.new(source: MediaSource.new)
+    once ? schedule.tick : CatalogResearchPulse.new(schedule: schedule).call
   end
 end
