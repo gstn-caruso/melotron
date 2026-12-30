@@ -73,9 +73,30 @@ class WatchActivitiesTest < ActionDispatch::IntegrationTest
     post media_activity_path(@movie), params: { position: 10, duration: 120, progress_revision: 1 }, as: :json
     refute @activity.reload.watched?
     assert_equal old_completion, @activity.completed_at
-    post media_activity_path(@movie), params: { position: 120, duration: 120, progress_revision: 1 }, as: :json
+    post media_activity_path(@movie), params: playback_evidence(@movie, profile: @profile, id: "d" * 32, duration: 120, ranges: [[0, 90_000]]).merge(position: 90, progress_revision: 1), as: :json
     assert @activity.reload.watched?
     assert_equal old_completion, @activity.completed_at
+  end
+
+  test "the real progress endpoint requires measured coverage and rejects fake duration and seek-only end" do
+    payload = playback_evidence(@movie, profile: @profile, id: "a" * 32, duration: 120, ranges: [[0, 90_000]])
+    post media_activity_path(@movie), params: { position: 120, duration: 120, completed: true }, as: :json
+    assert_response :no_content
+    refute @activity.reload.watched?
+    post media_activity_path(@movie), params: payload.merge(position: 90, playback_consumption: { id: "a" * 32, months: {} }), as: :json
+    assert_response :unprocessable_content
+    refute @activity.reload.watched?
+    post media_activity_path(@movie), params: payload.merge(position: 89.999, playback_coverage: { id: "a" * 32, ranges: [[0, 89_999]] }), as: :json
+    assert_response :no_content
+    refute @activity.reload.watched?
+    post media_activity_path(@movie), params: payload.merge(position: 90), as: :json
+    assert_response :no_content
+    assert @activity.reload.watched?
+    get catalog_home_path
+    assert_select "#continue-watching .media-card[href=?]", media_item_path(@movie), count: 0
+    get media_item_path(@movie)
+    assert_select "#watch-status[data-watched=true]"
+    assert_not @other.media_activities.find_by!(media_item: @movie).watched?
   end
 
   test "late requests from every previous player revision cannot revive dismissed or manually watched titles" do

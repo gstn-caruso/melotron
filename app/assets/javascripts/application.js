@@ -443,10 +443,15 @@ function trackPlaybackProgress(player, { feedback, loading, signal, onListen } =
       url, csrf: csrfToken(),
       position: player.currentTime, duration: player.duration, completed: player.ended, playback_id: playbackId,
       progress_revision: player.dataset.progressRevision === undefined ? undefined : Number(player.dataset.progressRevision),
-      playback_profile_id: playbackProfileId, playback_consumption: consumption.payload()
+      playback_profile_id: playbackProfileId, playback_consumption: consumption.payload(), playback_coverage: consumption.coverage()
     }, { force, immediate });
   }
 
+  player.addEventListener("playing", () => {
+    if (player.readyState >= 2 && !player.seeking && player.currentSrc === player.src) {
+      consumption.observe({ position: player.currentTime, clock: performance.now(), date: Date.now(), rate: player.playbackRate });
+    }
+  }, { signal });
   player.addEventListener("timeupdate", () => {
     if (player.paused || player.seeking || player.readyState < 2 || player.currentSrc !== player.src) {
       consumption.discontinue();

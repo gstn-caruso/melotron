@@ -72,10 +72,11 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
       entry = profile.media_activities.sole
       played_at = entry.played_at
 
-      2.times do
-        post media_activity_path(track), params: common.merge(position: 100, completed: true, progress_sequence: 3), as: :json
+      %w[c d].each do |arbitrary_id|
+        post media_activity_path(track), params: common.merge(playback_evidence(track, profile: profile, id: playback, duration: 100, ranges: [[0, 75_000]]), position: 75, progress_sequence: 3, playback_id: arbitrary_id * 32), as: :json
         assert_equal 1, response.parsed_body.fetch("listen_count")
       end
+      assert_equal [playback], entry.track_listens.pluck(:playback_id)
       assert_equal 15, entry.reload.position
       assert_equal played_at, entry.played_at
       assert_not entry.completed?
@@ -107,7 +108,7 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
       jose = Profile.create!(name: "José")
       luna = Profile.create!(name: "Luna")
       post sign_in_path, params: { profile_id: jose.id }
-      post media_activity_path(film), params: { position: 100, duration: 100, completed: true }, as: :json
+      post media_activity_path(film), params: playback_evidence(film, profile: jose, id: "f" * 32, duration: 100, ranges: [[0, 75_000]]).merge(position: 75), as: :json
       assert_response :no_content
       legacy = jose.media_activities.sole
       legacy.update!(rating: 4.5, review: "Private fixture review", review_spoilers: true)
@@ -156,21 +157,21 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
       post media_activity_path(partial), params: { position: 45, duration: 100, playback_id: first_playback }, as: :json
       assert_response :no_content
-      post media_activity_path(film), params: finish, as: :json
+      post media_activity_path(film), params: playback_evidence(film, profile: profile, id: "f" * 32, duration: 100, ranges: [[0, 75_000]]).merge(position: 75), as: :json
       assert_response :no_content
       get media_collection_path(track.media_collection)
       assert_select "#album-track-#{track.id} [data-track-played='0'][hidden]"
 
-      post media_activity_path(track), params: { position: 97, duration: 100, playback_id: first_playback }, as: :json
+      post media_activity_path(track), params: playback_evidence(track, profile: profile, id: first_playback, duration: 100, ranges: [[0, 75_000]]).merge(position: 75), as: :json
       assert_equal 1, response.parsed_body.fetch("listen_count")
-      post media_activity_path(track), params: finish.merge(playback_id: first_playback), as: :json
+      post media_activity_path(track), params: finish.merge(playback_evidence(track, profile: profile, id: first_playback, duration: 100, ranges: [[0, 100_000]])), as: :json
       assert_equal 1, response.parsed_body.fetch("listen_count")
       get media_collection_path(track.media_collection)
       assert_select "#album-track-#{track.id} [data-track-played='1']:not([hidden]) [data-track-listen-count][hidden]"
 
-      post media_activity_path(track), params: finish.merge(playback_id: second_playback), as: :json
+      post media_activity_path(track), params: finish.merge(playback_evidence(track, profile: profile, id: second_playback, duration: 100, ranges: [[0, 100_000]])), as: :json
       assert_equal 2, response.parsed_body.fetch("listen_count")
-      post media_activity_path(track), params: finish.merge(playback_id: first_playback), as: :json
+      post media_activity_path(track), params: finish.merge(playback_evidence(track, profile: profile, id: first_playback, duration: 100, ranges: [[0, 100_000]])), as: :json
       assert_equal 2, response.parsed_body.fetch("listen_count")
       post media_activity_path(track), params: { position: 10, duration: 100 }, as: :json
       get media_collection_path(track.media_collection)
@@ -214,7 +215,7 @@ class ProfilePlaybackTest < ActionDispatch::IntegrationTest
       assert_equal 95, activity.position
       assert_not activity.completed?
 
-      post media_activity_path(film), params: { position: 101, duration: 100 }, as: :json
+      post media_activity_path(film), params: playback_evidence(film, profile: profile, id: "f" * 32, duration: 100, ranges: [[0, 75_000]]).merge(position: 101), as: :json
       assert_response :no_content
       assert_equal 100, activity.reload.position
       assert activity.completed?

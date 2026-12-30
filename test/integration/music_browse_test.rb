@@ -144,16 +144,16 @@ class MusicBrowseTest < ActionDispatch::IntegrationTest
       LibraryScan.new.call
       tracks = MediaItem.in_source(MediaSource.new).index_by(&:title)
       path = music_artist_path(nombre: "artista")
-      finish = { position: 60, duration: 60 }
-
-      sign_in("Otro perfil")
-      post media_activity_path(tracks.fetch("Inicio")), params: finish, as: :json
-      sign_in("Ana")
+      other_profile = sign_in("Otro perfil")
+      finish = ->(title, profile, token) { playback_evidence(tracks.fetch(title), profile: profile, id: token * 32,
+        duration: 60, ranges: [[0, 45_000]]).merge(position: 45) }
+      post media_activity_path(tracks.fetch("Inicio")), params: finish.call("Inicio", other_profile, "a"), as: :json
+      profile = sign_in("Ana")
       post media_activity_path(tracks.fetch("Parcial")), params: { position: 30, duration: 60 }, as: :json
-      post media_activity_path(tracks.fetch("Final")), params: finish, as: :json
-      post media_activity_path(tracks.fetch("Retirada")), params: finish, as: :json
+      post media_activity_path(tracks.fetch("Final")), params: finish.call("Final", profile, "a"), as: :json
+      post media_activity_path(tracks.fetch("Retirada")), params: finish.call("Retirada", profile, "b"), as: :json
       %w[a b].each do |token|
-        post media_activity_path(tracks.fetch("Suelta")), params: finish.merge(playback_id: token * 32), as: :json
+        post media_activity_path(tracks.fetch("Suelta")), params: finish.call("Suelta", profile, token), as: :json
       end
       tracks.fetch("Retirada").update!(available: false)
 

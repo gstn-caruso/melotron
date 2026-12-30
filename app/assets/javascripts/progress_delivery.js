@@ -23,7 +23,8 @@ class ProgressDelivery {
     const previous = this.#latest?.snapshot;
     const unchanged = previous && ["url", "position", "duration", "completed", "playback_id", "progress_revision"]
       .every((key) => previous[key] === values[key]) &&
-      JSON.stringify(previous.playback_consumption) === JSON.stringify(values.playback_consumption);
+      JSON.stringify(previous.playback_consumption) === JSON.stringify(values.playback_consumption) &&
+      JSON.stringify(previous.playback_coverage) === JSON.stringify(values.playback_coverage);
     if (!unchanged) {
       this.#latest = { snapshot: Object.freeze({ ...values, ...this.#nextStamp() }), confirmed: false, pending: 0 };
     }
