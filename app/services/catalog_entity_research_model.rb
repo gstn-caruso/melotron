@@ -1,6 +1,7 @@
 require Rails.root.join("lib/melotron_codex_saga/bridge_client")
 require Rails.root.join("lib/melotron_codex_saga/music_research_protocol")
 require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
+require Rails.root.join("lib/melotron_codex_saga/entity_research_protocol")
 
 # The same private bridge validates the typed public identity and included
 # quota; this adapter never sends catalogue paths, titles or profile history.
@@ -21,12 +22,12 @@ class CatalogEntityResearchModel
     raise MelotronCodexSaga::Unavailable unless allows?(reference || artist_id)
     contract, input, envelope = if artist_id
       protocol = MelotronCodexSaga::MusicResearchProtocol
-      [protocol, { "artist_id" => artist_id }, protocol.request(artist_id: artist_id)]
+      [protocol, { "artist_id" => artist_id }, MelotronCodexSaga::EntityResearchProtocol.request(artist_id: artist_id)]
     else
       protocol = MelotronCodexSaga::ScreenResearchProtocol
       data = { "reference" => reference }
       data["wikidata_qid"] = @seed.wikidata_qid if @seed.wikidata_qid
-      [protocol, data, protocol.request(reference: reference, wikidata_qid: @seed.wikidata_qid)]
+      [protocol, data, MelotronCodexSaga::EntityResearchProtocol.request(reference: reference, wikidata_qid: @seed.wikidata_qid)]
     end
     raise MelotronCodexSaga::Unavailable unless current_seed?
     result = contract.validate_result(input, @transport.generate(envelope))

@@ -244,6 +244,28 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
   end
 
+  test "scoped explicit null quota policy never accepts missing malformed or exhausted windows or paid credits" do
+    policy = IncludedQuota.new(account:"fictional-account", verified:true, allow_reported_null_secondary:true)
+    valid = {"usedPercent"=>10}
+    [ {"primary"=>valid}, {"primary"=>nil,"secondary"=>nil},
+      {"primary"=>{"usedPercent"=>80},"secondary"=>nil}, {"primary"=>valid,"secondary"=>{}},
+      {"primary"=>valid,"secondary"=>{"usedPercent"=>"10"}}, {"primary"=>valid,"secondary"=>{"usedPercent"=>80}} ].each do |windows|
+      channel = FakeChannel.new(windows: windows)
+      assert_raises(UnverifiedQuotaWindow) { policy.verify!(AppServerClient.new(channel)) }
+      refute channel.requests.any? { |message| message[:method] == "thread/start" }
+    end
+    [nil, valid].each do |secondary|
+      channel = FakeChannel.new(windows: {"primary"=>valid,"secondary"=>secondary})
+      assert_nothing_raised { policy.verify!(AppServerClient.new(channel)) }
+    end
+    paid = FakeChannel.new(credits:true, windows: {"primary"=>valid,"secondary"=>nil})
+    assert_raises(Unavailable) { policy.verify!(AppServerClient.new(paid)) }
+    incomplete = FakeChannel.new(omit_rate_limit_reached:true, windows: {"primary"=>valid,"secondary"=>nil})
+    assert_raises(Unavailable) { policy.verify!(AppServerClient.new(incomplete)) }
+    wrong = IncludedQuota.new(account:"wrong-account", verified:true, allow_reported_null_secondary:true)
+    assert_raises(Unavailable) { wrong.verify!(AppServerClient.new(FakeChannel.new(windows: {"primary"=>valid,"secondary"=>nil}))) }
+  end
+
   test "unknown quota window emits a fixed diagnostic without disclosing any account values" do
     channel = FakeChannel.new(windows: { "primary" => { "usedPercent" => 1 }, "secondary" => nil })
     provider = AppServer.new(quota: quota, channel_factory: -> { channel })

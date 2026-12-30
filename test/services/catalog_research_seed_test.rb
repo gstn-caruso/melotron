@@ -44,6 +44,28 @@ class CatalogResearchSeedTest < ActiveSupport::TestCase
     assert inventory.current?(artist)
   end
 
+  test "general job transport emits distinct public-only envelope" do
+    film = movie("Private folder", "tt1000001")
+    film.create_imdb_title_match!(imdb_id: "tt1000001", media_identity: film.imdb_identity)
+    film.reload
+    film.record_catalog_metadata("wikidata", {"url"=>"https://www.wikidata.org/wiki/Q1","imdb_id"=>"tt1000001"}, input_id:"tt1000001")
+    seed = CatalogResearchSeed.for(film.reload)
+    calls = []
+    transport = Object.new
+    transport.define_singleton_method(:generate) do |envelope|
+      calls << envelope
+      {"seed_qid"=>"Q1","seed_title"=>"Public title","recommendations"=>[]}
+    end
+    names = %w[MELOTRON_ENTITY_RESEARCH_ENABLED MELOTRON_ENTITY_RESEARCH_SOCKET]
+    old = ENV.to_h.slice(*names)
+    ENV.update("MELOTRON_ENTITY_RESEARCH_ENABLED"=>"1","MELOTRON_ENTITY_RESEARCH_SOCKET"=>"/nonexistent")
+    model = CatalogEntityResearchModel.new(seed, source: @source, transport: transport)
+    assert_equal "Q1", model.generate(reference: seed.reference).fetch("seed_qid")
+    assert_equal({"version"=>1,"kind"=>"catalog_entity_research","reference"=>"movie:tt1000001","wikidata_qid"=>"Q1"}, calls.sole)
+  ensure
+    names&.each { |name| ENV[name] = old[name] }
+  end
+
   private
 
   def movie(title,id)

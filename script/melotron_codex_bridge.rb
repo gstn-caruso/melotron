@@ -6,6 +6,10 @@ require_relative "../lib/melotron_codex_saga/app_server"
 %w[OPENAI_API_KEY CODEX_API_KEY CENTRO_MCP_TOKEN].each { |name| ENV.delete(name) }
 quota = MelotronCodexSaga::IncludedQuota.new(account: ENV["MELOTRON_CODEX_ACCOUNT"],
   verified: ENV["MELOTRON_CODEX_INCLUDED_VERIFIED"] == "1")
+entity_enabled = ENV["MELOTRON_CODEX_ENTITY_RESEARCH_VERIFIED"] == "1"
+entity_quota = MelotronCodexSaga::IncludedQuota.new(account: ENV["MELOTRON_CODEX_ACCOUNT"],
+  verified: ENV["MELOTRON_CODEX_INCLUDED_VERIFIED"] == "1",
+  allow_reported_null_secondary: entity_enabled && ENV["MELOTRON_CODEX_ENTITY_RESEARCH_NULL_SECONDARY_VERIFIED"] == "1")
 surfaces = ENV.fetch("MELOTRON_CODEX_SECTION_DESIGN_SURFACES", "").split(",").map(&:strip).reject(&:empty?)
 work_refs = ENV.fetch("MELOTRON_CODEX_WORK_DESIGN_PILOT", "").split(",").map(&:strip).reject(&:empty?)
 context_refs = ENV.fetch("MELOTRON_CODEX_LUNA_CONTEXT_PILOT", "").split(",").map(&:strip).reject(&:empty?)
@@ -13,7 +17,7 @@ screen_research_refs = ENV.fetch("MELOTRON_CODEX_SCREEN_RESEARCH_PILOT", "").spl
 research_ids = ENV.fetch("MELOTRON_CODEX_MUSIC_RESEARCH_PILOT", "").split(",").map(&:strip).reject(&:empty?)
 provider = MelotronCodexSaga::AppServer.new(quota: quota, section_enabled: ENV["MELOTRON_CODEX_SECTION_DESIGN_VERIFIED"] == "1",
   section_surfaces: surfaces, work_enabled: ENV["MELOTRON_CODEX_WORK_DESIGN_VERIFIED"] == "1", work_pilot: work_refs, context_enabled: ENV["MELOTRON_CODEX_LUNA_CONTEXT_VERIFIED"] == "1", context_pilot: context_refs,
-  research_enabled: ENV["MELOTRON_CODEX_MUSIC_RESEARCH_VERIFIED"] == "1", research_pilot: research_ids, entity_research_enabled: ENV["MELOTRON_CODEX_ENTITY_RESEARCH_VERIFIED"] == "1",
+  research_enabled: ENV["MELOTRON_CODEX_MUSIC_RESEARCH_VERIFIED"] == "1", research_pilot: research_ids, entity_research_enabled: entity_enabled, entity_research_quota: entity_quota,
   screen_research_enabled: ENV["MELOTRON_CODEX_SCREEN_RESEARCH_VERIFIED"] == "1", screen_research_pilot: screen_research_refs)
 begin
   MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider).run
