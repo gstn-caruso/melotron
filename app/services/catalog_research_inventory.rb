@@ -48,7 +48,12 @@ class CatalogResearchInventory
       decisions = decisions.where(imdb_id: id)
     end
     scope = model.in_source(@source).where(kind: kind)
-    scope.where(id: matches.select(field)).or(scope.where(id: decisions.select(field))).with_catalog_metadata_identities
+    public_only = if id
+      scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id)
+    else
+      scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') IS NOT NULL")
+    end
+    scope.where(id: matches.select(field)).or(scope.where(id: decisions.select(field))).or(public_only).with_catalog_metadata_identities
   end
 
   def albums

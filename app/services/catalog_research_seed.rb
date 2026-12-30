@@ -13,11 +13,13 @@ class CatalogResearchSeed
     return unless entry.available?
     case entry.kind
     when "movie", "series", "video", "episode"
-      id = CatalogEnrichmentIdentity.screen(entry)
+      id = CatalogPublicIdentity.imdb_reference(entry)
       return unless id
       material = entry.imported_metadata.slice("wikidata", "cinemeta").transform_values do |data|
         data.slice("url", "imdb_id", "genres", "tags", "credits", "franchise")
       end
+      proof = CatalogPublicIdentity.current(entry)
+      material["public_identity"] = proof.slice("provider", "qid", "imdb_id", "evidence") if proof && proof["imdb_id"] == id
       build(entry.kind, id, material, verified_qid(entry, id))
     when "album"
       data = entry.imported_metadata["musicbrainz"]
@@ -49,6 +51,8 @@ class CatalogResearchSeed
   end
 
   def self.verified_qid(entry, id)
+    proof = CatalogPublicIdentity.current(entry)
+    return proof["qid"] if proof && proof["provider"] == "wikidata" && proof["imdb_id"] == id
     data = entry.imported_metadata["wikidata"]
     return unless data.is_a?(Hash) && data["imdb_id"] == id && data["input_id"] == id &&
       data["checked_at"].is_a?(Integer)

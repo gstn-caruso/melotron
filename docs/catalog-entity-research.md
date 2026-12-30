@@ -20,8 +20,7 @@ La programación no se registra cuando está deshabilitada. Los controles
   No se prometen tres llamadas reales/minuto: cada turno puede durar más y
   deben respetarse presupuesto, cuota, rate limits y espera del proveedor.
 
-Una película, serie, video o episodio necesita identidad IMDb oficial o
-confirmada y apropiada al catálogo (episodios: padre y numeración comprobados).
+Una película, serie, video o episodio necesita identidad IMDb oficial, confirmada o públicamente corroborada con prueba vigente y apropiada al catálogo (episodios: padre y numeración comprobados).
 Una saga es elegible sólo con franquicia pública común comprobada por dos o
 más obras distintas; un título o carpeta privada no sirve. Un álbum requiere
 MusicBrainz release-group vigente y una correspondencia Wikidata verificable
@@ -29,7 +28,7 @@ para obtener sus relaciones; cuando no existe, no se inventa una asociación.
 Las bandas/artistas se investigan por MBID de créditos públicos persistidos,
 sin usar gustos ni historial de reproducción para elegir consultas.
 Las pistas no generan miles de turnos propios: contribuyen identidades de
-artistas. Otros videos, discos, sagas o episodios sin identidad confiable
+artistas. Las identidades públicas sin IMDb (salvo franquicias QID y álbumes MBID) aún no son semillas. Otros videos, discos, sagas o episodios sin identidad confiable
 quedan pendientes de enriquecimiento convencional.
 
 Las fuentes son Wikidata (consultas tipadas predefinidas), MusicBrainz y

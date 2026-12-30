@@ -24,7 +24,12 @@ class ExternalWorkDiscoveries
       seed = CatalogResearchSeed.for(@entry)
       if seed
         research = PublicWorkResearch.find_by(seed_kind: seed.kind, seed_id: seed.id)
-        research&.publication&.fetch("recommendations", [])&.first(MelotronCodexSaga::ScreenResearchProtocol::MAX_RECOMMENDATIONS) || []
+        publication = research&.publication
+        if publication && (!seed.wikidata_qid || seed.wikidata_qid == publication["seed_qid"])
+          publication.fetch("recommendations").first(MelotronCodexSaga::ScreenResearchProtocol::MAX_RECOMMENDATIONS)
+        else
+          []
+        end
       else
         []
       end
@@ -40,7 +45,8 @@ class ExternalWorkDiscoveries
         [@visible_items.where(kind: %w[movie video episode]), :media_item_id]
       scope.where(id: ImdbTitleMatch.where(imdb_id: id).select(field))
         .or(scope.where(id: ImdbMatchDecision.where(imdb_id: id, status: "confirmed").select(field)))
-        .with_catalog_metadata_identities.order(:id).find { |entry| CatalogEnrichmentIdentity.screen(entry) == id }
+        .or(scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id))
+        .with_catalog_metadata_identities.order(:id).find { |entry| CatalogPublicIdentity.imdb_reference(entry) == id }
     when "musicbrainz_release_group"
       collections.where(kind: "album").where("json_extract(catalog_metadata, '$.sources.musicbrainz.release_group_id') = ?", id)
         .with_catalog_metadata_identities.order(:id).find { |entry| CatalogResearchSeed.for(entry)&.id == id }
@@ -90,7 +96,8 @@ class ExternalWorkDiscoveries
     scope.where(imdb_id: id).or(scope.where("relative_path LIKE ?", "%#{id}%"))
       .or(scope.where(id: ImdbTitleMatch.where(imdb_id: id).select(field)))
       .or(scope.where(id: ImdbMatchDecision.where(imdb_id: id, status: "confirmed").select(field)))
-      .with_catalog_metadata_identities.any? { |entry| entry.catalog_imdb_id == id }
+      .or(scope.where("json_extract(catalog_metadata, '$.sources.public_identity.imdb_id') = ?", id))
+      .with_catalog_metadata_identities.any? { |entry| CatalogPublicIdentity.imdb_reference(entry) == id || entry.catalog_imdb_id == id }
   end
 
   def owned_title?(scope, candidate)

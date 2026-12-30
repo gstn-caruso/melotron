@@ -6,8 +6,8 @@ class CatalogResearchSchedule
   MAX_DAY = 120
   DEFAULT_DAY = 24
   PREFIX = "entity:"
-  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) })
-    @source, @inventory, @model_factory = source, inventory, model_factory
+  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, sleeper: ->(seconds) { sleep(seconds) })
+    @source, @inventory, @model_factory, @sleeper = source, inventory, model_factory, sleeper
   end
 
   def tick(now: Time.current)
@@ -17,8 +17,15 @@ class CatalogResearchSchedule
       return if blocked? || attempts_today(now) >= daily_limit
       seed = due_seed(now)
       return unless seed
-      PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
-        signature: signature(seed), now: now, ttl: TTL)
+      # Respect provider pacing across the transition between the ordinary
+      # metadata process and the separate host research process.
+      @sleeper.call(1.1)
+      begin
+        PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
+          signature: signature(seed), now: now, ttl: TTL)
+      ensure
+        @sleeper.call(1.1)
+      end
     end
   rescue CatalogProviderLookupLock::Busy
     nil

@@ -34,8 +34,12 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     assert_equal 1, model.calls.size
     assert_equal 1, MediaItem.count
 
-    hidden = item(source, "Different local title", "tt1000002")
-    hidden.create_imdb_title_match!(imdb_id: "tt1000002", media_identity: hidden.imdb_identity)
+    hidden = item(source, "Different local title", nil)
+    hidden.record_catalog_metadata("public_identity", {"kind"=>"movie", "provider"=>"wikidata", "qid"=>"Q2",
+      "imdb_id"=>"tt1000002", "entity_url"=>"https://www.wikidata.org/wiki/Q2",
+      "fingerprint"=>CatalogPublicIdentity.fingerprint(hidden), "evidence"=>"exact_title_year_type"}, input_id:"Q2")
+    assert_equal "tt1000002", CatalogPublicIdentity.imdb_reference(hidden.reload)
+    assert_equal "movie:tt1000002", CatalogResearchSeed.for(hidden).reference
     get media_item_path(movie)
     assert_select "#local-discovery-title", count: 1
     assert_select "section[aria-labelledby='local-discovery-title'] [data-external-discovery-id='imdb:tt1000002']", count: 1 do
@@ -145,6 +149,24 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     assert_nil ScreenResearchInput.new(movie.reload).wikidata_qid
     assert_raises(MelotronCodexSaga::Unavailable) { model.generate(reference: input.reference) }
     assert_equal 1, calls.size
+  end
+
+  test "corrected current Wikidata identity suppresses old recommendations without deleting publication" do
+    source = MediaSource.new
+    profile = Profile.create!(name: "Fixture")
+    film = item(source, "Seed film", SEED)
+    film.create_imdb_title_match!(imdb_id: SEED, media_identity: film.imdb_identity)
+    film.reload
+    film.record_catalog_metadata("wikidata", {"url"=>"https://www.wikidata.org/wiki/Q1", "imdb_id"=>SEED}, input_id: SEED)
+    seed = CatalogResearchSeed.for(film.reload)
+    assert PublicWorkResearch.refresh(kind:"movie", seed_id:SEED, signature:seed.signature, model:Model.new(packet, []))
+    post sign_in_path, params: { profile_id: profile.id }
+    get media_item_path(film)
+    assert_select "[data-external-discovery-id]", count: 5
+    film.record_catalog_metadata("wikidata", {"url"=>"https://www.wikidata.org/wiki/Q8", "imdb_id"=>SEED}, input_id: SEED)
+    get media_item_path(film)
+    assert_select "[data-external-discovery-id]", count: 0
+    assert_equal packet, PublicWorkResearch.sole.publication
   end
 
   private

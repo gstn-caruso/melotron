@@ -91,6 +91,6 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
 
   def scheduler(fail: false)
     CatalogResearchSchedule.new(source: MediaSource.new, inventory: Inventory.new(@seeds),
-      model_factory: ->(seed) { Model.new(seed, @calls, fail) })
+      model_factory: ->(seed) { Model.new(seed, @calls, fail) }, sleeper: ->(_seconds) {})
   end
 end
