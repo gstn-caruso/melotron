@@ -1,10 +1,17 @@
 <% rotten_tomatoes = @film_sources&.fetch("rotten_tomatoes", nil) %>
 <% letterboxd = @film_sources&.fetch("letterboxd", nil) %>
 <% if rotten_tomatoes&.rating || letterboxd&.rating %>
-  <p class="movie-external-scores">
+  <p class="movie-external-scores screen-external-scores">
     <% if rotten_tomatoes&.rating %>
-      <%= link_to rotten_tomatoes.url, rel: "noreferrer" do %>
-        Rotten Tomatoes <strong><%= number_to_percentage(rotten_tomatoes.rating, precision: 0) %></strong>
+      <% score = number_to_percentage(rotten_tomatoes.rating, precision: 0) %>
+      <%= link_to rotten_tomatoes.url, rel: "noreferrer", class: "tomatometer-score", title: "Rotten Tomatoes",
+        aria: { label: "Rotten Tomatoes: #{score}" } do %>
+        <svg class="tomatometer-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path fill="#ef5350" d="M12 6.8c-6-5.1-12.2 3.2-9 9.1C5.1 20 8.5 21.5 12 21c3.5.5 6.9-1 9-5.1 3.2-5.9-3-14.2-9-9.1Z"/>
+          <path fill="#a5d67a" d="M12 8 6 4.6l5.1.8L12 2l1.1 3.4 5.2-.8L12 8Z"/>
+          <path d="M7 12c-.9 1.4-.6 2.8.2 3.8" stroke="#ffd3d1" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+        </svg>
+        <strong><%= score %></strong>
       <% end %>
       <% if rotten_tomatoes.rating_date %><small><%= time_tag(rotten_tomatoes.rating_date, format: t("catalog.date_format")) %></small><% end %>
     <% end %>

@@ -14,7 +14,7 @@
         <p class="detail-meta"><%= presentation.metadata %></p>
       <% end %>
       <%= render "screen_score", item: item if @discussion %>
-      <%= render "movie_external_scores" if @discussion %>
+      <%= render "media/external_screen_scores" if @discussion %>
       <%= render "media/screen_primary_actions", item: item, activity: @entry, context: @saga_navigation&.item_params || {}, action_class: "movie-primary-actions", preferences: true, watch: true %>
       <% if @entry&.movie_hidden? %><p class="movie-hidden-status"><%= t("movie_preferences.hidden_status") %></p><% end %>
       <%= render "shared/detail_synopsis", description: brief_detail_description(item) %>

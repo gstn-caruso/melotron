@@ -12,6 +12,7 @@
     } do %>
       <p class="detail-meta"><%= [(t("series_episodes.distributions.#{collection.distribution}") if collection.declared_release?), entry_meta(collection), t(collection.declared_release? ? "series_episodes.chapter_count" : "catalog.episode_count", count: episodes.total), *collection.catalog_genres].compact_blank.join(" · ") %></p>
       <%= render "media/screen_score", item: collection %>
+      <%= render "media/external_screen_scores" %>
       <div class="detail-actions series-primary-actions">
         <% if episodes.play_entry %>
           <% entry = episodes.play_entry.entry %>

@@ -95,10 +95,15 @@ class CatalogScoresTest < ActionDispatch::IntegrationTest
       get media_collection_path(series)
       assert_equal 97, series.reload.external_film_sources.fetch("rotten_tomatoes").rating
       assert_select ".screen-score strong", text: "8,1/10"
+      assert_select '.tomatometer-score[href="https://www.rottentomatoes.com/tv/orbita"][aria-label="Rotten Tomatoes: 97%"]' do
+        assert_select 'svg.tomatometer-icon[aria-hidden=true]', count: 1
+        assert_select "strong", text: "97%"
+      end
       assert_select ".film-links, .imdb-episode-ratings", count: 0
       assert_select ".episode-imdb-score", text: "IMDb 9,3/10"
       get media_item_path(episode)
       assert_select ".screen-score strong", text: "9,3/10"
+      assert_select ".tomatometer-score", count: 0
       assert_select "a[href='https://www.imdb.com/title/tt1234569/']", count: 0
     end
   ensure
