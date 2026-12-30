@@ -484,8 +484,7 @@ en:
     playlist_added_to_queue: Added all tracks from “%{title}” to the queue.
     remove_from_queue: Remove from queue
     move_track: Move track
-    move_track_up: Move track up
-    move_track_down: Move track down
+    track_moved_in_queue: Moved “%{title}” to position %{position}.
     move_track_hint: Use ↑ and ↓ to move. Press OK to finish.
   films:
     synopsis_source: Wikipedia excerpt

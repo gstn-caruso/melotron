@@ -46,6 +46,8 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   let noticeTimer;
   let draggedTrack;
   let dropTarget;
+  let touchDrag;
+  let suppressedTouchClick;
   let pageView;
   let pagePlaylistId;
   let pageTracks = new Map();
@@ -85,7 +87,13 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   }
 
   function moveQueueTrack(track, position) {
-    if (playbackQueue.move(track, position)) updateOrderControls();
+    if (!playbackQueue.move(track, position)) return;
+
+    updateOrderControls();
+    clearTimeout(noticeTimer);
+    queueStatus.classList.add("sr-only");
+    queueStatus.textContent = queueStatus.dataset.movedLabel
+      .replace(/%{(title|position)}/g, (_, field) => field === "title" ? track.title : String(position + 1));
   }
 
   function removeQueueTrack(track) {
@@ -133,15 +141,6 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
       entry.querySelector("[data-queue-title]").id = trackTitleId;
       entry.querySelector("[data-queue-action='move']").setAttribute("aria-describedby", `${trackTitleId} album-queue-move-hint`);
       entry.querySelector("[data-queue-action='remove']").setAttribute("aria-describedby", trackTitleId);
-      const number = entry.querySelector("[data-queue-index]");
-      if (number) number.textContent = index + 1;
-      for (const [action, disabled] of [["move-up", index === 0], ["move-down", index === upcoming.length - 1]]) {
-        const control = entry.querySelector(`[data-queue-action='${action}']`);
-        if (control) {
-          control.disabled = disabled;
-          control.setAttribute("aria-describedby", trackTitleId);
-        }
-      }
       return entry;
     });
     resetQueueDrag();
@@ -153,11 +152,7 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
 
     const updatedIndex = upcoming.indexOf(focusedTrack);
     const entry = entries[updatedIndex >= 0 ? updatedIndex : Math.min(focusedIndex, entries.length - 1)];
-    let control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
-    if (control?.disabled) {
-      const opposite = focusedAction === "move-up" ? "move-down" : "move-up";
-      control = entry?.querySelector(`[data-queue-action="${opposite}"]:not(:disabled)`) || entry?.querySelector("[data-queue-action='remove']");
-    }
+    const control = entry?.querySelector(`[data-queue-action="${focusedAction}"]`);
     if (moving) setMovingGrip(updatedIndex >= 0 ? control : undefined);
     focusControl(control || queueClose);
   }
@@ -171,7 +166,10 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     queue.hidden = !open;
     queueToggle.setAttribute("aria-expanded", String(open));
     if (open) renderQueue();
-    else setMovingGrip();
+    else {
+      setMovingGrip();
+      resetQueueDrag();
+    }
     syncQueueLayout();
   }
 
@@ -538,6 +536,11 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   }
 
   queueTracks.addEventListener("click", (event) => {
+    if (event.pointerType === "touch" && event.pointerId === suppressedTouchClick) {
+      suppressedTouchClick = undefined;
+      event.preventDefault();
+      return;
+    }
     const button = event.target.closest("button[data-queue-action]");
     if (!button) return;
 
@@ -545,8 +548,6 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
     switch (button.dataset.queueAction) {
       case "play": selectTrack(track); break;
       case "remove": removeQueueTrack(track); break;
-      case "move-up": moveQueueTrack(track, queueEntryIndex(button) - 1); break;
-      case "move-down": moveQueueTrack(track, queueEntryIndex(button) + 1); break;
       case "move":
         setMovingGrip(button.matches(movingGripSelector) ? undefined : button);
         focusControl(button);
@@ -571,11 +572,31 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   }
 
   function resetQueueDrag() {
+    touchDrag = undefined;
     draggedTrack = undefined;
     clearDropTarget();
   }
 
+  function markDropTarget(target, clientY) {
+    clearDropTarget();
+    if (!target || !queueTracks.contains(target)) return;
+
+    dropTarget = target;
+    const bounds = target.getBoundingClientRect();
+    target.dataset.drop = clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+  }
+
+  function finishQueueDrag() {
+    const track = draggedTrack;
+    const from = renderedTracks.indexOf(track);
+    let position = dropTarget ? queueEntryIndex(dropTarget) + (dropTarget.dataset.drop === "after" ? 1 : 0) : -1;
+    if (position > from) position -= 1;
+    resetQueueDrag();
+    if (track && position >= 0) moveQueueTrack(track, position);
+  }
+
   queueTracks.addEventListener("dragstart", (event) => {
+    if (touchDrag) { event.preventDefault(); return; }
     const grip = event.target.closest("[data-queue-action='move']");
     if (!grip) return;
     setMovingGrip();
@@ -586,14 +607,11 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   queueTracks.addEventListener("dragover", (event) => {
     if (!draggedTrack) return;
     const target = event.target.closest(".album-queue-entry");
-    if (!target) return;
+    if (!target) { clearDropTarget(); return; }
 
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    clearDropTarget();
-    dropTarget = target;
-    const bounds = target.getBoundingClientRect();
-    target.dataset.drop = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+    markDropTarget(target, event.clientY);
   });
   queueTracks.addEventListener("dragleave", (event) => {
     if (!queueTracks.contains(event.relatedTarget)) clearDropTarget();
@@ -602,15 +620,47 @@ function initializeAlbumPlayer(session, { reload = false } = {}) {
   queueTracks.addEventListener("drop", (event) => {
     if (!draggedTrack || !dropTarget) return;
     event.preventDefault();
-
-    const track = draggedTrack;
-    const from = renderedTracks.indexOf(track);
-    const targetIndex = queueEntryIndex(dropTarget);
-    let position = targetIndex + (dropTarget.dataset.drop === "after" ? 1 : 0);
-    if (position > from) position -= 1;
-    resetQueueDrag();
-    moveQueueTrack(track, position);
+    finishQueueDrag();
   });
+
+  // Native HTML drag events cover the mouse, but touch cannot rely on them.
+  // Capture only the grip; the rest of the queue remains normally scrollable.
+  queueTracks.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch" || !event.isPrimary || event.button !== 0) return;
+    suppressedTouchClick = undefined;
+    const grip = event.target.closest("[data-queue-action='move']");
+    const track = renderedTracks[queueEntryIndex(grip)];
+    if (!grip || !track) return;
+
+    touchDrag = { id: event.pointerId, track, grip, originY: event.clientY };
+    grip.setPointerCapture?.(event.pointerId);
+  });
+  queueTracks.addEventListener("pointermove", (event) => {
+    if (touchDrag?.id !== event.pointerId) return;
+    if (!draggedTrack && Math.abs(event.clientY - touchDrag.originY) < 6) return;
+
+    if (!draggedTrack) {
+      setMovingGrip();
+      focusControl(touchDrag.grip);
+      draggedTrack = touchDrag.track;
+    }
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".album-queue-entry");
+    markDropTarget(target, event.clientY);
+  });
+  queueTracks.addEventListener("pointerup", (event) => {
+    if (touchDrag?.id !== event.pointerId) return;
+    if (!draggedTrack) { resetQueueDrag(); return; }
+
+    suppressedTouchClick = event.pointerId;
+    event.preventDefault();
+    markDropTarget(document.elementFromPoint(event.clientX, event.clientY)?.closest(".album-queue-entry"), event.clientY);
+    finishQueueDrag();
+  });
+  for (const eventName of ["pointercancel", "lostpointercapture"]) {
+    queueTracks.addEventListener(eventName, (event) => {
+      if (touchDrag?.id === event.pointerId) resetQueueDrag();
+    });
+  }
 
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.isComposing || !remoteBackKeys.includes(event.key)) return;

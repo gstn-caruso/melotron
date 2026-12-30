@@ -161,6 +161,7 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   min-height: calc(var(--dock-height) + env(safe-area-inset-bottom));
   padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   border-top: 1px solid var(--border);
+  border-radius: 14px 14px 0 0;
 }
 
 .album-dock-track { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -184,17 +185,17 @@ body:has(.music-session[data-active]:not([hidden])) .page { padding-bottom: calc
   height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 9px;
   background: transparent;
   color: var(--muted);
 }
 .album-control span { display: grid; place-items: center; }
-:is(.album-dock, .album-queue, .album-fullscreen-header) .album-control { width: 44px; height: 44px; border-radius: 4px; }
+:is(.album-dock, .album-queue, .album-fullscreen-header) .album-control { width: 44px; height: 44px; }
 .album-dock .album-control.album-stop-after { width: auto; padding-inline: 6px; font-size: 11px; font-weight: 700; gap: 0; align-content: center; white-space: nowrap; }
 .album-stop-after[aria-pressed="true"] { background: var(--accent-tint); }
 .album-control:not(:disabled):hover { color: var(--text); background: var(--surface-hover); }
 .album-control:disabled { opacity: .35; cursor: default; }
-.album-control.album-control-primary { width: 44px; height: 44px; border-radius: 4px; color: var(--on-accent); background: var(--accent); }
+.album-control.album-control-primary { width: 44px; height: 44px; border-radius: 12px; color: var(--on-accent); background: var(--accent); }
 .album-control[aria-expanded="true"], .album-toggle[aria-pressed="true"]:not(:disabled) { color: var(--accent-text); }
 .album-toggle[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 :is(.album-play, .album-control-primary) [data-icon-pause] { display: none; }
@@ -284,9 +285,7 @@ body {
   pointer-events: none;
 }
 .album-queue-entry[data-drop="after"]::after { top: auto; bottom: 0; }
-.album-queue-actions { display: flex; align-items: center; }
-.album-queue-actions [data-queue-action="move-up"] svg { transform: rotate(180deg); }
-.album-queue-grip { cursor: grab; font-size: 11px; gap: 0; align-content: center; }
+.album-queue-grip { cursor: grab; touch-action: none; }
 .album-queue-grip:active { cursor: grabbing; }
 .album-queue-entry:has(.album-queue-grip[aria-pressed="true"]) { background: var(--accent-tint); }
 .album-queue-grip[aria-pressed="true"] { color: var(--accent-text); }
@@ -328,7 +327,6 @@ body {
 
 @media (max-width: 760px) {
   body { --queue-width: 100%; }
-  .album-queue-grip [data-queue-index] { display: none; }
   .album-queue { background: var(--surface); }
 }
 

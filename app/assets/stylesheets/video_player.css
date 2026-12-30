@@ -46,6 +46,7 @@
   gap: 2px clamp(8px, 1.5vw, 20px);
   padding: 6px max(var(--video-inset), env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(var(--video-inset), env(safe-area-inset-left));
   background: var(--surface);
+  border-radius: 14px 14px 0 0;
 }
 .video-view.is-idle [data-video-controls] { background: #000; }
 
@@ -70,7 +71,7 @@
   min-height: 44px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 9px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -92,7 +93,7 @@
 }
 
 .video-transport .video-icon { width: 44px; }
-.video-transport .video-toggle { width: 56px; background: var(--accent); color: var(--on-accent); }
+.video-transport .video-toggle { width: 56px; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
 .video-transport .video-toggle:not(:disabled):is(:hover, :focus-visible) { background: var(--accent); filter: brightness(1.11); }
 .video-transport .video-icon svg { width: 28px; height: 28px; }
 .video-transport .video-toggle svg { width: 32px; height: 32px; }
@@ -204,7 +205,7 @@
   min-height: 39px;
   padding: 7px 9px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 9px;
   background: transparent;
   color: var(--text);
   font-size: 14px;
