@@ -8,12 +8,15 @@ class MediaProbe
 
   def refresh
     @source.root
-    items = MediaItem.in_source(@source)
-    current = MediaFileMetadata.current_revision.merge(items).select(:media_item_id)
-    pending = items.where.not(id: current)
-    pending.find_each.count { |item| read(item) }
+    pending_items.find_each.count { |item| read(item) }
   rescue MediaSource::Unavailable
     0
+  end
+
+  def pending_items
+    items = MediaItem.in_source(@source)
+    current = MediaFileMetadata.current_revision.merge(items).select(:media_item_id)
+    items.where.not(id: current)
   end
 
   def audio_durations(tracks, cached_only: false)

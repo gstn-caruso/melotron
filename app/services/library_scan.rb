@@ -8,7 +8,7 @@ class LibraryScan
     @publisher = publisher
   end
 
-  def call
+  def call(changes: nil)
     root = @source.root
     LibraryScanLock.synchronize do
       tree = LibraryTree.new(root)
@@ -19,9 +19,28 @@ class LibraryScan
         .pluck(:relative_path, :media_collection_id).to_h { |path, id| [path, declared_series_roots.fetch(id)] }
       grouping = LibraryCollectionGrouping.new(root, sidecars: sidecars, declared_series_members: declared_series_members)
       interpreter = LibraryEntryInterpreter.new(tree, sidecars: sidecars, grouping: grouping)
-      entries = tree.each_file.filter_map { |path, stat| interpreter.interpret(path, stat) }
-      snapshot = LibrarySnapshot.new(folders: tree.folders, collections: grouping.collections, entries: entries)
-      count = @publisher.publish(snapshot)
+      entries = if changes
+        # Recheck the complete selected batch before publishing. A writer
+        # may have resumed copying an earlier candidate during interpretation.
+        interpreted = changes.files(tree).filter_map do |path, stat|
+          next unless changes.unchanged?(path, stat)
+
+          entry = interpreter.interpret(path, stat)
+          [entry, path, stat] if entry
+        end
+        interpreted.filter_map { |entry, path, stat| entry if changes.unchanged?(path, stat) }
+      else
+        tree.each_file.filter_map { |path, stat| interpreter.interpret(path, stat) }
+      end
+      return 0 if changes && entries.empty?
+
+      collections = grouping.collections
+      if changes
+        referenced = entries.map(&:collection_path).to_set
+        collections = collections.select { |collection| referenced.include?(collection.fetch(:relative_path)) }
+      end
+      snapshot = LibrarySnapshot.new(folders: tree.folders, collections: collections, entries: entries)
+      count = changes ? @publisher.publish(snapshot, incremental: true) : @publisher.publish(snapshot)
       Rails.cache.clear
       count
     end

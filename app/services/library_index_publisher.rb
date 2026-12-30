@@ -8,7 +8,7 @@ class LibraryIndexPublisher
     @source = source
   end
 
-  def publish(snapshot)
+  def publish(snapshot, incremental: false)
     scan_token = SecureRandom.hex
     standard_fields = { source_key: @source_key, scan_token: scan_token, available: true }
 
@@ -82,9 +82,14 @@ class LibraryIndexPublisher
       MovieSlug.assign_missing!(MediaItem.where(source_key: @source_key))
       SeriesSlug.assign_missing!(MediaCollection.where(source_key: @source_key))
 
-      MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
-      MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
-      LibraryIndex.upsert({ source_key: @source_key, folders: snapshot.folders, scan_token: scan_token }, unique_by: :source_key)
+      if incremental
+        folders = LibraryIndex.folders_for_key(@source_key) | snapshot.folders
+      else
+        MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
+        MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
+        folders = snapshot.folders
+      end
+      LibraryIndex.upsert({ source_key: @source_key, folders: folders, scan_token: scan_token }, unique_by: :source_key)
       CatalogSagaDiscovery.new(@source_key).incorporate(new_paths) if new_paths.any?
       changed_set_ids |= changed_identity_ids(MediaItem, known_movie_identities)
       changed_set_ids.uniq.each_slice(BATCH_SIZE) do |ids|
