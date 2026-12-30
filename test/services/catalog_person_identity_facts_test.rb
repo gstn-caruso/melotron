@@ -1,4 +1,5 @@
 require "test_helper"
+require "tmpdir"
 
 class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
   def identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
@@ -49,4 +50,23 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     assert_empty facts("P569" => [time_claim("P569", "+1912-01-01T00:00:00Z"), time_claim("P569", "+1912-01-02T00:00:00Z")])
     assert_empty facts("P569" => [time_claim("P569", "+1912-01-01T00:00:00Z")], "P570" => [time_claim("P570", "+1909-01-01T00:00:00Z")])
   end
+  test "negative cache date offsets are rejected despite Ruby Gregorian reverse-date syntax" do
+    valid = facts("P569" => [time_claim("P569", "+1912-01-01T00:00:00Z")])
+    assert CatalogPersonIdentityFacts.valid?(valid)
+    invalid = valid.deep_dup
+    invalid["life_dates"]["birth"]["month"] = -1
+    invalid["life_dates"]["birth"]["day"] = -1
+    assert_not CatalogPersonIdentityFacts.valid?(invalid)
+    Dir.mktmpdir do |directory|
+      root = Pathname.new(directory)
+      profile = CatalogPersonProfile.new(identity, root: root)
+      assert profile.store({ "identity_facts" => valid, "identity_facts_checked_at" => Time.current.to_i })
+      path = root.join(identity.id, "profile.json")
+      corrupted = JSON.parse(path.read).merge("identity_facts" => invalid)
+      path.write(corrupted.to_json)
+      assert_empty profile.details
+      assert_nil profile.life_date(event: :birth)
+    end
+  end
+
 end

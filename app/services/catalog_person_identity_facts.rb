@@ -37,8 +37,8 @@ class CatalogPersonIdentityFacts
     when 10
       date.keys.sort == (keys + ["month"]).sort && date["month"].is_a?(Integer) && date["month"].between?(1, 12)
     when 11
-      date.keys.sort == (keys + %w[month day]).sort && date["month"].is_a?(Integer) && date["day"].is_a?(Integer) &&
-        Date.valid_date?(date["year"], date["month"], date["day"], Date::GREGORIAN)
+      date.keys.sort == (keys + %w[month day]).sort && date["month"].is_a?(Integer) && date["month"].between?(1, 12) &&
+        date["day"].is_a?(Integer) && date["day"].between?(1, 31) && Date.valid_date?(date["year"], date["month"], date["day"], Date::GREGORIAN)
     else
       false
     end && first_possible(date) <= Date.current
