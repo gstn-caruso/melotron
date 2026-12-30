@@ -1,0 +1,19 @@
+# Borrador local: diseño del fondo de una obra
+
+**Sin activación ni publicación.** El diseño de texturas está en evaluación. El ejemplo paper/ink no se asocia a un título por nombre; tampoco implica imitar una carátula ni a un artista.
+
+El fondo de la ficha describe a una película, no a un archivo de video ni a un perfil. Una paleta acotada deriva de la carátula efectiva y el modelo Sol elige una referencia visual de las plantillas aprobadas usando tipo, géneros y argumento del inventario compartido. No se crea texto, código, CSS, una URL o una imagen arbitraria. El póster original sigue independiente y el arte manual conserva prioridad.
+
+## Flujo propuesto
+
+1. Resolver la carátula efectiva **en trabajo background** con la misma precedencia del endpoint de póster: imagen manual, caché comercial/local de la carátula, sidecar de póster explícito cuando exista. No considerar una captura de video. Para primera iteración, utilizar sólo arte local validado en caché, nunca descargar un recurso nuevo para extraer paleta.
+2. Decodificar de manera acotada una imagen 16×16 RGB con herramientas locales existentes, sin red (formatos imagen permitidos, tamaño/dimensiones, proceso con plazo y recursos limitados); MoviePosterPalette convierte los 768 bytes a uno de los seis tokens existentes. Los píxeles de poca cromaticidad no predominan sobre una zona de color significativa. Sin color significativo, usa mono. Sin un póster válido, permanece el fondo vigente por género.
+3. Guardar una proyección mínima de poster (digest de bytes/revisión de identidad, paleta, versión de extracción) separada de metadatos de proveedor. La actualización se produce después de la importación o corrección de portada, no al leerla. No recorrer todo el catálogo ni generar nuevas solicitudes si el digest y los metadatos relevantes no cambiaron.
+4. Reutilizar CatalogWorkDesign y su protocolo de solicitud/publicación: firma ligada a identidad/revisión de póster y metadatos compartidos; un resultado obsoleto nunca se publica. Utilizar la paleta cuantizada como una entrada cerrada (sin bytes, rutas o URLs). Si las referencias visuales aprobadas corresponden a los cinco motivos de cubierta existentes, reutilizarlos. Si no, introducir un campo explícito background.template con versión de contrato nueva, compatible con los diseños v1 previos. La paleta del fondo se conserva dentro de las seis opciones conocidas y el template se elige sólo entre las opciones finales aprobadas: por ahora se evalúan paper_ink y soft_gradient; no se fija aún un esquema. No sugerir nuevos motivos en producción hasta aprobación visual.
+5. El presentador entrega clases/tokens definidos por aplicación al CSS, no instrucciones de estilo del modelo. El fondo decorativo no modifica disposición de texto, controles o navegación. No hace falta rasterizar otra tapa si la operación elegida es sólo fondo. Si hay tapa generada aprobada para otra operación, su comportamiento conserva compatibilidad y prioridad de arte manual.
+
+## Acotación operativa
+
+La lectura GET no debe decodificar, consultar proveedores, llamar IA ni encolar. La integración eventual debe engancharse después de LibraryRefresh / importación de póster o edición de arte relevante, al terminar la persistencia. Sólo referencias del piloto (máximo tres) explícitamente habilitadas en app y host. Sol fijo, ambas ventanas de cupo conocidas y bajo 80 %, cero créditos pagos, sin fallback ni retry incierto. Los flags actuales permanecen desactivados. Sin nuevas tareas periódicas en esta etapa.
+
+El borrador implementa únicamente el clasificador puro con pruebas sintéticas. Pendientes la decisión de templates, el extractor local acotado, la persistencia de revisión/paleta, la extensión de contrato y la integración de presentador/job después de aprobación explícita.
