@@ -457,7 +457,7 @@ en:
     pause: Pause
     stop: Stop playback
     after_track: After track
-    stop_after_track: Stop after this track
+    stop_after_track: "After track: stop playback"
     cancel_stop_after_track: Cancel stop after this track
     shuffle: Shuffle
     repeat_off: Repeat off

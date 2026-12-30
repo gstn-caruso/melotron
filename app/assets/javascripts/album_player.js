@@ -193,9 +193,7 @@ function initializeAlbumPlayer(session) {
     if (stopAfter) {
       stopAfter.disabled = !playbackQueue.current;
       stopAfter.setAttribute("aria-pressed", String(playbackQueue.stopAfterCurrent));
-      const label = playbackQueue.stopAfterCurrent ? stopAfter.dataset.disableLabel : stopAfter.dataset.enableLabel;
-      stopAfter.setAttribute("aria-label", label);
-      stopAfter.title = label;
+      stopAfter.title = playbackQueue.stopAfterCurrent ? stopAfter.dataset.disableLabel : stopAfter.dataset.enableLabel;
     }
     if (!queue.hidden) renderQueue();
   }
