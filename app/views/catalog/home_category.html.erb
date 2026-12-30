@@ -28,7 +28,7 @@ end %>
   <% if @entries.present? %>
     <div class="media-grid" data-remote-grid>
       <%= render partial: "catalog/card", collection: @entries, as: :entry,
-        locals: { show_posters: true, focus_prefix: "home-category-#{@home_category.key}", focus_first: true,
+        locals: { show_posters: true, thematic_metadata: HomeTheme.enabled?, focus_prefix: "home-category-#{@home_category.key}", focus_first: true,
           audio_formats_by_entry: @audio_formats } %>
     </div>
   <% else %>

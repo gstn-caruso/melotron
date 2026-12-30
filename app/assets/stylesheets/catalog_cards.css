@@ -52,3 +52,8 @@
 .themed-home .media-card { display: flex; flex-direction: column; height: 100%; }
 .themed-home .media-card > :is(.card-heading, .card-title) { margin-top: auto; padding-top: 7px; min-height: calc(2.6em + 7px); align-self: stretch; }
 .themed-home .media-card > .card-heading { align-items: flex-start; }
+
+/* Exactly the existing muted subtitle style, two aligned facts without a separator. */
+.thematic-card-facts { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.theme-card-genre { min-width: 0; overflow-wrap: anywhere; }
+.theme-card-duration { margin-inline-start: auto; white-space: nowrap; }

@@ -42,7 +42,13 @@ class HomeThemeCatalogTest < ActiveSupport::TestCase
     count_queries = lambda do
       queries = 0
       callback = ->(*_, payload) { queries += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { catalog.editorial_previews }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        catalog.editorial_previews.flat_map(&:preview_entries).each do |entry|
+          facts = HomeCardFacts.new(entry)
+          facts.genre
+          facts.duration
+        end
+      end
       queries
     end
     first = count_queries.call

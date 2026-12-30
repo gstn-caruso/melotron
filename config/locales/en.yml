@@ -376,6 +376,22 @@ en:
       album: Album
       track: Track
       video: Video
+    card_genres:
+      action: "Action"
+      adventure: "Adventure"
+      comedy: "Comedy"
+      drama: "Drama"
+      horror: "Horror"
+      thriller: "Thriller"
+      crime: "Crime"
+      mystery: "Mystery"
+      fantasy: "Fantasy"
+      science_fiction: "Science fiction"
+      romance: "Romance"
+      animation: "Animation"
+      documentary: "Documentary"
+      history: "History"
+      biography: "Biography"
     themes:
       power: "Power, ambition and loyalty"
       identity: "Identity, belonging and autonomy"
