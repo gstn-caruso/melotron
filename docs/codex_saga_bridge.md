@@ -32,3 +32,59 @@ la lectura de cuenta/cupo no abre un turno. No iniciar inferencia mientras
 alguna ventana no sea verificable. En caso de fallo mantener el puente
 detenido, con el catálogo disponible; no restaurar una versión del guardia
 que pueda interpretar una ventana desconocida como autorizada.
+
+### Recibo durable y migración de un bloqueo anterior (borrador local)
+
+No se habilita ni reinicia automáticamente el puente existente. A partir de
+este cambio, el proceso de host requiere `MELOTRON_CODEX_TURN_JOURNAL` con un
+archivo **preexistente**, regular, privado (propietario UID del puente, sin
+permisos de grupo/otros y directorio privado) situado en almacenamiento
+persistente de host, **no** en el directorio RuntimeDirectory, el contenedor
+Rails ni `~/.codex`. No se crea un archivo ausente; no hay RPC, script de
+provisión, edición ni comando de desbloqueo. Su ausencia, corrupción,
+concurrencia, intento pendiente o retención bloquean la admisión incluso
+después de recrear un proceso. El diario se bloquea de forma exclusiva
+durante toda la vida del puente y cada append se confirma con fsync.
+
+El historial conserva una apertura revisada (`reviewed_start`, versión 1),
+una intención durable antes de enviar `turn/start` (nonce, época del servidor,
+ID de hilo efímero propio, digest del request), ACK del ID de turno exacto,
+recibo `terminal` sólo con la notificación exacta `turn/completed`, y
+`hold` en caso incierto, cooldown o excepción que exige revisión. La época
+combina PID informado por `server/diagnostics`, ID de arranque del sistema y
+start ticks del proceso. Una diferencia de época respecto de la apertura
+revisada impide el primer turno. Resultados y prompts, cuentas, credenciales
+y otros hilos no se escriben. Un ACK vacío de interrupción, tiempo transcurrido,
+tokens o proceso vivo no constituyen un recibo terminal. Incluso un recibo
+tardío tras un hold es evidencia, no permiso para liberarlo. Los estados
+terminales distinguibles son completed/interrupted/failed; no se confunde
+una falla terminal con una publicación exitosa.
+
+El formato de apertura revisada exige dos observaciones separadas por al
+menos dos segundos del mismo epoch, active_turns=0, queued_requests=0 y
+pending_requests=0; cada observación incluye epoch y timestamp ISO8601. Se
+requiere `admissions_paused_attested: true` expresamente. El campo
+`historical` contiene el ID del intento previo y `outcome: "indeterminate"`
+cuando no existe recibo (sólo una instalación verdaderamente nueva tiene
+histórico nulo). Este formato **no crea** una prueba: el App Server compartido
+no ofrece una operación atómica para congelar todas las admisiones de otros
+clientes. Los contadores son observaciones globales locales, no prueba del
+resultado de un turno efímero histórico ni de ausencia de trabajo futuro.
+
+Para una migración bloqueada, un operador debe aprobar y lograr exclusión
+efectiva de nuevas solicitudes (incluidos otros consumidores de ese mismo
+App Server), sin cancelar hilos ajenos, repetir dos diagnósticos de epoch y
+quiescencia durante esa exclusión, preservar el intento histórico fallido y
+su métrica, y documentarlo como abandonado/indeterminado, **nunca** como
+completed/interrupted sin identidad y recibo. Si no puede obtener exclusión
+real, no debe migrar. El puente conserva los registros y no puede liberar
+un hold por este borrador. Una futura operación de mantenimiento explícita
+y revisada deberá crear o reconciliar el diario sin borrar su evidencia;
+no se ejecuta desde un job, al mergear, al desplegar ni por timeout.
+
+Antes de activar cualquier trabajo posterior se mantiene la verificación
+de cuenta y cupo incluidas, límites y cooldown actuales. Cualquier ventana
+secundaria desconocida sigue rechazando inferencia en Director y relaciones
+musicales locales; la excepción anterior expresamente autorizada para la
+investigación general sigue limitada al contrato original y no se extiende.
+No se reintenta automáticamente ningún intento histórico.

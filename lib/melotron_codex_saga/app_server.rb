@@ -1,4 +1,6 @@
 require "socket"
+require "digest"
+require_relative "durable_turn_journal"
 require "timeout"
 require "websocket/driver"
 require_relative "protocol"
@@ -66,7 +68,7 @@ module MelotronCodexSaga
   class AppServerClient
     TEXT_ITEMS = %w[userMessage agentMessage reasoning].freeze
     TOKEN_EVENT = "thread/tokenUsage/updated"
-    attr_reader :token_usage
+    attr_reader :token_usage, :terminal_status
     TEXT_EVENTS = %w[item/agentMessage/delta item/reasoning/summaryTextDelta item/reasoning/textDelta item/reasoning/summaryPartAdded].freeze
     REJECTION = { code: -32601, message: "This editorial bridge does not permit agent requests." }.freeze
 
@@ -103,6 +105,8 @@ module MelotronCodexSaga
       @thread = thread
       @events.clear
       @token_usage = nil
+      @terminal_status = nil
+      @terminal_conflict = false
     end
 
     def result(turn)
@@ -120,7 +124,7 @@ module MelotronCodexSaga
           end
 
           if message["method"] == "turn/completed"
-            raise Unavailable unless params.dig("turn", "status") == "completed" && text
+            raise Unavailable unless observe_terminal(message, turn) && @terminal_status == "completed" && text
             return JSON.parse(text)
           end
           next if TEXT_EVENTS.include?(message["method"])
@@ -142,9 +146,13 @@ module MelotronCodexSaga
     # Reading a bounded extra window is not another turn or provider request.
     def collect_usage(turn)
       return @token_usage unless @thread && turn
-      @events.each { |message| observe_usage(message, turn) }
+      @events.each { |message| observe_usage(message, turn); observe_terminal(message, turn) }
       Timeout.timeout(0.5, Unavailable) do
-        loop { observe_usage(receive, turn) }
+        loop do
+          message = receive
+          observe_usage(message, turn)
+          observe_terminal(message, turn)
+        end
       end
     rescue Unavailable, IOError, SystemCallError, Timeout::Error, JSON::ParserError, KeyError, TypeError
       @token_usage
@@ -173,6 +181,21 @@ module MelotronCodexSaga
     def own_event?(message)
       @thread && message.dig("params", "threadId") == @thread &&
         (message["method"] == TOKEN_EVENT || message["method"] == "turn/completed" || message["method"].to_s.start_with?("item/"))
+    end
+
+    def observe_terminal(message, turn)
+      return false unless message["method"] == "turn/completed" && message.dig("params", "threadId") == @thread &&
+        message.dig("params", "turn", "id") == turn
+      explicit = message.dig("params", "turnId")
+      status = message.dig("params", "turn", "status")
+      if (explicit && explicit != turn) || !DurableTurnJournal::TERMINAL.include?(status) ||
+          (@terminal_status && @terminal_status != status)
+        @terminal_conflict = true
+        @terminal_status = nil
+      end
+      return false if @terminal_conflict
+      @terminal_status = status
+      true
     end
 
     def observe_usage(message, turn)
@@ -285,7 +308,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, journal: nil, epoch_resolver: ->(client) { ServerEpoch.read(client) }, channel_factory: nil, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -307,7 +330,10 @@ module MelotronCodexSaga
       @screen_research_enabled = screen_research_enabled
       @screen_research_pilot = ScreenResearchProtocol.pilot_ids(screen_research_pilot)
       @screen_research_sources_factory = screen_research_sources_factory
-      @channel_factory = channel_factory
+      @journal = journal
+      @epoch_resolver = epoch_resolver
+      @production_channel = channel_factory.nil?
+      @channel_factory = channel_factory || -> { AppServerChannel.new }
       @client_factory = client_factory
     end
 
@@ -428,9 +454,12 @@ module MelotronCodexSaga
     private
 
     def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil)
+      raise Unavailable if @production_channel && !@journal
+      @journal&.permit!
       channel = @channel_factory.call
       client = research ? PublicResearchClient.new(channel, research: research) : @client_factory.call(channel)
       quota.verify!(client)
+      epoch = @epoch_resolver.call(client) if @journal
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
         baseInstructions: (research ? contract::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",
         model: model, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)
@@ -439,29 +468,65 @@ module MelotronCodexSaga
       raise Unavailable unless valid_id?(thread)
       client.observe(thread)
 
-      # A failure after this point may have consumed a turn even if delivery failed.
+      # Seal the exact intention before the first potentially billable message.
+      params = { threadId: thread, input: [{ type: "text", text: contract.prompt(data), text_elements: [] }],
+        effort: effort, serviceTier: "default", environments: [], outputSchema: (contract.respond_to?(:schema_for) ? contract.schema_for(data) : contract::SCHEMA) }
+      intent = @journal&.start(epoch: epoch, thread: thread, digest: Digest::SHA256.hexdigest(JSON.generate(params)))
       started = true
       attempt["turn_started"] = true if attempt
-      reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: contract.prompt(data), text_elements: [] }],
-        effort: effort, serviceTier: "default", environments: [], outputSchema: (contract.respond_to?(:schema_for) ? contract.schema_for(data) : contract::SCHEMA))
+      reply = client.request("turn/start", params)
       turn = reply.fetch("turn").fetch("id")
-      raise Unavailable unless valid_id?(turn) && no_environment?(reply) && no_environment?(reply.fetch("turn"))
+      raise Unavailable unless valid_id?(turn)
+      @journal&.acknowledge(intent, turn: turn)
+      acknowledged = true
+      raise Unavailable unless no_environment?(reply) && no_environment?(reply.fetch("turn"))
       result = client.result(turn)
+      if @journal
+        usage = client.collect_usage(turn)
+        usage_collected = true
+        @journal.terminal(intent, turn: turn, status: client.terminal_status)
+      end
       started = false
       contract.validate_result(data, research ? research.publish(result) : result)
     rescue UnverifiedQuotaWindow
       raise
     rescue ProviderCooldown
-      client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
+      if started && valid_id?(thread) && valid_id?(turn) && (!@journal || !client.terminal_status)
+        client.interrupt(thread, turn)
+      end
+      if @journal
+        persist_hold("provider_cooldown")
+      end
       raise
     rescue Unavailable, Timeout::Error, SystemCallError, IOError, KeyError, TypeError, JSON::ParserError
-      client.interrupt(thread, turn) if started && valid_id?(thread) && valid_id?(turn)
-      raise(started ? Uncertain : Unavailable)
-    ensure
-      if attempt && client && valid_id?(turn)
-        attempt["tokens"] = client.collect_usage(turn)
+      if started
+        client.interrupt(thread, turn) if valid_id?(thread) && valid_id?(turn) && (!@journal || !client.terminal_status)
+        persist_hold("uncertain_turn") if @journal
+        raise Uncertain
       end
-      channel&.close
+      raise Unavailable
+    ensure
+      begin
+        if client && valid_id?(turn) && (attempt || @journal)
+          usage = client.collect_usage(turn) unless usage_collected
+          attempt["tokens"] = usage if attempt
+          # An exact late receipt is evidence, never authorization to release a hold.
+          if @journal && started && intent && acknowledged && client.terminal_status
+            @journal.terminal(intent, turn: turn, status: client.terminal_status)
+          end
+        end
+      rescue Unavailable
+        persist_hold("uncertain_turn") if @journal && started
+      ensure
+        channel&.close
+      end
+    end
+
+    def persist_hold(reason)
+      @journal.hold!(reason)
+    rescue Unavailable
+      # Any incomplete intent or failed write remains non-admissible.
+      nil
     end
 
     def valid_id?(value)

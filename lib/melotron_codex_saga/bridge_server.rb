@@ -18,9 +18,10 @@ module MelotronCodexSaga
     CALL_TIMEOUT = 270
     MAX_CALLS_PER_HOUR = 20
 
-    def initialize(path:, provider:, uid: Process.uid)
+    def initialize(path:, provider:, uid: Process.uid, journal: nil)
       @path = path
       @provider = provider
+      @journal = journal
       @uid = uid
       @mutex = Mutex.new
       @active = false
@@ -110,7 +111,7 @@ module MelotronCodexSaga
           raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
         end
       end
-      if @blocked || !admit_call?
+      if @blocked || !journal_permits? || !admit_call?
         if contract == DirectorRelationsProtocol || contract == EntityResearchProtocol && DirectorResearchProtocol.reference?(data["reference"])
           raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
         end
@@ -145,30 +146,43 @@ module MelotronCodexSaga
       warn "Melotron Codex: no inference; both quota windows must be known and below 80%."
       write_error(connection)
     rescue EntityResearchFailure => error
-      @mutex.synchronize { @blocked = true } if error.uncertain
+      block!("uncertain_turn") if error.uncertain
       cooldown = error.cooldown && { "group" => error.cooldown.group, "seconds" => error.cooldown.seconds }
       write_response(connection, "error" => "entity_research_failed", "attempt" => error.attempt,
         "uncertain" => error.uncertain, "cooldown" => cooldown)
     rescue ProviderCooldown => error
-      @mutex.synchronize { @blocked = true }
+      block!("provider_cooldown")
       write_response(connection, "error" => "provider_cooldown", "group" => error.group, "seconds" => error.seconds)
     rescue Uncertain
-      @mutex.synchronize { @blocked = true }
+      block!("uncertain_turn")
       write_error(connection)
     rescue Unavailable, IOError, SystemCallError, JSON::GeneratorError, TypeError
       write_error(connection)
     rescue StandardError
       # Never emit an exception containing untrusted inventory/response data to the journal.
       # Unexpected protocol failures require inspection before any additional turn.
-      @mutex.synchronize { @blocked = true }
+      block!("unexpected_failure")
       write_error(connection)
     end
 
     private
 
+    def journal_permits?
+      !@journal || @journal.permit!
+    rescue Unavailable
+      false
+    end
+
+    def block!(reason)
+      @mutex.synchronize { @blocked = true }
+      @journal&.hold!(reason)
+    rescue Unavailable
+      nil
+    end
+
     def reserve
       @mutex.synchronize do
-        return false if @active || @blocked
+        return false if @active || @blocked || !journal_permits?
         @active = true
       end
     end
