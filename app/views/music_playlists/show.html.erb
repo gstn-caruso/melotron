@@ -11,16 +11,7 @@
     <p class="detail-meta album-meta"><strong><%= t("playlists.playlist") %></strong><span><%= t("catalog.track_count", count: @entries.size) %></span></p>
     <div class="detail-actions album-actions">
       <% if playable.any? %>
-        <%= link_to media_item_path(playable.first.track, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
-          <%= icon(:play, size: 19) %> <%= t("playlists.play") %>
-        <% end %>
-        <%= render "media/album_play", label: t("playlists.play"), remote_focus: true, additional_classes: "button button-primary" %>
-        <% enqueue_label = t("player.enqueue_at_end") %>
-        <button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
-            aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
-            data-added-label="<%= t("player.playlist_added_to_queue", title: @playlist.title) %>" hidden>
-          <%= icon(:queue, size: 21) %>
-        </button>
+        <%= render "media/album_play_controls", first_track: playable.first.track, label: t("playlists.play"), release_title: @playlist.title %>
       <% end %>
       <%= link_to t("playlists.edit"), edit_music_playlist_path(@playlist), class: "button button-secondary" %>
       <%= link_to t("playlists.export"), export_music_playlist_path(@playlist), class: "button button-secondary", data: { turbo: false }, download: true %>
@@ -29,10 +20,7 @@
   <% end %>
   <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
     <% if @entries.any? %>
-      <div class="album-track-columns" aria-hidden="true">
-        <span>#</span><span><%= t("player.track_title") %></span>
-        <span title="<%= t("player.duration") %>"><%= icon(:clock, size: 17) %></span>
-      </div>
+      <%= render "media/audio_track_columns" %>
       <ol class="album-track-list">
         <% @entries.each_with_index do |entry, index| %>
           <% track = entry.track %>

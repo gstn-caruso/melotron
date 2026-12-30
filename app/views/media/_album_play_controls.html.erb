@@ -1,0 +1,11 @@
+<%# locals: (first_track:, label:, release_title:) %>
+<%= link_to media_item_path(first_track, reproducir: 1), class: "album-play button button-primary", data: { album_fallback: true } do %>
+  <%= icon(:play, size: 19) %> <%= label %>
+<% end %>
+<%= render "media/album_play", label: label, remote_focus: true %>
+<% enqueue_label = t("player.enqueue_at_end") %>
+<button type="button" class="album-play album-enqueue button button-secondary" data-queue-add-all
+    aria-label="<%= enqueue_label %>" title="<%= enqueue_label %>"
+    data-added-label="<%= t("player.playlist_added_to_queue", title: release_title) %>" hidden>
+  <%= icon(:queue, size: 21) %>
+</button>

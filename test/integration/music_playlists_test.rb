@@ -34,11 +34,20 @@ class MusicPlaylistsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".playlist-view h1", text: "Selección propia"
     assert_select "[data-album-player][data-playlist-id=?]", playlist.reload.playback_id
+    assert_select ".album-actions a[data-album-fallback][href=?]", media_item_path(@second, reproducir: 1), count: 1
+    assert_select ".album-actions button[data-album-play][hidden][data-remote-focus]", count: 1
+    assert_select ".album-actions button[data-queue-add-all][hidden][aria-label=?]", I18n.t("player.enqueue_at_end"), count: 1 do
+      assert_select "svg", count: 1
+    end
+    assert_select ".album-track-columns[aria-hidden=true]", count: 1
     assert_equal [media_stream_path(@second), media_stream_path(@first), media_stream_path(@first)],
       css_select("[data-audio-track]").map { |node| node["data-stream-url"] }
     assert_equal 3, css_select("[data-audio-track]").map { |node| node["data-playlist-entry-id"] }.uniq.size
     get browse_path, params: { tipo: "music" }
-    assert_select ".media-playlist[href=?]", music_playlist_path(playlist)
+    assert_select ".media-playlist[href=?]", music_playlist_path(playlist) do
+      assert_select ".card-image > .card-fallback > svg", count: 1
+      assert_select ".card-image > img[alt=''][loading=lazy][decoding=async][data-hide-on-error][src=?]", cover_music_playlist_path(playlist), count: 1
+    end
     get export_music_playlist_path(playlist)
     assert_response :success
     assert_equal "#EXTM3U\n./Música/Disco B/dos.flac\n./Música/Disco A/uno.flac\n./Música/Disco A/uno.flac\n", response.body
