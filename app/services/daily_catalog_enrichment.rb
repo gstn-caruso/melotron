@@ -20,11 +20,14 @@ class DailyCatalogEnrichment
     @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false, person_profiles: false, person_portrait_retry: nil)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false, person_profiles: false, person_portrait_retry: nil, person_portrait_retry_version: nil)
     validate!(limit, requests, seconds)
     raise ArgumentError, "Invalid music-only scope" unless [true, false].include?(music_only)
     raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit || music_only)
     raise ArgumentError, "MusicBrainz request budget exceeds daily limit" if music_only && requests && requests > DAILY_REQUESTS.fetch("musicbrainz")
+    if !person_portrait_retry_version.nil? && (!person_portrait_retry || !CatalogPersonProfile::PORTRAIT_RETRY_VERSIONS.include?(person_portrait_retry_version))
+      raise ArgumentError, "Invalid isolated portrait retry version"
+    end
     if person_portrait_retry
       raise ArgumentError, "Invalid isolated portrait retry" unless CatalogPersonProfilesImport.valid_retry_qids?(person_portrait_retry) &&
         !album_id && !music_only && !limit && !person_profiles && !discover_identities && requests && (1..18).cover?(requests) && seconds <= 300
@@ -52,7 +55,7 @@ class DailyCatalogEnrichment
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds if music_only
       begin
         if person_portrait_retry
-          @result[:portrait_retry] = CatalogPersonProfilesImport.new(@source, client: @budget).retry_portraits(person_portrait_retry)
+          @result[:portrait_retry] = CatalogPersonProfilesImport.new(@source, client: @budget).retry_portraits(person_portrait_retry, version: person_portrait_retry_version || CatalogPersonProfile::PORTRAIT_RETRY_VERSION)
         elsif person_profiles && !album_id && !music_only && @budget.available?("wikidata")
           @result[:person_profiles] = CatalogPersonProfilesImport.new(@source, client: @budget).call
         end
