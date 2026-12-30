@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161010) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161030) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -259,6 +259,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161010) do
     t.datetime "updated_at", null: false
     t.index ["source_key", "id"], name: "index_library_refresh_runs_on_source_key_and_id"
     t.index ["source_key"], name: "one_active_library_refresh_per_source", unique: true, where: "status IN ('queued', 'running')"
+  end
+
+  create_table "local_music_relation_plans", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "reference", null: false
+    t.string "state", default: "idle", null: false
+    t.boolean "dirty", default: false, null: false
+    t.string "request_token"
+    t.string "signature"
+    t.string "seed_signature"
+    t.json "publication"
+    t.datetime "generated_at"
+    t.datetime "enqueued_at"
+    t.integer "enqueue_attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "reference"], name: "index_local_music_relation_plans_on_source_key_and_reference", unique: true
   end
 
   create_table "media_activities", force: :cascade do |t|

@@ -67,8 +67,10 @@ module CatalogMetadata
     with_lock do
       return false unless available? && catalog_identity == identity
 
+      music_fingerprint=LocalMusicRelationRequests.fingerprint(self)
       document = catalog_metadata_snapshot.recording(provider, data, input_id: input_id, at: Time.current)
       update_columns(catalog_metadata: document)
+      LocalMusicRelationRequests.notify_entry(self,previous:music_fingerprint)
     end
     data.present? || input_id.present?
   end

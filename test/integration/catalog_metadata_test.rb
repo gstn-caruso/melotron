@@ -100,8 +100,26 @@ class CatalogMetadataTest < ActionDispatch::IntegrationTest
       assert_select ".catalog-credits dd", text: "Ana López (guitarra)"
       assert_select ".catalog-credits dd", text: "Sol Rey"
       assert_select "#related-media-title", text: "Música relacionada"
-      assert_select '[aria-labelledby="related-media-title"] .media-card[href=?]', media_collection_path(second.media_collection)
-      assert_select '[aria-labelledby="related-media-title"] .media-card', count: 1
+      assert_select '[aria-labelledby="related-media-title"] .external-discovery-item', count:0
+      assert_select '[aria-labelledby="related-media-title"] p',text:"Todavía no hay relaciones verificadas para esta obra."
+      seed=first.media_collection
+      target=second.media_collection
+      plan=LocalMusicRelationPlan.create!(source_key:source.key,reference:LocalMusicRelationsInput.reference(seed),state:"pending",request_token:"fixture")
+      model=Object.new
+      model.define_singleton_method(:allows?) { |_| true }
+      model.define_singleton_method(:generate) do |input|
+        {"selections"=>[{"ref"=>LocalMusicRelationsInput.reference(target),"evidence"=>[0]}]}
+      end
+      GenerateLocalMusicRelationsJob.new.perform(plan.id,"fixture",model:model)
+      assert_equal "completed",plan.reload.state
+      get media_item_path(first,reproducir:1),headers:{"Accept-Language"=>"es"}
+      assert_response :success
+      assert_select '[aria-labelledby="related-media-title"] a[href=?]',media_collection_path(target)
+      assert_select '[aria-labelledby="related-media-title"] .external-discovery-reason',count:1
+      assert_select '[aria-labelledby="related-media-title"] .external-discovery-item',count:1
+      target.update!(available:false)
+      get media_item_path(first,reproducir:1),headers:{"Accept-Language"=>"es"}
+      assert_select '[aria-labelledby="related-media-title"] .external-discovery-item',count:0
 
       get media_collection_path(first.media_collection), headers: { "Accept-Language" => "en" }
       assert_response :success

@@ -8,6 +8,7 @@ require_relative "context_protocol"
 require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
 require_relative "entity_research_protocol"
+require_relative "local_music_relations_protocol"
 
 module MelotronCodexSaga
   class BridgeServer
@@ -79,6 +80,7 @@ module MelotronCodexSaga
       when "music_research" then MusicResearchProtocol
       when "screen_research" then ScreenResearchProtocol
       when "catalog_entity_research" then EntityResearchProtocol
+      when "local_music_relations" then LocalMusicRelationsProtocol
       else raise Unavailable
       end
       data = contract.inventory(envelope)
@@ -94,6 +96,8 @@ module MelotronCodexSaga
         raise Unavailable unless @provider.respond_to?(:screen_research_allowed?) && @provider.screen_research_allowed?(data)
       elsif contract == EntityResearchProtocol
         raise Unavailable unless @provider.respond_to?(:entity_research_allowed?) && @provider.entity_research_allowed?(data)
+      elsif contract == LocalMusicRelationsProtocol
+        raise Unavailable unless @provider.respond_to?(:local_music_relations_allowed?) && @provider.local_music_relations_allowed?(data)
       end
       raise Unavailable if @blocked || !admit_call?
 
@@ -110,6 +114,8 @@ module MelotronCodexSaga
           @provider.generate_screen_research(data)
         elsif contract == EntityResearchProtocol
           @provider.generate_entity_research(data)
+        elsif contract == LocalMusicRelationsProtocol
+          @provider.generate_local_music_relations(data)
         else
           @provider.generate(data)
         end

@@ -5,7 +5,7 @@ module MelotronCodexSaga
   module ScreenResearchProtocol
     VERSION = 1
     MODEL = "gpt-6.2-sol"
-    EFFORT = "low"
+    EFFORT = "medium"
     PILOT = /\A(movie|series|episode|video|saga|album):([^:]+)\z/
     def self.reference?(value)
       match = PILOT.match(value.to_s)

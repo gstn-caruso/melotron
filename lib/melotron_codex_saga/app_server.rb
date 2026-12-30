@@ -8,6 +8,7 @@ require_relative "context_protocol"
 require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
 require_relative "entity_research_protocol"
+require_relative "local_music_relations_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -283,7 +284,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -293,6 +294,8 @@ module MelotronCodexSaga
       @context_pilot = ContextProtocol.pilot_references(context_pilot)
       @research_enabled = research_enabled
       @entity_research_enabled = entity_research_enabled
+      @local_music_relations_enabled = local_music_relations_enabled
+      @local_music_relations_pilot = LocalMusicRelationsProtocol.pilot_references(local_music_relations_pilot)
       @entity_research_quota = entity_research_quota || quota
       @research_pilot = MusicResearchProtocol.pilot_ids(research_pilot)
       @research_sources_factory = research_sources_factory
@@ -370,6 +373,16 @@ module MelotronCodexSaga
       EntityResearchProtocol.inventory(envelope) == data
     rescue Unavailable
       false
+    end
+
+    def local_music_relations_allowed?(data)
+      @local_music_relations_enabled && @local_music_relations_pilot.include?(data.dig("seed","ref"))
+    end
+
+    def generate_local_music_relations(data)
+      raise Unavailable unless local_music_relations_allowed?(data)
+      contract=LocalMusicRelationsProtocol
+      generate_request(data,model:contract::MODEL,effort:contract::EFFORT,contract:contract)
     end
 
     def generate_entity_research(data)
