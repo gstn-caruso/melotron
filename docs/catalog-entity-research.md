@@ -1,10 +1,15 @@
 # Investigación programada del catálogo
 
-Un solo trabajo recurrente `ResearchCatalogEntityJob` ofrece una oportunidad cada
-20 segundos (tres por minuto), no tres llamadas en paralelo. El scheduler
-selecciona una identidad pública vigente y con investigación vencida; la
-concurrencia de Solid Queue y el mismo lock de los importadores convencionales
-impiden superposiciones. No hay botones o llamadas desde las vistas. Las
+Un solo heartbeat recurrente `ResearchCatalogEntityJob` por minuto utiliza
+una cola dedicada con un worker/hilo. Mientras hay trabajo habilitado, el
+loop interno consulta cada segundo, durante una ventana acotada de 55 s,
+sin crear filas de jobs por cada poll. Si ya se admitió una investigación,
+se deja terminar y nunca se inicia otra en paralelo. El loop corta ante
+inventario vacío, presupuesto, cooldown o fallo; si el importador tiene
+el lock, espera un segundo sin consultar proveedores ni materializar
+inventario. El scheduler selecciona una identidad pública vigente y con
+investigación vencida; la concurrencia de Solid Queue y el mismo lock de los
+importadores convencionales impiden superposiciones. No hay botones o llamadas desde las vistas. Las
 fichas consultan dossiers almacenados, separan coincidencias locales exactas
 de sugerencias externas y conservan los demás componentes.
 
@@ -22,8 +27,11 @@ La programación no se registra cuando está deshabilitada. Los controles
   valor inválido o consumo alto bloquean. Los demás agentes siguen estrictos.
 - Presupuesto diario: `MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT` entero 1–120,
   default 24. El puente mantiene también su límite agregado de 20 intentos/hora.
-  No se prometen tres llamadas reales/minuto: cada turno puede durar más y
-  deben respetarse presupuesto, cuota, rate limits y espera del proveedor.
+  El ledger durable también impide que la investigación general supere
+  20 intentos en cualquier hora; otros agentes pueden usar parte del
+  límite compartido, que sigue intacto. No se promete una llamada real
+  por segundo: cada turno puede durar más y deben respetarse presupuesto,
+  cuota, rate limits y espera del proveedor.
 
 Una película, serie, video o episodio necesita identidad IMDb oficial, confirmada o públicamente corroborada con prueba vigente y apropiada al catálogo (episodios: padre y numeración comprobados).
 Una saga es elegible sólo con franquicia pública común comprobada por dos o
@@ -70,3 +78,7 @@ telemetría numérica, estado y tiempos locales quedan en la base; no se
 almacenan prompts, credenciales ni identificadores de cuentas o threads.
 Las investigaciones previas a esta migración no tienen contadores
 verificables y no se rellenan retroactivamente.
+
+Para un único piloto operativo con los flags habilitados sólo en el proceso
+que lo ejecuta, `ResearchCatalogEntityJob.perform_now(once: true)` conserva
+la entrada de una sola selección; no activa el heartbeat.
