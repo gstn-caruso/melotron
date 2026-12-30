@@ -1,6 +1,7 @@
 class LibraryRefresh
   def initialize(source, scan: LibraryScan.new(source), probe: MediaProbe.new(source),
     posters: CommercialPosters.new(source), metadata: CatalogMetadataImport.new(source))
+    @source = source
     @scan = scan
     @probe = probe
     @posters = posters
@@ -18,6 +19,7 @@ class LibraryRefresh
     result["metadata"] = %w[films series].to_h do |kind|
       [kind, @metadata.refresh(kind).stringify_keys]
     end.merge("music" => music)
+    CatalogBackgroundRequests.notify_source(@source.key)
     result
   end
 

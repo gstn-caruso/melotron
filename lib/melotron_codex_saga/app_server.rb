@@ -239,7 +239,7 @@ module MelotronCodexSaga
       # A failure after this point may have consumed a turn even if delivery failed.
       started = true
       reply = client.request("turn/start", threadId: thread, input: [{ type: "text", text: contract.prompt(data), text_elements: [] }],
-        effort: effort, serviceTier: "default", environments: [], outputSchema: contract::SCHEMA)
+        effort: effort, serviceTier: "default", environments: [], outputSchema: (contract.respond_to?(:schema_for) ? contract.schema_for(data) : contract::SCHEMA))
       turn = reply.fetch("turn").fetch("id")
       raise Unavailable unless valid_id?(turn) && no_environment?(reply) && no_environment?(reply.fetch("turn"))
       result = client.result(turn)

@@ -117,6 +117,39 @@ class CodexWorkDesignBridgeTest < ActiveSupport::TestCase
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
   end
 
+  test "v2 only admits fixed template and exact poster color, preserves v1 and quota gate" do
+    data_inventory = inventory.merge("poster_palette" => "amber", "background_templates" => Contract::BACKGROUND_TEMPLATES)
+    envelope = Contract.request(reference: "item:12", locale: "es", inventory: data_inventory)
+    assert_equal 2, envelope["version"]
+    data = Contract.inventory(envelope)
+    valid = result.merge("background" => { "template" => "feudal_japan", "palette" => "amber" })
+    assert_equal valid, Contract.validate_result(data, valid)
+    neutral_only = Contract.inventory(Contract.request(reference: "item:12", locale: "es",
+      inventory: data_inventory.merge("background_templates" => ["neutral"])))
+    assert_equal "neutral", Contract.validate_result(neutral_only, valid).dig("background", "template")
+    assert_raises(Unavailable) { Contract.request(reference: "item:12", locale: "es", inventory: data_inventory.except("background_templates")) }
+    assert_raises(Unavailable) { Contract.request(reference: "item:12", locale: "es", inventory: data_inventory.merge("background_templates" => ["feudal_japan"])) }
+
+    assert_raises(Unavailable) { Contract.inventory(envelope.merge("version" => 1)) }
+    assert_raises(Unavailable) { Contract.validate_result(data, result) }
+    assert_raises(Unavailable) { Contract.validate_result(data, valid.merge("background" => { "template" => "feudal_japan", "palette" => "ocean" })) }
+    assert_raises(Unavailable) { Contract.validate_result(data, valid.merge("background" => { "template" => "url(https://bad)", "palette" => "amber" })) }
+    saga = { "title" => "Synthetic saga", "kind" => "saga", "poster_palette" => "amber", "background_templates" => ["neutral"],
+      "works" => [{ "title" => "Film", "kind" => "movie", "year" => 2000 }] }
+    assert_equal 2, Contract.request(reference: "saga:14", locale: "es", inventory: saga)["version"]
+
+    channel = FakeChannel.new(result: valid)
+    provider = MelotronCodexSaga::AppServer.new(quota: quota, work_enabled: true, work_pilot: ["item:12"], channel_factory: -> { channel })
+    assert_equal valid, provider.generate_work(data)
+    turn = channel.requests.find { |message| message[:method] == "turn/start" }.fetch(:params)
+    assert_equal Contract::BACKGROUND_SCHEMA, turn.fetch(:outputSchema)
+    refute_includes turn.fetch(:input).to_json, "item:12"
+    blocked = FakeChannel.new(result: valid, secondary: nil)
+    provider = MelotronCodexSaga::AppServer.new(quota: quota, work_enabled: true, work_pilot: ["item:12"], channel_factory: -> { blocked })
+    assert_raises(Unavailable) { provider.generate_work(data) }
+    assert_not blocked.requests.any? { |message| message[:method] == "turn/start" }
+  end
+
   private
 
   def quota

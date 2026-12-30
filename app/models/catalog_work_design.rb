@@ -16,8 +16,9 @@ class CatalogWorkDesign < ApplicationRecord
     references
   end
 
-  def self.request(entry, locale:, model: CatalogWorkDesignModel.new, pilot: self.pilot, retry_failed: false)
-    input = CatalogWorkDesignInput.new(entry, locale: locale)
+  def self.request(entry, locale:, model: CatalogWorkDesignModel.new, pilot: self.pilot, retry_failed: false, poster_snapshot: nil)
+    input = CatalogWorkDesignInput.new(entry, locale: locale, poster_snapshot: poster_snapshot)
+    return if poster_snapshot && !input.poster_snapshot
     return unless model.enabled? && pilot.size <= MAX_PILOT && pilot.include?(input.reference) && input.supported?
 
     design = create_or_find_by!(source_key: entry.source_key, reference: input.reference, locale: input.locale) do |record|
@@ -27,16 +28,26 @@ class CatalogWorkDesign < ApplicationRecord
     token = design.with_lock do
       current = CatalogWorkDesignInput.resolve(design.source_key, design.reference)
       next unless current
-      input = CatalogWorkDesignInput.new(current, locale: locale)
+      selected_poster = poster_snapshot
+      input = CatalogWorkDesignInput.new(current, locale: locale, poster_snapshot: selected_poster)
+      next if poster_snapshot && !input.poster_snapshot
       signature = input.signature
-      next if %w[pending running].include?(design.generation_state)
+      if poster_snapshot && design.input_signature == signature && design.poster_snapshot != input.poster_snapshot
+        design.update!(poster_snapshot: input.poster_snapshot)
+      end
+      # A new poster revision may supersede a stale token; identical inputs
+      # never fan out. The generation job serializes distinct work requests.
+      next if %w[pending running].include?(design.generation_state) &&
+        (!poster_snapshot || design.input_signature == signature)
       next if design.input_signature == signature && design.generation_state == "completed"
       # No automatic retry after failure on the same input. Explicitly changed
       # metadata is a new bounded request; idle is the initial record.
       next if !retry_failed && design.input_signature == signature && design.generation_state == "failed"
       request = SecureRandom.hex(16)
-      design.update!(identity_digest: input.identity_digest, input_signature: signature, request_token: request,
-        generation_state: "pending", generation_error: nil, requested_at: Time.current, started_at: nil)
+      attributes = { identity_digest: input.identity_digest, input_signature: signature, request_token: request,
+        generation_state: "pending", generation_error: nil, requested_at: Time.current, started_at: nil }
+      attributes[:poster_snapshot] = input.poster_snapshot if poster_snapshot
+      design.update!(attributes)
       request
     end
     ActiveRecord.after_all_transactions_commit { design.enqueue_generation(token) } if token
@@ -50,10 +61,23 @@ class CatalogWorkDesign < ApplicationRecord
     design if design&.published_signature.present? && input.supported? && design.publication_valid?(input)
   end
 
+  # The background has no localized text. Its canonical plan is shared across
+  # profiles and languages, while existing cover publication remains separate.
+  def self.background_style_for(entry, poster_entry: entry)
+    design = published_for(entry, locale: :es)
+    return unless design
+
+    input = CatalogWorkDesignInput.new(entry, locale: :es, poster_snapshot: design.poster_snapshot)
+    poster = input.poster_snapshot
+    return unless poster && poster["reference"] == CatalogWorkDesignInput.reference(poster_entry)
+
+    CatalogBackgroundStyle.from_payload(design.published_payload, poster: poster, templates: CatalogBackgroundStyle.templates_for(entry))
+  end
+
   def publication_valid?(input)
     source_key == input.entry.source_key && reference == input.reference && locale == input.locale &&
       published_model == CatalogWorkDesignModel::MODEL && published_signature.present? &&
-      published_identity_digest == input.identity_digest && CatalogWorkDesignInput.normalize(published_payload).present?
+      published_identity_digest == input.identity_digest && CatalogWorkDesignInput.normalize(published_payload, published: true).present?
   end
 
   def cover_path_for(entry, store: CatalogWorkDesignArtifact.new)
@@ -65,7 +89,10 @@ class CatalogWorkDesign < ApplicationRecord
 
   def current_input
     entry = CatalogWorkDesignInput.resolve(source_key, reference)
-    CatalogWorkDesignInput.new(entry, locale: locale) if entry
+    return unless entry
+    enhanced = CatalogWorkDesignInput.new(entry, locale: locale, poster_snapshot: poster_snapshot)
+    return enhanced if enhanced.poster_snapshot && enhanced.signature == input_signature
+    CatalogWorkDesignInput.new(entry, locale: locale)
   end
 
   def enqueue_generation(token, job: GenerateCatalogWorkDesignJob)
@@ -101,6 +128,18 @@ class CatalogWorkDesign < ApplicationRecord
       update!(generation_state: "running", started_at: Time.current)
       true
     end
+  end
+
+  # A changed or missing cache image invalidates only the evidence that
+  # belonged to this exact in-flight request. The published cover/payload
+  # stay intact, and a newer token keeps its own snapshot.
+  def invalidate_poster_snapshot(token, expected_snapshot)
+    with_lock do
+      if request_token == token && generation_state == "running" && poster_snapshot == expected_snapshot
+        update!(poster_snapshot: nil, generation_state: "failed", generation_error: "stale")
+      end
+    end
+    false
   end
 
   def finish(token, attributes)

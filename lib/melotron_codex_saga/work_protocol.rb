@@ -5,6 +5,8 @@ module MelotronCodexSaga
   # model, prompt, schema and allowlist; no raw markup or artifact path crosses.
   module WorkProtocol
     VERSION = 1
+    BACKGROUND_VERSION = 2
+    BACKGROUND_TEMPLATES = %w[neutral feudal_japan].freeze
     MODEL = "gpt-6.2-sol"
     EFFORT = "low"
     MAX_PILOT = 3
@@ -22,6 +24,13 @@ module MelotronCodexSaga
           "properties" => COVER_CHOICES.transform_values { |choices| { "type" => "string", "enum" => choices } } }
       }
     }.freeze
+    BACKGROUND_SCHEMA = SCHEMA.merge("required" => %w[overview_variant cover background],
+      "properties" => SCHEMA.fetch("properties").merge(
+        "background" => { "type" => "object", "additionalProperties" => false,
+          "required" => %w[template palette], "properties" => {
+            "template" => { "type" => "string", "enum" => BACKGROUND_TEMPLATES },
+            "palette" => { "type" => "string", "enum" => COVER_CHOICES.fetch("palette") }
+          } })).freeze
     module_function
 
     def pilot_references(values)
@@ -32,14 +41,14 @@ module MelotronCodexSaga
     end
 
     def request(reference:, locale:, inventory:)
-      envelope = { "version" => VERSION, "kind" => "work_design", "reference" => reference, "locale" => locale, "inventory" => inventory }
+      envelope = { "version" => (background?(inventory) ? BACKGROUND_VERSION : VERSION), "kind" => "work_design", "reference" => reference, "locale" => locale, "inventory" => inventory }
       self.inventory(envelope)
       envelope
     end
 
     def inventory(envelope)
       raise Unavailable unless Protocol.exact_keys?(envelope, %w[version kind reference locale inventory]) &&
-        envelope["version"] == VERSION && envelope["kind"] == "work_design" &&
+        envelope["version"] == (background?(envelope["inventory"]) ? BACKGROUND_VERSION : VERSION) && envelope["kind"] == "work_design" &&
         JSON.generate(envelope).bytesize < Protocol::MAX_REQUEST
       data = envelope.slice("reference", "locale", "inventory")
       raise Unavailable unless valid_data?(data)
@@ -67,7 +76,13 @@ module MelotronCodexSaga
     end
 
     def valid_saga?(inventory)
-      return false unless (inventory.keys - %w[title kind synopsis works]).empty? &&
+      allowed = %w[title kind synopsis works]
+      if background?(inventory)
+        return false unless COVER_CHOICES.fetch("palette").include?(inventory["poster_palette"])
+        return false unless background_templates?(inventory)
+        allowed += %w[poster_palette background_templates]
+      end
+      return false unless (inventory.keys - allowed).empty? &&
         optional_text?(inventory["synopsis"], 600)
 
       works = inventory["works"]
@@ -77,8 +92,26 @@ module MelotronCodexSaga
       end
     end
 
+    def background?(inventory)
+      inventory.is_a?(Hash) && inventory.key?("poster_palette")
+    end
+
+    def background_templates?(inventory)
+      [["neutral"], BACKGROUND_TEMPLATES].include?(inventory["background_templates"])
+    end
+
+    def schema_for(data)
+      background?(data["inventory"]) ? BACKGROUND_SCHEMA : SCHEMA
+    end
+
     def valid_work?(inventory)
-      return false unless (inventory.keys - %w[title kind year synopsis genres artist]).empty? &&
+      allowed = %w[title kind year synopsis genres artist]
+      if background?(inventory)
+        return false unless inventory["kind"] == "movie" && COVER_CHOICES.fetch("palette").include?(inventory["poster_palette"])
+        return false unless background_templates?(inventory)
+        allowed += %w[poster_palette background_templates]
+      end
+      return false unless (inventory.keys - allowed).empty? &&
         optional_text?(inventory["synopsis"], 600) && optional_text?(inventory["artist"], 120) && year?(inventory["year"])
 
       genres = inventory.fetch("genres", [])
@@ -98,6 +131,15 @@ module MelotronCodexSaga
     end
 
     def prompt(data)
+      if background?(data["inventory"])
+        return <<~TEXT
+          #{Protocol::SECURITY}
+          Diseñá en una única respuesta la tapa gráfica y un fondo de ficha de película o saga. Elegí variante, paleta, motivo y tipografía de tapa según el esquema. Elegí únicamente una de las opciones autorizadas en background_templates, derivadas de la evidencia explícita del catálogo; no deduzcas escenarios por título ni por género.
+          Conservá exactamente la familia de color poster_palette. El fondo y la tapa gráfica original se aplican por separado; no reproduzcas una carátula comercial, no inventes hechos, no generes código, texto, rutas, URLs ni recursos. Devolvé sólo el JSON del esquema.
+          Inventario JSON: #{JSON.generate(data.slice("locale", "inventory"))}
+        TEXT
+      end
+
       <<~TEXT
         #{Protocol::SECURITY}
         Diseñá únicamente la tapa gráfica y la presentación del encabezado de una obra o saga audiovisual local.
@@ -107,11 +149,23 @@ module MelotronCodexSaga
       TEXT
     end
 
-    def validate_result(_data, result)
-      raise Unavailable unless Protocol.exact_keys?(result, %w[overview_variant cover]) && VARIANTS.include?(result["overview_variant"])
+    def validate_result(data, result)
+      keys = %w[overview_variant cover]
+      if background?(data["inventory"])
+        keys << "background"
+        background = result.is_a?(Hash) && result["background"]
+        raise Unavailable unless Protocol.exact_keys?(background, %w[template palette]) &&
+          BACKGROUND_TEMPLATES.include?(background["template"]) &&
+          background["palette"] == data["inventory"]["poster_palette"]
+      end
+      raise Unavailable unless Protocol.exact_keys?(result, keys) && VARIANTS.include?(result["overview_variant"])
       cover = result["cover"]
       raise Unavailable unless Protocol.exact_keys?(cover, COVER_CHOICES.keys) &&
         COVER_CHOICES.all? { |key, choices| choices.include?(cover[key]) }
+
+      if background?(data["inventory"]) && !data["inventory"].fetch("background_templates").include?(result.dig("background", "template"))
+        return result.merge("background" => result.fetch("background").merge("template" => "neutral"))
+      end
 
       result
     rescue ArgumentError, TypeError

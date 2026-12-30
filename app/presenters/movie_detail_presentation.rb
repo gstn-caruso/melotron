@@ -14,6 +14,12 @@ class MovieDetailPresentation
     (GenreVocabulary.editorial_keys(genres).first || :neutral).to_s.tr("_", "-")
   end
 
+  def background_style
+    return @background_style if defined?(@background_style)
+
+    @background_style = CatalogWorkDesign.background_style_for(@item)
+  end
+
   def metadata
     [@item.display_year, duration_label(runtime_minutes), *genres].compact.join(" · ")
   end

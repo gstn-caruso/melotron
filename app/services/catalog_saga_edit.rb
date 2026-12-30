@@ -39,6 +39,7 @@ class CatalogSagaEdit
       end
       @saga.update!(manual_title: title, manual_summary: summary, manual_cover_reference: cover)
       @saga.invalidate_generation!
+      CatalogBackgroundRequests.notify(@saga)
     end
   end
 

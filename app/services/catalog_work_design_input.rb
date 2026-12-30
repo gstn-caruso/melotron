@@ -23,10 +23,33 @@ class CatalogWorkDesignInput
     entry if entry && new(entry, locale: :es).supported?
   end
 
-  def initialize(entry, locale:)
+  def initialize(entry, locale:, poster_snapshot: nil)
     @entry, @locale = entry, locale.to_s
+    @poster_snapshot = poster_snapshot
   end
 
+  def poster_identity(reference)
+    representative = if entry.is_a?(CatalogSaga)
+      entry.visible_members.find { |member| member.reference == reference }&.entry
+    elsif reference == self.reference
+      entry
+    end
+    return unless representative && representative.kind.in?(%w[movie series])
+
+    choice = entry.is_a?(CatalogSaga) ? [entry.manual_cover_reference, entry.cover_reference] : nil
+    digest([identity_digest, choice, reference, work_identity(representative),
+      representative.manual_metadata["artwork"], representative.artwork_path])
+  end
+
+  def poster_snapshot
+    snapshot = @poster_snapshot
+    return unless %w[movie saga].include?(kind) && snapshot.is_a?(Hash) && snapshot.keys.sort == %w[digest identity palette reference version] &&
+      snapshot["digest"].to_s.match?(/\A[0-9a-f]{64}\z/) &&
+      snapshot["version"] == CatalogPosterPalette::VERSION && snapshot["identity"].present? && snapshot["identity"] == poster_identity(snapshot["reference"]) &&
+      COVER_CHOICES.fetch("palette").include?(snapshot["palette"])
+
+    snapshot
+  end
   attr_reader :entry, :locale
 
   def supported?
@@ -66,7 +89,11 @@ class CatalogWorkDesignInput
   end
 
   def signature
-    digest([identity_digest, locale, inventory, "work-cover-v1"])
+    if poster_snapshot
+      digest([identity_digest, locale, inventory, poster_snapshot, "work-background-v2"])
+    else
+      digest([identity_digest, locale, inventory, "work-cover-v1"])
+    end
   end
 
   def inventory
@@ -83,12 +110,28 @@ class CatalogWorkDesignInput
         result["genres"] = entry.catalog_genres.first(10).filter_map { |value| bounded(value, 60).presence }
         result["artist"] = bounded(entry.display_artist, 120)
       end
+      if poster_snapshot
+        result["poster_palette"] = poster_snapshot["palette"]
+        result["background_templates"] = CatalogBackgroundStyle.templates_for(entry)
+      end
       result.compact
     end
   end
 
-  def self.normalize(response)
-    return unless response.is_a?(Hash) && response.keys.to_set == %w[cover overview_variant].to_set && VARIANTS.include?(response["overview_variant"])
+  def self.normalize(response, published: false)
+    return unless response.is_a?(Hash) && VARIANTS.include?(response["overview_variant"])
+    keys = %w[cover overview_variant]
+    if response.key?("background")
+      keys << "background"
+      background = response["background"]
+      allowed = %w[palette template]
+      allowed += %w[poster_digest poster_identity] if published
+      return unless background.is_a?(Hash) && background.keys.to_set == allowed.to_set &&
+        CatalogBackgroundStyle::TEMPLATES.include?(background["template"]) &&
+        COVER_CHOICES.fetch("palette").include?(background["palette"]) &&
+        (!published || %w[poster_digest poster_identity].all? { |key| background[key].to_s.match?(/\A[0-9a-f]{64}\z/) })
+    end
+    return unless response.keys.to_set == keys.to_set
     cover = response["cover"]
     return unless cover.is_a?(Hash) && cover.keys.to_set == COVER_CHOICES.keys.to_set &&
       COVER_CHOICES.all? { |key, choices| choices.include?(cover[key]) }

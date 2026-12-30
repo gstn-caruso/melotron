@@ -60,7 +60,10 @@ class ManualMetadataEdit
     entry.with_lock do
       return conflict unless entry.available? && current_baseline?(previous)
 
-      entry.store_manual_metadata!(document) if document != entry.manual_metadata
+      if document != entry.manual_metadata
+        entry.store_manual_metadata!(document)
+        CatalogBackgroundRequests.notify(entry)
+      end
     end
     true
   rescue ManualArtwork::Invalid
