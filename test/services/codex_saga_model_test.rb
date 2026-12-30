@@ -116,6 +116,36 @@ class CodexSagaModelTest < ActiveSupport::TestCase
     assert_raises(Unavailable) { disabled.generate_local_music_relations(contract.inventory(envelope)) }
   end
 
+  test "director relations require explicit pilot and strict quota before any low effort turn" do
+    contract = DirectorRelationsProtocol
+    director = { "provider" => "wikidata", "id" => "Q100" }
+    candidate = { "id" => "tt2222222", "kind" => "movie", "title" => "Fixture other film", "year" => 1990,
+      "directors" => [{ "provider" => "wikidata", "id" => "Q200" }],
+      "facts" => [{ "type" => "tag", "value" => "Memory" }] }
+    input = { "director" => director, "candidates" => [candidate] }
+    envelope = contract.request(input)
+    result = { "selections" => [{ "id" => "tt2222222", "evidence" => [0] }] }
+    channel = FakeChannel.new(result: result, model: contract::MODEL)
+    provider = AppServer.new(quota: quota, director_relations_enabled: true, director_relations_pilot: ["wikidata:Q100"],
+      channel_factory: -> { channel })
+    assert_equal({ "result" => result }, bridge_request(BridgeServer.new(path: "/unused", provider: provider), envelope))
+    start = channel.requests.find { |r| r[:method] == "thread/start" }.fetch(:params)
+    assert_equal contract::MODEL, start[:model]
+    assert_empty start[:dynamicTools]
+    assert_empty start[:environments]
+    assert_equal false, start[:allowProviderModelFallback]
+    assert_equal "low", channel.requests.find { |r| r[:method] == "turn/start" }.fetch(:params).fetch(:effort)
+    bad = FakeChannel.new(model: contract::MODEL, windows: { "primary" => { "usedPercent" => 1 }, "secondary" => nil })
+    provider = AppServer.new(quota: quota, director_relations_enabled: true, director_relations_pilot: ["wikidata:Q100"], channel_factory: -> { bad })
+    failure = assert_raises(EntityResearchFailure) { provider.generate_director_relations(input) }
+    refute failure.attempt.fetch("turn_started")
+    refute failure.uncertain
+    refute bad.requests.any? { |r| r[:method] == "thread/start" }
+    disabled = AppServer.new(quota: quota, channel_factory: -> { raise "not allowed" })
+    assert_raises(Unavailable) { disabled.generate_director_relations(input) }
+    assert_raises(Unavailable) { contract.request(input.merge("candidates" => [candidate.merge("directors" => [director])])) }
+  end
+
   def self.result
     { "summary" => "Una serie y una película.", "cover" => "collection:12",
       "works" => [{ "ref" => "collection:12", "role" => "series" }, { "ref" => "item:8", "role" => "movie" }] }

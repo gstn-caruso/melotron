@@ -61,6 +61,36 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
     assert_equal 1, @calls.size
   end
 
+  test "failed director no-turn receipts and a disabled local pilot do not stop the existing scheduler" do
+    ENV["MELOTRON_DIRECTOR_RELATIONS_ENABLED"] = nil
+    DirectorRelationPlan.create!(source_key: MediaSource.new.key, provider: "wikidata", person_id: "Q100",
+      state: "failed", blocking_failure: false)
+    seed = Seed.new("director", "Q100", "director", nil)
+    no_turn = Model.new(seed, [], false)
+    no_turn.define_singleton_method(:generate) do |**|
+      raise EntityResearchFailure.new({ "turn_started" => false, "tokens" => nil }, uncertain: false)
+    end
+    refute PublicWorkResearch.refresh(kind: "director", seed_id: "Q100", model: no_turn, signature: "entity:director")
+    refute PublicWorkResearch.find_by(seed_kind: "director").blocking_failure?
+    assert scheduler.tick(now: @now)
+    assert_equal ["movie:tt1000001"], @calls
+    DirectorRelationPlan.sole.update!(blocking_failure: true)
+    assert_nil scheduler.tick(now: @now + 1.day)
+    assert_equal 1, @calls.size
+    DirectorRelationPlan.sole.update!(blocking_failure: false)
+    row = PublicWorkResearch.find_by(seed_kind: "director")
+    row.update!(state: "idle")
+    no_turn.define_singleton_method(:generate) do |**|
+      raise EntityResearchFailure.new({ "turn_started" => true, "tokens" => nil }, uncertain: true)
+    end
+    refute PublicWorkResearch.refresh(kind: "director", seed_id: "Q100", model: no_turn, signature: "entity:changed")
+    assert row.reload.blocking_failure?
+    assert_nil scheduler.tick(now: @now + 1.day)
+    assert_equal 1, @calls.size
+  ensure
+    ENV["MELOTRON_DIRECTOR_RELATIONS_ENABLED"] = nil
+  end
+
   test "one minute heartbeat and dedicated pool are configured only while enabled" do
     config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml"))
     schedule = Fugit.parse(config.fetch("production").fetch("research_catalog_entity").fetch("schedule"))

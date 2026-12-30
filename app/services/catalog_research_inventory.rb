@@ -12,6 +12,7 @@ class CatalogResearchInventory
       scope.find_each { |entry| remember(result, CatalogResearchSeed.artist(entry)) }
     end
     sagas.find_each { |saga| remember(result, CatalogResearchSeed.for(saga)) }
+    director_seeds.each { |seed| remember(result, seed) }
     result.values.compact
   end
 
@@ -32,6 +33,8 @@ class CatalogResearchInventory
         scope.where("json_extract(catalog_metadata, '$.sources.musicbrainz.credits.artist[0].musicbrainz_id') = ?", seed.id)
           .find_each { |entry| remember(result, CatalogResearchSeed.artist(entry)) }
       end
+    when "director"
+      director_seeds.each { |candidate| remember(result, candidate) if candidate.id == seed.id }
     when "saga"
       sagas.find_each { |saga| remember(result, CatalogResearchSeed.for(saga)) }
     end
@@ -39,6 +42,28 @@ class CatalogResearchInventory
   end
 
   private
+
+  def director_seeds
+    references = ENV.fetch("MELOTRON_DIRECTOR_RESEARCH_PILOT", "").split(",").map(&:strip)
+    return [] unless references.size.between?(1, 3) && references.uniq == references &&
+      references.all? { |reference| MelotronCodexSaga::DirectorResearchProtocol.reference?(reference) }
+
+    references.filter_map do |reference|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => reference.delete_prefix("director:"))
+      person = CatalogPeople.new(items: Movie.in_source(@source), collections: Series.in_source(@source)).find(identity)
+      works = person&.works&.fetch("director", [])
+      next unless works.present?
+
+      material = works.filter_map do |entry|
+        seed = CatalogResearchSeed.for(entry)
+        [seed.reference, seed.signature] if seed
+      end.sort
+      next if material.empty?
+
+      CatalogResearchSeed::Seed.new("director", identity.id,
+        Digest::SHA256.hexdigest([identity.attributes, material, "director-research-v1"].to_json), nil)
+    end
+  end
 
   def screens(model, kind, field, id: nil)
     matches = ImdbTitleMatch.all

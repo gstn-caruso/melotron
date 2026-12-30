@@ -16,3 +16,10 @@
   <%= render "catalog/grid_section", id: "person-#{role}", title: t("metadata.roles.#{role}"), entries: entries,
     show_posters: true, results: true, card_options: { action_icon: :info } %>
 <% end %>
+<% if @director_public %>
+  <%= render "catalog/director_external", cards: @director_public.filmography, own: true, truncated: @director_public.truncated if @director_public.filmography.present? %>
+<% end %>
+<%= render "catalog/director_local_related", cards: @director_related if @director_related.present? %>
+<% if @director_public&.related.present? %>
+  <%= render "catalog/director_external", cards: @director_public.related, own: false, truncated: false %>
+<% end %>

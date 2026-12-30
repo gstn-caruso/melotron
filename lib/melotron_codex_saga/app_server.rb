@@ -9,6 +9,7 @@ require_relative "music_research_protocol"
 require_relative "screen_research_protocol"
 require_relative "entity_research_protocol"
 require_relative "local_music_relations_protocol"
+require_relative "director_relations_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -284,7 +285,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, channel_factory: -> { AppServerChannel.new }, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -296,6 +297,10 @@ module MelotronCodexSaga
       @entity_research_enabled = entity_research_enabled
       @local_music_relations_enabled = local_music_relations_enabled
       @local_music_relations_pilot = LocalMusicRelationsProtocol.pilot_references(local_music_relations_pilot)
+      @director_relations_enabled = director_relations_enabled
+      @director_relations_pilot = DirectorRelationsProtocol.pilot_references(director_relations_pilot)
+      @director_research_pilot = director_research_pilot.select { |reference| DirectorResearchProtocol.reference?(reference) }.first(3)
+      @director_research_sources_factory = director_research_sources_factory
       @entity_research_quota = entity_research_quota || quota
       @research_pilot = MusicResearchProtocol.pilot_ids(research_pilot)
       @research_sources_factory = research_sources_factory
@@ -369,6 +374,7 @@ module MelotronCodexSaga
     def entity_research_allowed?(data)
       return false unless @entity_research_enabled
       return false unless data.is_a?(Hash)
+      return false if DirectorResearchProtocol.reference?(data["reference"]) && !@director_research_pilot.include?(data["reference"])
       envelope = EntityResearchProtocol.request(reference: data["reference"], artist_id: data["artist_id"], wikidata_qid: data["wikidata_qid"])
       EntityResearchProtocol.inventory(envelope) == data
     rescue Unavailable
@@ -385,17 +391,34 @@ module MelotronCodexSaga
       generate_request(data,model:contract::MODEL,effort:contract::EFFORT,contract:contract)
     end
 
+    def director_relations_allowed?(data)
+      @director_relations_enabled && @director_relations_pilot.include?(DirectorRelationsProtocol.reference(data["director"]))
+    end
+
+    def generate_director_relations(data)
+      attempt = { "turn_started" => false, "tokens" => nil }
+      raise Unavailable unless director_relations_allowed?(data)
+
+      contract = DirectorRelationsProtocol
+      contract.validate_inventory(data)
+      generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract, attempt: attempt)
+    rescue Unavailable => error
+      raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain))
+    end
+
     def generate_entity_research(data)
       attempt = { "turn_started" => false, "tokens" => nil }
       raise Unavailable unless entity_research_allowed?(data)
       contract, input = EntityResearchProtocol.contract_data(data)
       research = if contract == MusicResearchProtocol
         MusicResearch.new(input.fetch("artist_id"), sources: @research_sources_factory.call)
+      elsif contract == DirectorResearchProtocol
+        DirectorResearch.new(input.fetch("reference"), sources: @director_research_sources_factory.call)
       else
         ScreenResearch.new(input.fetch("reference"), sources: @screen_research_sources_factory.call, wikidata_qid: input["wikidata_qid"])
       end
       result = generate_request(input, model: contract::MODEL, effort: contract::EFFORT,
-        contract: contract, research: research, quota: @entity_research_quota, attempt: attempt)
+        contract: contract, research: research, quota: (contract == DirectorResearchProtocol ? @quota : @entity_research_quota), attempt: attempt)
       EntityResearchProtocol.validate_result(data, { "publication" => result, "attempt" => attempt })
     rescue Unavailable => error
       raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain),

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161030) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161100) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -135,6 +135,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161030) do
     t.index ["source_key", "canonical_key"], name: "index_concert_key_aliases_on_source_key_and_canonical_key"
     t.index ["source_key", "legacy_key"], name: "index_concert_key_aliases_on_source_key_and_legacy_key", unique: true
     t.check_constraint "legacy_key <> canonical_key", name: "concert_alias_different_keys"
+  end
+
+  create_table "director_relation_plans", force: :cascade do |t|
+    t.string "source_key", null: false
+    t.string "provider", null: false
+    t.string "person_id", null: false
+    t.string "state", default: "idle", null: false
+    t.boolean "blocking_failure", default: false, null: false
+    t.string "signature"
+    t.string "request_token"
+    t.json "publication"
+    t.datetime "checked_at"
+    t.datetime "attempted_at"
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_key", "provider", "person_id"], name: "idx_on_source_key_provider_person_id_9358d95077", unique: true
   end
 
   create_table "film_sources", force: :cascade do |t|
@@ -534,6 +551,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161030) do
     t.json "result"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "blocking_failure", default: false, null: false
     t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
   end
 

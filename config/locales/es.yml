@@ -239,6 +239,16 @@ es:
       unavailable: Puente Codex no disponible
       interrupted: Generación interrumpida
   catalog:
+    director_external_filmography: "Más obras de su filmografía"
+    director_external_related: "De otros directores y directoras, fuera de tu biblioteca"
+    director_external_availability: "Fuera de tu biblioteca"
+    director_own_reason: "Dirección acreditada según Wikidata."
+    director_filmography_partial: "Selección parcial de la filmografía disponible en Wikidata."
+    director_local_related: "De otros directores y directoras"
+    director_in_library: "En tu biblioteca"
+    director_related_reasons:
+      tag: "Comparte el tema %{value}."
+      genre: "Comparte el género %{value}."
     measured_playback: "Reproducido %{duration}"
     advanced_filters: Filtros avanzados
     all_values: Todos

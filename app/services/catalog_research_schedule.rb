@@ -22,6 +22,7 @@ class CatalogResearchSchedule
       @last_outcome = :budget
       return unless budget_available?(now)
       @last_outcome = :idle
+      return if refresh_director_relations(now)
       seed = due_seed(now)
       return unless seed
       perform_seed(seed, now)
@@ -41,7 +42,7 @@ class CatalogResearchSchedule
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
       row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
-      return unless row && !rows.where(state: %w[running failed]).where.not(id: row.id).exists?
+      return unless row && !blocking_rows.where.not(id: row.id).exists? && !blocking_director_plans.exists?
       review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
       return unless row.reviewed_transport_attempt(review)
       @last_outcome = :budget
@@ -81,7 +82,17 @@ class CatalogResearchSchedule
   end
 
   def blocked?
-    rows.where(state: %w[running failed]).exists?
+    blocking_rows.exists? || blocking_director_plans.exists?
+  end
+
+  def blocking_rows
+    rows.where(state: "running")
+      .or(rows.where(state: "failed").where.not(seed_kind: "director"))
+      .or(rows.where(state: "failed", seed_kind: "director", blocking_failure: true))
+  end
+
+  def blocking_director_plans
+    DirectorRelationPlan.where(state: "running").or(DirectorRelationPlan.where(state: "failed", blocking_failure: true))
   end
 
   def attempts_since(since, cover_end: false)
@@ -93,7 +104,27 @@ class CatalogResearchSchedule
     # Hourly admission happened somewhere between claim and finish; using
     # both endpoints is conservative around a slow turn/window boundary.
     current = cover_end ? ledger.where("started_at >= ? OR finished_at >= ?", since, since) : ledger.where("started_at >= ?", since)
-    current.count + legacy.where("attempted_at >= ?", since).count
+    current.count + legacy.where("attempted_at >= ?", since).count + DirectorRelationPlan.where("attempted_at >= ?", since).count
+  end
+
+  # Same bounded scheduler and provider lock, not one job per director.
+  # Re-evaluate an explicit pilot at most every fifteen minutes; changed
+  # identities/facts produce new signatures, unchanged candidates cost no turn.
+  def refresh_director_relations(now)
+    model = DirectorRelationsModel.new
+    return false unless model.enabled?
+    identity = model.identities.find do |person|
+      plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: person.provider, person_id: person.id)
+      !plan || (!%w[running failed].include?(plan.state) && (!plan.checked_at || plan.checked_at <= now - 15.minutes)) &&
+        (!plan.attempted_at || plan.attempted_at <= now - 1.day)
+    end
+    return false unless identity
+
+    result = DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: identity.provider, person_id: identity.id)
+    @last_outcome = :failed if plan&.state == "failed"
+    @last_outcome = :published if result
+    true
   end
 
   def daily_limit

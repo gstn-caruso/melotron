@@ -1,6 +1,7 @@
 require "securerandom"
 require Rails.root.join("lib/melotron_codex_saga/music_research_protocol")
 require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
+require Rails.root.join("lib/melotron_codex_saga/director_research_protocol")
 
 # A public dossier is independent of local files and profiles. All kinds use
 # the same request claim, token, publication and failure semantics.
@@ -8,7 +9,7 @@ class PublicWorkResearch < ApplicationRecord
   MUSIC = MelotronCodexSaga::MusicResearchProtocol
   SCREEN = MelotronCodexSaga::ScreenResearchProtocol
   has_many :attempts, class_name: "PublicWorkResearchAttempt", dependent: :restrict_with_exception
-  validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album] }
+  validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album director] }
   validates :seed_id, presence: true
   validate :public_identity
   validates :state, inclusion: { in: %w[idle running completed failed] }
@@ -37,7 +38,10 @@ class PublicWorkResearch < ApplicationRecord
 
     begin
       contract, input = row.contract_input
-      value = contract.validate_result(input, model.generate(**input.transform_keys(&:to_sym)))
+      submitted = true
+      response = model.generate(**input.transform_keys(&:to_sym))
+      received = true
+      value = contract.validate_result(input, response)
       row.with_lock do
         unless row.request_token == token && row.state == "running"
           attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
@@ -47,9 +51,16 @@ class PublicWorkResearch < ApplicationRecord
         attempt&.finish!(state: "completed", metrics: model.attempt_metrics)
         true
       end
-    rescue MelotronCodexSaga::Unavailable
+    rescue MelotronCodexSaga::Unavailable => error
+      uncertain = if error.is_a?(MelotronCodexSaga::EntityResearchFailure)
+        error.uncertain
+      else
+        submitted && !received
+      end
       row.with_lock do
-        row.update!(state: "failed", request_token: nil) if row.request_token == token && row.state == "running"
+        if row.request_token == token && row.state == "running"
+          row.update!(state: "failed", request_token: nil, blocking_failure: kind == "director" && !!uncertain)
+        end
         attempt&.finish!(state: "failed", metrics: model.attempt_metrics)
       end
       false
@@ -93,13 +104,21 @@ class PublicWorkResearch < ApplicationRecord
   end
 
   def contract_input
-    seed_kind == "artist" ? [MUSIC, { "artist_id" => seed_id }] : [SCREEN, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    case seed_kind
+    when "artist" then [MUSIC, { "artist_id" => seed_id }]
+    when "director" then [MelotronCodexSaga::DirectorResearchProtocol, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    else [SCREEN, { "reference" => "#{seed_kind}:#{seed_id}" }]
+    end
   end
 
   private
 
   def public_identity
-    valid = seed_kind == "artist" ? MUSIC.uuid?(seed_id) : SCREEN.reference?("#{seed_kind}:#{seed_id}")
+    valid = case seed_kind
+    when "artist" then MUSIC.uuid?(seed_id)
+    when "director" then MelotronCodexSaga::DirectorResearchProtocol.reference?("#{seed_kind}:#{seed_id}")
+    else SCREEN.reference?("#{seed_kind}:#{seed_id}")
+    end
     errors.add(:seed_id, :invalid) unless valid
   end
 end
