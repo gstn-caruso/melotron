@@ -130,7 +130,8 @@ class PlaybackQueue {
   }
 
   snapshot() {
-    const indices = this.#unshuffledOrder.map((track) => this.#order.indexOf(track)).filter((index) => index >= 0);
+    const positions = new Map(this.#order.map((track, index) => [track, index]));
+    const indices = this.#unshuffledOrder.map((track) => positions.get(track)).filter((index) => index !== undefined);
     const unshuffled = Array.from(new Set([...indices, ...this.#order.keys()]));
     return { tracks: [...this.#order], current: this.#order.indexOf(this.#current), unshuffled,
       playlistId: this.#playlistId, shuffle: this.#shuffleEnabled, repeat: this.#repeatMode, stopAfter: this.#stopAfterCurrent };
@@ -193,28 +194,73 @@ class MusicReloadSession {
     try { this.storage?.removeItem(MusicReloadSession.key); } catch { /* optional recovery */ }
   }
 
-  save(snapshot, position, playing, measurement) {
+  save(snapshot, position, playing, measurement, interfaceRefresh = false) {
     this.clear();
-    if (!this.profile || !Number.isFinite(position) || position < 0 || snapshot.current < 0 || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
+    if (!this.profile) return;
+    const intent = { profile: this.profile, pathname: this.pathname(), time: this.clock(), interfaceRefresh: interfaceRefresh === true };
+    // An explicit interface refresh still suppresses route autoplay after STOP
+    // or an unavailable/oversized queue. Keep this tiny marker even if the
+    // recoverable audio snapshot cannot be written or validated.
+    if (intent.interfaceRefresh) this.store(intent);
+    if (!Number.isFinite(position) || position < 0 || !Number.isInteger(snapshot?.current) || snapshot.current < 0 ||
+        !Array.isArray(snapshot.tracks) || snapshot.current >= snapshot.tracks.length || snapshot.tracks.length > MusicReloadSession.MAX_TRACKS) return;
     const tracks = snapshot.tracks.map((track) => this.encodeTrack(track));
     if (tracks.some((track) => !track)) return;
-    const value = JSON.stringify({ profile: this.profile, pathname: this.pathname(), time: this.clock(),
-      queue: { ...snapshot, tracks }, position, playing: playing === true,
+    this.store({ ...intent, queue: { ...snapshot, tracks }, position, playing: playing === true,
       measurement: measurement?.trackId === tracks[snapshot.current]?.id ? measurement : undefined });
-    if (value.length > MusicReloadSession.MAX_BYTES) return;
-    try { this.storage?.setItem(MusicReloadSession.key, value); } catch { /* optional recovery */ }
   }
 
-  take(reload) {
-    let raw;
-    try { raw = this.storage?.getItem(MusicReloadSession.key); } catch { return; }
-    this.clear();
-    if (!reload || !raw || raw.length > MusicReloadSession.MAX_BYTES) return;
+  store(envelope) {
     try {
-      const { profile, pathname, time, queue, position, playing, measurement } = JSON.parse(raw);
-      const age = this.clock() - time;
-      if (!this.profile || profile !== this.profile || pathname !== this.pathname() || !Number.isFinite(age) || age < 0 || age > MusicReloadSession.MAX_AGE ||
-          !Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
+      const value = JSON.stringify(envelope);
+      if (this.storage && value.length <= MusicReloadSession.MAX_BYTES) {
+        this.storage.setItem(MusicReloadSession.key, value);
+        return true;
+      }
+    } catch { /* optional recovery; an already-written intent survives */ }
+    return false;
+  }
+
+  read() {
+    try {
+      const raw = this.storage?.getItem(MusicReloadSession.key);
+      if (raw && raw.length <= MusicReloadSession.MAX_BYTES) return JSON.parse(raw);
+    } catch { /* invalid or unavailable storage */ }
+  }
+
+  currentScope(envelope, allowLegacyAlbum = false) {
+    if (!this.profile || envelope?.profile !== this.profile || !this.samePage(envelope.pathname, allowLegacyAlbum) || !Number.isFinite(envelope.time)) return false;
+    const age = this.clock() - envelope.time;
+    return age >= 0 && age <= MusicReloadSession.MAX_AGE;
+  }
+
+  // Only alter intent of an already validated, recent observation of this
+  // exact occurrence and measured session. Never refresh its timestamp or
+  // fabricate coverage/position from a paused or tearing-down element.
+  reviseCheckpoint(track, measurement, { paused = false, interfaceRefresh = false } = {}) {
+    const envelope = this.read();
+    if (!this.currentScope(envelope) || !track || !measurement) return false;
+    const identity = this.encodeTrack(track);
+    const previous = envelope.queue?.tracks?.[envelope.queue.current];
+    const saved = envelope.measurement;
+    if (!identity || !previous || identity.id !== previous.id || identity.playlistEntryId !== previous.playlistEntryId ||
+        !saved || saved.trackId !== identity.id || measurement.trackId !== identity.id ||
+        typeof saved.playbackId !== "string" || !/^[0-9a-f]{32}$/.test(saved.playbackId) || saved.playbackId !== measurement.playbackId ||
+        saved.consumption?.id !== measurement.consumption?.id || typeof PlaybackConsumption === "undefined" || !PlaybackConsumption.restore(saved.consumption)) return false;
+    return this.store({ ...envelope, playing: paused ? false : envelope.playing,
+      interfaceRefresh: interfaceRefresh || envelope.interfaceRefresh === true });
+  }
+
+  take(reload, sameDestinationNavigation = false) {
+    this.arrivedFromInterfaceRefresh = false;
+    const envelope = this.read();
+    this.clear();
+    if ((!reload && !sameDestinationNavigation) || !this.currentScope(envelope, reload)) return;
+    try {
+      const { queue, position, playing, measurement, interfaceRefresh } = envelope;
+      this.arrivedFromInterfaceRefresh = sameDestinationNavigation && interfaceRefresh === true;
+      if (!reload && !this.arrivedFromInterfaceRefresh) return;
+      if (!Number.isFinite(position) || position < 0 || typeof playing !== "boolean" || !Array.isArray(queue?.tracks) ||
           !queue.tracks.length || queue.tracks.length > MusicReloadSession.MAX_TRACKS || !Number.isInteger(queue.current) ||
           queue.current < 0 || queue.current >= queue.tracks.length) return;
       const tracks = queue.tracks.map((track) => this.decodeTrack(track));
@@ -226,8 +272,19 @@ class MusicReloadSession {
     } catch { return; }
   }
 
+  samePage(saved, allowLegacyAlbum) {
+    const current = this.pathname();
+    // Only a hard reload can follow the legacy GET redirect for this
+    // exact numeric album identity. Explicit refresh navigation and
+    // checkpoint revision retain their existing same-path constraint.
+    return saved === current || (allowLegacyAlbum && typeof saved === "string" &&
+      /^\/coleccion\/[1-9][0-9]{0,18}$/.test(saved) &&
+      current === saved.replace("/coleccion/", "/albums/"));
+  }
+
   text(value) { return typeof value === "string" ? value.slice(0, 512) : ""; }
   position(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0; }
+  audioType(value) { return ["audio/aac", "audio/flac", "audio/mpeg", "audio/wav"].includes(value) ? value : undefined; }
   id(value) { return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value) ? value : undefined; }
   cover(value, id) {
     const path = typeof value === "string" ? value.split("?")[0] : "";
@@ -235,10 +292,10 @@ class MusicReloadSession {
   }
 
   encodeTrack(track) {
-    const id = typeof track.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
+    const id = typeof track?.streamUrl === "string" && track.streamUrl.match(/^\/titulo\/([1-9][0-9]{0,15})\/stream$/)?.[1];
     if (!id || track.progressUrl !== `/titulo/${id}/actividad` || track.playbackUrl !== `/titulo/${id}/reproduccion`) return;
     return { id, title: this.text(track.title), artist: this.text(track.artist),
-      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
+      streamType: this.audioType(track.streamType), playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: Boolean(track.playlistExtra), resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) } };
   }
 
@@ -246,7 +303,7 @@ class MusicReloadSession {
     const id = this.id(track?.id);
     if (!id) return;
     return { title: this.text(track.title), artist: this.text(track.artist), filename: "",
-      playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
+      streamType: this.audioType(track.streamType), playlistEntryId: this.id(track.playlistEntryId), added: track.added === true, playlistExtra: track.playlistExtra === true, resume: this.position(track.resume),
       release: { id: this.text(track.release?.id), title: this.text(track.release?.title), cover: this.cover(track.release?.cover, id) },
       detailsUrl: `/titulo/${id}`, streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad` };
   }

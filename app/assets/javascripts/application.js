@@ -406,8 +406,8 @@ function playbackTime(seconds) {
 
 const nextProgressStamp = progressStamps();
 
-function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, onListen } = {}) {
-  const playback = createMediaPlayback(player, { feedback, loading, seekFrame, signal });
+function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, onListen, onStateChange } = {}) {
+  const playback = createMediaPlayback(player, { feedback, loading, seekFrame, signal, onStateChange });
   const delivery = new ProgressDelivery({
     nextStamp: nextProgressStamp,
     send: async ({ url, csrf, ...body }) => {
@@ -487,7 +487,7 @@ function trackPlaybackProgress(player, { feedback, loading, seekFrame, signal, o
       const continuing = resetProgress(recovering && trackId && measurement?.trackId === trackId ? measurement : undefined);
       if (recovering && !continuing) autoplay = false;
       player.dataset.progressUrl = track.progressUrl;
-      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, autoplay });
+      playback.load(track.playbackUrl, { position: Number(track.resume) || 0, originalUrl: track.streamUrl, directType: track.streamType, autoplay });
     }
   };
 }
@@ -497,20 +497,42 @@ let music;
 let restoringVisit = false;
 let cardVisitUrl;
 let initialDocument = true;
-const hardReload = window.performance?.getEntriesByType?.("navigation")?.[0]?.type === "reload";
-let refreshingInterface = false;
+const navigationType = window.performance?.getEntriesByType?.("navigation")?.[0]?.type ||
+  ({ 0: "navigate", 1: "reload", 2: "back_forward" })[window.performance?.navigation?.type];
+const hardReload = navigationType === "reload";
+// When Turbo detects a tracked asset change it assigns location.href. Some
+// browsers report this as a navigation, not a reload. The one-shot handoff
+// still requires an explicit refresh marker and exact same-page referrer.
+function sameDestinationNavigation() {
+  if (navigationType !== "navigate" || !document.referrer) return false;
+  try {
+    const previous = new URL(document.referrer);
+    return previous.origin === location.origin && previous.pathname === location.pathname && previous.search === location.search;
+  } catch { return false; }
+}
+let refreshingInterface;
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.("[data-refresh-interface]");
   if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.Turbo) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  refreshingInterface = true;
   window.Turbo.cache.clear();
   const url = new URL(location.href);
   url.hash = "";
+  refreshingInterface = url.href;
   window.Turbo.visit(url.href, { action: "replace" });
 }, true);
+
+document.addEventListener("turbo:before-fetch-response", (event) => {
+  if (refreshingInterface && event.detail.fetchResponse.location.href !== refreshingInterface) refreshingInterface = undefined;
+});
+document.addEventListener("turbo:reload", (event) => {
+  if (refreshingInterface && event.detail.reason === "tracked_element_mismatch") {
+    refreshingInterface = undefined;
+    music?.willReloadInterface();
+  }
+});
 
 function initializePage(autoplay = true) {
   const page = document.querySelector("[data-site-page]");
@@ -519,10 +541,12 @@ function initializePage(autoplay = true) {
   activePage?.disconnect();
   const session = document.querySelector("[data-music-session]");
   const reload = initialDocument && hardReload;
-  if (session && !music) music = initializeAlbumPlayer(session, { reload });
+  const sameDestination = initialDocument && sameDestinationNavigation();
+  if (session && !music) music = initializeAlbumPlayer(session, { reload, sameDestinationNavigation: sameDestination });
 
+  const interfaceReload = initialDocument && music?.arrivedFromInterfaceRefresh;
   document.documentElement.style.cssText = page.dataset.accentStyle;
-  activePage = new SitePage(page, { music, autoplay: autoplay && !reload && !refreshingInterface, installation });
+  activePage = new SitePage(page, { music, autoplay: autoplay && !reload && !interfaceReload && !refreshingInterface, installation });
   initialDocument = false;
 }
 
@@ -538,7 +562,7 @@ document.addEventListener("turbo:before-render", (event) => {
 });
 
 document.addEventListener("turbo:visit", ({ detail: { action, url } }) => {
-  if (refreshingInterface && action !== "replace") refreshingInterface = false;
+  if (refreshingInterface && (action !== "replace" || url !== refreshingInterface)) refreshingInterface = undefined;
   restoringVisit = action === "restore";
   if (restoringVisit) catalogFilterFocusId = undefined;
   cardVisitUrl = undefined;
@@ -555,7 +579,7 @@ document.addEventListener("turbo:render", () => {
 document.addEventListener("turbo:load", ({ detail: { url } }) => {
   initializePage(!restoringVisit);
   restoringVisit = false;
-  refreshingInterface = false;
+  refreshingInterface = undefined;
   if (cardVisitUrl === url) history.replaceState({ ...history.state, remoteReturnToCard: true }, "");
   cardVisitUrl = undefined;
   restorePageFocus();

@@ -433,6 +433,8 @@ en:
     back: Back
     audio_tracks: Audio tracks
     audio_track: "Track %{index}"
+    loading_audio: Loading audio…
+    audio_resume_required: Press Play to continue.
     adapting: Adapting the file for this browser…
     html5: Your browser needs HTML5 audio or video support.
     controls: Playback controls
@@ -503,6 +505,7 @@ en:
     credits: Credits and tags
     album_credits: Album credits and tags
     tags: Tags
+    record_labels: Record labels
     more_credits: Show more names
     sources: Sources for credits and tags
     related_films: Related movies

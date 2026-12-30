@@ -23,3 +23,30 @@ Se valida una coincidencia única de título o alias exacto, tipo y año (public
 En modo descubrimiento, las pistas sin MBID ni año sólo se enriquecen si el release del álbum concuerda íntegramente por número/disco/título; no se adivina una grabación por nombre. Los álbumes sin año o MBID quedan pendientes. Las identidades de artistas y relaciones musicales se conservan en créditos de MusicBrainz. Las sagas conservan su composición local y las relaciones de franquicia ya verificadas: una nueva identidad pública no se presenta como coincidencia oficial IMDb ni por sí sola crea una saga. No se consultan gustos, perfiles ni archivos de reproducción.
 
 Las fichas identificadas únicamente por evidencia pública verificada quedan bajo el importador incremental. Los comandos legacy de etiquetas, sinopsis y fuentes no las vuelven a resolver mediante una búsqueda más débil ni sustituyen sus resultados verificados. Sin subtipo fiable, un vídeo genérico permanece pendiente. Una consulta fallida no oculta metadata histórica sin identificador contradictorio.
+
+
+## Pasada dedicada de música
+
+El job diario ya incluye álbumes y pistas. Para avanzar sólo en música
+sin revisar películas, series ni modificar el cursor general:
+
+```sh
+bin/rails 'melotron:enrich_catalog[5000,30,10,discover,music]'
+```
+
+También se puede encolar el mismo `EnrichCatalogMetadataJob` con
+`music_only: true, limit: 5000, requests: 30`. Comparte el lock de todo el
+catálogo, el límite de 30 solicitudes MusicBrainz por pasada, intervalo
+mínimo de 1,1 segundos, plazo y cooldown persistido. No crea otro horario
+ni cambia la habilitación habitual del job. Durante un cooldown se
+persisten los datos embebidos de la revisión local vigente únicamente;
+no se fuerza una consulta. La siguiente pasada elige los intentos más
+antiguos, no relee como pendientes las etiquetas embebidas sin cambios.
+La cobertura de fuentes depende de la evidencia disponible.
+
+El crédito de artista conserva su identidad pública MusicBrainz cuando
+existe. Los sellos discográficos se muestran sólo si constan en una
+edición compatible identificada; una coincidencia de grupo sin edición
+inequívoca no atribuye sellos ni intérpretes de una edición. No se inventan
+miembros de bandas ni etiquetas. Todo queda en SQLite y no se escribe
+sobre archivos musicales.

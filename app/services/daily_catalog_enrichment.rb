@@ -20,9 +20,11 @@ class DailyCatalogEnrichment
     @identity_discovery = identity_discovery
   end
 
-  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil)
+  def call(limit: nil, requests: nil, seconds: 10.minutes.to_i, discover_identities: false, album_id: nil, music_only: false)
     validate!(limit, requests, seconds)
-    raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit)
+    raise ArgumentError, "Invalid music-only scope" unless [true, false].include?(music_only)
+    raise ArgumentError, "Invalid targeted album" if album_id && (!album_id.is_a?(Integer) || !album_id.positive? || limit || music_only)
+    raise ArgumentError, "MusicBrainz request budget exceeds daily limit" if music_only && requests && requests > DAILY_REQUESTS.fetch("musicbrainz")
     return {} unless @source.configured?
 
     @result = { inspected: 0, updated: 0, absent: 0, errors: 0, skipped_identity: 0, deferred: 0, requests: {}, identity_reasons: {}, identities_found: 0, identities_by_kind: {} }
@@ -34,6 +36,7 @@ class DailyCatalogEnrichment
       @next_slot = state.fetch("next_slot", PRIORITY.index(state["next_kind"]) || 0)
       @next_slot = 0 if @discover_identities && !state["identity_mode"]
       limits = requests ? DAILY_REQUESTS.transform_values { requests } : DAILY_REQUESTS
+      limits = limits.slice("musicbrainz") if music_only
       @budget ||= CatalogLookupBudget.new(client: @client, limits: limits, seconds: seconds, total_limit: requests, cooldowns: state.slice(*DAILY_REQUESTS.keys))
       @movies ||= MovieCatalogMetadata.new(@budget)
       @wiki ||= WikipediaFilmSynopses.new(@source, client: @budget)
@@ -41,10 +44,11 @@ class DailyCatalogEnrichment
       @music ||= MusicBrainzCatalogMetadata.new(@budget)
       @identity_discovery ||= CatalogIdentityDiscovery.new(@budget) if @discover_identities
       @remaining = limit
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds if music_only
       begin
-        album_id ? run_album(album_id) : run_pending(limit)
+        album_id ? run_album(album_id) : run_pending(limit, music_only: music_only, deadline: deadline)
       ensure
-        cursor = album_id ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
+        cursor = (album_id || music_only) ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
         persist_state(state_file, @budget.cooldowns.merge(cursor))
         @result[:requests] = @budget.counts.to_h
       end
@@ -95,8 +99,8 @@ class DailyCatalogEnrichment
     @result[:inspected] += 1 if album && process_music_entry(album)
   end
 
-  def run_pending(limit)
-    pools = screen_entries.transform_values do |entries|
+  def pending_screens
+    screen_entries.transform_values do |entries|
       eligible = entries.select { |entry| CatalogPublicIdentity.reference(entry).present? || @discover_identities }
       if entries.first&.kind == "episode"
         conflicts = eligible.select { |entry| CatalogPublicIdentity.reference(entry) }.group_by { |entry| CatalogPublicIdentity.reference(entry) }.filter_map do |id, variants|
@@ -106,28 +110,38 @@ class DailyCatalogEnrichment
       end
       @result[:skipped_identity] += entries.size - eligible.size
       pending_screen(eligible)
-    end.merge(pending_music)
+    end
+  end
+
+  def run_pending(limit, music_only:, deadline:)
+    pools = music_only ? pending_music : pending_screens.merge(pending_music)
+    priority = music_only ? MUSIC_KINDS : PRIORITY
     selected = Hash.new(0)
-    order = (0...PRIORITY.size).to_a.rotate(@next_slot)
+    order = (0...priority.size).to_a.rotate(music_only ? 0 : @next_slot)
     # Interleave categories within their independent quotas. The starting
     # category is persisted, so even a one-item interrupted bootstrap rotates.
     loop do
       advanced = false
       order.each do |slot|
-        kind = PRIORITY[slot]
-        return if @remaining == 0
+        kind = priority[slot]
+        return if @remaining == 0 || (deadline && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline)
         next if !limit && selected[kind] >= DAILY_LIMITS.fetch(kind)
         group = SCREEN_KINDS.include?(kind) ? "wikidata" : "musicbrainz"
         next unless MUSIC_KINDS.include?(kind) || @budget.available?(group) || (@discover_identities && SCREEN_KINDS.include?(kind) && @budget.available?("cinemeta"))
 
         while (entry = pools.fetch(kind).shift)
+          return if deadline && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+          # Once the remote budget is exhausted, there is no work for a
+          # music entry whose local evidence was already current.
+          next if MUSIC_KINDS.include?(kind) && !@budget.available?(group) && !@embedded_pending.include?([kind, entry.id])
+
           processed = SCREEN_KINDS.include?(kind) ? process_screen_entry(entry) : process_music_entry(entry)
           next unless processed
 
           selected[kind] += 1
           @remaining -= 1 if @remaining
           @result[:inspected] += 1
-          @next_slot = (slot + 1) % PRIORITY.size
+          @next_slot = (slot + 1) % PRIORITY.size unless music_only
           advanced = true
           break
         end
@@ -224,10 +238,14 @@ class DailyCatalogEnrichment
   def pending_music
     tracks = MediaItem.in_source(@source).where(kind: "track")
     albums = MediaCollection.in_source(@source).where(kind: "album")
+    @embedded_pending = Set.new
     [albums, tracks.includes(:file_metadata)].zip(MUSIC_KINDS).to_h do |scope, kind|
       pending = scope.to_a.map { |entry| [entry, CatalogEnrichmentProgress.new(entry)] }
-        .select { |_, progress| progress.due?("embedded", now: Time.current) ||
-          (@budget.available?("musicbrainz") && progress.due?("musicbrainz", now: Time.current)) }
+        .select do |entry, progress|
+          local_due = progress.due?("embedded", now: Time.current)
+          @embedded_pending << [kind, entry.id] if local_due
+          local_due || (@budget.available?("musicbrainz") && progress.due?("musicbrainz", now: Time.current))
+        end
         .sort_by { |entry, progress| [[progress.attempted_at("embedded"), progress.attempted_at("musicbrainz")].min, entry.id] }.map(&:first)
       [kind, pending]
     end

@@ -126,7 +126,8 @@ test("manual selection and stop clear the one-shot request, while moving the que
   assert.equal(queue.stopAfterCurrent, false);
 });
 
-const MusicReloadSession = vm.runInNewContext(script + "\nMusicReloadSession", { Array, Set, Math });
+const consumptionScript = fs.readFileSync(path.join(__dirname, "../../app/assets/javascripts/playback_consumption.js"), "utf8");
+const MusicReloadSession = vm.runInNewContext(consumptionScript + "\n" + script + "\nMusicReloadSession", { Array, Set, Map, Math });
 const audioTrack = (id, entry) => ({ title: `Track ${id}`, artist: "Synthetic", filename: "sound.wav", playlistEntryId: entry,
   streamUrl: `/titulo/${id}/stream`, playbackUrl: `/titulo/${id}/reproduccion`, progressUrl: `/titulo/${id}/actividad`,
   detailsUrl: `/titulo/${id}`, release: { id: "album-3", title: "Synthetic Album", cover: `/coleccion/3/portada?v=PRIVATE-TOKEN` } });
@@ -167,6 +168,34 @@ test("reload handoff retains exact duplicate occurrence, queue ordering and one-
   assert.equal(copy.current.playbackUrl, "/titulo/2/reproduccion");
 });
 
+test("reload handoff follows only the same legacy album identity to its canonical resource", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album-3", [audioTrack(1, "1")]));
+  const save = () => {
+    f.navigate("/coleccion/3");
+    f.session().save(queue.snapshot(), 14, false);
+  };
+  save(); f.navigate("/albums/3"); assert.equal(f.session().take(true).playing, false);
+  save(); f.navigate("/albums/4"); assert.equal(f.session().take(true), undefined);
+  save(); f.navigate("/albums/3"); assert.equal(f.session().take(false), undefined);
+  save(); f.navigate("/albums/3"); assert.equal(f.session("2").take(true), undefined);
+  save(); f.navigate("/albums/3"); f.advance(120001); assert.equal(f.session().take(true), undefined);
+  const proof = { trackId: "1", playbackId: "a".repeat(32), consumption: { id: "b".repeat(32), months: {}, ranges: [] } };
+  f.navigate("/coleccion/3"); f.session().save(queue.snapshot(), 14, true, proof, true);
+  f.navigate("/albums/3");
+  assert.equal(f.session().reviseCheckpoint(queue.current, proof, { paused: true }), false);
+  assert.equal(f.session().take(true).measurement.playbackId, proof.playbackId);
+  f.navigate("/coleccion/3"); f.session().save(queue.snapshot(), 14, false, undefined, true);
+  f.navigate("/albums/3");
+  const arrival = f.session(); assert.equal(arrival.take(false, true), undefined);
+  assert.equal(arrival.arrivedFromInterfaceRefresh, false);
+  f.navigate("/albums/3"); f.session().save(queue.snapshot(), 14, false);
+  f.navigate("/coleccion/3"); assert.equal(f.session().take(true), undefined);
+  f.navigate("/explorar"); f.session().save(queue.snapshot(), 14, false);
+  f.navigate("/inicio"); assert.equal(f.session().take(true), undefined);
+});
+
 test("reload handoff fails closed for other profiles, navigation, stale or unsupported paths; paused remains paused", () => {
   const f = handoffFixture();
   const queue = new PlaybackQueue();
@@ -179,4 +208,89 @@ test("reload handoff fails closed for other profiles, navigation, stale or unsup
   save(); assert.equal(f.session().take(true).playing, false);
   queue.current.streamUrl = "https://example.invalid/token";
   save(); assert.equal(f.values.size, 0);
+});
+
+test("a tracked asset invalidation can consume a marked interface-refresh handoff on the same destination only", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  queue.select(queue.startPlaylist("album-3", [audioTrack(1, "1")]));
+  const save = (explicit) => f.session().save(queue.snapshot(), 14, false, undefined, explicit);
+  save(false);
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  assert.equal(f.session().take(false, false), undefined);
+  save(true);
+  assert.equal(f.session("other").take(false, true), undefined);
+  save(true);
+  f.navigate("/buscar");
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  f.advance(120001);
+  assert.equal(f.session().take(false, true), undefined);
+  save(true);
+  const recovered = f.session().take(false, true);
+  assert.equal(recovered.queue.tracks[0].resume, 14);
+  assert.equal(recovered.playing, false);
+  assert.equal(f.session().take(false, true), undefined);
+});
+
+test("explicit refresh intent survives an absent or oversized queue without restoring any audio", () => {
+  const f = handoffFixture();
+  const marker = (snapshot, position) => f.session().save(snapshot, position, false, undefined, true);
+  const longText = "x".repeat(512);
+  const longTrack = { ...audioTrack(1, "1"), title: longText, artist: longText, release: { title: longText } };
+  for (const [snapshot, position] of [[undefined, undefined], [{ current: 0, tracks: Array(2001).fill(audioTrack(1, "1")) }, 8],
+    [{ current: 0, tracks: Array(400).fill(longTrack) }, 8],
+    [{ current: 0, tracks: [null] }, 8],
+    [{ current: 0, tracks: [{ streamUrl: "https://invalid.example/token" }] }, 5]]) {
+    marker(snapshot, position);
+    const arrival = f.session();
+    assert.equal(arrival.take(false, true), undefined);
+    assert.equal(arrival.arrivedFromInterfaceRefresh, true);
+    assert.equal(f.values.size, 0);
+  }
+  // Browser quota failure must leave the tiny intent instead of losing it.
+  const write = f.storage.setItem;
+  f.storage.setItem = (key, value) => { if (value.includes('"queue"')) throw new Error("quota"); write(key, value); };
+  marker({ current: 0, tracks: [audioTrack(1, "1")] }, 8);
+  const quota = f.session(); assert.equal(quota.take(false, true), undefined);
+  assert.equal(quota.arrivedFromInterfaceRefresh, true);
+  f.storage.setItem = write;
+  marker(); f.navigate("/buscar");
+  const changedPath = f.session(); changedPath.take(false, true);
+  assert.equal(changedPath.arrivedFromInterfaceRefresh, false);
+  marker();
+  const arbitrary = f.session(); arbitrary.take(false, false);
+  assert.equal(arbitrary.arrivedFromInterfaceRefresh, false);
+  marker();
+  const other = f.session("other"); other.take(false, true);
+  assert.equal(other.arrivedFromInterfaceRefresh, false);
+  marker(); f.advance(120001);
+  const expired = f.session(); expired.take(false, true);
+  assert.equal(expired.arrivedFromInterfaceRefresh, false);
+});
+
+
+test("a recent proven same-session checkpoint may change only intent; wrong identity, proof or age cannot be revised", () => {
+  const f = handoffFixture();
+  const queue = new PlaybackQueue();
+  const track = audioTrack(1, "11");
+  queue.select(queue.startPlaylist("album-3", [track]));
+  const measurement = { trackId: "1", playbackId: "a".repeat(32), consumption: { id: "b".repeat(32), months: {}, ranges: [] } };
+  const save = () => f.session().save(queue.snapshot(), 14, true, measurement);
+  save(); const original = JSON.parse(Array.from(f.values.values())[0]);
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { paused: true }), true);
+  const paused = JSON.parse(Array.from(f.values.values())[0]);
+  assert.equal(paused.time, original.time); assert.equal(paused.position, original.position);
+  assert.equal(paused.playing, false); assert.deepEqual(paused.measurement, original.measurement);
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { interfaceRefresh: true }), true);
+  const marked = f.session().take(false, true); assert.equal(marked.playing, false); assert.equal(marked.queue.tracks[0].resume, 14);
+  save(); assert.equal(f.session().reviseCheckpoint(audioTrack(1, "12"), measurement, { interfaceRefresh: true }), false);
+  assert.equal(f.session().reviseCheckpoint(track, { ...measurement, playbackId: "c".repeat(32) }, { paused: true }), false);
+  assert.equal(f.session("other").reviseCheckpoint(track, measurement, { paused: true }), false);
+  const key = Array.from(f.values.keys())[0];
+  const invalid = JSON.parse(f.values.get(key)); invalid.measurement.consumption.ranges = [[0, 90000]];
+  f.values.set(key, JSON.stringify(invalid));
+  assert.equal(f.session().reviseCheckpoint(track, measurement, { interfaceRefresh: true }), false);
+  save(); f.advance(120001); assert.equal(f.session().reviseCheckpoint(track, measurement, { paused: true }), false);
 });

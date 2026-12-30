@@ -1,0 +1,4 @@
+<% content_for :title, @collection.display_title %>
+<%= render "media/album_player", playback: @album_playback, details: @catalog_details, related: @related_entries %>
+<%= render "shared/external_work_discoveries", cards: @local_research_discoveries, local: true if @local_research_discoveries.present? %>
+<%= render "shared/external_work_discoveries", cards: @external_discoveries if @external_discoveries.present? %>

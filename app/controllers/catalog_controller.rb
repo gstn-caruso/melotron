@@ -2,6 +2,8 @@ class CatalogController < ApplicationController
   before_action :load_favorite_selection, except: :history
 
   def index
+    return browse if filtered_index?
+
     @source_configured = source.configured?
     return themed_home if HomeTheme.enabled?
     catalog = HomeCatalog.new(items: visible_items, collections: collections, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)
@@ -20,6 +22,12 @@ class CatalogController < ApplicationController
       shelves = CatalogSectionShelves.home(catalog: catalog, sagas: @home_sagas, previews: @home_categories)
       compose_sections(shelves, payload, pinned: Array(@continue).map { |activity| CatalogSectionShelves.reference(activity.media_item) })
     end
+  end
+
+  def legacy_browse
+    path = catalog_home_path
+    path += "?#{request.query_string}" if request.query_string.present?
+    redirect_to(path, allow_other_host: false)
   end
 
   def browse
@@ -49,6 +57,7 @@ class CatalogController < ApplicationController
     if @browse_filter.music? && @listing.category.blank?
       @music_playlists = current_profile.music_playlists.in_source(source).select(:id, :title).order(:title, :id)
     end
+    render :browse
   end
 
   def search
@@ -92,6 +101,14 @@ class CatalogController < ApplicationController
     navigate_catalog
   end
 
+  def album
+    @collection = collections.where(kind: "album").find(request.path_parameters.fetch(:id))
+    @tab = "music"
+    @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
+    load_catalog_details(@collection)
+    navigate_catalog(folder: @collection.category, tab: @tab)
+  end
+
   def collection
     @collection = if request.path_parameters.key?(:slug)
       slug = request.path_parameters.fetch(:slug)
@@ -101,35 +118,29 @@ class CatalogController < ApplicationController
     else
       collections.find(request.path_parameters.fetch(:id))
     end
-    if request.path_parameters[:id] && @collection.kind == "series" && @collection.series_slug.present?
-      path = series_path(@collection.series_slug)
+    if request.path_parameters[:id] && (@collection.kind == "album" || (@collection.kind == "series" && @collection.series_slug.present?))
+      path = media_collection_path(@collection)
       path += "?#{request.query_string}" if request.query_string.present?
       return redirect_to(path, allow_other_host: false)
     end
-    if @collection.kind == "album"
-      @tab = "music"
-      @album_playback = AlbumPlayback.new(album: @collection, profile: current_profile, source: source)
-      load_catalog_details(@collection)
-    else
-      @tab = "series"
-      @saga_navigation = SagaNavigation.for_series(@collection, params, hidden_ids: movie_preferences.hidden_ids)
-      @catalog_details = @collection.catalog_details
-      @entries = movie_preferences.visible_items(@collection.available_items).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
-      ratings = ImdbEpisodeRatings.new(@collection, @entries)
-      @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
-      @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)
-      @saga_navigation = @saga_navigation&.with_series_rows(@episodes.rows)
-      @series_sagas = CatalogSaga.in_source_key(@collection.source_key).joins(:members)
-        .where(catalog_saga_members: { media_collection_id: @collection.id, role: "series" })
-        .where.not(catalog_saga_members: { decision: "excluded" }).distinct.order(:title)
-        .includes(members: [:media_item, :media_collection]).select(&:qualified?)
-      film_ids = CatalogSagaMember.where(catalog_saga_id: @series_sagas.map(&:id), role: "movie")
-        .where.not(decision: "excluded").select(:media_item_id)
-      @saga_films = visible_items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
-      load_discussion(@collection)
-      load_external_scores(@collection)
-      load_research_recommendations(@collection)
-    end
+    @tab = "series"
+    @saga_navigation = SagaNavigation.for_series(@collection, params, hidden_ids: movie_preferences.hidden_ids)
+    @catalog_details = @collection.catalog_details
+    @entries = movie_preferences.visible_items(@collection.available_items).includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
+    ratings = ImdbEpisodeRatings.new(@collection, @entries)
+    @progress = current_profile.media_activities.where(media_item_id: @entries.select(:id)).index_by(&:media_item_id)
+    @episodes = SeriesEpisodes.new(@collection, entries: @entries, progress: @progress, ratings: ratings, requested: (params[:temporada].presence || @saga_navigation&.series_section(@collection)).to_s)
+    @saga_navigation = @saga_navigation&.with_series_rows(@episodes.rows)
+    @series_sagas = CatalogSaga.in_source_key(@collection.source_key).joins(:members)
+      .where(catalog_saga_members: { media_collection_id: @collection.id, role: "series" })
+      .where.not(catalog_saga_members: { decision: "excluded" }).distinct.order(:title)
+      .includes(members: [:media_item, :media_collection]).select(&:qualified?)
+    film_ids = CatalogSagaMember.where(catalog_saga_id: @series_sagas.map(&:id), role: "movie")
+      .where.not(decision: "excluded").select(:media_item_id)
+    @saga_films = visible_items.where(kind: "movie", id: film_ids).with_catalog_metadata_identities.order_display_title.load
+    load_discussion(@collection)
+    load_external_scores(@collection)
+    load_research_recommendations(@collection)
     navigate_catalog(folder: @collection.category, tab: @tab, saga_navigation: @saga_navigation)
   end
 
@@ -153,6 +164,12 @@ class CatalogController < ApplicationController
   end
 
   private
+
+  # A category by itself is a shelf of the global editorial index. Explicit
+  # library selectors use the same index URL but its catalogue listing.
+  def filtered_index?
+    (%i[tipo carpeta q vista orden recital] + CatalogFacets::PARAMETERS).any? { |key| params.key?(key) }
+  end
 
   def themed_home
     @continue = ContinueWatching.new(profile: current_profile, items: visible_items).entries

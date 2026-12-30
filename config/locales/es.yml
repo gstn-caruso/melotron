@@ -452,6 +452,8 @@ es:
     back: Volver
     audio_tracks: Pistas de audio
     audio_track: "Pista %{index}"
+    loading_audio: Cargando audio…
+    audio_resume_required: Tocá Reproducir para continuar.
     adapting: Adaptando el archivo para este navegador…
     html5: Tu navegador necesita soporte de audio o video HTML5.
     controls: Controles de reproducción
@@ -522,6 +524,7 @@ es:
     credits: Créditos y etiquetas
     album_credits: Créditos y etiquetas del álbum
     tags: Etiquetas
+    record_labels: Sellos discográficos
     more_credits: Ver más nombres
     sources: Fuentes de los créditos y las etiquetas
     related_films: Películas relacionadas

@@ -27,7 +27,7 @@
       <%= tag.attributes(class: class_names("catalog-detail-page": content_for?(:catalog_detail_page), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface), "flat-catalog-navigation": signed_in && !content_for?(:player_layout))) %>>
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>
       <% if signed_in && !content_for?(:player_layout) %>
-        <% home_page = controller_name == "catalog" && action_name == "index" %>
+        <% home_page = controller_name == "catalog" && action_name == "index" && !@browse_filter %>
         <%= render "shared/catalog_header", navigation: catalog_navigation %>
         <main class="<%= class_names('page', 'page-home': home_page && !@home_category) %>" id="contenido">
           <%= render "shared/flash" %>

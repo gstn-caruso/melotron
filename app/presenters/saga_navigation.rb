@@ -102,8 +102,9 @@ class SagaNavigation
     return false unless origin
 
     uri = URI.parse(origin)
-    category = URI.decode_www_form(uri.query.to_s).to_h["categoria"]
-    uri.path == "/inicio" && category.present? && category != HomeCatalog::ALL_KEY && !category.start_with?("carpeta-")
+    fields = URI.decode_www_form(uri.query.to_s).to_h
+    category = fields["categoria"]
+    uri.path == "/inicio" && !fields.key?("tipo") && !fields.key?("carpeta") && category.present? && category != HomeCatalog::ALL_KEY && !category.start_with?("carpeta-")
   end
 
   private def new_context(section:, member:)

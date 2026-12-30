@@ -2,7 +2,7 @@
 <header class="topbar">
   <span class="cinema-brand">Melotron</span>
   <nav class="main-nav" aria-label="<%= t("ui.main_menu") %>">
-    <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: (category_context if (controller_name == "catalog" && action_name == "index" && !@home_category) || navigation.active_section == "home") } %>
+    <%= link_to t("ui.home"), catalog_home_path, class: "nav-link", aria: { current: (category_context if (controller_name == "catalog" && action_name == "index" && !@browse_filter && !@home_category) || navigation.active_section == "home") } %>
     <% links = navigation.folder_links %>
     <% links = links.sort_by.with_index { |link, index| [%w[movies series].index(link.tab) || 2, index] } %>
     <% links.each do |link| %>

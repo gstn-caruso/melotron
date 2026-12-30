@@ -25,7 +25,7 @@ class MusicBrainzAlbumMetadataTest < ActiveSupport::TestCase
       when "release/#{RELEASE}"
         {"id"=>RELEASE,"release-group"=>{"id"=>GROUP},"artist-credit"=>[{"name"=>"Banda"}],
          "relations"=>[{"type"=>"instrument","artist"=>{"name"=>"Músico"},"attributes"=>["guitarra"]}],
-         "genres"=>[{"name"=>"Thrash metal","count"=>1}]}
+         "genres"=>[{"name"=>"Thrash metal","count"=>1}],"label-info"=>[{"label"=>{"name"=>"Sello independiente"}},{"label"=>nil}]}
       else raise "Unexpected public lookup #{path}"
       end
     end
@@ -41,6 +41,7 @@ class MusicBrainzAlbumMetadataTest < ActiveSupport::TestCase
     assert_equal [{"name"=>"Músico","role"=>"guitarra"}],result.dig("credits","performer")
     assert_equal "https://musicbrainz.org/release/#{RELEASE}",result.fetch("url")
     assert_equal GROUP,result.fetch("release_group_id")
+    assert_equal ["Sello independiente"],result.fetch("record_labels")
     assert_equal ["release-group/","release-group/#{GROUP}","release/#{RELEASE}"],client.calls
   end
 
@@ -52,6 +53,7 @@ class MusicBrainzAlbumMetadataTest < ActiveSupport::TestCase
     result = provider.details(album,{},group:group)
     assert_equal ["Metal"],result.fetch("genres")
     assert_nil result.dig("credits","performer")
+    assert_nil result["record_labels"]
     assert_equal "https://musicbrainz.org/release-group/#{GROUP}",result.fetch("url")
     assert_equal ["release-group/","release-group/#{GROUP}"],client.calls
   end

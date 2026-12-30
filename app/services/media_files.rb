@@ -35,9 +35,11 @@ class MediaFiles
     @original ||= @source.file(@item.relative_path)
   end
 
-  def stream_type
-    STREAM_TYPES.fetch(@item.extension) { Rack::Mime.mime_type(@item.extension) }
+  def self.stream_type(extension)
+    STREAM_TYPES.fetch(extension) { Rack::Mime.mime_type(extension) }
   end
+
+  def stream_type = self.class.stream_type(@item.extension)
 
   def metadata
     @metadata ||= MediaProbe.new(@source).read(@item) || {}
