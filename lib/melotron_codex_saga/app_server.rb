@@ -459,7 +459,10 @@ module MelotronCodexSaga
       channel = @channel_factory.call
       client = research ? PublicResearchClient.new(channel, research: research) : @client_factory.call(channel)
       quota.verify!(client)
-      epoch = @epoch_resolver.call(client) if @journal
+      if @journal
+        epoch = @epoch_resolver.call(client)
+        @journal.verify_epoch!(epoch)
+      end
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
         baseInstructions: (research ? contract::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",
         model: model, modelProvider: "openai", approvalPolicy: "never", sandbox: "read-only", allowProviderModelFallback: false)

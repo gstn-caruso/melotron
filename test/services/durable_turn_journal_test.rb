@@ -171,6 +171,28 @@ class DurableTurnJournalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a completed turn does not authorize any intent on a different server epoch after reopen" do
+    with_journal do |path|
+      journal = DurableTurnJournal.new(path)
+      channel = Channel.new(path)
+      assert_equal "Fixture", provider(channel, journal).generate(inventory).fetch("summary")
+      journal.close
+
+      journal = DurableTurnJournal.new(path)
+      changed_channel = Channel.new(path)
+      assert_raises(Unavailable) { provider(changed_channel, journal, epoch: EPOCH.merge("start_ticks" => 1200)).generate(inventory) }
+      assert_empty changed_channel.requests.select { |item| %w[thread/start turn/start].include?(item[:method]) }
+      assert_equal %w[reviewed_start intent ack terminal hold], File.readlines(path).map { |line| JSON.parse(line)["event"] }
+      journal.close
+
+      journal = DurableTurnJournal.new(path)
+      original_channel = Channel.new(path)
+      assert_raises(Unavailable) { provider(original_channel, journal).generate(inventory) }
+      assert_empty original_channel.requests
+      journal.close
+    end
+  end
+
   test "a reviewed header on another server epoch cannot open its first turn; invalid file and second process fail closed" do
     with_journal do |path|
       journal = DurableTurnJournal.new(path)

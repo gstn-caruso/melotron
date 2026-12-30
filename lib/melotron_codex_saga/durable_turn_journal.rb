@@ -78,8 +78,16 @@ module MelotronCodexSaga
       true
     end
 
-    def start(epoch:, thread:, digest:)
+    def verify_epoch!(epoch)
       permit!
+      return true if epoch == @reviewed_epoch
+
+      hold!("operator_review")
+      raise Unavailable
+    end
+
+    def start(epoch:, thread:, digest:)
+      verify_epoch!(epoch)
       id = SecureRandom.hex(16)
       append!( "event" => "intent", "id" => id, "epoch" => epoch, "thread" => thread, "digest" => digest )
       id
@@ -145,7 +153,7 @@ module MelotronCodexSaga
       when "intent"
         raise Unavailable unless record.keys.sort == %w[at digest epoch event id thread] &&
           !@pending && !@held && !@seen.key?(record["id"]) &&
-          (!@seen.empty? || record["epoch"] == @reviewed_epoch) &&
+          record["epoch"] == @reviewed_epoch &&
           matching?(record["id"], NONCE) && matching?(record["thread"], IDENTIFIER) &&
           matching?(record["digest"], DIGEST) && ServerEpoch.valid?(record["epoch"])
         @seen[record["id"]] = true

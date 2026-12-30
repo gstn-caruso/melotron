@@ -35,6 +35,14 @@ que pueda interpretar una ventana desconocida como autorizada.
 
 ### Recibo durable y migración de un bloqueo anterior (borrador local)
 
+La integración de este código y el despliegue normal de la imagen Rails
+pueden continuar sin instalar el código de host: mantener el
+WorkingDirectory del servicio de puente fijado en su release anterior,
+sin actualizar su unidad, archivo de entorno ni reiniciarlo. No invocar
+script/melotron_codex_bridge.rb desde la imagen, ni copiar el árbol
+de la imagen al checkout del host. El montaje existente sirve sólo el
+socket del puente y no distribuye código al host. Comprobar que el
+release y PID del servicio no cambiaron tras el despliegue Rails.
 No se habilita ni reinicia automáticamente el puente existente. A partir de
 este cambio, el proceso de host requiere `MELOTRON_CODEX_TURN_JOURNAL` con un
 archivo **preexistente**, regular, privado (propietario UID del puente, sin
@@ -53,7 +61,9 @@ recibo `terminal` sólo con la notificación exacta `turn/completed`, y
 `hold` en caso incierto, cooldown o excepción que exige revisión. La época
 combina PID informado por `server/diagnostics`, ID de arranque del sistema y
 start ticks del proceso. Una diferencia de época respecto de la apertura
-revisada impide el primer turno. Resultados y prompts, cuentas, credenciales
+revisada impide **cada** turno, aunque los turnos anteriores hayan terminado
+correctamente y se haya recreado el puente. Una diferencia detectada persiste
+un hold de revisión antes de abrir otro hilo. Resultados y prompts, cuentas, credenciales
 y otros hilos no se escriben. Un ACK vacío de interrupción, tiempo transcurrido,
 tokens o proceso vivo no constituyen un recibo terminal. Incluso un recibo
 tardío tras un hold es evidencia, no permiso para liberarlo. Los estados
@@ -78,7 +88,9 @@ App Server), sin cancelar hilos ajenos, repetir dos diagnósticos de epoch y
 quiescencia durante esa exclusión, preservar el intento histórico fallido y
 su métrica, y documentarlo como abandonado/indeterminado, **nunca** como
 completed/interrupted sin identidad y recibo. Si no puede obtener exclusión
-real, no debe migrar. El puente conserva los registros y no puede liberar
+real, no debe migrar. No hay un mecanismo atómico documentado por el
+servidor compartido de hoy para garantizar esa exclusión; por tanto dos
+lecturas de cero por sí solas no permiten una activación ni una provisión segura. El puente conserva los registros y no puede liberar
 un hold por este borrador. Una futura operación de mantenimiento explícita
 y revisada deberá crear o reconciliar el diario sin borrar su evidencia;
 no se ejecuta desde un job, al mergear, al desplegar ni por timeout.
