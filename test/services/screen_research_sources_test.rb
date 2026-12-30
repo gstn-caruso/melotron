@@ -66,7 +66,8 @@ class ScreenResearchSourcesTest < ActiveSupport::TestCase
     assert_equal "tt1000002", rows.sole.fetch("imdb_id")
     assert_equal 1, client.queries.size
     assert_includes client.queries.first, 'wdt:P345 "tt1000001"'
-    assert_includes client.queries.first, "wdt:P31/wdt:P279* wd:Q11424"
+    assert_includes client.queries.first, "VALUES ?expectedType { wd:Q11424 }"
+    assert_includes client.queries.first, "wdt:P31/wdt:P279* ?expectedType"
     assert_includes client.queries.first, "duplicateSeed"
     assert_includes client.queries.first, "OPTIONAL {"
     assert_empty source.discover_verified("Q1", imdb: "tt1000001", kind: "movie", relation: "music").last
@@ -91,6 +92,34 @@ class ScreenResearchSourcesTest < ActiveSupport::TestCase
     end
     assert_equal 429, JSON.parse(stderr).fetch("http_status")
     refute_includes stderr, "Q1"
+  end
+
+  test "Wikipedia search only accepts exact Wikibase identity and returns bounded attributed context" do
+    client = Object.new
+    queries = []
+    client.define_singleton_method(:context) do |label|
+      queries << label
+      {"query" => {"pages" => [
+        {"pageid"=>123, "title"=>"Seed", "ns"=>0, "pageprops"=>{"wikibase_item"=>"Q1"}, "extract"=>"Context "*100},
+        {"pageid"=>234, "title"=>"Different", "ns"=>0, "pageprops"=>{"wikibase_item"=>"Q2"}, "extract"=>"Other"}
+      ]}}
+    end
+    data = ScreenResearchSources.new(client).context("Q1", "Public Seed")
+    assert_equal ["Public Seed"], queries
+    assert_equal "https://en.wikipedia.org/?curid=123", data.fetch("source")
+    assert_operator data.fetch("context").length, :<=, 300
+    assert_nil ScreenResearchSources.new(client).context("Q3", "Public Seed")
+  end
+
+  test "saga identity queries direct verified franchise memberships and album uses release group property" do
+    client = Fake.new([bindings({"seedLabel"=>"Franchise"}), bindings({"seed"=>entity("Q5"),"seedLabel"=>"Album","matchingType"=>"yes"})], [])
+    sources = ScreenResearchSources.new(client)
+    assert_empty sources.discover_verified("Q1", imdb:"Q1", kind:"saga", relation:"franchise").last
+    assert_includes client.queries.first, "?candidate wdt:P8345 ?seed"
+    assert_includes client.queries.first, "wd:Q196600 wd:Q24856"
+    assert_equal "Q5", sources.resolve("11111111-aaaa-aaaa-aaaa-111111111111", kind:"album").fetch("qid")
+    assert_includes client.queries.last, "wdt:P436"
+    assert_raises(Unavailable) { sources.resolve("tt1000001", kind:"album") }
   end
 
   private

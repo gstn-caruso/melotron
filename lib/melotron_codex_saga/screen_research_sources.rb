@@ -7,6 +7,7 @@ module MelotronCodexSaga
   # a closed relation vocabulary. The agent supplies neither SPARQL nor URLs.
   class ScreenResearchSources
     ENDPOINT = URI("https://query.wikidata.org/sparql").freeze
+    WIKIPEDIA = URI("https://en.wikipedia.org/w/api.php").freeze
     IMDB = /\Att[0-9]{7,10}\z/
     QID = /\AQ[1-9][0-9]{0,14}\z/
     MBID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
@@ -28,11 +29,26 @@ module MelotronCodexSaga
       def initialize = @next_request = 0
       def query(sparql)
         raise Unavailable unless sparql.is_a?(String) && sparql.bytesize <= 12 * 1024
+        uri = ENDPOINT.dup
+        uri.query = URI.encode_www_form(query: sparql, format: "json")
+        get(uri, %w[application/sparql-results+json application/json])
+      end
+
+      def context(label)
+        raise Unavailable unless label.is_a?(String) && label.bytesize.between?(1, 800) && !label.match?(/[<>\p{Cc}]/)
+        uri = WIKIPEDIA.dup
+        uri.query = URI.encode_www_form(action: "query", generator: "search", gsrsearch: label, gsrnamespace: 0,
+          gsrlimit: 3, prop: "pageprops|extracts", ppprop: "wikibase_item", exintro: 1, explaintext: 1,
+          exchars: 300, format: "json", formatversion: 2)
+        get(uri, %w[application/json])
+      end
+
+      private
+
+      def get(uri, content_types)
         wait = @next_request - Process.clock_gettime(Process::CLOCK_MONOTONIC)
         sleep(wait) if wait.positive?
         @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
-        uri = ENDPOINT.dup
-        uri.query = URI.encode_www_form(query: sparql, format: "json")
         Timeout.timeout(18, Timeout::Error) do
           client = Net::HTTP.new(uri.host, uri.port, nil)
           client.use_ssl = true
@@ -42,10 +58,12 @@ module MelotronCodexSaga
           client.max_retries = 0
           client.start do |http|
             request = Net::HTTP::Get.new(uri, "User-Agent" => "Melotron/1.0 (https://github.com/gstn-caruso/melotron)",
-              "Accept" => "application/sparql-results+json")
+              "Accept" => content_types.join(", "))
             http.request(request) do |response|
+              cooldown = ProviderCooldown.from_response(uri.host == WIKIPEDIA.host ? "wikipedia" : "wikidata", response)
+              raise cooldown if cooldown
               raise SourceFailure.new(:http_status, http_status: response.code.to_i) unless response.is_a?(Net::HTTPSuccess)
-              raise SourceFailure.new(:invalid_content_type) unless %w[application/sparql-results+json application/json].include?(response.content_type)
+              raise SourceFailure.new(:invalid_content_type) unless content_types.include?(response.content_type)
               body = "".b
               response.read_body { |chunk| body << chunk; raise SourceFailure.new(:body_limit) if body.bytesize > 256 * 1024 }
               JSON.parse(body)
@@ -65,14 +83,29 @@ module MelotronCodexSaga
       @download = download
     end
 
+    TYPES = { "movie" => %w[Q11424], "series" => %w[Q5398426], "episode" => %w[Q21191270],
+      "video" => %w[Q11424 Q63412991], "album" => %w[Q482994], "saga" => %w[Q196600 Q24856] }.freeze
+
+    def identity_property(id, kind)
+      return "P345" if %w[movie series episode video].include?(kind) && IMDB.match?(id.to_s)
+      return "P436" if kind == "album" && MBID.match?(id.to_s)
+      return nil if kind == "saga" && QID.match?(id.to_s)
+      raise Unavailable
+    end
+
+    def type_values(kind)
+      TYPES.fetch(kind).map { |id| "wd:#{id}" }.join(" ")
+    end
+
     def resolve(imdb, kind:)
-      raise Unavailable unless IMDB.match?(imdb.to_s) && %w[movie series].include?(kind)
-      type = kind == "movie" ? "Q11424" : "Q5398426"
+      property = identity_property(imdb, kind)
+      raise Unavailable unless property
+      types = type_values(kind)
       data = rows(<<~SPARQL, limit: 3)
         SELECT DISTINCT ?seed ?seedLabel ?matchingType ?otherImdb WHERE {
-          ?seed wdt:P345 #{imdb.to_json}.
-          OPTIONAL { ?seed wdt:P31/wdt:P279* wd:#{type}. BIND("yes" AS ?matchingType) }
-          OPTIONAL { ?seed wdt:P345 ?otherImdb. FILTER(?otherImdb != #{imdb.to_json}) }
+          ?seed wdt:#{property} #{imdb.to_json}.
+          OPTIONAL { VALUES ?expectedType { #{types} } ?seed wdt:P31/wdt:P279* ?expectedType. BIND("yes" AS ?matchingType) }
+          OPTIONAL { ?seed wdt:#{property} ?otherImdb. FILTER(?otherImdb != #{imdb.to_json}) }
           SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,mul". }
         } LIMIT 3
       SPARQL
@@ -98,16 +131,20 @@ module MelotronCodexSaga
     # Reconfirm the persisted public identity in the same query as related
     # evidence. OPTIONAL retains the seed row even when no candidate exists.
     def discover_verified(seed, imdb:, kind:, relation:)
-      raise Unavailable unless QID.match?(seed.to_s) && IMDB.match?(imdb.to_s) &&
-        %w[movie series].include?(kind) && RELATIONS.include?(relation)
-      type = kind == "movie" ? "Q11424" : "Q5398426"
-      guard = <<~SPARQL
-        ?seed wdt:P345 #{imdb.to_json}; wdt:P31/wdt:P279* wd:#{type}.
-        FILTER NOT EXISTS { ?seed wdt:P345 ?otherSeedImdb. FILTER(?otherSeedImdb != #{imdb.to_json}) }
-        FILTER NOT EXISTS { ?duplicateSeed wdt:P345 #{imdb.to_json}. FILTER(?duplicateSeed != ?seed) }
-      SPARQL
+      raise Unavailable unless QID.match?(seed.to_s) && RELATIONS.include?(relation)
+      property = identity_property(imdb, kind)
+      raise Unavailable if kind == "saga" && seed != imdb
+      type = type_values(kind)
+      guard = "VALUES ?expectedType { #{type} } ?seed wdt:P31/wdt:P279* ?expectedType."
+      if property
+        guard += <<~SPARQL
+          ?seed wdt:#{property} #{imdb.to_json}.
+          FILTER NOT EXISTS { ?seed wdt:#{property} ?otherSeedImdb. FILTER(?otherSeedImdb != #{imdb.to_json}) }
+          FILTER NOT EXISTS { ?duplicateSeed wdt:#{property} #{imdb.to_json}. FILTER(?duplicateSeed != ?seed) }
+        SPARQL
+      end
       labels = []
-      candidates = related_rows(seed, relation, guard: guard, labels: labels)
+      candidates = related_rows(seed, relation, guard: guard, labels: labels, seed_kind: kind)
       raise SourceFailure.new(:empty_or_invalid_identity) if labels.empty?
       raise SourceFailure.new(:ambiguous_identity_label) unless labels.uniq.one? && text?(labels.first, 200)
       [{ "qid" => seed, "name" => labels.first }, candidates]
@@ -116,13 +153,36 @@ module MelotronCodexSaga
       raise
     end
 
+    # Wikipedia is context, never inferred relationship evidence. Search is
+    # derived exclusively from a verified source label and the result must
+    # identify the same QID. Only a short attributed excerpt enters the turn.
+    def context(qid, label)
+      raise Unavailable unless QID.match?(qid.to_s) && text?(label, 200)
+      response = @download.context(label)
+      pages = response.dig("query", "pages") if response.is_a?(Hash)
+      return nil if pages.nil?
+      raise SourceFailure.new(:invalid_context) unless pages.is_a?(Array) && pages.size <= 3 && pages.all? { |page| page.is_a?(Hash) }
+      matches = pages.select { |page| page.dig("pageprops", "wikibase_item") == qid && page["ns"] == 0 }
+      return nil unless matches.one?
+      page = matches.first
+      id, title, extract = page.values_at("pageid", "title", "extract")
+      return nil unless id.is_a?(Integer) && id.positive? && text?(title, 200) && extract.is_a?(String)
+      excerpt = extract.gsub(/\s+/, " ").strip.each_char.take(300).join
+      return nil unless text?(excerpt, 300)
+      { "qid" => qid, "title" => title, "context" => excerpt, "source" => "https://en.wikipedia.org/?curid=#{id}",
+        "attribution" => "Wikipedia contributors (CC BY-SA)" }
+    rescue SourceFailure => error
+      report(:wikipedia_context, error)
+      raise
+    end
+
     private
 
-    def related_rows(seed, relation, guard: nil, labels: nil)
+    def related_rows(seed, relation, guard: nil, labels: nil, seed_kind: nil)
       if %w[director subject franchise adaptation collaborator].include?(relation)
-        screen_rows(seed, relation, guard: guard, labels: labels)
+        screen_rows(seed, relation, guard: guard, labels: labels, seed_kind: seed_kind)
       else
-        ancillary_rows(seed, relation, guard: guard, labels: labels)
+        ancillary_rows(seed, relation, guard: guard, labels: labels, seed_kind: seed_kind)
       end
     end
 
@@ -133,7 +193,7 @@ module MelotronCodexSaga
         http_status: error.http_status)
     end
 
-    def screen_rows(seed, relation, guard: nil, labels: nil)
+    def screen_rows(seed, relation, guard: nil, labels: nil, seed_kind: nil)
       pattern = case relation
       when "director" then "?seed wdt:P57 ?value. ?candidate wdt:P57 ?value."
       when "subject" then "?seed wdt:P921 ?value. ?candidate wdt:P921 ?value."
@@ -145,6 +205,12 @@ module MelotronCodexSaga
       when "franchise" then <<~SPARQL
           { ?seed wdt:P8345 ?value. ?candidate wdt:P8345 ?value. ?value wdt:P31 wd:Q196600. }
           UNION { ?seed wdt:P179 ?value. ?candidate wdt:P179 ?value. ?value wdt:P31 wd:Q24856. }
+        SPARQL
+      end
+      if seed_kind == "saga" && relation == "franchise"
+        pattern = <<~SPARQL
+          { ?candidate wdt:P8345 ?seed. } UNION { ?candidate wdt:P179 ?seed. }
+          BIND(?seed AS ?value)
         SPARQL
       end
       data = rows(<<~SPARQL, limit: 60)
@@ -189,8 +255,17 @@ module MelotronCodexSaga
       end.group_by { |row| row["imdb_id"] }.values.filter_map { |rows| rows.first if rows.one? }.first(MAX_CANDIDATES)
     end
 
-    def ancillary_rows(seed, relation, guard: nil, labels: nil)
-      pattern = if relation == "music"
+    def ancillary_rows(seed, relation, guard: nil, labels: nil, seed_kind: nil)
+      pattern = if relation == "music" && seed_kind == "album"
+        <<~SPARQL
+          { ?seed wdt:P175 ?candidate. ?candidate wdt:P434 ?externalId.
+            BIND("artist" AS ?kind) BIND("performer" AS ?relationship) BIND(?candidate AS ?value)
+            FILTER NOT EXISTS { ?candidate wdt:P434 ?other. FILTER(?other != ?externalId) } }
+          UNION { ?seed wdt:P175 ?value. ?candidate wdt:P175 ?value; wdt:P436 ?externalId; wdt:P31/wdt:P279* wd:Q482994.
+            BIND("album" AS ?kind) BIND("shared_performer" AS ?relationship)
+            FILTER NOT EXISTS { ?candidate wdt:P436 ?other. FILTER(?other != ?externalId) } }
+        SPARQL
+      elsif relation == "music"
         <<~SPARQL
           { ?seed wdt:P86 ?candidate. ?candidate wdt:P434 ?externalId.
             BIND("artist" AS ?kind) BIND("composer" AS ?relationship)
@@ -207,7 +282,7 @@ module MelotronCodexSaga
         SPARQL
       end
       data = rows(<<~SPARQL, limit: 30)
-        SELECT DISTINCT #{guard ? "?seedLabel" : ""} ?candidate ?candidateLabel ?kind ?relationship ?externalId WHERE {
+        SELECT DISTINCT #{guard ? "?seedLabel" : ""} ?candidate ?candidateLabel ?kind ?relationship ?externalId ?value ?valueLabel WHERE {
           VALUES ?seed { wd:#{seed} }
           #{guard}
           #{guard ? "OPTIONAL {" : ""}
@@ -222,11 +297,14 @@ module MelotronCodexSaga
         next unless id && id != seed && matches.one?
         row = matches.first
         kind, relationship, external_id = row.values_at("kind", "relationship", "externalId")
-        expected = { "artist" => ["composer", MBID], "album" => ["soundtrack", MBID], "music" => ["soundtrack", MBID], "web_video" => ["video_about", YOUTUBE] }[kind]
-        next unless expected && expected.first == relationship && expected.last.match?(external_id.to_s) && text?(row["candidateLabel"], 200)
+        expected = { "artist" => [%w[composer performer], MBID], "album" => [%w[soundtrack shared_performer], MBID],
+          "music" => [%w[soundtrack], MBID], "web_video" => [%w[video_about], YOUTUBE] }[kind]
+        next unless expected && expected.first.include?(relationship) && expected.last.match?(external_id.to_s) && text?(row["candidateLabel"], 200)
         next unless relation == "music" ? %w[artist album music].include?(kind) : kind == "web_video"
+        value, label = relationship == "shared_performer" ? [qid(row["value"]), row["valueLabel"]] : [id, row["candidateLabel"]]
+        next unless value && text?(label, 160)
         { "qid" => id, "kind" => kind, "title" => row["candidateLabel"], "external_id" => external_id,
-          "evidence" => [{ "relation" => relationship, "value_id" => id, "label" => row["candidateLabel"] }] }
+          "evidence" => [{ "relation" => relationship, "value_id" => value, "label" => label }] }
       end.group_by { |row| [row["kind"], row["external_id"]] }.values.filter_map { |rows| rows.first if rows.one? }.first(MAX_CANDIDATES)
     end
 

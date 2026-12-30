@@ -7,18 +7,18 @@ require Rails.root.join("lib/melotron_codex_saga/screen_research_protocol")
 class PublicWorkResearch < ApplicationRecord
   MUSIC = MelotronCodexSaga::MusicResearchProtocol
   SCREEN = MelotronCodexSaga::ScreenResearchProtocol
-  validates :seed_kind, inclusion: { in: %w[artist movie series] }
+  validates :seed_kind, inclusion: { in: %w[artist movie series episode video saga album] }
   validates :seed_id, presence: true
   validate :public_identity
   validates :state, inclusion: { in: %w[idle running completed failed] }
 
-  def self.refresh(kind:, seed_id:, model:, signature: nil, now: Time.current)
+  def self.refresh(kind:, seed_id:, model:, signature: nil, now: Time.current, ttl: nil)
     reference = kind == "artist" ? seed_id : "#{kind}:#{seed_id}"
     return unless model.enabled? && model.allows?(reference)
 
     row = create_or_find_by!(seed_kind: kind, seed_id: seed_id)
     token = row.with_lock do
-      next unless row.due?(signature: signature, now: now)
+      next unless row.due?(signature: signature, now: now, ttl: ttl)
       token = SecureRandom.hex(16)
       row.update!(state: "running", attempted_at: now, request_token: token, input_signature: signature)
       token
@@ -38,11 +38,15 @@ class PublicWorkResearch < ApplicationRecord
     end
   end
 
-  def due?(signature:, now: Time.current)
+  def due?(signature:, now: Time.current, ttl: nil)
     # Failure may represent uncertain usage. No automatic retries, even after
     # a material change, until an operator verifies and explicitly resets it.
     return false if %w[running failed].include?(state)
     return true unless attempted_at
+    if ttl
+      return false if attempted_at > now - 1.day
+      return input_signature != signature || attempted_at <= now - ttl
+    end
     return attempted_at <= now - 1.day if seed_kind == "artist"
     input_signature != signature
   end
@@ -62,7 +66,7 @@ class PublicWorkResearch < ApplicationRecord
   private
 
   def public_identity
-    valid = seed_kind == "artist" ? MUSIC.uuid?(seed_id) : SCREEN::PILOT.match?("#{seed_kind}:#{seed_id}")
+    valid = seed_kind == "artist" ? MUSIC.uuid?(seed_id) : SCREEN.reference?("#{seed_kind}:#{seed_id}")
     errors.add(:seed_id, :invalid) unless valid
   end
 end

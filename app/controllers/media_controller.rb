@@ -257,6 +257,8 @@ class MediaController < ApplicationController
       @catalog_credit_heading = t("metadata.album_credits") if album
     elsif @item.kind == "movie"
       load_catalog_details(@item)
+    else
+      load_research_recommendations(@item)
     end
   end
 

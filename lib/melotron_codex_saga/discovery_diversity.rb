@@ -4,7 +4,7 @@ module MelotronCodexSaga
   # connections; repeated primary motives and formats lose priority.
   class DiscoveryDiversity
     STRENGTH = { "soundtrack" => 5, "composer" => 5, "video_about" => 5, "franchise" => 5,
-      "adaptation" => 5, "director" => 4, "subject" => 4, "screenwriter" => 4, "cinematographer" => 4, "cast" => 3 }.freeze
+      "adaptation" => 5, "performer" => 5, "shared_performer" => 4, "director" => 4, "subject" => 4, "screenwriter" => 4, "cinematographer" => 4, "cast" => 3 }.freeze
     MAX_PER_REASON = 2
 
     COLLABORATOR = %w[screenwriter cinematographer cast].freeze

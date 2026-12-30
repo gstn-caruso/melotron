@@ -29,6 +29,7 @@ class CatalogSagasController < ApplicationController
     @saga_detail = CatalogSagaDetail.new(@saga, @members)
     preload_for_presentation(@saga_detail.shown_members.map(&:entry))
     @cover = @saga.cover_member(@members)
+    load_research_recommendations(@saga)
     @saga_navigation = SagaNavigation.new(saga: @saga, section: params[:seccion], origin: params[:return_url], origin_section: params[:nav_section], members: @members, hidden_ids: movie_preferences.hidden_ids)
     navigate_catalog(saga_navigation: @saga_navigation)
   end

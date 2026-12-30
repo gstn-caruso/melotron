@@ -2,6 +2,7 @@
 # An unchanged completed or uncertain request is never enqueued again.
 class ScreenResearchRequests
   def self.notify_source(source_key, kind: nil, model: ScreenResearchModel.new)
+    return if CatalogEntityResearchModel.enabled?
     return unless model.enabled? && MediaSource.new.key == source_key
     ActiveRecord.after_all_transactions_commit do
       ScreenResearchModel.pilot.each do |reference|

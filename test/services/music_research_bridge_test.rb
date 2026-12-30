@@ -153,7 +153,7 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_equal %w[music artist web_video movie documentary], packet.fetch("recommendations").pluck("kind")
     assert_equal %w[soundtrack composer video_about director subject], packet.fetch("recommendations").map { |candidate| candidate.fetch("evidence").sole.fetch("relation") }
     assert_equal [["tt1000001", "movie"], ["Q1", "director"], ["Q1", "subject"], ["Q1", "music"], ["Q1", "video"]], sources.calls
-    assert_equal ["related_works"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)
+    assert_equal ["related_works", "work_context"], channel.requests.find { |message| message[:method] == "thread/start" }.fetch(:params).fetch(:dynamicTools).pluck(:name)
     assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
     assert_equal "https://www.youtube.com/watch?v=abcdefghijk", packet.fetch("recommendations").find { |row| row.fetch("kind") == "web_video" }.fetch("external_url")
     assert_raises(Unavailable) do
@@ -194,6 +194,36 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     unauthorized = AppServer.new(quota: quota, screen_research_enabled: true, screen_research_pilot: ["movie:tt1000002"],
       screen_research_sources_factory: -> { raise "should not create source" }, channel_factory: -> { raise "should not connect" })
     assert_raises(Unavailable) { unauthorized.generate_screen_research(data) }
+  end
+
+  test "provider throttling survives the isolated callback path as safe timed cooldown, without retry" do
+    sources = ScreenSources.new
+    sources.define_singleton_method(:resolve) { |*| raise ProviderCooldown.new("wikidata", 7200) }
+    contract = ScreenResearchProtocol
+    channel = Channel.new(callbacks: [callback("related_works", {"relation"=>"director"}, 10)], selection: {"recommendations"=>[]})
+    provider = AppServer.new(quota: quota, entity_research_enabled: true,
+      screen_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    error = assert_raises(ProviderCooldown) { provider.generate_screen_research(contract.inventory(contract.request(reference: "movie:tt1000001"))) }
+    assert_equal ["wikidata",7200], [error.group,error.seconds]
+    assert_equal 1, channel.requests.count { |message| message[:method] == "turn/start" }
+    assert_raises(Unavailable) { ProviderCooldown.new("http://localhost", 7200) }
+  end
+
+  test "Wikipedia context is limited to verified ledger identities and cannot manufacture evidence" do
+    sources = ScreenSources.new
+    sources.define_singleton_method(:context) do |id, label|
+      @calls << [id, label]
+      {"qid"=>id, "context"=>"Public context", "source"=>"https://en.wikipedia.org/?curid=12"}
+    end
+    research = ScreenResearch.new("movie:tt1000001", sources: sources)
+    research.call("related_works", {"relation"=>"director"})
+    assert_equal "Q2", research.call("work_context", {"qid"=>"Q2"}).fetch("qid")
+    assert_equal ["Q2","Other film"], sources.calls.last
+    assert_raises(Unavailable) { research.call("work_context", {"qid"=>"Q99"}) }
+    assert_raises(Unavailable) do
+      research.publish({"recommendations"=>[{"candidate_qid"=>"Q2","evidence_refs"=>["made-up-wikipedia-fact"]}]})
+    end
+    assert_equal 3, sources.calls.size
   end
 
   test "expanded screen motive vocabulary does not expand lookup budget" do

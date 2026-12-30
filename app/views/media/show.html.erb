@@ -79,3 +79,8 @@
   <% end %>
   <%= render "related", entries: @related_entries, movie: false if @related_entries %>
 <% end %>
+
+<% unless @playing || @item.kind == "movie" %>
+<%= render "shared/external_work_discoveries", cards: @local_research_discoveries, local: true if @local_research_discoveries.present? %>
+<%= render "shared/external_work_discoveries", cards: @external_discoveries if @external_discoveries.present? %>
+<% end %>

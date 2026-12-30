@@ -1,5 +1,8 @@
 en:
   external_discoveries:
+    local_title: Related in your library
+    local_intro: Works in your library with documented links to this entity.
+    open_local: Open details
     title: Recommendations
     intro: Beyond your library, selected for their documented connections to this work.
     evidence: Wikidata · discovery
@@ -15,6 +18,8 @@ en:
       album: Album
       music: Soundtrack
     reasons:
+      performer: Credited performer on this album.
+      shared_performer: "Shares a performer: %{label}."
       director: Shares director %{label}.
       subject: Covers the documented subject “%{label}”.
       franchise: Belongs to %{label}.

@@ -35,6 +35,13 @@ class ExternalWorkDiscoveriesTest < ActionDispatch::IntegrationTest
     assert_equal 1, MediaItem.count
 
     hidden = item(source, "Different local title", "tt1000002")
+    hidden.create_imdb_title_match!(imdb_id: "tt1000002", media_identity: hidden.imdb_identity)
+    get media_item_path(movie)
+    assert_select "#local-discovery-title", count: 1
+    assert_select "section[aria-labelledby='local-discovery-title'] [data-external-discovery-id='imdb:tt1000002']", count: 1 do
+      assert_select "a[href=?]", media_item_path(hidden)
+    end
+    assert_select "section[aria-labelledby='external-discovery-title'] [data-external-discovery-id='imdb:tt1000002']", count: 0
     profile.media_activities.create!(media_item: hidden, movie_hidden: true)
     assert_no_enqueued_jobs(only: RefreshScreenResearchJob) do
       patch movie_preference_path(movie), params: { operation: "like", profile_id: profile.id }, as: :json
