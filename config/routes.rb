@@ -5,7 +5,20 @@ Rails.application.routes.draw do
   get "buscar", to: "catalog#search", as: :catalog_search
   get "artista", to: "catalog#artist", as: :music_artist
   get "persona/:provider/:id", to: "catalog#person", as: :catalog_person
-  get "coleccion/:id", to: "catalog#collection", as: :media_collection
+  get "series/:slug", to: "catalog#collection", as: :series, constraints: { slug: SeriesSlug::SEGMENT }
+  get "coleccion/:id", to: "catalog#collection", as: :legacy_media_collection
+  direct :media_collection do |collection, options|
+    if collection.is_a?(MediaCollection) && collection.has_attribute?(:series_slug) && collection.series_slug.present? && collection.kind == "series"
+      route, identifier = :series, collection.series_slug
+    else
+      route, identifier = :legacy_media_collection, collection
+    end
+    if options[:host] || url_options[:host]
+      route_for(route, identifier, options)
+    else
+      public_send("#{route}_path", identifier, options)
+    end
+  end
   get "coleccion/:id/editar", to: "manual_metadata#edit", defaults: { entry_type: "collection" }, as: :edit_collection_metadata
   patch "coleccion/:id/editar", to: "manual_metadata#update", defaults: { entry_type: "collection" }
   get "coleccion/:id/portada", to: "media#collection_art", as: :collection_art

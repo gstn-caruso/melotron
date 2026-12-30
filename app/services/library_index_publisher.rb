@@ -61,6 +61,7 @@ class LibraryIndexPublisher
       end
 
       MovieSlug.assign_missing!(MediaItem.where(source_key: @source_key))
+      SeriesSlug.assign_missing!(MediaCollection.where(source_key: @source_key))
 
       MediaItem.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)
       MediaCollection.where(source_key: @source_key, available: true).where.not(scan_token: scan_token).update_all(available: false)

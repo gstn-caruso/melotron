@@ -76,6 +76,13 @@ class CatalogNavigation
         end
         section = section_for_entry(member&.entry)
         return section if section
+      when %r{\A/series/#{SeriesSlug::SEGMENT}\z}
+        slug = uri.path.delete_prefix("/series/")
+        member = navigation.visible_members.find do |work|
+          work.entry.is_a?(MediaCollection) && work.entry.kind == "series" && work.entry.series_slug == slug
+        end
+        section = section_for_entry(member&.entry)
+        return section if section
       when %r{\A/(titulo|coleccion)/([1-9]\d*)\z}
         kind, id = uri.path.split("/").last(2)
         member = navigation.visible_members.find do |work|
