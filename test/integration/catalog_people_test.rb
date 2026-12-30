@@ -438,6 +438,20 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
   end
 
+  test "featured directors diversify identical complete filmographies without merging people or surnames" do
+    shared = [credit("Q8001", "Ana Shared").merge("gender_claims" => ["Q6581072"]), credit("Q8002", "Bea Shared").merge("gender_claims" => ["Q6581072"])]
+    3.times { |index| film("Co-direction #{index}").record_catalog_metadata("wikidata", { "credits" => { "director" => shared } }) }
+    solo = credit("Q8003", "Carla Shared").merge("gender_claims" => ["Q6581072"])
+    2.times { |index| film("Solo #{index}").record_catalog_metadata("wikidata", { "credits" => { "director" => [solo] } }) }
+    fourth = credit("Q8004", "Dora Else").merge("gender_claims" => ["Q6581072"])
+    film("Different").record_catalog_metadata("wikidata", { "credits" => { "director" => [fourth] } })
+    get catalog_home_path
+    assert_equal %w[Q8001 Q8003 Q8004], css_select("#home-directors a.media-card").map { |link| link["href"].split("/").last.split("?").first }
+    get catalog_person_path(provider: "wikidata", id: "Q8002", rol: "director")
+    assert_response :success
+    assert_select ".media-card", count: 3
+  end
+
   private
 
   def film(title, **attributes)

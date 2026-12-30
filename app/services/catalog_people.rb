@@ -42,7 +42,7 @@ class CatalogPeople
   # Ranking uses current, effective local credits; P21 claims must come
   # from the identity-bound Wikidata payload, never from a name or manual guess.
   def featured_directors
-    counts = Hash.new(0)
+    filmographies = Hash.new { |hash, identity| hash[identity] = Set.new }
     names = {}
     claims = Hash.new { |hash, identity| hash[identity] = Set.new }
     director_candidates.find_each(batch_size: 100) do |entry|
@@ -55,7 +55,7 @@ class CatalogPeople
         names[identity] ||= credit.fetch("name")
         identity
       end.uniq
-      identities.each { |identity| counts[identity] += 1 }
+      identities.each { |identity| filmographies[identity].add(entry.id) }
       Array(sources.dig("wikidata", "credits", "director")).each do |credit|
         identity = ScreenPersonIdentity.from_credit(credit)
         next unless identities.include?(identity)
@@ -63,15 +63,25 @@ class CatalogPeople
         claims[identity].merge(Array(credit["gender_claims"]))
       end
     end
-    ranked = counts.keys.sort_by { |identity| [-counts.fetch(identity), MediaText.normalize(names.fetch(identity)), identity.id] }
+    ranked = filmographies.keys.sort_by { |identity| [-filmographies.fetch(identity).size, MediaText.normalize(names.fetch(identity)), identity.id] }
     groups = DIRECTOR_GENDERS.map do |gender|
       ranked.select do |identity|
         evidence = claims.fetch(identity, Set.new)
         evidence.any? && evidence.subset?(gender)
-      end.first(3)
+      end
     end
-    groups.first.zip(groups.last).flatten.compact.concat(groups.last.drop(groups.first.size)).map do |identity|
-      Director.new(identity, names.fetch(identity), counts.fetch(identity))
+    # Alternating the two lists, skip only an exactly identical set of local
+    # directed works. Co-directors keep their own individual identities/pages.
+    selected = Set.new
+    3.times.flat_map do
+      groups.filter_map do |group|
+        group.shift while group.any? && selected.include?(filmographies.fetch(group.first))
+        identity = group.shift
+        next unless identity
+
+        selected.add(filmographies.fetch(identity))
+        Director.new(identity, names.fetch(identity), filmographies.fetch(identity).size)
+      end
     end
   end
 
