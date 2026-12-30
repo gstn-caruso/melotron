@@ -42,7 +42,7 @@ class ImdbEpisodeRatingsTest < ActionDispatch::IntegrationTest
       assert_select ".imdb-episode-coverage", text: "1 de 1 episodio con datos"
     end
     assert_select ".track-section a[href=?]", media_item_path(missing)
-    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1)
+    assert_select ".detail-actions a[href=?]", media_item_path(first, reproducir: 1, desde_serie: 1, temporada: "1")
     assert_select ".imdb-episode-ratings .imdb-credit", text: /Information courtesy of IMDb/
   end
 
