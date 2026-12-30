@@ -190,7 +190,7 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
   end
 
   test "extra detail uses the shared overview, cached frame and compact watch control without IMDb lookup" do
-    file = MediaFiles.new(@extra).send(:artifact_path, "extra-first-frame.webp")
+    file = MediaFiles.new(@extra).send(:artifact_path, MediaFiles::EXTRA_FRAME_CACHE)
     FileUtils.mkdir_p(file.dirname)
     File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
     get media_item_path(@extra, temporada: "extra")

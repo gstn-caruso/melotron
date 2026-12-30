@@ -146,6 +146,21 @@ class CatalogSagasTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an independent movie reuses its cached own artwork if a poster and backdrop are absent" do
+    film = @saga.members.find_by!(role: "movie").entry
+    file = MediaFiles.new(film).send(:artifact_path, "art.webp")
+    FileUtils.mkdir_p(file.dirname)
+    File.binwrite(file, "RIFF\x00\x00\x00\x00WEBP".b)
+    FileUtils.rm_rf(@root)
+    get catalog_saga_path(@saga)
+    assert_response :success
+    assert_select "section[aria-labelledby=saga-movie-title] .media-card img[src=?]", media_art_path(film, cache: 1), count: 1
+    get media_art_path(film, cache: 1)
+    assert_response :success
+  ensure
+    FileUtils.rm_f(file) if file
+  end
+
   test "saga extra and its own ficha use only the exact first-frame cache" do
     extra = @saga.members.find_by!(role: "extra").entry
     ova = @saga.members.find_by!(role: "ova").entry
