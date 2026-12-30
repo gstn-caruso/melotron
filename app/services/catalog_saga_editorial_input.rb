@@ -58,11 +58,12 @@ class CatalogSagaEditorialInput
     } }
   end
 
-  def normalize(response)
+  def normalize(response, summary_limit: SUMMARY_LIMIT, paragraphs: false)
     return unless response.is_a?(Hash) && response.keys.sort == %w[cover summary works]
     summary = response["summary"]
     return unless summary.is_a?(String) && summary.valid_encoding? && summary.strip.present? &&
-      summary.length <= SUMMARY_LIMIT && !summary.match?(/[<>\p{Cc}]/)
+      summary.length <= summary_limit && !summary.delete(paragraphs ? "\n" : "").match?(/[<>\p{Cc}]/) &&
+      (!paragraphs || summary.strip.split(/\n+/).size <= 2)
 
     choices = works.to_h { |member| [member.reference, member.role] }
     rows = response["works"]
@@ -76,7 +77,10 @@ class CatalogSagaEditorialInput
     { summary: summary.strip, editorial_order: refs, cover_reference: response["cover"] }
   end
 
-  private
+  def source_synopsis(entry)
+    entry.kind == "series" && !entry.manual_metadata.key?("synopsis") ? entry.original_synopsis : entry.display_synopsis
+  end
+  private :source_synopsis
 
   def inventory
     { title: @saga.title.to_s.first(120), episodes_by_season: members.select { |member| member.role == "episode" }
@@ -86,7 +90,7 @@ class CatalogSagaEditorialInput
         entry = member.entry
         { ref: member.reference, role: member.role, evidence: member.editorial_evidence,
           title: entry.display_title.to_s.first(120), year: entry.display_year,
-          synopsis: entry.display_synopsis&.fetch("text", nil)&.first(120) }.compact
+          synopsis: source_synopsis(entry)&.fetch("text", nil)&.first(120) }.compact
       end }
   end
 end

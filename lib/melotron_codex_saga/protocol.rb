@@ -72,14 +72,18 @@ module MelotronCodexSaga
     def validate_result(data, result)
       raise Unavailable unless exact_keys?(result, %w[summary cover works]) &&
         bounded_text?(result["summary"], 600) && !result["summary"].match?(/[<>\p{Cc}]/)
+      raise Unavailable unless valid_works_and_cover?(data, result)
+      result
+    end
+
+    def valid_works_and_cover?(data, result)
       choices = data.fetch("works").to_h { |row| [row.fetch("ref"), row.fetch("role")] }
       rows = result["works"]
       covers = data.fetch("cover_candidates")
-      raise Unavailable unless rows.is_a?(Array) && rows.size == choices.size &&
+      rows.is_a?(Array) && rows.size == choices.size &&
         rows.all? { |row| exact_keys?(row, %w[ref role]) && choices[row["ref"]] == row["role"] && choices.key?(row["ref"]) } &&
         rows.map { |row| row["ref"] }.uniq.size == rows.size &&
         (covers.empty? ? result["cover"].nil? : covers.include?(result["cover"]))
-      result
     end
 
     def exact_keys?(value, keys)

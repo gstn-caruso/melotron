@@ -53,7 +53,18 @@ class CatalogSaga < ApplicationRecord
     token = with_lock do
       next unless generation_eligible?
 
-      signature = CatalogSagaEditorialInput.new(self).signature
+      input = CatalogDescriptionsPolicy.for_request(self)
+      signature = input.signature
+      # Enabling a contextual pilot cannot supersede an already pending v1
+      # token merely because its new schema/evidence differs.
+      if input.is_a?(CatalogSagaContextInput) && %w[pending running].include?(generation_state)
+        next if input_signature == CatalogSagaEditorialInput.new(self).signature
+      end
+      # Disabling/removing a contextual pilot cannot spend a fresh legacy
+      # call on the same membership, regardless of prior request outcome.
+      if !force && input.is_a?(CatalogSagaEditorialInput)
+        next if CatalogSagaContextInput.same_membership?(input_signature, signature)
+      end
       next if !force && signature == input_signature
 
       request = SecureRandom.hex(16)
@@ -96,14 +107,24 @@ class CatalogSaga < ApplicationRecord
     end
   end
 
-  def finish_generation(token, attributes)
+  def finish_generation(token, attributes = nil, series_overviews: nil, **changes)
+    attributes = (attributes || {}).merge(changes)
     with_lock do
       return false unless request_token == token && generation_state == "running"
       return false unless generation_eligible?
 
-      if CatalogSagaEditorialInput.new(self).signature != input_signature
+      input = CatalogDescriptionsPolicy.for_signature(self, input_signature)
+      if !input
         update!(generation_state: "failed", generation_error: "stale")
         return false
+      end
+      if attributes[:generation_state] == "completed" && input.is_a?(CatalogSagaContextInput)
+        publications = input.series_publications(series_overviews)
+        unless publications
+          update!(generation_state: "failed", generation_error: "stale")
+          return false
+        end
+        publications.each { |series, data| series.update!(data) }
       end
       update!(attributes)
     end

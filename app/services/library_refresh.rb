@@ -20,6 +20,7 @@ class LibraryRefresh
       [kind, @metadata.refresh(kind).stringify_keys]
     end.merge("music" => music)
     CatalogBackgroundRequests.notify_source(@source.key)
+    CatalogDescriptionsPolicy.notify_source(@source.key)
     result
   end
 
