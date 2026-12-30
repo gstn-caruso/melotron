@@ -82,3 +82,27 @@ verificables y no se rellenan retroactivamente.
 Para un único piloto operativo con los flags habilitados sólo en el proceso
 que lo ejecuta, `ResearchCatalogEntityJob.perform_now(once: true)` conserva
 la entrada de una sola selección; no activa el heartbeat.
+
+### Reintento excepcional del fallo de transporte diagnosticado
+
+Las versiones previas al arreglo devolvían el objeto `Net::HTTPResponse`
+en vez del JSON leído dentro de su callback; la capa de evidencia lo
+rechazaba con `invalid_bindings`. El transporte ahora devuelve el JSON
+parseado sin relajar tamaño, plazo, HTTP, tipo de contenido ni límites de
+búsqueda. Se distinguen tipos de respuesta, envoltura de resultados,
+bindings y límite de filas con códigos fijos/redactados.
+
+El scheduler normal sigue sin reintentar fallos ni incertidumbre.
+Sólo después de confirmar la versión corregida, el cierre del turno previo
+y revisar el diagnóstico exacto de ese intento, un operador autorizado
+puede usar una ejecución aislada de
+`CatalogResearchSchedule#retry_reviewed_transport(kind:, seed_id:, attempt_id:, expected_total_tokens:, diagnostic: "invalid_bindings")`.
+La solicitud exige la semilla pública vigente, el último intento exacto
+fallido con contador oficial positivo coincidente, no revisado, y ausencia
+de otras investigaciones generales fallidas/en curso; respeta lock,
+cooldown, presupuesto y cuota. La aceptación anota el diagnóstico
+verificado por el operador y fecha en el intento antiguo (que conserva
+estado fallido y sus tokens) dentro del mismo lock que reclama un nuevo
+intento. No es un retry automático, no cambia el estado previo fuera de
+esa transacción y no se puede usar dos veces sobre el mismo intento.
+No autoriza fallos sin comprobante oficial u otros diagnósticos.

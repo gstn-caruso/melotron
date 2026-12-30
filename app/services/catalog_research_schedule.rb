@@ -20,21 +20,36 @@ class CatalogResearchSchedule
       @last_outcome = :blocked
       return if blocked?
       @last_outcome = :budget
-      return if attempts_since(now.utc.beginning_of_day) >= daily_limit || attempts_since(now - 1.hour, cover_end: true) >= MAX_HOUR
+      return unless budget_available?(now)
       @last_outcome = :idle
       seed = due_seed(now)
       return unless seed
-      # Respect provider pacing across the transition between the ordinary
-      # metadata process and the separate host research process.
-      @sleeper.call(1.1)
-      begin
-        result = PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
-          signature: signature(seed), now: now, ttl: TTL)
-        @last_outcome = result ? :published : :failed
-        result
-      ensure
-        @sleeper.call(1.1)
-      end
+      perform_seed(seed, now)
+    end
+  rescue CatalogProviderLookupLock::Busy
+    @last_outcome = :busy
+    nil
+  end
+
+  # No UI or recurring caller. An operator must verify the historical
+  # invalid_bindings diagnosis from the fixed Net::HTTP return path and
+  # attest the exact failed ledger row/tokens before a single attended retry.
+  def retry_reviewed_transport(kind:, seed_id:, attempt_id:, expected_total_tokens:, diagnostic:, now: Time.current)
+    @last_outcome = :disabled
+    return unless CatalogEntityResearchModel.enabled?
+    CatalogProviderLookupLock.synchronize do
+      return unless MediaSource.new.key == @source.key
+      @last_outcome = :blocked
+      row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
+      return unless row && !rows.where(state: %w[running failed]).where.not(id: row.id).exists?
+      review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
+      return unless row.reviewed_transport_attempt(review)
+      @last_outcome = :budget
+      return unless budget_available?(now)
+      @last_outcome = :idle
+      seed = @inventory.seeds.find { |value| value.kind == kind && value.id == seed_id }
+      return unless seed && @cooldowns.permits?(seed, now: now)
+      perform_seed(seed, now, review: review)
     end
   rescue CatalogProviderLookupLock::Busy
     @last_outcome = :busy
@@ -42,6 +57,24 @@ class CatalogResearchSchedule
   end
 
   private
+
+  def perform_seed(seed, now, review: nil)
+    # Respect provider pacing across the transition between ordinary metadata
+    # and the separate host process.
+    @sleeper.call(1.1)
+    begin
+      result = PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
+        signature: signature(seed), now: now, ttl: TTL, reviewed_transport_failure: review)
+      @last_outcome = result ? :published : :failed
+      result
+    ensure
+      @sleeper.call(1.1)
+    end
+  end
+
+  def budget_available?(now)
+    attempts_since(now.utc.beginning_of_day) < daily_limit && attempts_since(now - 1.hour, cover_end: true) < MAX_HOUR
+  end
 
   def rows
     PublicWorkResearch.where("input_signature LIKE ?", "#{PREFIX}%")

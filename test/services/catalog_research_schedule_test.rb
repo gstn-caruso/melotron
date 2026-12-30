@@ -119,6 +119,47 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
     assert_equal 0, PublicWorkResearch.count
   end
 
+  test "only exact explicitly reviewed deterministic transport failure can be retried once; previous telemetry and status retained" do
+    seed = @seeds.find { |value| value.kind == "movie" }
+    dossier = PublicWorkResearch.create!(seed_kind: seed.kind, seed_id: seed.id, state:"failed",
+      attempted_at:@now-5.minutes, input_signature:"entity:old")
+    before = dossier.attempts.create!(request_token:"known", state:"failed", started_at:@now-5.minutes,
+      finished_at:@now-4.minutes, turn_started:true,
+      tokens:{"inputTokens"=>654,"cachedInputTokens"=>0,"outputTokens"=>19,"reasoningOutputTokens"=>0,"totalTokens"=>673})
+    calls = []
+    model = Model.new(seed, calls, false)
+    model.define_singleton_method(:attempt_metrics) { {"turn_started"=>true,"tokens"=>nil} }
+    schedule = CatalogResearchSchedule.new(source:MediaSource.new, inventory:Inventory.new(@seeds),model_factory:->(_){model},sleeper:->(_){})
+    args = {kind:seed.kind, seed_id:seed.id, attempt_id:before.id, expected_total_tokens:673, diagnostic:"invalid_bindings", now:@now}
+    assert_nil schedule.tick(now:@now)
+    assert_nil schedule.retry_reviewed_transport(**args.merge(expected_total_tokens:672))
+    assert_nil schedule.retry_reviewed_transport(**args.merge(diagnostic:"timeout"))
+    assert_nil schedule.retry_reviewed_transport(**args.merge(attempt_id:before.id+1))
+    assert_empty calls
+    assert_nil before.reload.reviewed_at
+    assert schedule.retry_reviewed_transport(**args)
+    assert_equal ["movie:#{seed.id}"], calls
+    assert_equal "completed", dossier.reload.state
+    assert_equal "failed",before.reload.state
+    assert_equal 673,before.tokens.fetch("totalTokens")
+    assert_equal "invalid_bindings:net_http_response_return",before.reviewed_failure_code
+    assert_equal @now,before.reviewed_at
+    assert_equal 2,dossier.attempts.count
+    assert_nil schedule.retry_reviewed_transport(**args)
+    assert_equal 1,calls.size
+  end
+
+  test "uncertain attempt without official receipt cannot be acknowledged as the known transport failure" do
+    seed = @seeds.find { |value| value.kind == "movie" }
+    row = PublicWorkResearch.create!(seed_kind:seed.kind, seed_id:seed.id, state:"failed", attempted_at:@now-1.minute,
+      input_signature:"entity:unknown")
+    attempt = row.attempts.create!(request_token:"unknown",state:"failed",started_at:@now-1.minute,finished_at:@now,turn_started:nil,tokens:nil)
+    assert_nil scheduler.retry_reviewed_transport(kind:seed.kind,seed_id:seed.id,attempt_id:attempt.id,
+      expected_total_tokens:673,diagnostic:"invalid_bindings",now:@now)
+    assert_empty @calls
+    assert_nil attempt.reload.reviewed_at
+  end
+
   private
 
   def scheduler(fail: false, cooldowns: CatalogResearchCooldowns.new(MediaSource.new))
