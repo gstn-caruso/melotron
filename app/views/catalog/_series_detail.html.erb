@@ -24,7 +24,7 @@
         <% end %>
         <%= render "shared/favorite_button", entry: collection, style: :compact %>
       </div>
-      <%= render "shared/detail_synopsis", description: entry_description(collection) %>
+      <%= render "shared/detail_synopsis", description: brief_detail_description(collection) %>
       <% if collection.declared_release? %>
         <p class="muted"><%= link_to t("series_episodes.release_source"), collection.distribution_source_url, rel: "noreferrer" %></p>
       <% end %>

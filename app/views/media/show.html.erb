@@ -38,7 +38,7 @@
       <% if genres.present? %> · <%= genres.join(" · ") %><% end %>
     </p>
     <% if @item.audio? %>
-      <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+      <%= render "shared/detail_synopsis", description: brief_detail_description(@item) %>
     <% else %>
       <%= render "screen_score", item: @item if @discussion %>
     <% end %>
@@ -64,7 +64,7 @@
       <%= render "shared/manual_metadata_link", entry: @item %>
     </div>
     <% unless @item.audio? %>
-      <%= render "shared/detail_synopsis", description: entry_description(@item) %>
+      <%= render "shared/detail_synopsis", description: brief_detail_description(@item) %>
     <% end %>
   <% end %>
   <%= render "catalog_details", details: @catalog_details, heading: @catalog_credit_heading if @catalog_details %>

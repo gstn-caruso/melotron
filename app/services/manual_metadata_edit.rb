@@ -62,8 +62,10 @@ class ManualMetadataEdit
 
       if document != entry.manual_metadata
         artwork_changed = document["artwork"] != entry.manual_metadata["artwork"]
+        synopsis_changed = document["synopsis"] != entry.manual_metadata["synopsis"]
         entry.store_manual_metadata!(document)
         PreparePosterPaletteJob.notify(entry) if artwork_changed
+        PrepareBriefSynopsisJob.notify(entry) if synopsis_changed
         CatalogBackgroundRequests.notify(entry)
         CatalogDescriptionsPolicy.notify_source(entry.source_key) if entry.kind.in?(%w[movie series])
       end

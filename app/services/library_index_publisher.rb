@@ -19,6 +19,8 @@ class LibraryIndexPublisher
       known_revisions = MediaItem.where(source_key: @source_key).pluck(:id, :byte_size, :file_modified_at)
         .to_h { |id, size, modified| [id, MediaFileRevision.new(size, modified)] }
       changed_video_ids = []
+      synopsis_ids = []
+      synopsis_collection_ids = []
       # Detect additions and changes to explicit NFO sets without revisiting
       # every unrelated entry or making any external request.
       known_sets = MediaItem.where(source_key: @source_key, kind: "movie")
@@ -37,6 +39,11 @@ class LibraryIndexPublisher
         collections = batch.map { |attributes| standard_fields.merge(attributes) }
         MediaCollection.upsert_all(collections, unique_by: [:source_key, :relative_path], returning: [:relative_path, :id]).rows
       end.to_h
+      if BriefSynopsis.enabled?
+        synopsis_collection_ids = snapshot.collections.filter_map do |collection|
+          collection_ids.fetch(collection.fetch(:relative_path)) if collection.fetch(:kind).in?(%w[series album]) && collection[:description].present?
+        end
+      end
       if design_enabled
         snapshot.collections.each do |collection|
           next if known_collection_ids.include?(collection_ids.fetch(collection.fetch(:relative_path)))
@@ -55,6 +62,10 @@ class LibraryIndexPublisher
         persisted.rows.each do |id, path|
           changed_set_ids << id if sets[path] != known_sets[id]
           attributes = indexed_entries.fetch(path)
+          if BriefSynopsis.enabled? && MediaItem::VIDEO_KINDS.include?(attributes.fetch(:kind)) &&
+              (attributes[:description].present? || attributes[:localized_descriptions].present?)
+            synopsis_ids << id
+          end
           if MediaItem::VIDEO_KINDS.include?(attributes.fetch(:kind)) &&
               known_revisions[id] != MediaFileRevision.new(attributes.fetch(:byte_size), attributes.fetch(:file_modified_at).floor(6))
             changed_video_ids << id
@@ -85,6 +96,12 @@ class LibraryIndexPublisher
         CatalogSagaRelationshipDiscovery.new(@source_key).incorporate(entries)
       end
       VideoPreviewRequests.notify(@source_key, changed_video_ids, source: @source)
+      if synopsis_ids.any? || synopsis_collection_ids.any?
+        ActiveRecord.after_all_transactions_commit do
+          PrepareBriefSynopsisJob.notify_scope(MediaItem.in_source_key(@source_key).where(id: synopsis_ids), @source_key)
+          PrepareBriefSynopsisJob.notify_scope(MediaCollection.in_source_key(@source_key).where(id: synopsis_collection_ids), @source_key)
+        end
+      end
       surfaces = CatalogSectionDesignPolicy.affected_surfaces(design_works)
       if surfaces.any?
         ActiveRecord.after_all_transactions_commit do

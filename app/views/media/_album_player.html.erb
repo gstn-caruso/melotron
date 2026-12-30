@@ -39,7 +39,7 @@ end %>
       <%= render "shared/favorite_button", entry: album, style: :album %>
       <%= render "shared/manual_metadata_link", entry: album unless @playing %>
     </div>
-    <%= render "shared/detail_synopsis", description: entry_description(album) %>
+    <%= render "shared/detail_synopsis", description: brief_detail_description(album) %>
   <% end %>
   <section class="album-tracks" aria-label="<%= t("catalog.tracks") %>">
     <% if tracks.any? %>

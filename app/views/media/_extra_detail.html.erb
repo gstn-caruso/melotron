@@ -12,7 +12,7 @@
     <p class="detail-meta"><%= item.extension.delete_prefix(".").upcase %></p>
     <%= render "screen_score", item: item if discussion && (item.imdb_score || @imdb&.fetch("community_rating", nil)) %>
     <%= render "media/screen_primary_actions", item: item, activity: activity, context: context, action_class: "extra-primary-actions", preferences: true, watch: true %>
-    <%= render "shared/detail_synopsis", description: entry_description(item) %>
+    <%= render "shared/detail_synopsis", description: brief_detail_description(item) %>
   <% end %>
   <% end %>
   <%= render "discussion", entry: item, discussion: discussion if discussion %>

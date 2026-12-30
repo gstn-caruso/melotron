@@ -100,8 +100,10 @@ class WikipediaFilmSynopses
   end
 
   def save_synopses(film, data)
-    MediaItem.where(id: film.id, available: true, kind: "movie", title: film.title,
+    updated = MediaItem.where(id: film.id, available: true, kind: "movie", title: film.title,
       original_title: film.original_title, year: film.year, imdb_id: film.imdb_id).update_all(wikipedia_synopses: data)
+    PrepareBriefSynopsisJob.notify(film.reload) if updated.positive?
+    updated
   end
 
   def entity_articles(qid)

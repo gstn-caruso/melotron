@@ -150,7 +150,9 @@ class CatalogMetadataImport
     if provider == "wikidata" && entry.accepts_catalog_provider_identity?(provider_id: data["imdb_id"], input_id: input_id)
       CatalogSagaRelationship.retain_provider_evidence(entry, data)
     end
-    entry.record_catalog_metadata(provider, data, input_id: input_id) && data.present?
+    stored = entry.record_catalog_metadata(provider, data, input_id: input_id) && data.present?
+    PrepareBriefSynopsisJob.notify(entry) if stored
+    stored
   end
 
   def series_provider_fresh?(show, provider, id)
