@@ -96,10 +96,11 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
   test "durable hourly cap stops before seed selection and expires without bypassing host ceiling" do
     ENV["MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT"] = "120"
     previous = PublicWorkResearch.create!(seed_kind:"movie", seed_id:"tt9999999", state:"completed", attempted_at:@now-10.minutes, input_signature:"entity:prior")
-    20.times do |index|
+    19.times do |index|
       previous.attempts.create!(started_at:@now-10.minutes, finished_at:@now-9.minutes,
         state:"completed", request_token:"attempt-#{index}")
     end
+    previous.attempts.create!(started_at:@now-61.minutes,finished_at:@now-59.minutes,state:"completed",request_token:"boundary")
     schedule = scheduler
     assert_nil schedule.tick(now:@now)
     assert_equal :budget, schedule.last_outcome

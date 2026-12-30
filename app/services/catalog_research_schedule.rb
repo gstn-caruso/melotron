@@ -20,7 +20,7 @@ class CatalogResearchSchedule
       @last_outcome = :blocked
       return if blocked?
       @last_outcome = :budget
-      return if attempts_since(now.utc.beginning_of_day) >= daily_limit || attempts_since(now - 1.hour) >= MAX_HOUR
+      return if attempts_since(now.utc.beginning_of_day) >= daily_limit || attempts_since(now - 1.hour, cover_end: true) >= MAX_HOUR
       @last_outcome = :idle
       seed = due_seed(now)
       return unless seed
@@ -51,13 +51,16 @@ class CatalogResearchSchedule
     rows.where(state: %w[running failed]).exists?
   end
 
-  def attempts_since(since)
+  def attempts_since(since, cover_end: false)
     # New general attempts are durable even across host restarts. Old general
     # claims predating telemetry still count conservatively, without counting
     # the same dossier twice.
     ledger = PublicWorkResearchAttempt.all
     legacy = rows.where.not(id: ledger.select(:public_work_research_id))
-    ledger.where("started_at >= ?", since).count + legacy.where("attempted_at >= ?", since).count
+    # Hourly admission happened somewhere between claim and finish; using
+    # both endpoints is conservative around a slow turn/window boundary.
+    current = cover_end ? ledger.where("started_at >= ? OR finished_at >= ?", since, since) : ledger.where("started_at >= ?", since)
+    current.count + legacy.where("attempted_at >= ?", since).count
   end
 
   def daily_limit
