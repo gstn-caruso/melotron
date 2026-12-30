@@ -8,11 +8,13 @@ class SeriesPlaybackContext
     collection = item.media_collection
     return unless collection&.kind == "series" && collection.available? && collection.source_key == item.source_key
 
-    ratings = ImdbEpisodeRatings.new(collection, [item])
-    episodes = SeriesEpisodes.new(collection, entries: [item], progress: {}, ratings: ratings, requested: params[:temporada])
-    return unless episodes.rows.any?
+    entries = collection.available_items.includes(:file_metadata, :imdb_title_match, :imdb_match_decisions, media_collection: :imdb_match_decisions).load
+    ratings = ImdbEpisodeRatings.new(collection, entries)
+    episodes = SeriesEpisodes.new(collection, entries: entries, progress: {}, ratings: ratings, requested: nil)
+    section = episodes.sections.find { |_, cards| cards.any? { |card| card.entry.id == item.id } }&.first
+    return unless section
 
-    new(item, collection, episodes.selected, from_list: from_list)
+    new(item, collection, section, from_list: from_list)
   end
 
   def initialize(item, collection, section, from_list:)

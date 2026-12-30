@@ -109,6 +109,23 @@ class SeriesEpisodeListTest < ActionDispatch::IntegrationTest
     assert_select ".detail-overview .back-link[href=?]", media_collection_path(@series, temporada: "ova", anchor: "series-episodes")
   end
 
+  test "alternate unnumbered local variants return to their actual projected section" do
+    alternate = episode("Variante", nil, nil)
+    @series.create_imdb_title_match!(imdb_id: "tt2000000", media_identity: @series.imdb_identity, rating: 8)
+    [@unknown, alternate].each do |item|
+      item.create_imdb_title_match!(imdb_id: "tt2000001", media_identity: item.imdb_match_identity, rating: 9)
+      item.record_catalog_metadata("imdb", { "match_identity" => item.imdb_match_identity,
+        "parent_imdb_id" => "tt2000000", "season_number" => 3, "episode_number" => 1 }, input_id: "tt2000001")
+    end
+    get media_collection_path(@series, temporada: "unknown")
+    row = css_select(".episode-row .episode-play").sole
+    path = row["href"]
+    target = [@unknown, alternate].find { |item| path.start_with?(media_item_path(item) + "?") }
+    assert target
+    get path
+    assert_select ".video-back[href=?]", media_collection_path(@series, temporada: "unknown", anchor: "episode-#{target.id}")
+  end
+
   test "a generic local title uses confirmed IMDb title and runtime only for its verified episode" do
     @series.create_imdb_title_match!(imdb_id: "tt2000000", media_identity: @series.imdb_identity, rating: 8)
     [@first, @later].each_with_index do |entry, index|
