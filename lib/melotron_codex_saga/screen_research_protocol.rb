@@ -28,16 +28,18 @@ module MelotronCodexSaga
       values.freeze
     end
 
-    def request(reference:)
+    def request(reference:, wikidata_qid: nil)
       envelope = { "version" => VERSION, "kind" => "screen_research", "reference" => reference }
+      envelope["wikidata_qid"] = wikidata_qid unless wikidata_qid.nil?
       inventory(envelope)
       envelope
     end
 
     def inventory(envelope)
-      raise Unavailable unless Protocol.exact_keys?(envelope, %w[kind reference version]) &&
+      raise Unavailable unless [ %w[kind reference version], %w[kind reference version wikidata_qid] ].any? { |keys| Protocol.exact_keys?(envelope, keys) } &&
         envelope["version"] == VERSION && envelope["kind"] == "screen_research" && PILOT.match?(envelope["reference"].to_s)
-      envelope.slice("reference")
+      raise Unavailable if envelope.key?("wikidata_qid") && !qid?(envelope["wikidata_qid"])
+      envelope.slice("reference", "wikidata_qid")
     end
 
     def prompt(data)
@@ -71,6 +73,7 @@ module MelotronCodexSaga
     def validate_result(data, result)
       raise Unavailable unless PILOT.match?(data["reference"].to_s) &&
         Protocol.exact_keys?(result, %w[seed_qid seed_title recommendations]) && qid?(result["seed_qid"]) &&
+        (!data["wikidata_qid"] || data["wikidata_qid"] == result["seed_qid"]) &&
         text?(result["seed_title"], 200) && result["recommendations"].is_a?(Array) && result["recommendations"].size <= MAX_RECOMMENDATIONS
       rows = result.fetch("recommendations")
       raise Unavailable unless rows.all? { |row| valid_candidate?(row, seed: result.fetch("seed_qid")) } &&
@@ -108,11 +111,13 @@ module MelotronCodexSaga
 
   class ScreenResearch
     Contract = ScreenResearchProtocol
-    def initialize(reference, sources: ScreenResearchSources.new)
+    def initialize(reference, sources: ScreenResearchSources.new, wikidata_qid: nil)
       match = Contract::PILOT.match(reference.to_s)
       raise Unavailable unless match
       @kind, @imdb = match.captures
       @reference, @sources = reference, sources
+      raise Unavailable if wikidata_qid && !Contract.qid?(wikidata_qid)
+      @wikidata_qid = wikidata_qid
       @searched, @facts, @candidates = [], {}, {}
       @invalid = []
     end
@@ -125,8 +130,15 @@ module MelotronCodexSaga
         ScreenResearchSources::RELATIONS.include?(arguments["relation"]) && !@searched.include?(arguments["relation"]) && @searched.size < max_calls
       relation = arguments.fetch("relation")
       @searched << relation
-      @seed ||= @sources.resolve(@imdb, kind: @kind)
-      @sources.discover(@seed.fetch("qid"), relation: relation).filter_map do |row|
+      if @wikidata_qid
+        verified, rows = @sources.discover_verified(@wikidata_qid, imdb: @imdb, kind: @kind, relation: relation)
+        raise Unavailable if @seed && @seed != verified
+        @seed = verified
+      else
+        @seed ||= @sources.resolve(@imdb, kind: @kind)
+        rows = @sources.discover(@seed.fetch("qid"), relation: relation)
+      end
+      rows.filter_map do |row|
         candidate = normalize(row)
         next unless candidate
         id = candidate.fetch("qid")

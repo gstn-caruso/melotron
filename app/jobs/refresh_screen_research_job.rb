@@ -8,6 +8,8 @@ class RefreshScreenResearchJob < ApplicationJob
     return unless model.allows?(reference)
     input = ScreenResearchInput.find(source_key, reference)
     return unless input
-    PublicWorkResearch.refresh(kind: input.kind, seed_id: input.seed_id, model: model, signature: input.signature)
+    signature = input.signature
+    model = ScreenResearchModel.new(source_key: source_key, expected_signature: signature)
+    PublicWorkResearch.refresh(kind: input.kind, seed_id: input.seed_id, model: model, signature: signature)
   end
 end

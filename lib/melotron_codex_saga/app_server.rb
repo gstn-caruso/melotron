@@ -316,9 +316,9 @@ module MelotronCodexSaga
     end
 
     def generate_screen_research(data)
-      ScreenResearchProtocol.request(reference: data["reference"])
+      ScreenResearchProtocol.request(reference: data["reference"], wikidata_qid: data["wikidata_qid"])
       raise Unavailable unless screen_research_allowed?(data)
-      research = ScreenResearch.new(data.fetch("reference"), sources: @screen_research_sources_factory.call)
+      research = ScreenResearch.new(data.fetch("reference"), sources: @screen_research_sources_factory.call, wikidata_qid: data["wikidata_qid"])
       generate_request(data, model: ScreenResearchProtocol::MODEL, effort: ScreenResearchProtocol::EFFORT,
         contract: ScreenResearchProtocol, research: research)
     end

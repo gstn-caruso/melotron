@@ -16,6 +16,14 @@ module MelotronCodexSaga
     SCREEN_TYPES = { "Q11424" => "movie", "Q5398426" => "series", "Q24862" => "short", "Q93204" => "documentary" }.freeze
     MAX_CANDIDATES = 8
 
+    class SourceFailure < Unavailable
+      attr_reader :code, :http_status
+      def initialize(code, http_status: nil)
+        @code, @http_status = code, http_status
+        super(code.to_s)
+      end
+    end
+
     class Download
       def initialize = @next_request = 0
       def query(sparql)
@@ -25,7 +33,7 @@ module MelotronCodexSaga
         @next_request = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1.1
         uri = ENDPOINT.dup
         uri.query = URI.encode_www_form(query: sparql, format: "json")
-        Timeout.timeout(18, Unavailable) do
+        Timeout.timeout(18, Timeout::Error) do
           client = Net::HTTP.new(uri.host, uri.port, nil)
           client.use_ssl = true
           client.verify_mode = OpenSSL::SSL::VERIFY_PEER
@@ -36,15 +44,20 @@ module MelotronCodexSaga
             request = Net::HTTP::Get.new(uri, "User-Agent" => "Melotron/1.0 (https://github.com/gstn-caruso/melotron)",
               "Accept" => "application/sparql-results+json")
             http.request(request) do |response|
-              raise Unavailable unless response.is_a?(Net::HTTPSuccess) && %w[application/sparql-results+json application/json].include?(response.content_type)
+              raise SourceFailure.new(:http_status, http_status: response.code.to_i) unless response.is_a?(Net::HTTPSuccess)
+              raise SourceFailure.new(:invalid_content_type) unless %w[application/sparql-results+json application/json].include?(response.content_type)
               body = "".b
-              response.read_body { |chunk| body << chunk; raise Unavailable if body.bytesize > 256 * 1024 }
+              response.read_body { |chunk| body << chunk; raise SourceFailure.new(:body_limit) if body.bytesize > 256 * 1024 }
               JSON.parse(body)
             end
           end
         end
-      rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, JSON::ParserError
-        raise Unavailable
+      rescue Timeout::Error
+        raise SourceFailure.new(:timeout)
+      rescue JSON::ParserError
+        raise SourceFailure.new(:invalid_json)
+      rescue SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError
+        raise SourceFailure.new(:network_error)
       end
     end
 
@@ -64,24 +77,63 @@ module MelotronCodexSaga
         } LIMIT 3
       SPARQL
       identities = data.filter_map { |row| qid(row["seed"]) }.uniq
-      raise Unavailable unless identities.one? && data.all? { |row| qid(row["seed"]) == identities.first && row["matchingType"] == "yes" && row["otherImdb"].nil? }
+      raise SourceFailure.new(:empty_identity) if data.empty?
+      raise SourceFailure.new(:ambiguous_identity) unless identities.one? && data.all? { |row| qid(row["seed"]) == identities.first && row["matchingType"] == "yes" && row["otherImdb"].nil? }
       name = data.map { |row| row["seedLabel"] }.uniq
-      raise Unavailable unless name.one? && text?(name.first, 200)
+      raise SourceFailure.new(:invalid_identity_label) unless name.one? && text?(name.first, 200)
       { "qid" => identities.first, "name" => name.first }
+    rescue SourceFailure => error
+      report(:resolve, error)
+      raise
     end
 
     def discover(seed, relation:)
       raise Unavailable unless QID.match?(seed.to_s) && RELATIONS.include?(relation)
-      if %w[director subject franchise adaptation collaborator].include?(relation)
-        screen_rows(seed, relation)
-      else
-        ancillary_rows(seed, relation)
-      end
+      related_rows(seed, relation)
+    rescue SourceFailure => error
+      report(:discover, error)
+      raise
+    end
+
+    # Reconfirm the persisted public identity in the same query as related
+    # evidence. OPTIONAL retains the seed row even when no candidate exists.
+    def discover_verified(seed, imdb:, kind:, relation:)
+      raise Unavailable unless QID.match?(seed.to_s) && IMDB.match?(imdb.to_s) &&
+        %w[movie series].include?(kind) && RELATIONS.include?(relation)
+      type = kind == "movie" ? "Q11424" : "Q5398426"
+      guard = <<~SPARQL
+        ?seed wdt:P345 #{imdb.to_json}; wdt:P31/wdt:P279* wd:#{type}.
+        FILTER NOT EXISTS { ?seed wdt:P345 ?otherSeedImdb. FILTER(?otherSeedImdb != #{imdb.to_json}) }
+        FILTER NOT EXISTS { ?duplicateSeed wdt:P345 #{imdb.to_json}. FILTER(?duplicateSeed != ?seed) }
+      SPARQL
+      labels = []
+      candidates = related_rows(seed, relation, guard: guard, labels: labels)
+      raise SourceFailure.new(:empty_or_invalid_identity) if labels.empty?
+      raise SourceFailure.new(:ambiguous_identity_label) unless labels.uniq.one? && text?(labels.first, 200)
+      [{ "qid" => seed, "name" => labels.first }, candidates]
+    rescue SourceFailure => error
+      report(:discover_verified, error)
+      raise
     end
 
     private
 
-    def screen_rows(seed, relation)
+    def related_rows(seed, relation, guard: nil, labels: nil)
+      if %w[director subject franchise adaptation collaborator].include?(relation)
+        screen_rows(seed, relation, guard: guard, labels: labels)
+      else
+        ancillary_rows(seed, relation, guard: guard, labels: labels)
+      end
+    end
+
+    def report(phase, error)
+      # Fixed vocabulary and status only. No URI, provider body, seed, prompt
+      # or exception message is emitted to the journal.
+      warn JSON.generate(event: "screen_research_source_failure", phase: phase, code: error.code,
+        http_status: error.http_status)
+    end
+
+    def screen_rows(seed, relation, guard: nil, labels: nil)
       pattern = case relation
       when "director" then "?seed wdt:P57 ?value. ?candidate wdt:P57 ?value."
       when "subject" then "?seed wdt:P921 ?value. ?candidate wdt:P921 ?value."
@@ -96,8 +148,10 @@ module MelotronCodexSaga
         SPARQL
       end
       data = rows(<<~SPARQL, limit: 60)
-        SELECT DISTINCT ?candidate ?candidateLabel ?class ?imdb ?year ?value ?valueLabel ?role WHERE {
+        SELECT DISTINCT #{guard ? "?seedLabel" : ""} ?candidate ?candidateLabel ?class ?imdb ?year ?value ?valueLabel ?role WHERE {
           VALUES ?seed { wd:#{seed} }
+          #{guard}
+          #{guard ? "OPTIONAL {" : ""}
           #{pattern}
           FILTER(?candidate != ?seed)
           ?candidate wdt:P345 ?imdb.
@@ -108,9 +162,11 @@ module MelotronCodexSaga
           { ?candidate wdt:P31 ?class. }
           UNION { ?candidate wdt:P31 wd:Q11424; wdt:P136 ?class. FILTER(?class IN (wd:Q24862, wd:Q93204)) }
           OPTIONAL { ?candidate wdt:P577 ?published. BIND(YEAR(?published) AS ?year) }
+          #{guard ? "}" : ""}
           SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,mul". }
         } LIMIT 60
       SPARQL
+      labels.concat(data.map { |row| row["seedLabel"] }) if labels
       grouped = data.group_by { |row| qid(row["candidate"]) }
       grouped.filter_map do |id, matches|
         next unless id && id != seed
@@ -133,7 +189,7 @@ module MelotronCodexSaga
       end.group_by { |row| row["imdb_id"] }.values.filter_map { |rows| rows.first if rows.one? }.first(MAX_CANDIDATES)
     end
 
-    def ancillary_rows(seed, relation)
+    def ancillary_rows(seed, relation, guard: nil, labels: nil)
       pattern = if relation == "music"
         <<~SPARQL
           { ?seed wdt:P86 ?candidate. ?candidate wdt:P434 ?externalId.
@@ -151,13 +207,17 @@ module MelotronCodexSaga
         SPARQL
       end
       data = rows(<<~SPARQL, limit: 30)
-        SELECT DISTINCT ?candidate ?candidateLabel ?kind ?relationship ?externalId WHERE {
+        SELECT DISTINCT #{guard ? "?seedLabel" : ""} ?candidate ?candidateLabel ?kind ?relationship ?externalId WHERE {
           VALUES ?seed { wd:#{seed} }
+          #{guard}
+          #{guard ? "OPTIONAL {" : ""}
           #{pattern}
           FILTER(?candidate != ?seed)
+          #{guard ? "}" : ""}
           SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,mul". }
         } LIMIT 30
       SPARQL
+      labels.concat(data.map { |row| row["seedLabel"] }) if labels
       data.group_by { |row| qid(row["candidate"]) }.filter_map do |id, matches|
         next unless id && id != seed && matches.one?
         row = matches.first
@@ -173,9 +233,9 @@ module MelotronCodexSaga
     def rows(query, limit:)
       response = @download.query(query)
       data = response.dig("results", "bindings") if response.is_a?(Hash)
-      raise Unavailable unless data.is_a?(Array) && data.size <= limit
+      raise SourceFailure.new(:invalid_bindings) unless data.is_a?(Array) && data.size <= limit
       data.map do |row|
-        raise Unavailable unless row.is_a?(Hash) && row.values.all? { |field| field.is_a?(Hash) && field["value"].is_a?(String) }
+        raise SourceFailure.new(:invalid_binding) unless row.is_a?(Hash) && row.values.all? { |field| field.is_a?(Hash) && field["value"].is_a?(String) }
         row.transform_values { |field| field.fetch("value") }
       end
     end

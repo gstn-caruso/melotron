@@ -9,9 +9,10 @@ class ScreenResearchModel
   end
 
   def initialize(path: ENV["MELOTRON_SCREEN_RESEARCH_SOCKET"], enabled: ENV["MELOTRON_SCREEN_RESEARCH_ENABLED"] == "1",
-    pilot: self.class.pilot, transport: nil)
+    pilot: self.class.pilot, transport: nil, source_key: MediaSource.new.key, expected_signature: nil)
     @path, @enabled = path.to_s.strip, enabled
     @pilot = Contract.pilot_ids(pilot)
+    @source_key, @expected_signature = source_key, expected_signature
     @transport = transport || MelotronCodexSaga::BridgeClient.new(path: @path)
   end
 
@@ -20,6 +21,14 @@ class ScreenResearchModel
 
   def generate(reference:)
     raise MelotronCodexSaga::Unavailable unless allows?(reference)
-    Contract.validate_result({ "reference" => reference }, @transport.generate(Contract.request(reference: reference)))
+    input = ScreenResearchInput.find(@source_key, reference)
+    raise MelotronCodexSaga::Unavailable unless input && MediaSource.new.key == @source_key &&
+      (!@expected_signature || input.signature == @expected_signature)
+    data = { "reference" => reference }
+    data["wikidata_qid"] = input.wikidata_qid if input.wikidata_qid
+    response = Contract.validate_result(data, @transport.generate(Contract.request(reference: reference, wikidata_qid: data["wikidata_qid"])))
+    current = ScreenResearchInput.find(@source_key, reference)
+    raise MelotronCodexSaga::Unavailable unless current && current.signature == input.signature && current.wikidata_qid == data["wikidata_qid"]
+    response
   end
 end

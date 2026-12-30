@@ -56,6 +56,43 @@ class ScreenResearchSourcesTest < ActiveSupport::TestCase
     assert_includes client.queries.second, "wdt:P58"
   end
 
+  test "verified QID and IMDb are corroborated in the same guarded search, including zero candidates" do
+    candidate = { "seedLabel" => "Seed", "candidate" => entity("Q2"), "candidateLabel" => "Work",
+      "class" => entity("Q11424"), "imdb" => "tt1000002", "value" => entity("Q99"), "valueLabel" => "Director" }
+    client = Fake.new([bindings(candidate), bindings({ "seedLabel" => "Seed" }), bindings], [])
+    source = ScreenResearchSources.new(client)
+    seed, rows = source.discover_verified("Q1", imdb: "tt1000001", kind: "movie", relation: "director")
+    assert_equal({ "qid" => "Q1", "name" => "Seed" }, seed)
+    assert_equal "tt1000002", rows.sole.fetch("imdb_id")
+    assert_equal 1, client.queries.size
+    assert_includes client.queries.first, 'wdt:P345 "tt1000001"'
+    assert_includes client.queries.first, "wdt:P31/wdt:P279* wd:Q11424"
+    assert_includes client.queries.first, "duplicateSeed"
+    assert_includes client.queries.first, "OPTIONAL {"
+    assert_empty source.discover_verified("Q1", imdb: "tt1000001", kind: "movie", relation: "music").last
+    _stdout, stderr = capture_io do
+      assert_raises(ScreenResearchSources::SourceFailure) do
+        source.discover_verified("Q1", imdb: "tt1000001", kind: "movie", relation: "subject")
+      end
+    end
+    diagnostic = JSON.parse(stderr)
+    assert_equal "empty_or_invalid_identity", diagnostic.fetch("code")
+    assert_equal "discover_verified", diagnostic.fetch("phase")
+    refute_includes stderr, "tt1000001"
+  end
+
+  test "HTTP status is redacted and distinguishes throttling from invalid data" do
+    client = Object.new
+    client.define_singleton_method(:query) { |_| raise ScreenResearchSources::SourceFailure.new(:http_status, http_status: 429) }
+    _stdout, stderr = capture_io do
+      assert_raises(ScreenResearchSources::SourceFailure) do
+        ScreenResearchSources.new(client).discover_verified("Q1", imdb: "tt1000001", kind: "movie", relation: "director")
+      end
+    end
+    assert_equal 429, JSON.parse(stderr).fetch("http_status")
+    refute_includes stderr, "Q1"
+  end
+
   private
   def entity(id) = "http://www.wikidata.org/entity/#{id}"
   def bindings(*rows) = { "results" => { "bindings" => rows.map { |row| row.transform_values { |value| { "value" => value } } } } }
