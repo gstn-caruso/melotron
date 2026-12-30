@@ -28,8 +28,12 @@ class SeriesReleaseDetailTest < ActionDispatch::IntegrationTest
     assert_select ".series-overview a[href='https://example.invalid/official']", text: "Fuente de la edición"
     assert_select 'select[name=temporada] option[selected][value="unknown"]', text: "Capítulos"
     assert_select ".episode-row", count: 2
-    assert_select ".episode-play[href=?]", media_item_path(items.first, reproducir: 1)
+    playback_path = media_item_path(items.first, reproducir: 1, desde_serie: 1, temporada: "unknown")
+    assert_select ".episode-play[href=?]", playback_path
     assert_select ".discussion-composer[action=?]", media_discussion_comments_path(tipo: "serie", id: release.id)
+    get playback_path
+    assert_response :success
+    assert_select ".video-back[href=?]", media_collection_path(release, temporada: "unknown", anchor: "episode-#{items.first.id}")
     get media_collection_path(parent)
     assert_select ".episode-row", count: 0
   end
