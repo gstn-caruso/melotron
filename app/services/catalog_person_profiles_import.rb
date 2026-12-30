@@ -100,10 +100,15 @@ class CatalogPersonProfilesImport
     end
     data = entity_data(identity.id, "descriptions|claims")
     return false unless data
-    descriptions = %w[es en].filter_map do |language|
-      text = plain(data.dig("descriptions", language, "value"), 180)
-      [language, text] if text
-    end.to_h
+    descriptions = if data["descriptions"].is_a?(Hash)
+      %w[es en].filter_map do |language|
+        description = data["descriptions"][language]
+        text = plain(description["value"], 180) if description.is_a?(Hash)
+        [language, text] if text
+      end.to_h
+    else
+      profile.fetch("descriptions", {})
+    end
     verified = CatalogPersonIdentityFacts.from(data, identity: identity)
     facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
     if verified
@@ -113,7 +118,7 @@ class CatalogPersonProfilesImport
     elsif !profile.key?("identity_facts")
       facts["citizenships"] = {}
     end
-    filenames = claims(data, "P18").grep(String).uniq
+    filenames = verified ? claims(data, "P18").grep(String).uniq : []
     if filenames.one? && CatalogPersonProfile.valid_filename?(filenames.first)
       facts["portrait_file"] = filenames.first
       facts["portrait_retry_at"] = 1.day.from_now.to_i
@@ -217,7 +222,9 @@ class CatalogPersonProfilesImport
   private
 
   def entity_data(qid, props)
-    entity = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")&.dig("entities", qid)
+    response = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")
+    return unless response.is_a?(Hash) && !response.key?("error") && response["entities"].is_a?(Hash)
+    entity = response["entities"][qid]
     entity if entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing")
   end
 

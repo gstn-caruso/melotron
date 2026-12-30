@@ -7,7 +7,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
   PNG = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=").b
   class Client
     attr_reader :calls
-    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url, :ended_citizenship
+    attr_accessor :license, :image_url, :wrong_identity, :fail_commons, :image_size, :image_width, :image_height, :license_url, :ended_citizenship, :malformed_claims
 
     def initialize
       @calls = []
@@ -20,7 +20,7 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       if url.include?("www.wikidata.org")
         if parameters[:ids] == "Q123"
           { "entities" => { "Q123" => { "id" => wrong_identity ? "Q456" : "Q123", "descriptions" => { "es" => { "value" => "Directora de cine" } },
-            "claims" => { "P27" => [citizenship_claim], "P18" => [claim("Example.png")] } } } }
+            "claims" => (malformed_claims ? "invalid" : { "P27" => [citizenship_claim], "P18" => [claim("Example.png")] }) } } }
         else
           { "entities" => { "Q999" => { "id" => "Q999", "labels" => { "es" => { "value" => "País de prueba" } }, "claims" => { "P297" => [{ "rank" => "normal", "mainsnak" => { "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => "JP" } } }] } } } }
         end
@@ -178,6 +178,23 @@ class CatalogPersonProfilesImportTest < ActiveSupport::TestCase
       client.license_url = "https://creativecommons.org/licenses/by/2.0/evil"
       assert importer.import(identity)
       assert_nil profile.portrait
+    end
+  end
+
+  test "malformed provider claims cannot erase existing verified facts or retrigger portrait transfer" do
+    Dir.mktmpdir do |root|
+      identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q123")
+      client = Client.new
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      importer = CatalogPersonProfilesImport.new(nil, client: client, portrait: Raster.new, cache_factory: ->(_) { profile })
+      assert importer.import(identity)
+      before = profile.details.except("checked_at")
+      image = profile.portrait_bytes
+      client.malformed_claims = true
+      assert importer.import(identity)
+      assert_equal before, profile.details.except("checked_at")
+      assert_equal image, profile.portrait_bytes
+      assert_equal 5, client.calls.size
     end
   end
 

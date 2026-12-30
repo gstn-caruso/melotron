@@ -165,7 +165,7 @@ class CatalogPersonIdentityFacts
     return false unless starts.is_a?(Array) && starts.one?
     snak = starts.first
     return false unless snak.is_a?(Hash) && snak["property"] == "P580" && snak["datatype"] == "time" &&
-      snak["snaktype"] == "value" && snak.dig("datavalue", "type") == "time"
+      snak["snaktype"] == "value" && snak["datavalue"].is_a?(Hash) && snak.dig("datavalue", "type") == "time"
     date = date_fact(snak.dig("datavalue", "value"), "P580")
     date && self.class.last_possible(date) <= Date.current
   end
