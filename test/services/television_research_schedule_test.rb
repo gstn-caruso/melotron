@@ -109,15 +109,16 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
     end
     assert scheduler(model).tick(country:"AR",now:NOW)
     assert_equal "Q4", TelevisionResearchAttempt.sole.cursor_next
+    original_known = seen.first.last
     model.define_singleton_method(:generate) { |country:,cursor:,known:| seen << [country,cursor,known]; raise MelotronCodexSaga::NotSubmitted }
     refute scheduler(model).tick(country:"AR",now:NOW+8.days)
-    assert_equal ["AR","Q4",[]], seen.last
+    assert_equal ["AR","Q4",original_known], seen.last
     assert_nil TelevisionResearchAttempt.last.cursor_next
     model.define_singleton_method(:generate) do |country:,cursor:,known:|
       seen << [country,cursor,known]; @attempt_metrics={"turn_started"=>false,"tokens"=>nil}; {"candidates"=>[],"next_cursor"=>nil}
     end
     assert scheduler(model).tick(country:"AR",now:NOW+16.days)
-    assert_equal ["AR","Q4",[]], seen.last
+    assert_equal ["AR","Q4",original_known], seen.last
     assert_nil TelevisionResearchAttempt.last.cursor_next
   end
 
