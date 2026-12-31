@@ -10,8 +10,8 @@
     </div>
     <%= form_with url: tv_path, method: :get, class: "tv-country-picker" do |form| %>
       <%= form.label :pais, t("television.country"), for: "tv-country" %>
-      <%= form.select :pais, options_for_select(@world.countries.map { |country| [country.name, country.code] }, @country.code), {},
-          id: "tv-country", aria: { controls: "tv-channels" }, data: { catalog_filter: true, remote_focus: true } %>
+      <%= form.select :pais, options_for_select(@world.options, @country.code), {},
+          id: "tv-country", aria: { controls: "tv-channels" }, data: { remote_picker: true, remote_focus: true } %>
       <%= form.submit t("television.choose"), class: "button" %>
     <% end %>
   </header>
@@ -42,6 +42,7 @@
       <header>
         <h2 id="tv-country-title"><%= @country.name %></h2>
         <p class="muted"><%= t("television.integrated_count", count: playable_channels.size) %></p>
+        <% unless @country.geometry? %><p class="muted tv-no-geometry"><%= t("television.no_geometry") %></p><% end %>
       </header>
       <% if playable %>
         <div class="tv-player-panel" data-tv-player-panel hidden>

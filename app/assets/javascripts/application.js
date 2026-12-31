@@ -232,7 +232,7 @@ document.addEventListener("keydown", (event) => {
   const direction = directions[event.key];
   const onVideoTimeline = active?.matches("[data-video-timeline]");
   const leaveVideoTimeline = onVideoTimeline && (direction?.[1] || remoteBackKeys.includes(event.key));
-  if (active?.matches("select[data-catalog-filter]")) {
+  if (active?.matches("select[data-catalog-filter]") || active?.matches("select[data-remote-picker]")) {
     // Native pickers keep their own arrows, selection and Escape while open.
     const pickerOpen = window.CSS?.supports("selector(select:open)") && active.matches("select:open");
     if (!remoteBackKeys.includes(event.key) || pickerOpen) return;

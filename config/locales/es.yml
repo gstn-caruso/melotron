@@ -963,6 +963,7 @@ es:
     unavailable: No disponible
 
   television:
+    no_geometry: "Esta área no tiene geometría en el mapa de referencia; podés elegirla desde el selector."
     admin:
       title: "Administrar TV"
       help: "Cargá señales oficiales en la base de datos. Elegí sólo un tipo de reproducción y confirmá autorización. No ingreses contraseñas ni tokens; la disponibilidad depende de la emisora."

@@ -23,6 +23,7 @@ class AdministrationTelevisionTest < ActionDispatch::IntegrationTest
     post sign_in_path, params: { profile_id: @admin.id, password: "synthetic-pass" }
     get administration_tv_path
     assert_response :success
+    assert_select 'select[name="television_channel[country]"] option[value=CV]'
     assert_difference "TelevisionChannel.count", 1 do
       post administration_tv_path, params: { television_channel: attributes }
       assert_redirected_to administration_tv_path

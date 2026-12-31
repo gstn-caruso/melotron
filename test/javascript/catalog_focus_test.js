@@ -258,3 +258,23 @@ test("a hidden exact movie return takes priority over browser history without a 
   });
   assert.deepEqual(calls, ["prevent", "saga"]);
 });
+
+
+test("explicit native TV selection never submits on change and preserves picker arrows and Escape", () => {
+  const calls = [], listeners = {};
+  let open = false;
+  const picker = {
+    id: "tv-country", form: { requestSubmit: () => calls.push("submit") },
+    matches: selector => selector === "select[data-remote-picker]" || (selector === "select:open" && open),
+    getAttribute: name => name === "aria-controls" ? "tv-channels" : null
+  };
+  const result = { getClientRects: () => [{}], closest: () => null, focus: () => calls.push("focus"), scrollIntoView: () => calls.push("scroll") };
+  const document = { activeElement: picker, addEventListener: (type, callback) => { listeners[type] = callback; }, querySelector: () => null, querySelectorAll: () => [], getElementById: () => ({ querySelectorAll: () => [result] }) };
+  vm.runInNewContext(script, { document, navigator: {}, history: { state: {} }, location: { hash: "" }, window: { CSS: { supports: () => true }, matchMedia: () => ({ matches: false }), addEventListener() {} }, getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0 });
+  listeners.change({ target: picker });
+  const key = key => listeners.keydown({ key, preventDefault: () => calls.push("prevent") });
+  open = true; key("Escape"); key("ArrowDown"); key("Enter");
+  assert.deepEqual(calls, []);
+  open = false; key("ArrowDown"); key("Escape");
+  assert.deepEqual(calls, ["prevent", "focus", "scroll"]);
+});

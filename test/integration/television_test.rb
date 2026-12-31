@@ -12,6 +12,8 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#nav-live-tv[href='/tv'][aria-current=page]", text: "TV"
     assert_select "select[name=pais] option[value=AR][selected]", text: "Argentina"
+    assert_select "select[name=pais][data-remote-picker]:not([data-catalog-filter])"
+    assert_select "select[name=pais] option[value=CV]", text: "Cabo Verde"
     assert_select "svg.tv-world-map a[href='/tv?pais=ES'] path"
     assert_select ".tv-external-list a[href='https://www.canal7.com.ar/vivo']", text: /sitio oficial/i
     assert_select "iframe, video[src], source[src]", count: 0
@@ -47,6 +49,12 @@ class TelevisionTest < ActionDispatch::IntegrationTest
   test "empty country and malformed country remain honest; direct configuration never preloads" do
     profile = Profile.create!(name: "TV fixture local")
     post sign_in_path, params: { profile_id: profile.id }
+    TelevisionChannel.create!(country: "CV", name: "Synthetic fixture", official_url: "https://example.com/cv")
+    get "/tv", params: { pais: "CV" }, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "#tv-country-title", text: "Cabo Verde"
+    assert_select ".tv-no-geometry"
+    assert_select ".tv-external-list", text: /Synthetic fixture/
     get "/tv", params: { pais: "AQ" }, headers: { "Accept-Language" => "es" }
     assert_response :success
     assert_select ".tv-empty", text: /no hay señales/

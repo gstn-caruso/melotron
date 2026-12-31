@@ -15,6 +15,7 @@ class TelevisionPlayer {
     this.status = root.querySelector("[data-tv-status]");
     this.title = root.querySelector("[data-tv-now]");
     const { signal } = this.#lifecycle;
+    root.ownerDocument.defaultView.addEventListener("pagehide", () => this.stop(), { signal });
     root.querySelectorAll("[data-tv-stream], [data-tv-embed]").forEach((button) => {
       button.addEventListener("click", () => this.play(button), { signal });
     });
@@ -46,7 +47,7 @@ class TelevisionPlayer {
     this.panel.hidden = false;
     this.video.hidden = false;
     this.video.src = button.dataset.tvStream;
-    this.video.focus();
+    this.stopButton.focus();
     const failed = () => {
       if (generation === this.#generation && !this.#lifecycle.signal.aborted) this.#unavailable();
     };

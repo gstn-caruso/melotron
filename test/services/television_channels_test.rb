@@ -68,7 +68,12 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
 
   test "map includes local geometry and tiny-country points under unique selectable codes" do
     map = TelevisionMap.new
-    assert_operator map.countries.size, :>, 190
+    assert_equal 250, map.countries.size
+    %w[BV CC CV CX GF HM MS NF RE SJ UM YT].each { |code| assert map.country(code), code }
+    assert_equal "Cabo Verde", map.country("CV").name(:es)
+    assert_nil map.country("CV").path
+    assert_nil map.country("CV").point
+    assert map.country("XK")
     assert_equal map.countries.map(&:code).uniq, map.countries.map(&:code)
     assert map.country("AR").path.present?
     assert map.country("VA")&.point.present?

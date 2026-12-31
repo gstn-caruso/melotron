@@ -42,6 +42,7 @@ class AdministrationTelevisionController < ApplicationController
 
   def load_directory
     @world = TelevisionMap.new
+    @country_options = @world.options
     @channels = TelevisionChannel.order(:country, :name, :id)
   end
 end

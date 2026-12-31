@@ -8,6 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../app/assets/javascript
 function fixture(support = "maybe") {
   const Player = vm.runInNewContext(script + "\nTelevisionPlayer", { AbortController });
   const calls = [];
+  const page = new EventTarget();
   const video = Object.assign(new EventTarget(), {
     hidden: true, src: "", canPlayType: () => support, pause: () => calls.push("pause"),
     removeAttribute: () => { video.src = ""; }, load: () => calls.push("load"),
@@ -21,7 +22,7 @@ function fixture(support = "maybe") {
   const frames = [];
   const embedSlot = { hidden: true, append: (frame) => frames.push(frame) };
   const root = {
-    ownerDocument: { createElement: (tag) => {
+    ownerDocument: { defaultView: page, createElement: (tag) => {
       assert.equal(tag, "iframe");
       return { attrs: {}, setAttribute(key, value) { this.attrs[key] = value; }, focus() {}, remove() { this.removed = true; } };
     } },
@@ -30,7 +31,7 @@ function fixture(support = "maybe") {
     querySelectorAll: () => [button]
   };
   const lifecycle = new Player(root);
-  return { lifecycle, video, player, status, title, stop, button, calls, frames, embedSlot };
+  return { page, lifecycle, video, player, status, title, stop, button, calls, frames, embedSlot };
 }
 
 test("only explicit channel activation sets the native source; stopping frees it", () => {
@@ -42,6 +43,8 @@ test("only explicit channel activation sets the native source; stopping frees it
   assert.equal(f.player.hidden, false);
   assert.equal(f.title.textContent, "Fixture");
   assert.ok(f.calls.includes("play"));
+  assert.ok(f.calls.includes("stop focus"));
+  assert.ok(!f.calls.includes("focus"));
   f.stop.dispatchEvent(new Event("click"));
   assert.equal(f.video.src, "");
   assert.equal(f.player.hidden, true);
@@ -135,4 +138,27 @@ test("TV Brasil direct official embed uses only the published fixed path", () =>
   f.button.dispatchEvent(new Event("click"));
   assert.equal(f.frames.length, 1);
   assert.equal(f.frames[0].removed, true);
+});
+
+
+test("pagehide clears native and embedded media even with BFCache without discarding click listeners", () => {
+  const f = fixture();
+  const hide = () => f.page.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+  f.button.dispatchEvent(new Event("click"));
+  assert.notEqual(f.video.src, "");
+  hide();
+  assert.equal(f.video.src, "");
+  assert.equal(f.player.hidden, true);
+  f.page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  assert.equal(f.video.src, "");
+  f.button.dataset.tvEmbed = "hw4uHyct4vg";
+  f.button.dispatchEvent(new Event("click"));
+  hide();
+  assert.equal(f.frames[0].removed, true);
+  f.page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  assert.equal(f.frames.length, 1);
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 2);
+  f.lifecycle.disconnect();
+  assert.equal(f.frames[1].removed, true);
 });
