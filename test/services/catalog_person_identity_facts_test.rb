@@ -64,9 +64,10 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     entity = { "id" => identity.id, "claims" => { "P1559" => [native_claim("架空人"), native_claim("架空仁")] } }
     Dir.mktmpdir do |root|
       profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
-      old = { "descriptions" => { "es" => "Directora" }, "identity_facts" => {}, "identity_facts_checked_at" => Time.current.to_i }
+      old = { "descriptions" => { "es" => "Directora" }, "biographies" => {}, "biography_checked_at" => Time.current.to_i, "identity_facts" => {}, "identity_facts_checked_at" => Time.current.to_i }
       assert profile.store(old)
       assert profile.native_label_due?
+      assert_equal 2, profile.enrichment_priority
       facts = CatalogPersonIdentityFacts.from(entity, identity: identity)
       refute CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
       assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: false))
@@ -83,6 +84,7 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
       assert CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
       assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: true))
       refute profile.native_label_due?
+      assert_nil profile.enrichment_priority
       assert_nil profile.native_name
     end
   end
