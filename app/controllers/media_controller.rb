@@ -62,6 +62,7 @@ class MediaController < ApplicationController
 
   def collection_art
     collection = collections.find(params[:id])
+    return serve_cover_only(collection) if params[:cover_only] == "1"
     manual = ManualArtwork.path(collection)
     return serve_file(manual, type: "image/webp", entry: collection) if manual
 
@@ -264,11 +265,16 @@ class MediaController < ApplicationController
     end
   end
 
-  def serve_cover_only
-    return head(:not_found) unless visible_items.where(kind: "movie", id: @item.id).exists?
+  def serve_cover_only(entry = @item)
+    visible = if entry.is_a?(CatalogGroup)
+      collections.where(kind: "series", id: entry.id).exists?
+    else
+      visible_items.where(kind: "movie", id: entry.id).exists?
+    end
+    return head(:not_found) unless visible
 
-    file = CatalogCoverArtwork.new(@item, source: source).path
-    file ? serve_file(file) : head(:not_found)
+    file = CatalogCoverArtwork.new(entry, source: source).path
+    file ? serve_file(file, entry: entry) : head(:not_found)
   rescue Errno::ENOENT
     head(:not_found)
   end

@@ -16,7 +16,8 @@
 <% end %>
 <% if @cinema_home || @featured %>
   <%= render "continue_watching", entries: @continue %>
-  <%= render "catalog/directors", directors: @home_directors %>
+  <%= render "catalog/featured_people", people: @home_directors, role: "director", id: "home-directors", title: t("home.directors") %>
+  <%= render "catalog/featured_people", people: @home_cast, role: "cast", id: "home-cast", title: t("home.cast") %>
   <% if @section_composition&.active? %>
     <% options = @home_categories.to_h do |category|
       [CatalogSectionShelves.home_key(category.key), { id: "category-#{category.key}", url: catalog_home_path(categoria: category.key, desde_portada: 1) }]

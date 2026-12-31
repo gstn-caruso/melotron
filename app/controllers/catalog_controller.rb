@@ -6,8 +6,9 @@ class CatalogController < ApplicationController
 
     @source_configured = source.configured?
     unless params.key?(:categoria)
-      directors = CatalogPeople.new(items: visible_items, collections: collections).featured_directors
-      @home_directors = CatalogDirectorCard.build(directors, items: visible_items, source: source)
+      people = CatalogPeople.new(items: visible_items, collections: collections)
+      @home_directors = CatalogPersonCard.build(people.featured_directors, role: "director", items: visible_items, collections: collections, source: source)
+      @home_cast = CatalogPersonCard.build(people.featured_cast, role: "cast", items: visible_items, collections: collections, source: source)
     end
     return themed_home if HomeTheme.enabled?
     catalog = HomeCatalog.new(items: visible_items, collections: collections, source_key: source.key, hidden_movie_ids: movie_preferences.hidden_ids)

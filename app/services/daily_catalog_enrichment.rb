@@ -40,6 +40,12 @@ class DailyCatalogEnrichment
     FileUtils.mkdir_p(state_file.dirname)
     CatalogProviderLookupLock.synchronize do
       state = read_state(state_file)
+      person_schedule = CatalogPersonProfileSchedule.new(state["person_profiles"]) do |attempt|
+        # Commit the selected QID before external I/O, under the same lock. A
+        # killed worker must not indefinitely select the same failed lookup.
+        persisted = state.slice("next_kind", "next_slot", "identity_mode").merge(@budget.cooldowns)
+        persist_state(state_file, persisted.merge("person_profiles" => attempt))
+      end
       @next_slot = state.fetch("next_slot", PRIORITY.index(state["next_kind"]) || 0)
       @next_slot = 0 if @discover_identities && !state["identity_mode"]
       limits = requests ? DAILY_REQUESTS.transform_values { requests } : DAILY_REQUESTS
@@ -57,11 +63,13 @@ class DailyCatalogEnrichment
         if person_portrait_retry
           @result[:portrait_retry] = CatalogPersonProfilesImport.new(@source, client: @budget).retry_portraits(person_portrait_retry, version: person_portrait_retry_version || CatalogPersonProfile::PORTRAIT_RETRY_VERSION)
         elsif person_profiles && !album_id && !music_only && @budget.available?("wikidata")
-          @result[:person_profiles] = CatalogPersonProfilesImport.new(@source, client: @budget).call
+          @result[:person_profiles] = CatalogPersonProfilesImport.new(@source, client: @budget, schedule: person_schedule).call
         end
         (album_id ? run_album(album_id) : run_pending(limit, music_only: music_only, deadline: deadline)) unless person_portrait_retry
       ensure
         cursor = (album_id || music_only || person_portrait_retry) ? state.slice("next_kind", "next_slot", "identity_mode") : {"next_slot" => @next_slot, "identity_mode" => @discover_identities}
+        profile_cursor = person_schedule.checkpoint
+        cursor["person_profiles"] = profile_cursor if profile_cursor["after"].any?
         persist_state(state_file, @budget.cooldowns.merge(cursor))
         @result[:requests] = @budget.counts.to_h
       end
@@ -358,6 +366,7 @@ class DailyCatalogEnrichment
     state["next_kind"] = data["next_kind"] if KINDS.include?(data["next_kind"])
     state["next_slot"] = data["next_slot"] if data["next_slot"].is_a?(Integer) && (0...PRIORITY.size).cover?(data["next_slot"])
     state["identity_mode"] = true if data["identity_mode"] == true
+    state["person_profiles"] = data["person_profiles"] if CatalogPersonProfileSchedule.valid_checkpoint?(data["person_profiles"])
     state
   rescue JSON::ParserError, Errno::ENOENT
     {}

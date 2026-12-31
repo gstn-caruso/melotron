@@ -1,6 +1,6 @@
 require "uri"
 
-# Public evidence only: exact QID from existing director credit, P27/P18
+# Public evidence only: exact QID from existing effective audiovisual credit, P27/P18
 # from Wikidata and an explicitly reusable Commons image. No title searches.
 class CatalogPersonProfilesImport
   WIKIDATA = "https://www.wikidata.org/w/api.php".freeze
@@ -12,21 +12,22 @@ class CatalogPersonProfilesImport
   # loosen the generic URL validator or forward them to a media host.
   THUMBNAIL_TRACKERS = %w[utm_source=commons.wikimedia.org utm_campaign=imageinfo utm_content=thumbnail].sort.freeze
 
-  def initialize(source, client:, portrait: CatalogPersonPortrait.new, cache_factory: ->(identity) { CatalogPersonProfile.new(identity) })
-    @source, @client, @portrait, @cache_factory = source, client, portrait, cache_factory
+  def initialize(source, client:, portrait: CatalogPersonPortrait.new, cache_factory: ->(identity) { CatalogPersonProfile.new(identity) }, schedule: CatalogPersonProfileSchedule.new)
+    @source, @client, @portrait, @cache_factory, @schedule = source, client, portrait, cache_factory, schedule
   end
 
   def call
-    directors = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors
+    people = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_people
     imported = 0
-    pending = directors.filter_map.with_index do |director, rank|
-      profile = @cache_factory.call(director.identity)
+    pending = people.filter_map do |person|
+      profile = @cache_factory.call(person.identity)
       priority = profile.enrichment_priority
-      [director.identity, priority, rank] if priority
+      [person.identity, priority] if priority
     end
-    # New biographies cannot be starved by recurring portrait-only failures.
-    pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
+    MAX_PEOPLE.times do
       break unless @client.available?("wikidata")
+      identity = @schedule.take(pending)
+      break unless identity
       profile = @cache_factory.call(identity)
       needs_full_profile = !profile.fresh?
       needs_identity_facts = profile.identity_facts_due?

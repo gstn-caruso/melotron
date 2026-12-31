@@ -60,9 +60,9 @@
 
 /* Portrait cards use one consistent frame; valid images fill it without
    letterboxing or stretching. A missing or failed portrait keeps the fallback. */
-.director-card .card-image:has(img:not([hidden])) { background: transparent; }
-.director-card .card-image:has(img:not([hidden])) > .card-fallback { display: none; }
-.director-card .media-card .card-image img { object-position: center 20%; }
+.featured-person-card .card-image:has(img:not([hidden])) { background: transparent; }
+.featured-person-card .card-image:has(img:not([hidden])) > .card-fallback { display: none; }
+.featured-person-card .media-card .card-image img { object-position: center 20%; }
 /* On their own ficha, portraits keep the original aspect and a wider column. */
 .person-overview .detail-cover:has(img:not([hidden])) {
   aspect-ratio: auto;
@@ -91,8 +91,8 @@
 .portrait-credit { display: block; font-size: 11px; line-height: 1.35; margin-top: 4px; overflow-wrap: anywhere; }
 .portrait-credit a { text-decoration: underline; }
 
-/* Dirección: name and verified citizenship flags occupy one shared title row. */
-.director-card .card-heading { display: flex; align-items: baseline; gap: 5px; }
-.director-card .card-title { min-width: 0; }
-.director-flags { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 3px; margin-inline-start: auto; max-width: 50%; }
-.director-flag { flex: none; font-size: .9em; line-height: 1.1; }
+/* People: name and verified citizenship flags occupy one shared title row. */
+.featured-person-card .card-heading { display: flex; align-items: baseline; gap: 5px; }
+.featured-person-card .card-title { min-width: 0; }
+.person-flags { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 3px; margin-inline-start: auto; max-width: 50%; }
+.person-flag { flex: none; font-size: .9em; line-height: 1.1; }
