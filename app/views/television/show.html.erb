@@ -12,7 +12,7 @@
       <%= form.label :pais, t("television.country"), for: "tv-country" %>
       <%= form.select :pais, options_for_select(@world.options, @country.code), {},
           id: "tv-country", aria: { controls: "tv-channels" }, data: { remote_picker: true, remote_focus: true } %>
-      <%= form.submit t("television.choose"), class: "button" %>
+      <%= form.button t("television.choose"), type: :submit, class: "button" %>
     <% end %>
   </header>
   <div class="tv-layout">

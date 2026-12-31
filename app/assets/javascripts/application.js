@@ -238,6 +238,12 @@ document.addEventListener("keydown", (event) => {
     if (!remoteBackKeys.includes(event.key) || pickerOpen) return;
     event.preventDefault();
     if (event.repeat) return;
+    if (active.matches("select[data-remote-picker]")) {
+      const submit = active.form?.querySelector("button[type=submit]:not(:disabled)");
+      if (visibleControl(submit)) focusControl(submit);
+      else active.blur();
+      return;
+    }
     const resultsId = active.getAttribute?.("aria-controls");
     const controlledResults = resultsId && document.getElementById(resultsId);
     const controlledTarget = controlledResults && Array.from(controlledResults.querySelectorAll("a[href]")).find(visibleControl);

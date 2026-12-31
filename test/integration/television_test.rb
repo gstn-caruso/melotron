@@ -13,6 +13,7 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "#nav-live-tv[href='/tv'][aria-current=page]", text: "TV"
     assert_select "select[name=pais] option[value=AR][selected]", text: "Argentina"
     assert_select "select[name=pais][data-remote-picker]:not([data-catalog-filter])"
+    assert_select "form.tv-country-picker button[type=submit]", text: "Ver señales"
     assert_select "select[name=pais] option[value=CV]", text: "Cabo Verde"
     assert_select "svg.tv-world-map a[href='/tv?pais=ES'] path"
     assert_select ".tv-external-list a[href='https://www.canal7.com.ar/vivo']", text: /sitio oficial/i
