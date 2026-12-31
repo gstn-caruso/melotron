@@ -237,6 +237,10 @@ img { display: block; width: 100%; }
   padding: 4px; border-radius: 4px; background: var(--surface); color: var(--accent-text); pointer-events: none;
 }
 .card-favorite-indicator svg { fill: currentColor; }
+.media-movie .card-favorite-indicator {
+  padding: 5px; border-radius: 6px; border: 1px solid rgb(255 193 90 / 48%);
+  background: rgb(20 20 20 / 92%); color: #ffc15a; box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+}
 .card-imdb-rating {
   position: absolute; inset: auto auto 6px 6px; display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 5px; color: #fff; background: rgb(20 20 20 / 88%); border-radius: 4px;
