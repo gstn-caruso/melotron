@@ -105,9 +105,9 @@ module CatalogMetadata
     topics_from(metadata_entries(imported_metadata)).merge(genres: catalog_genres)
   end
 
-  def catalog_directors(sources: imported_metadata)
-    manual_metadata.fetch("credits", {}).fetch("director") do
-      metadata_entries(sources).flat_map { |entry| Array(entry.dig("credits", "director")) }
+  def screen_credits(role, sources: imported_metadata)
+    manual_metadata.fetch("credits", {}).fetch(role) do
+      metadata_entries(sources).flat_map { |entry| Array(entry.dig("credits", role)) }
     end
   end
 

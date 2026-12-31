@@ -6,7 +6,7 @@ class CatalogCoverArtwork
   end
 
   def path
-    return unless @entry.available? && @entry.source_key == @source.key && @entry.kind == "movie"
+    return unless @entry.available? && @entry.source_key == @source.key && %w[movie series].include?(@entry.kind)
 
     manual = ManualArtwork.path(@entry)
     return manual if ArtworkImageSignature.valid?(manual)

@@ -1,0 +1,35 @@
+<% if people.present? %>
+  <section class="shelf" id="<%= id %>" aria-labelledby="<%= id %>-title">
+    <div class="section-head"><h2 id="<%= id %>-title"><%= title %></h2></div>
+    <div class="media-grid" data-remote-grid>
+      <% people.each do |person| %>
+        <% biography, facts = person.biography, person.facts %>
+        <% if person.portrait %>
+          <% image_url = catalog_person_portrait_path(provider: person.identity.provider, id: person.identity.id) %>
+        <% elsif person.poster %>
+          <% image_url = person.poster.is_a?(CatalogGroup) ? collection_art_path(person.poster, cover_only: 1) : media_art_path(person.poster, cover_only: 1) %>
+        <% else %>
+          <% image_url = nil %>
+        <% end %>
+        <div class="<%= class_names("media-card-shell", "featured-person-card", "director-card": role == "director", "cast-card": role == "cast") %>">
+          <%= link_to catalog_person_path(provider: person.identity.provider, id: person.identity.id, rol: role), class: "media-card media-poster", title: t("catalog.person_details_and_credits") do %>
+            <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
+              image_url: image_url, image_alt: person.poster ? t("catalog.person_work_poster", title: person.poster.display_title) : "" } do %><% end %>
+            <%= render layout: "shared/card_identity", locals: { title: person.name } do %>
+              <% flags = biography.citizenship_flags(facts) %>
+              <% if flags.any? %>
+                <span class="director-flags">
+                  <% flags.each do |flag| %>
+                    <%= tag.span citizenship_flag_emoji(flag.fetch("code")), class: "director-flag", title: flag.fetch("name"), aria: { hidden: true } %>
+                    <span class="sr-only"><%= t("catalog.person_citizenships") %>: <%= flag.fetch("name") %></span>
+                  <% end %>
+                </span>
+              <% end %>
+            <% end %>
+            <span class="sr-only"><%= t("catalog.person_details_and_credits") %></span>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+<% end %>

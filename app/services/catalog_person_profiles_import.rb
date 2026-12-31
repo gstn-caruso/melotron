@@ -17,12 +17,12 @@ class CatalogPersonProfilesImport
   end
 
   def call
-    directors = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_directors
+    people = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_people
     imported = 0
-    pending = directors.filter_map.with_index do |director, rank|
-      profile = @cache_factory.call(director.identity)
+    pending = people.filter_map.with_index do |person, rank|
+      profile = @cache_factory.call(person.identity)
       priority = profile.enrichment_priority
-      [director.identity, priority, rank] if priority
+      [person.identity, priority, rank] if priority
     end
     # New biographies cannot be starved by recurring portrait-only failures.
     pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|

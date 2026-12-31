@@ -379,6 +379,7 @@ en:
     date_format: "%m/%d/%Y"
   home:
     directors: "Direction"
+    cast: "Acting"
     director_films:
       one: "1 film"
       other: "%{count} films"
