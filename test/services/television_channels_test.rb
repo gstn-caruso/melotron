@@ -36,6 +36,17 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
     end
   end
 
+  test "only an explicitly supported broadcaster embed provider is accepted" do
+    map = TelevisionMap.new
+    authorized = row(official_embed: "camara", authorized: true)
+    channel = TelevisionChannel.from(authorized, map: map)
+    assert_equal "camara", channel.embed_provider
+    assert_equal "https://www2.camara.leg.br", channel.embed_origin
+    assert_nil TelevisionChannel.from(authorized.merge("official_embed" => "https://example.com/embed"), map: map, local: true)
+    assert_nil TelevisionChannel.from(authorized.except("authorized"), map: map, local: true)
+    assert_nil TelevisionChannel.from(authorized.merge("youtube_id" => "hw4uHyct4vg"), map: map, local: true)
+  end
+
   test "directory keeps bundled verified links, validates local entries and rejects oversized or symlink input" do
     map = TelevisionMap.new
     Dir.mktmpdir do |root|

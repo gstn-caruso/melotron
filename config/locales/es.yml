@@ -977,7 +977,7 @@ es:
       other: "%{count} señales configuradas"
     official: "No disponible para reproducir aquí"
     open_official: "Sitio oficial"
-    empty: "Todavía no hay señales configuradas para este país. Elegí otro país."
+    empty: "Todavía no hay señales con reproductor integrado para este país. Elegí otro país."
     rights: "La disponibilidad depende de la emisora, tu ubicación y sus derechos de emisión. No todos los canales se reproducen dentro de Melotron."
     configuration_problem: "Algunas señales de la configuración local no pudieron leerse."
     direct: "Reproducción directa autorizada"
@@ -989,5 +989,9 @@ es:
     integrated_count:
       one: "1 con reproductor integrado"
       other: "%{count} con reproductor integrado"
-    embedded: "Reproductor oficial de YouTube"
+    embedded: "Reproductor oficial integrado"
     player_note: "Si la emisora bloquea la reproducción o el vivo termina, consultá el sitio oficial. El reproductor externo se carga sólo al elegir la señal."
+    external_count:
+      one: "1 sitio oficial sin reproductor integrado"
+      other: "%{count} sitios oficiales sin reproductor integrado"
+    external_explanation: "Estas señales no se pueden reproducir dentro de Melotron actualmente."

@@ -87,7 +87,7 @@ test("authorized embed is created only on explicit click, sandboxed and removed 
   assert.equal(f.video.src, "");
   assert.equal(f.frames.length, 1);
   const frame = f.frames[0];
-  assert.equal(frame.src, "https://www.youtube-nocookie.com/embed/gCNeDWCI0vo?autoplay=1&playsinline=1");
+  assert.equal(frame.src, "https://www.youtube.com/embed/gCNeDWCI0vo?autoplay=1&playsinline=1");
   assert.equal(frame.attrs.sandbox, "allow-scripts allow-same-origin allow-presentation");
   assert.equal(frame.attrs.referrerpolicy, "strict-origin-when-cross-origin");
   assert.ok(!frame.attrs.sandbox.includes("allow-top-navigation"));
@@ -109,4 +109,17 @@ test("malformed embed identifier cannot create an iframe", () => {
   assert.equal(f.frames.length, 0);
   assert.equal(f.video.src, "");
   assert.equal(f.status.textContent, "Unavailable");
+});
+
+test("explicit official TV Câmara provider loads only its documented fixed embed", () => {
+  const f = fixture();
+  f.button.dataset.tvProvider = "camara";
+  f.button.dataset.tvEmbed = "camara";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 1);
+  assert.equal(f.frames[0].src, "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html");
+  f.button.dataset.tvEmbed = "https://evil.example/embed";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames[0].removed, true);
+  assert.equal(f.frames.length, 1);
 });

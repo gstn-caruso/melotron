@@ -951,7 +951,7 @@ en:
       other: "%{count} configured channels"
     official: "Not playable here"
     open_official: "Official website"
-    empty: "No channels are configured for this country yet. Choose another country."
+    empty: "No channels with integrated playback are configured for this country yet. Choose another country."
     rights: "Availability depends on the broadcaster, your location and broadcast rights. Not every channel plays inside Melotron."
     configuration_problem: "Some locally configured channels could not be read."
     direct: "Authorized direct playback"
@@ -963,5 +963,9 @@ en:
     integrated_count:
       one: "1 with an integrated player"
       other: "%{count} with an integrated player"
-    embedded: "Official YouTube player"
+    embedded: "Official integrated player"
     player_note: "If the broadcaster blocks playback or the live stream ends, check the official website. The external player loads only when a channel is selected."
+    external_count:
+      one: "1 official website without integrated playback"
+      other: "%{count} official websites without integrated playback"
+    external_explanation: "These channels cannot currently be played inside Melotron."
