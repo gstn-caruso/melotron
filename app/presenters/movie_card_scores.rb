@@ -13,15 +13,16 @@ class MovieCardScores
     @imdb_scores = CatalogScores.for(movies, "imdb")
     return if movies.empty?
 
+    movies_by_id = movies.index_by(&:id)
     personal = Arel.sql("MAX(CASE WHEN profile_id = ? THEN rating END)", profile.id)
-    MediaRating.where(media_item_id: movies.map(&:id)).group(:media_item_id)
+    MediaRating.where(media_item_id: movies_by_id.keys).group(:media_item_id)
       .pluck(:media_item_id, Arel.sql("AVG(rating)"), Arel.sql("COUNT(*)"), personal).each do |id, average, count, own|
-      @ratings[id] = own ? Rating.new(value: own, count: nil) : Rating.new(value: average, count: count)
+      @ratings[movies_by_id.fetch(id)] = own ? Rating.new(value: own, count: nil) : Rating.new(value: average, count: count)
     end
   end
 
   def melotron(entry)
-    @ratings[entry.id] if entry.is_a?(MediaItem) && entry.kind == "movie"
+    @ratings[entry]
   end
 
   def imdb(entry)

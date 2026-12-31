@@ -130,7 +130,8 @@ class CinemaInterfaceTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[target^=browse-favorites-#{profile.id}-movies] template section:not([hidden]) .card-title", text: "Faro"
     get browse_path(tipo: "movies")
     assert_select "[data-browse-favorites]", count: 0
-    assert_select ".media-card .card-favorite-indicator", count: 0
+    assert_select ".media-card[href=?] .card-image > .card-favorite-indicator", media_item_path(@film), count: 1
+    assert_select ".media-card .card-heading > .card-favorite-indicator", count: 0
     assert_select ".media-card[href=?] .card-title", media_item_path(@film), text: "Faro"
     get catalog_home_path
     assert_select "#home-favorites-title, #picks-title, .weekly-catalog", count: 0
