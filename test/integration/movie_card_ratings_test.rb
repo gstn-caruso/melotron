@@ -42,6 +42,21 @@ class MovieCardRatingsTest < ActionDispatch::IntegrationTest
     assert_select ".media-series .card-rating", count: 0
   end
 
+  test "IMDb badge is independent of Melotron stars and excludes missing and rejected scores" do
+    @own.create_imdb_title_match!(imdb_id: "tt9876543", media_identity: @own.imdb_identity, rating: 8.2)
+    @unrated.update!(imdb_id: "tt1234567")
+    @unrated.imdb_match_decisions.create!(imdb_id: "tt1234567", media_identity: @unrated.imdb_match_identity, status: "rejected")
+    get browse_path, params: { tipo: "movies", vista: "all" }
+    assert_response :success
+    assert_select ".media-card[href=?] .card-image > .card-imdb-rating[role=img][aria-label=?]", media_item_path(@own), "IMDb 8,2 sobre 10", count: 1 do
+      assert_select ".imdb-mark", text: "IMDb"
+      assert_select "strong", text: "8,2"
+    end
+    assert_rating @own, "Tu valoración: 3,5/5", [100, 100, 100, 50, 0]
+    assert_select ".media-card[href=?] .card-imdb-rating", media_item_path(@public), count: 0
+    assert_select ".media-card[href=?] .card-imdb-rating", media_item_path(@unrated), count: 0
+  end
+
   test "thematic home and category preserve rating visibility" do
     previously = ENV["MELOTRON_HOME_THEMES_ENABLED"]
     ENV["MELOTRON_HOME_THEMES_ENABLED"] = "1"

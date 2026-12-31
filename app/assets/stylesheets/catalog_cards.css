@@ -42,6 +42,7 @@
 }
 
 .continue-dismiss-form { position: absolute; z-index: 2; inset: 6px 6px auto auto; }
+.media-card-shell:has(.continue-dismiss-form) .card-favorite-indicator { inset-inline-end: 48px; }
 .continue-dismiss { min-height: 44px; width: 44px; padding: 0; border: 0; background: color-mix(in srgb, var(--background) 85%, transparent); color: var(--text); }
 .watch-status .detail-actions { margin-top: 10px; }
 

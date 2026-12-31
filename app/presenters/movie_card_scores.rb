@@ -1,4 +1,4 @@
-class MovieCardRatings
+class MovieCardScores
   Rating = Data.define(:value, :count) do
     def personal? = count.nil?
 
@@ -10,6 +10,7 @@ class MovieCardRatings
   def initialize(entries, profile:)
     movies = entries.select { |entry| entry.is_a?(MediaItem) && entry.kind == "movie" }.uniq
     @ratings = {}
+    @imdb_scores = CatalogScores.for(movies, "imdb")
     return if movies.empty?
 
     personal = Arel.sql("MAX(CASE WHEN profile_id = ? THEN rating END)", profile.id)
@@ -19,7 +20,11 @@ class MovieCardRatings
     end
   end
 
-  def for(entry)
+  def melotron(entry)
     @ratings[entry.id] if entry.is_a?(MediaItem) && entry.kind == "movie"
+  end
+
+  def imdb(entry)
+    @imdb_scores[entry]
   end
 end

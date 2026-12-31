@@ -237,6 +237,12 @@ img { display: block; width: 100%; }
   padding: 4px; border-radius: 4px; background: var(--surface); color: var(--accent-text); pointer-events: none;
 }
 .card-favorite-indicator svg { fill: currentColor; }
+.card-imdb-rating {
+  position: absolute; inset: auto auto 6px 6px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 5px; color: #fff; background: rgb(20 20 20 / 88%); border-radius: 4px;
+  font-size: 12px; line-height: 1.3;
+}
+.card-imdb-rating .imdb-mark { padding: 1px 3px; border-radius: 2px; font-size: 10px; }
 .card-rating { display: inline-flex; flex: none; align-self: center; gap: 1px; margin-inline-start: auto; color: var(--muted); }
 .card-rating-star { position: relative; display: block; width: 12px; height: 12px; }
 .card-rating-star svg { display: block; }

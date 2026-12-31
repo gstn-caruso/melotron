@@ -58,7 +58,7 @@
         <%= render partial: "catalog/card", collection: entries, as: :entry,
           locals: { show_posters: true, focus_prefix: "browse-result-#{index}", focus_first: focus_results && index.zero?,
             played_at_by_entry: @listing.music_plays, audio_formats_by_entry: @listing.audio_formats,
-            scores: @listing.scores, score_order: @browse_filter.sort, card_rating_index: MovieCardRatings.new(entries, profile: current_profile) } %>
+            scores: @listing.scores, score_order: @browse_filter.sort, card_scores: MovieCardScores.new(entries, profile: current_profile) } %>
       </div>
     </section>
   <% end %>

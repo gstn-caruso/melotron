@@ -31,6 +31,9 @@ end unless thematic_metadata %>
       <% if !simple_work && local_assigns[:activity] && activity.percent.positive? %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
+      <% if presentation.movie? && (imdb_score = local_assigns[:card_scores]&.imdb(entry)) %>
+        <%= render "catalog/card_imdb_rating", score: imdb_score %>
+      <% end %>
       <% if !simple_work && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
           <%= icon(:star, size: 14) %>
@@ -39,7 +42,7 @@ end unless thematic_metadata %>
       <% end %>
     <% end %>
     <%= render layout: "shared/card_identity", locals: { title: title, subtitle: (metadata unless thematic_metadata) } do %>
-      <% if presentation.movie? && (rating = local_assigns[:card_rating] || local_assigns[:card_rating_index]&.for(entry)) %>
+      <% if presentation.movie? && (rating = local_assigns[:card_scores]&.melotron(entry)) %>
         <%= render "catalog/card_rating", rating: rating %>
       <% end %>
     <% end %>
