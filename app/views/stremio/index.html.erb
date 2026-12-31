@@ -36,7 +36,7 @@
       <%= form.label :catalogo, t("stremio.catalog") %>
       <%= form.select :catalogo, options_for_select(@catalogs.map { |catalog| ["#{t("stremio.#{catalog[:type]}")} · #{catalog[:name]}#{" (#{t('stremio.search_required')})" if catalog[:required_search]}", "#{catalog[:type]}:#{catalog[:id]}"] }, params[:catalogo]), {}, data: { remote_picker: true } %>
       <%= form.label :q, t("stremio.search") %>
-      <%= form.search_field :q, value: @query, maxlength: 100 %>
+      <%= form.search_field :q, value: @query, maxlength: 100, size: 20 %>
       <%= form.submit t("stremio.consult"), class: "button button-primary" %>
     <% end %>
   </section>

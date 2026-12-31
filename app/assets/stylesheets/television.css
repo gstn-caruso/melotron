@@ -3,7 +3,8 @@
 .tv-heading h1 { font-size: clamp(26px, 4vw, 40px); }
 .tv-heading p { margin-top: 6px; }
 .tv-country-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tv-country-picker select { font: inherit; min-height: 44px; max-width: min(100%, 280px); color: var(--text); background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; }
+.tv-country-picker select, .tv-country-picker input:is([type=search], [type=text]) { font: inherit; min-height: 44px; max-width: min(100%, 280px); color: var(--text); background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; }
+.tv-country-picker input:is([type=search], [type=text]) { min-width: 0; width: min(100%, 280px); }
 .tv-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
 .tv-map-panel { margin: 0; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: color-mix(in srgb, var(--background) 76%, var(--surface)); }
 .tv-world-map { display: block; width: 100%; height: auto; }
