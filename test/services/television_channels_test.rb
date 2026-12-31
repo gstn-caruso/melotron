@@ -30,6 +30,10 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
     assert channel.playable?
     refute channel.direct?
     assert_nil TelevisionSignal.from(authorized.except("authorized"), map: map, local: true)
+    assert TelevisionSignal.from(authorized.merge("official_url" => "https://www.youtube.com/watch?v=hw4uHyct4vg"), map: map).playable?
+    ["https://example.com/watch?v=hw4uHyct4vg", "https://www.youtube.com/watch?v=abcdefghijk", "https://www.youtube.com/watch?v=hw4uHyct4vg&token=secret", "https://www.youtube.com/other?v=hw4uHyct4vg"].each do |url|
+      assert_nil TelevisionSignal.from(authorized.merge("official_url" => url), map: map)
+    end
     assert_nil TelevisionSignal.from(authorized.merge("stream_url" => "https://example.com/stream.m3u8"), map: map, local: true)
     ["https://example.com/embed/hw4uHyct4vg", "bad/ID_here", "hw4uHyct4vg?autoplay=1", "hw4uHyct4vg\n"].each do |id|
       assert_nil TelevisionSignal.from(authorized.merge("youtube_id" => id), map: map, local: true)

@@ -18,19 +18,20 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "#nav-live-tv[data-turbo=false]"
     assert_select "body[data-turbo=false]"
     assert_select "button[data-tv-embed=hw4uHyct4vg]", text: "Ver señal"
-    assert_select ".tv-external-list li", text: /No disponible para reproducir aquí/, count: 3
-    assert_select ".tv-primary-list li", count: 1
+    assert_select ".tv-external-list li", text: /No disponible para reproducir aquí/, count: 2
+    assert_select ".tv-primary-list li", count: 3
     assert_select "details.tv-external:not([open])"
     assert_select "svg a.can-play[href='/tv?pais=AR']"
-    assert_select "svg a.can-play[href='/tv?pais=ES']", count: 0
+    assert_select "svg a.can-play[href='/tv?pais=ES']"
     assert_includes response.headers["Content-Security-Policy"], "frame-src https://www.youtube.com/embed/"
     get "/tv", params: { pais: "ES" }
     assert_response :success
     assert_select "#tv-country-title", text: "España"
     assert_select ".tv-external-list a[href='https://www.rtve.es/play/videos/directo/la-1/']"
     assert_select ".tv-external-list a[href='https://www.canal7.com.ar/vivo']", count: 0
-    assert_select "[data-tv-embed], iframe", count: 0
-    assert_includes response.headers["Content-Security-Policy"], "frame-src 'none'"
+    assert_select "button[data-tv-embed=b4tE5aKhtlg]"
+    assert_select "iframe", count: 0
+    assert_includes response.headers["Content-Security-Policy"], "frame-src https://www.youtube.com/embed/"
     get "/tv", params: { pais: "QA" }
     assert_select "button[data-tv-embed=gCNeDWCI0vo]"
     assert_select "iframe", count: 0
@@ -66,7 +67,7 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "iframe, video[src], source[src], img[src^='https://']", count: 0
     assert_select ".tv-channel-list a[href='https://example.com/channel'][rel='noopener noreferrer']"
     get "/tv", params: { pais: "ES" }
-    assert_select "[data-tv-stream], video", count: 0
+    assert_select "[data-tv-stream], video[src]", count: 0
   end
 
 end

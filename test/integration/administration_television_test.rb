@@ -72,6 +72,28 @@ class AdministrationTelevisionTest < ActionDispatch::IntegrationTest
     refute channel.enabled?
   end
 
+  test "administration forms enforce CSRF even for an authenticated administrator" do
+    post sign_in_path, params: { profile_id: @admin.id, password: "synthetic-pass" }
+    previous = AdministrationTelevisionController.allow_forgery_protection
+    AdministrationTelevisionController.allow_forgery_protection = true
+    get administration_tv_path
+    assert_response :success
+    assert_select "form input[name=authenticity_token]"
+    assert_no_difference "TelevisionChannel.count" do
+      post administration_tv_path, params: { television_channel: attributes }
+      assert_response :unprocessable_entity
+    end
+  ensure
+    AdministrationTelevisionController.allow_forgery_protection = previous
+  end
+
+  test "a code rollback must not drop saved channel configuration" do
+    require Rails.root.join("db/migrate/20261229161200_create_television_channels")
+    channel = TelevisionChannel.create!(attributes)
+    assert_raises(ActiveRecord::IrreversibleMigration) { CreateTelevisionChannels.new.down }
+    assert_equal attributes[:name], channel.reload.name
+  end
+
   private
 
   def attributes
