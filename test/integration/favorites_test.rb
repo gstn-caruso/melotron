@@ -136,7 +136,9 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       post favorite_media_path(film), params: { favorite: true }
 
       get browse_path(tipo: "music")
-      assert_select ".catalog-section .media-album[href=?] .card-image > .card-favorite-indicator", media_collection_path(first_track.media_collection)
+      assert_select ".catalog-section .media-album[href=?] .card-image > .card-favorite-indicator", media_collection_path(first_track.media_collection) do
+        assert_select "svg[width=14][height=14]", count: 1
+      end
 
       get favorites_path
       chain = [film, first_track, last_track].map { |entry| media_item_path(entry, reproducir: 1, lista: 1) }

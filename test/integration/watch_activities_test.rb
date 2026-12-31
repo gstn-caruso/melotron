@@ -27,7 +27,7 @@ class WatchActivitiesTest < ActionDispatch::IntegrationTest
     get catalog_home_path
     assert_select '#continue-watching .media-card[href=?]', media_item_path(@movie)
     assert_select '#continue-watching [data-continue-dismiss]'
-    assert_select '#continue-watching .card-image > .card-favorite-indicator', count: 1
+    assert_select '#continue-watching .card-image > .card-favorite-indicator svg[width=20][height=20]', count: 1
     assert_select '#continue-watching .card-heading > .card-favorite-indicator', count: 0
     original = @activity.attributes.slice("position", "duration", "played_at", "completed_at", "favorite", "completed")
 

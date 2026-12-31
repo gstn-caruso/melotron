@@ -36,7 +36,7 @@ end unless thematic_metadata %>
       <% end %>
       <% if (presentation.movie? || !simple_work) && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
-          <%= icon(:star, size: 14) %>
+          <%= icon(:star, size: presentation.movie? ? 20 : 14) %>
           <span class="sr-only"><%= t("ui.favorite") %></span>
         </span>
       <% end %>

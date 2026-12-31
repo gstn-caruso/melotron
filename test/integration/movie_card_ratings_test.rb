@@ -124,7 +124,7 @@ class MovieCardRatingsTest < ActionDispatch::IntegrationTest
 
   def assert_favorite(entry)
     assert_select ".media-card[href=?] .card-image > .card-favorite-indicator", media_item_path(entry), count: 1 do
-      assert_select "svg", count: 1
+      assert_select "svg[width=20][height=20][aria-hidden=true]", count: 1
       assert_select ".sr-only", text: I18n.t("ui.favorite")
       assert_select "button, input, a", count: 0
     end
