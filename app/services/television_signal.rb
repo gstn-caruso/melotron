@@ -2,7 +2,7 @@ require "uri"
 
 # A channel has an official destination, with an optional independently
 # authorized direct stream. Neither is requested by the Rails server.
-class TelevisionChannel < Data.define(:country, :name, :official_url, :stream_url, :mime_type, :youtube_id, :official_embed)
+class TelevisionSignal < Data.define(:country, :name, :official_url, :stream_url, :mime_type, :youtube_id, :official_embed)
   OFFICIAL_EMBEDS = {
     "camara" => { country: "BR", name: "TV Câmara", page: "https://www.camara.leg.br/tv/como-sintonizar",
       player: "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html" }.freeze,

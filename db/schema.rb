@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161200) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -553,6 +553,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161100) do
     t.datetime "updated_at", null: false
     t.boolean "blocking_failure", default: false, null: false
     t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
+  end
+
+  create_table "television_channels", force: :cascade do |t|
+    t.string "country", null: false
+    t.string "name", null: false
+    t.string "official_url", null: false
+    t.string "stream_url"
+    t.string "youtube_id"
+    t.string "official_embed"
+    t.boolean "authorized", default: false, null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "seed_key"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country", "official_url"], name: "index_television_channels_on_country_and_official_url", unique: true
+    t.index ["seed_key"], name: "index_television_channels_on_seed_key", unique: true
   end
 
   create_table "track_listens", force: :cascade do |t|

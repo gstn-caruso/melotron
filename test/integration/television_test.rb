@@ -1,6 +1,8 @@
 require "test_helper"
 
 class TelevisionTest < ActionDispatch::IntegrationTest
+  setup { TelevisionChannel.install_defaults! }
+
   test "TV is a signed-in top-level section with a local world map and accessible country selection" do
     get "/tv"
     assert_redirected_to sign_in_path
@@ -52,10 +54,8 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     get "/tv", params: { pais: "ZZ" }
     assert_response :not_found
-    local = Rails.root.join("storage/tv_channels.json")
-    refute local.exist?, "fixture worktree must not contain live TV configuration"
-    local.write([{ country: "AR", name: "Authorized fixture", official_url: "https://example.com/channel",
-      stream_url: "https://example.com/fixture.m3u8", authorized: true }].to_json)
+    TelevisionChannel.create!(country: "AR", name: "Authorized fixture", official_url: "https://example.com/channel",
+      stream_url: "https://example.com/fixture.m3u8", authorized: true)
     get "/tv", params: { pais: "AR" }, headers: { "Accept-Language" => "es" }
     assert_response :success
     assert_select "button[data-tv-stream='https://example.com/fixture.m3u8'][data-tv-mime='application/vnd.apple.mpegurl']", text: "Ver señal"
@@ -67,8 +67,6 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select ".tv-channel-list a[href='https://example.com/channel'][rel='noopener noreferrer']"
     get "/tv", params: { pais: "ES" }
     assert_select "[data-tv-stream], video", count: 0
-  ensure
-    FileUtils.rm_f(local) if local
   end
 
 end

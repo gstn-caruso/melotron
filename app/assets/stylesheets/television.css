@@ -39,3 +39,9 @@ a.tv-map-country:hover, .tv-map-country.selected { fill: var(--accent); stroke: 
 .tv-external { border-top: 1px solid var(--border); padding-top: 12px; }
 .tv-external summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: 8px 0; }
 .tv-external p { margin-bottom: 10px; font-size: 13px; }
+.tv-admin-panel { display: block; margin-bottom: 12px; }
+.tv-admin-panel > summary { cursor: pointer; padding-block: 8px; font-weight: 600; }
+.tv-admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin-block: 12px; align-items: end; }
+.tv-admin-form label { display: inline-block; margin-bottom: 5px; }
+.tv-admin-form input:not([type=checkbox]):not([type=submit]), .tv-admin-form select { width: 100%; min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.tv-admin-form .notice { grid-column: 1 / -1; }

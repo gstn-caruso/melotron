@@ -937,6 +937,22 @@ en:
     unavailable: Unavailable
 
   television:
+    admin:
+      title: "Manage TV"
+      help: "Save official channels in the database. Choose only one playback type and confirm authorization. Do not enter passwords or tokens; availability depends on the broadcaster."
+      add: "Add channel"
+      channels: "Saved channels"
+      active: "Enabled"
+      inactive: "Disabled"
+      invalid: "Check the country, name and official URL; duplicates, private URLs and unauthorized players are not allowed."
+      name: "Name"
+      official_url: "Official HTTPS page"
+      youtube_id: "YouTube video ID (11 characters)"
+      official_embed: "Supported official player"
+      stream_url: "Public HTTPS stream URL (HLS, MP4, WebM)"
+      authorized: "I confirm that the broadcaster authorizes this playback"
+      enabled: "Channel enabled"
+      save: "Save channel"
     title: "TV"
     subtitle: "Choose a country and explore its channels."
     country: "Country"
@@ -953,7 +969,7 @@ en:
     open_official: "Official website"
     empty: "No channels with integrated playback are configured for this country yet. Choose another country."
     rights: "Availability depends on the broadcaster, your location and broadcast rights. Not every channel plays inside Melotron."
-    configuration_problem: "Some locally configured channels could not be read."
+    configuration_problem: "Some saved channels do not have a valid configuration."
     direct: "Authorized direct playback"
     play: "Watch channel"
     stop: "Stop"

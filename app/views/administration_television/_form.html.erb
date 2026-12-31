@@ -1,0 +1,12 @@
+<%= form_with model: channel, url: channel.persisted? ? administration_tv_channel_path(channel) : administration_tv_path, class: "tv-admin-form", method: channel.persisted? ? :patch : :post, namespace: "channel_#{channel.id || 'new'}" do |form| %>
+  <% if channel.errors.any? %><p role="alert" class="notice is-error"><%= t("television.admin.invalid") %></p><% end %>
+  <div><%= form.label :country, t("television.country") %><%= form.select :country, @world.countries.map { |country| [country.name, country.code] }, { include_blank: true }, required: true %></div>
+  <div><%= form.label :name, t("television.admin.name") %><%= form.text_field :name, required: true, maxlength: 100 %></div>
+  <div><%= form.label :official_url, t("television.admin.official_url") %><%= form.url_field :official_url, required: true, maxlength: 2048 %></div>
+  <div><%= form.label :youtube_id, t("television.admin.youtube_id") %><%= form.text_field :youtube_id, maxlength: 11 %></div>
+  <div><%= form.label :official_embed, t("television.admin.official_embed") %><%= form.select :official_embed, [["TV Câmara", "camara"], ["TV Brasil", "tvbrasil"]], include_blank: true %></div>
+  <div><%= form.label :stream_url, t("television.admin.stream_url") %><%= form.url_field :stream_url, maxlength: 2048 %></div>
+  <div><%= form.check_box :authorized %> <%= form.label :authorized, t("television.admin.authorized") %></div>
+  <div><%= form.check_box :enabled %> <%= form.label :enabled, t("television.admin.enabled") %></div>
+  <%= form.submit t("television.admin.save"), class: "button button-primary" %>
+<% end %>

@@ -963,6 +963,22 @@ es:
     unavailable: No disponible
 
   television:
+    admin:
+      title: "Administrar TV"
+      help: "Cargá señales oficiales en la base de datos. Elegí sólo un tipo de reproducción y confirmá autorización. No ingreses contraseñas ni tokens; la disponibilidad depende de la emisora."
+      add: "Agregar señal"
+      channels: "Señales guardadas"
+      active: "Activa"
+      inactive: "Desactivada"
+      invalid: "Revisá el país, nombre y enlace oficial; no se admiten duplicados, URLs privadas ni reproductores sin autorización."
+      name: "Nombre"
+      official_url: "Página oficial HTTPS"
+      youtube_id: "ID de video de YouTube (11 caracteres)"
+      official_embed: "Reproductor oficial admitido"
+      stream_url: "URL directa pública HTTPS (HLS, MP4, WebM)"
+      authorized: "Confirmo que la emisora autoriza esta reproducción"
+      enabled: "Señal activa"
+      save: "Guardar señal"
     title: "TV"
     subtitle: "Elegí un país y explorá sus señales."
     country: "País"
@@ -979,7 +995,7 @@ es:
     open_official: "Sitio oficial"
     empty: "Todavía no hay señales con reproductor integrado para este país. Elegí otro país."
     rights: "La disponibilidad depende de la emisora, tu ubicación y sus derechos de emisión. No todos los canales se reproducen dentro de Melotron."
-    configuration_problem: "Algunas señales de la configuración local no pudieron leerse."
+    configuration_problem: "Algunas señales guardadas no tienen una configuración válida."
     direct: "Reproducción directa autorizada"
     play: "Ver señal"
     stop: "Detener"
