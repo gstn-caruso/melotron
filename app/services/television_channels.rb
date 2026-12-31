@@ -17,12 +17,12 @@ class TelevisionChannels
       end
       channels[key(channel)] = channel
     end
-    @channels = channels.values.freeze
+    @channels_by_country = channels.values.group_by(&:country).freeze
   end
 
-  def for(country) = @channels.select { |channel| channel.country == country.code }
+  def for(country) = @channels_by_country.fetch(country.code, [])
 
-  def any_for?(country) = @channels.any? { |channel| channel.country == country.code }
+  def any_for?(country) = @channels_by_country.key?(country.code)
 
   def configuration_problem? = @configuration_problem
 
@@ -35,7 +35,7 @@ class TelevisionChannels
       return invalid unless file.stat.file? && file.stat.size <= MAX_BYTES
       file.read(MAX_BYTES + 1)
     end
-    return invalid unless bytes.bytesize <= MAX_BYTES
+    return invalid unless bytes.is_a?(String) && bytes.bytesize <= MAX_BYTES
     rows = JSON.parse(bytes)
     rows.is_a?(Array) && rows.size <= MAX_CHANNELS ? rows : invalid
   rescue Errno::ENOENT

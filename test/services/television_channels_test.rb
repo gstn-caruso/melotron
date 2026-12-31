@@ -36,6 +36,10 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
       assert_equal ["Fixture channel", "Second"], directory.for(map.country("AR")).map(&:name)
       refute directory.for(map.country("AR")).first.direct?
       assert directory.for(map.country("AR")).last.direct?
+      local.write("")
+      empty = TelevisionChannels.new(map: map, bundled: bundled, local: local)
+      assert empty.configuration_problem?
+      assert_equal 1, empty.for(map.country("AR")).size
       local.write(" " * (TelevisionChannels::MAX_BYTES + 1))
       oversized = TelevisionChannels.new(map: map, bundled: bundled, local: local)
       assert oversized.configuration_problem?

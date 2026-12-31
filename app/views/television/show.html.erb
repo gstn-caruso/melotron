@@ -20,7 +20,7 @@
         <title id="tv-map-title"><%= t("television.map_title") %></title>
         <desc id="tv-map-description"><%= t("television.map_description") %></desc>
         <% @world.features.each do |country| %>
-          <% shape = country.path ? tag.path(d: country.path, fill_rule: "evenodd") : tag.circle(cx: country.point.first, cy: country.point.last, r: 3.5) %>
+          <% shape = country.path ? tag.path(d: country.path, "fill-rule" => "evenodd") : tag.circle(cx: country.point.first, cy: country.point.last, r: 3.5) %>
           <% if country.code %>
             <%= tag.a href: tv_path(pais: country.code), tabindex: "-1", aria: { label: country.name, current: ("true" if country == @country) },
                 class: class_names("tv-map-country", "has-channels": @directory.any_for?(country), selected: country == @country), data: { turbo: false } do %>
@@ -55,11 +55,11 @@
             <li>
               <div><strong><%= channel.name %></strong><small><%= t(channel.direct? ? "television.direct" : "television.official") %></small></div>
               <div class="tv-channel-actions">
-              <% if channel.direct? %>
-                <%= tag.button t("television.play"), type: "button", class: "button button-primary", data: { tv_stream: channel.stream_url, tv_mime: channel.mime_type, tv_name: channel.name }, aria: { label: "#{t('television.play')} · #{channel.name}" } %>
-              <% end %>
-              <%= link_to t("television.open_official"), channel.official_url, class: "button", target: "_blank", rel: "noopener noreferrer", data: { turbo: false },
-                  aria: { label: "#{t('television.open_official')} · #{channel.name}" } %>
+                <% if channel.direct? %>
+                  <%= tag.button t("television.play"), type: "button", class: "button button-primary", data: { tv_stream: channel.stream_url, tv_mime: channel.mime_type, tv_name: channel.name }, aria: { label: "#{t('television.play')} · #{channel.name}" } %>
+                <% end %>
+                <%= link_to t("television.open_official"), channel.official_url, class: "button", target: "_blank", rel: "noopener noreferrer", data: { turbo: false },
+                    aria: { label: "#{t('television.open_official')} · #{channel.name}" } %>
               </div>
             </li>
           <% end %>

@@ -52,3 +52,21 @@ test("native unsupported format never sets a source and explains the fallback", 
   assert.equal(f.status.hidden, false);
   assert.ok(!f.calls.includes("play"));
 });
+
+test("failed live playback releases the source and navigation suppresses stale errors", async () => {
+  const f = fixture();
+  let fail;
+  f.video.play = () => new Promise((_, reject) => { fail = reject; });
+  f.button.dispatchEvent(new Event("click"));
+  fail(new Error("fixture"));
+  await new Promise(setImmediate);
+  assert.equal(f.video.src, "");
+  assert.equal(f.status.textContent, "Unavailable");
+  assert.equal(f.status.hidden, false);
+  f.button.dispatchEvent(new Event("click"));
+  f.lifecycle.disconnect();
+  fail(new Error("late fixture"));
+  await new Promise(setImmediate);
+  assert.equal(f.video.src, "");
+  assert.equal(f.status.hidden, true);
+});

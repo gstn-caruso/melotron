@@ -40,9 +40,14 @@ class TelevisionPlayer {
     this.video.hidden = false;
     this.video.src = button.dataset.tvStream;
     this.video.focus();
-    Promise.resolve(this.video.play()).catch(() => {
+    const failed = () => {
       if (generation === this.#generation && !this.#lifecycle.signal.aborted) this.#unavailable();
-    });
+    };
+    try {
+      Promise.resolve(this.video.play()).catch(failed);
+    } catch {
+      failed();
+    }
   }
 
   stop() {
