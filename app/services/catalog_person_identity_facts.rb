@@ -3,6 +3,7 @@ require "date"
 # Exact, current public Wikidata claims, without inferring a native script or
 # a date component that the provider did not establish. No name searching.
 class CatalogPersonIdentityFacts
+  Read = Data.define(:facts, :native_label_complete)
   CALENDAR = "Q1985727".freeze # Gregorian
   DATE_PROPERTIES = { "birth" => "P569", "death" => "P570" }.freeze
   LANGUAGE = /\A[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}\z/
@@ -44,15 +45,12 @@ class CatalogPersonIdentityFacts
       flag["names"].is_a?(Hash) && flag["names"].any? && (flag["names"].keys - %w[es en]).empty? && flag["names"].values.all? { |name| flag_name?(name) }
   end
 
-  def self.from(entity, identity:)
+  def self.from(entity, identity:) = read(entity, identity: identity)&.facts
+
+  def self.read(entity, identity:)
     return unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity &&
       entity.is_a?(Hash) && entity["id"] == identity.id && entity["claims"].is_a?(Hash) && !entity.key?("missing")
-    new(entity.fetch("claims")).facts(labels: entity["labels"])
-  end
-
-  def self.native_label_complete?(entity)
-    return false unless entity.is_a?(Hash) && entity["claims"].is_a?(Hash)
-    new(entity.fetch("claims")).native_label_complete?(entity["labels"])
+    new(entity.fetch("claims")).read(labels: entity["labels"])
   end
 
   def self.valid?(facts)
@@ -113,20 +111,20 @@ class CatalogPersonIdentityFacts
     end.uniq
   end
 
-  def native_label_complete?(labels)
-    language = native_variant_language
+  def native_label_complete?(labels, candidates)
+    language = native_variant_language(candidates)
     return true unless language
     return false unless labels.is_a?(Hash)
+    return true unless labels.key?(language)
     label = labels[language]
-    label.nil? || label.is_a?(Hash) && label["language"] == language && label["value"].is_a?(String)
+    label.is_a?(Hash) && label["language"] == language && self.class.native_name?({ "property" => "P1559", "language" => language, "text" => label["value"] })
   end
 
   def native_variant_language(candidates = native_candidates)
     candidates.first.fetch("language") if candidates.size > 1 && candidates.none?(&:nil?) && candidates.pluck("language").uniq.one?
   end
 
-  def native_name(labels)
-    candidates = native_candidates
+  def native_name(labels, candidates)
     return candidates.first if candidates.size == 1
     language = native_variant_language(candidates)
     return unless language && labels.is_a?(Hash)
@@ -136,14 +134,16 @@ class CatalogPersonIdentityFacts
     match&.merge("selection" => "label")
   end
 
-  def facts(labels: nil)
-    name = native_name(labels)
+  def read(labels: nil)
+    candidates = native_candidates
+    name = native_name(labels, candidates)
     dates = DATE_PROPERTIES.filter_map do |event, property|
       date = unique(property, "time") { |value| date_fact(value, property) }
       [event, date] if date
     end.to_h
     dates = {} unless self.class.consistent?(dates)
-    { "native_name" => name, "life_dates" => dates.presence, "citizenship_qids" => citizenship_qids.presence }.compact
+    facts = { "native_name" => name, "life_dates" => dates.presence, "citizenship_qids" => citizenship_qids.presence }.compact
+    Read.new(facts: facts, native_label_complete: native_label_complete?(labels, candidates))
   end
 
   def citizenship_qids

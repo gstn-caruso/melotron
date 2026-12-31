@@ -75,8 +75,18 @@ class CatalogPersonProfile
   end
 
   def identity_facts_due?(data = details, at: Time.current)
-    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i ||
-      (!data.dig("identity_facts", "native_name") && data["identity_facts_version"] != 2)
+    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
+  end
+
+  def native_label_due?(data = details)
+    !data.dig("identity_facts", "native_name") && data["identity_facts_version"] != 2
+  end
+
+  def enrichment_priority
+    data = details
+    return 0 unless biography_fresh?(data)
+    return 1 if !fresh? || biography_due?(data) || identity_facts_due?(data) || citizenship_flag_due?(data)
+    2 if native_label_due?(data)
   end
 
   # A change of P27 invalidates only facts about citizenships no longer

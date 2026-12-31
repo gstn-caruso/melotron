@@ -66,16 +66,23 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
       profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
       old = { "descriptions" => { "es" => "Directora" }, "identity_facts" => {}, "identity_facts_checked_at" => Time.current.to_i }
       assert profile.store(old)
-      assert profile.identity_facts_due?
+      assert profile.native_label_due?
       facts = CatalogPersonIdentityFacts.from(entity, identity: identity)
-      refute CatalogPersonIdentityFacts.native_label_complete?(entity)
+      refute CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
       assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: false))
-      assert profile.identity_facts_due?
+      assert profile.native_label_due?
       assert_equal "Directora", profile.description(locale: "es")
+      [nil, "", {}, { "language" => "ja", "value" => nil }, { "language" => "ja", "value" => " " }, { "language" => "ja", "value" => "abc\u202Edef" }, { "language" => "ja", "value" => "a" * 121 }].each do |label|
+        entity["labels"] = { "ja" => label }
+        refute CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      end
+      entity["labels"] = { "ja" => { "language" => "ja", "value" => "別人" } }
+      assert CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      assert_empty CatalogPersonIdentityFacts.read(entity, identity: identity).facts
       entity["labels"] = {}
-      assert CatalogPersonIdentityFacts.native_label_complete?(entity)
+      assert CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
       assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: true))
-      refute profile.identity_facts_due?
+      refute profile.native_label_due?
       assert_nil profile.native_name
     end
   end

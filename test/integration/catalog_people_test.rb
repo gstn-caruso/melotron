@@ -660,12 +660,13 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     current = stale.merge("qid" => "Q10", "code" => "JP", "names" => { "es" => "País uno" })
     facts["citizenships"]["es"] << { "qid" => "Q10", "name" => "País uno" }
     assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => old_at.to_i,
-      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
+      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => old_at.to_i), at: old_at)
     assert_equal %w[US JP], profile.citizenship_flags.pluck("code")
     assert_nil profile.native_name
     assert_empty profile.life_dates
-    assert profile.identity_facts_due?
+    assert profile.native_label_due?
     calls = []
+    labels = nil
     client = Object.new
     native = { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value",
       "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => "架空人物" } } } }
@@ -681,7 +682,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     client.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
       if params[:ids] == identity.id
-        { "entities" => { identity.id => { "id" => identity.id, "labels" => { "ja" => { "language" => "ja", "value" => "架空人物" } }, "claims" => { "P1559" => [native, alternate], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
+        { "entities" => { identity.id => { "id" => identity.id, "labels" => labels, "claims" => { "P1559" => [native, alternate], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
       else
         { "entities" => { "Q10" => country.call("Q10", "JP", "País uno"), "Q20" => country.call("Q20", "AR", "País dos") } }
       end
@@ -691,10 +692,8 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal 1, calls.size
     assert_equal "claims|labels", calls.first.last.fetch(:props)
     assert_equal identity.id, calls.first.last.fetch(:ids)
-    assert_equal "架空人物", profile.native_name
-    assert_equal "label", profile.details.dig("identity_facts", "native_name", "selection")
-    assert_equal 2, profile.details.fetch("identity_facts_version")
-    assert_equal "ja", profile.native_name_language
+    assert_nil profile.native_name
+    assert profile.native_label_due?
     assert_equal "23/03/1912", profile.life_date(event: :birth)
     assert_nil profile.life_date(event: :death)
     assert_equal old_at.to_i, profile.details.fetch("checked_at")
@@ -712,8 +711,16 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal ["País uno", "País dos"], profile.citizenships(locale: "es")
     assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
     refute profile.citizenship_flag_due?
+    assert profile.native_label_due?
+    labels = { "ja" => { "language" => "ja", "value" => "架空人物" } }
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 3, calls.size
+    assert_equal "架空人物", profile.native_name
+    assert_equal "label", profile.details.dig("identity_facts", "native_name", "selection")
+    assert_equal 2, profile.details.fetch("identity_facts_version")
+    assert_equal "ja", profile.native_name_language
+    refute profile.native_label_due?
     assert_equal 0, runner.call.fetch(:person_profiles)
-    assert_equal 2, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .director-card .director-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
     assert_select "#home-directors .director-card .director-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
@@ -724,7 +731,37 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select ".person-native-name", text: "架空人物"
     assert_select ".person-life-date", text: "Nacimiento: 23/03/1912"
     assert_select ".person-life-date", count: 1
-    assert_equal 2, calls.size
+    assert_equal 3, calls.size
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "full import with malformed labels does not repeat the person lookup in the same run" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654327")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Full profile fixture").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    native = ->(text) { { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value", "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => text } } } } }
+    citizenship = { "rank" => "normal", "mainsnak" => { "property" => "P27", "datatype" => "wikibase-item", "snaktype" => "value", "datavalue" => { "type" => "wikibase-entityid", "value" => { "id" => "Q10", "entity-type" => "item" } } } }
+    code = { "rank" => "normal", "mainsnak" => { "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => "JP" } } }
+    calls = []
+    client = Object.new
+    client.define_singleton_method(:get) do |_, **params|
+      calls << params
+      if params[:ids] == "Q10"
+        { "entities" => { "Q10" => { "id" => "Q10", "labels" => { "es" => { "value" => "País" } }, "claims" => { "P297" => [code] } } } }
+      else
+        { "entities" => { identity.id => { "id" => identity.id, "labels" => { "ja" => nil }, "claims" => { "P1559" => [native.call("架空人"), native.call("架空仁")], "P27" => [citizenship] }, "descriptions" => { "es" => { "value" => "Directora" } }, "sitelinks" => {} } } }
+      end
+    end
+    DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 3, seconds: 30)
+    assert_equal [identity.id, "Q10"], calls.reject { |call| call[:props] == "sitelinks" }.pluck(:ids)
+    assert_equal ["JP"], profile.citizenship_flags.pluck("code")
+    refute profile.citizenship_flag_due?
+    refute profile.identity_facts_due?
+    assert profile.native_label_due?
+    assert_nil profile.native_name
+    assert_equal "Directora", profile.description(locale: "es")
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
