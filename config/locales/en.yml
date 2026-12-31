@@ -565,6 +565,8 @@ en:
     wikidata_sources: View records on Wikidata
     no_comments: No comments yet.
   community:
+    card_rating_personal: "Your rating: %{value}/5"
+    card_rating_average: "Melotron average: %{value}/5 (%{count})"
     rating_help: Choose an optional rating; activate the selected star again to clear it.
     rating_cleared: No rating selected.
     feedback_saved: Your feedback was published.

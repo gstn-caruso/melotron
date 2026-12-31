@@ -31,13 +31,16 @@ end unless thematic_metadata %>
       <% if !simple_work && local_assigns[:activity] && activity.percent.positive? %>
         <progress max="100" value="<%= activity.percent %>" aria-label="<%= t("ui.progress") %>"></progress>
       <% end %>
-    <% end %>
-    <%= render layout: "shared/card_identity", locals: { title: title, subtitle: (metadata unless thematic_metadata) } do %>
       <% if !simple_work && !local_assigns[:manage_favorites] && favorite_presentation.favorite? %>
         <span class="card-favorite-indicator">
           <%= icon(:star, size: 14) %>
           <span class="sr-only"><%= t("ui.favorite") %></span>
         </span>
+      <% end %>
+    <% end %>
+    <%= render layout: "shared/card_identity", locals: { title: title, subtitle: (metadata unless thematic_metadata) } do %>
+      <% if presentation.movie? && (rating = local_assigns[:card_rating] || local_assigns[:card_rating_index]&.for(entry)) %>
+        <%= render "catalog/card_rating", rating: rating %>
       <% end %>
     <% end %>
     <% if thematic_metadata %>

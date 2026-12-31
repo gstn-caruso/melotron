@@ -136,7 +136,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       post favorite_media_path(film), params: { favorite: true }
 
       get browse_path(tipo: "music")
-      assert_select ".catalog-section .media-album[href=?] .card-favorite-indicator", media_collection_path(first_track.media_collection)
+      assert_select ".catalog-section .media-album[href=?] .card-image > .card-favorite-indicator", media_collection_path(first_track.media_collection)
 
       get favorites_path
       chain = [film, first_track, last_track].map { |entry| media_item_path(entry, reproducir: 1, lista: 1) }
@@ -172,7 +172,7 @@ class FavoritesTest < ActionDispatch::IntegrationTest
       post favorite_media_path(last), params: { favorite: true }
 
       get browse_path(tipo: "concerts")
-      assert_select ".concert-grid a[href=?] .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: group.identity)
+      assert_select ".concert-grid a[href=?] .card-image > .card-favorite-indicator", browse_path(tipo: "concerts", vista: "artist", recital: group.identity)
       assert_equal first.id, favorite_ids_for(Profile.find_by!(name: "Ana"), "concerts").first
       get media_item_path(first, reproducir: 1, lista: "concerts")
       assert_select "[data-favorites-next][href=?]", media_item_path(last, reproducir: 1, lista: "concerts")

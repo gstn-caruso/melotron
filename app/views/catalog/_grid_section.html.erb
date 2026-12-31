@@ -1,4 +1,5 @@
 <% if entries.present? %>
+  <% ratings = MovieCardRatings.new(entries.map { |entry| entry.is_a?(MediaActivity) ? entry.media_item : entry }, profile: current_profile) %>
   <section class="<%= class_names("shelf", "catalog-section": local_assigns[:results]) %>" aria-labelledby="<%= id %>-title">
     <div class="section-head">
       <%= content_tag local_assigns.fetch(:heading, :h2), local_assigns.fetch(:heading_content, title), id: "#{id}-title" %>
@@ -19,12 +20,12 @@
         <% elsif local_assigns[:concert_view] %>
           <%= render "catalog/concert_card", concert: entry, view: concert_view, category: local_assigns[:concert_category] %>
         <% elsif entry.is_a?(MediaActivity) %>
-          <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, destination: media_item_path(entry.media_item), action_icon: :info, dismiss_continue: true, focus_prefix: id, compact_movie: true %>
+          <%= render "catalog/card", entry: entry.media_item, activity: entry, resume: true, destination: media_item_path(entry.media_item), action_icon: :info, dismiss_continue: true, focus_prefix: id, compact_movie: true, card_rating: ratings.for(entry.media_item) %>
         <% else %>
           <% context = local_assigns[:saga_navigation]&.for_destination(entry)&.item_params %>
           <% options = local_assigns.fetch(:card_options, {}) %>
           <% options = options.merge(destination: media_item_path(entry, **context)) if context %>
-          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, feature: featured, **options %>
+          <%= render "catalog/card", entry: entry, show_posters: local_assigns[:show_posters], focus_prefix: id, compact_movie: true, feature: featured, card_rating: ratings.for(entry), **options %>
         <% end %>
       <% end %>
     </div>

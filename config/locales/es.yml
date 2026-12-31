@@ -584,6 +584,8 @@ es:
     wikidata_sources: Ver datos registrados en Wikidata
     no_comments: Todavía no hay comentarios.
   community:
+    card_rating_personal: "Tu valoración: %{value}/5"
+    card_rating_average: "Promedio Melotron: %{value}/5 (%{count})"
     rating_help: Elegí un puntaje opcional; activá de nuevo la última estrella seleccionada para quitarlo.
     rating_cleared: Sin puntaje seleccionado.
     feedback_saved: Se publicó tu aporte.

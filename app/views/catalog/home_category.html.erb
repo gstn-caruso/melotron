@@ -29,7 +29,7 @@ end %>
     <div class="media-grid" data-remote-grid>
       <%= render partial: "catalog/card", collection: @entries, as: :entry,
         locals: { show_posters: true, thematic_metadata: HomeTheme.enabled?, focus_prefix: "home-category-#{@home_category.key}", focus_first: true,
-          audio_formats_by_entry: @audio_formats } %>
+          audio_formats_by_entry: @audio_formats, card_rating_index: MovieCardRatings.new(@entries, profile: current_profile) } %>
     </div>
   <% else %>
     <section class="empty-state"><p><%= t("catalog.empty_section") %></p></section>

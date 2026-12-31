@@ -1,0 +1,15 @@
+<%# locals: (rating:) %>
+<% value = number_with_precision(rating.value, precision: 1, strip_insignificant_zeros: true) %>
+<% label = if rating.personal?
+  t("community.card_rating_personal", value: value)
+else
+  t("community.card_rating_average", value: value, count: t("community.rating_count", count: rating.count))
+end %>
+<span class="card-rating" role="img" aria-label="<%= label %>" title="<%= label %>">
+  <% rating.star_fills.each do |fill| %>
+    <span class="card-rating-star" aria-hidden="true" style="--rating-fill: <%= fill %>%">
+      <%= icon(:star, size: 12) %>
+      <span class="card-rating-star-fill"><%= icon(:star, size: 12) %></span>
+    </span>
+  <% end %>
+</span>
