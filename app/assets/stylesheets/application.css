@@ -243,7 +243,9 @@ img { display: block; width: 100%; }
   font-size: 12px; line-height: 1.3;
 }
 .card-imdb-rating .imdb-mark { padding: 1px 3px; border-radius: 2px; font-size: 10px; }
-.card-rating { display: inline-flex; flex: none; align-self: center; gap: 1px; margin-inline-start: auto; color: var(--muted); }
+.card-heading:has(> .card-rating) { flex-wrap: wrap; }
+.card-heading:has(> .card-rating) > .card-title { flex: 1 1 min(6rem, 100%); }
+.card-rating { display: inline-flex; flex: none; align-self: flex-start; gap: 1px; margin-inline-start: auto; margin-top: 3px; color: var(--muted); }
 .card-rating-star { position: relative; display: block; width: 12px; height: 12px; }
 .card-rating-star svg { display: block; }
 .card-rating-star-fill { position: absolute; inset: 0 auto 0 0; width: var(--rating-fill); overflow: hidden; color: #f5c518; }
