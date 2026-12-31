@@ -1,0 +1,33 @@
+es:
+  stremio:
+    external: Catálogos externos de películas y series. No se descargan archivos ni se modifica tu biblioteca local.
+    empty: No hay complementos autorizados y activos.
+    addons: Complementos
+    unavailable: No se pudo consultar el complemento.
+    catalog: Catálogo
+    search_required: requiere búsqueda
+    search: Buscar (si el catálogo lo permite)
+    consult: Consultar
+    movie: Películas
+    series: Series
+    results: Resultados externos
+    no_results: No hay resultados compatibles. Revisá si el catálogo requiere una búsqueda.
+    external_label: Fuente externa · sin coincidencia IMDb local
+    details: Ver ficha
+    episode: Episodio
+    source: Complemento de reproducción
+    sources: Consultar fuentes
+    no_streams: No hay videos HTTPS directos compatibles en esta fuente.
+    play: Reproducir
+    admin:
+      title: Complementos Stremio
+      help: Agregá solamente complementos de confianza con permiso para distribuir sus contenidos. No se admiten credenciales ni tokens en las URLs, torrents, enlaces externos ni DRM.
+      directory: Catálogo oficial de complementos
+      cinemeta: Si habilitás Cinemeta (https://v3-cinemeta.strem.io/manifest.json), las fichas IMDb pueden completar metadatos de otros complementos.
+      add: Agregar complemento
+      name: Nombre
+      manifest: URL HTTPS pública del manifest
+      origin: Origen HTTPS de video autorizado (opcional)
+      authorize: Confirmo que este complemento y su origen de video son de confianza y distribuyen contenido autorizado.
+      enable: Habilitar complemento
+      save: Guardar

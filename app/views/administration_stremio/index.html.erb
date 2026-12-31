@@ -1,0 +1,19 @@
+<% content_for :title, t("stremio.admin.title") %>
+<% content_for :catalog_surface, "true" %>
+<div class="administration-audit">
+  <h1><%= t("stremio.admin.title") %></h1>
+  <p><%= t("stremio.admin.help") %></p>
+  <p><%= link_to t("stremio.admin.directory"), "https://github.com/Stremio/stremio-official-addons/blob/master/index.json", target: "_blank", rel: "noopener noreferrer" %> · <%= t("stremio.admin.cinemeta") %></p>
+  <p><%= link_to t("administration.title"), administration_path, class: "button" %> <%= link_to "Stremio", stremio_path, class: "button", data: { turbo: false } %></p>
+  <section class="settings-panel tv-admin-panel">
+    <h2><%= t("stremio.admin.add") %></h2>
+    <%= render "form", addon: @addon.new_record? ? @addon : StremioAddon.new %>
+  </section>
+  <% @addons.each do |entry| %>
+    <% addon = @addon.id == entry.id ? @addon : entry %>
+    <details class="settings-panel tv-admin-panel" <%= "open" if addon.errors.any? %>>
+      <summary><%= addon.name %> · <%= t(addon.enabled? ? "television.admin.active" : "television.admin.inactive") %></summary>
+      <%= render "form", addon: addon %>
+    </details>
+  <% end %>
+</div>

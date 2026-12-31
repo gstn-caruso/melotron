@@ -1,0 +1,33 @@
+en:
+  stremio:
+    external: External movie and series catalogs. No files are downloaded or changes made to your local library.
+    empty: No authorized active addons.
+    addons: Addons
+    unavailable: Could not contact the addon.
+    catalog: Catalog
+    search_required: search required
+    search: Search (if supported)
+    consult: Browse
+    movie: Movies
+    series: Series
+    results: External results
+    no_results: No compatible results. Check whether this catalog requires a search.
+    external_label: External source · no local IMDb match
+    details: View details
+    episode: Episode
+    source: Playback addon
+    sources: Find sources
+    no_streams: No compatible direct HTTPS videos in this source.
+    play: Play
+    admin:
+      title: Stremio addons
+      help: Only add trusted addons authorized to distribute their content. URLs with credentials or tokens, torrents, external links and DRM are unsupported.
+      directory: Official addon directory
+      cinemeta: Enable Cinemeta (https://v3-cinemeta.strem.io/manifest.json) to supplement IMDb metadata for other addons.
+      add: Add addon
+      name: Name
+      manifest: Public HTTPS manifest URL
+      origin: Authorized HTTPS video origin (optional)
+      authorize: I confirm this addon and video origin are trusted and distribute authorized content.
+      enable: Enable addon
+      save: Save

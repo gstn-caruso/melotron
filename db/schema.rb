@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_133600) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -553,6 +553,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161300) do
     t.datetime "updated_at", null: false
     t.boolean "blocking_failure", default: false, null: false
     t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
+  end
+
+  create_table "stremio_addons", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "manifest_url", null: false
+    t.string "video_origin"
+    t.boolean "enabled", default: false, null: false
+    t.boolean "authorized", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["manifest_url"], name: "index_stremio_addons_on_manifest_url", unique: true
   end
 
   create_table "television_channel_candidates", force: :cascade do |t|

@@ -1,0 +1,43 @@
+<% content_for :title, @title&.fetch("name") || "Stremio" %>
+<% content_for :catalog_surface, "true" %>
+<section class="settings-panel">
+  <p><%= link_to "Stremio", stremio_path(addon: @addon.id), class: "button" %></p>
+  <h1><%= @title&.fetch("name") || @imdb %></h1>
+  <p><%= t("stremio.external_label") %> · <%= @addon.name %></p>
+  <% if @title&.fetch("poster") %>
+    <div class="media-card media-poster" style="max-width: 180px">
+      <%= render layout: "shared/card_artwork", locals: { fallback_icon: :film, image_url: @title["poster"] } do %><% end %>
+    </div>
+  <% end %>
+  <p><%= @title&.fetch("description") %></p>
+  <% if @unavailable %><p role="alert"><%= t("stremio.unavailable") %></p><% end %>
+  <%= form_with url: stremio_title_path(@addon.id, @type, @imdb), method: :get, data: { turbo: false }, class: "tv-country-picker" do |form| %>
+    <% if @type == "series" %>
+      <%= form.label :episodio, t("stremio.episode") %>
+      <% if @title && @title.fetch("episodes").any? %>
+        <%= form.select :episodio, options_for_select(@title.fetch("episodes").map { |episode| [episode[:name], episode[:id]] }, @video_id), {}, data: { remote_picker: true } %>
+      <% else %>
+        <%= form.text_field :episodio, placeholder: "#{@imdb}:1:1", pattern: "#{@imdb}:[0-9]{1,4}:[0-9]{1,4}", required: true %>
+      <% end %>
+    <% end %>
+    <%= form.label :fuente, t("stremio.source") %>
+    <%= form.select :fuente, options_for_select(@addons.where.not(video_origin: [nil, ""]).map { |addon| [addon.name, addon.id] }, @stream_addon&.id), {}, data: { remote_picker: true } %>
+    <%= form.submit t("stremio.sources"), class: "button button-primary" %>
+  <% end %>
+  <% if params[:fuente].present? && @streams.empty? %><p><%= t("stremio.no_streams") %></p><% end %>
+</section>
+<% if @streams.any? %>
+  <section class="settings-panel" data-tv-player data-tv-unsupported="<%= t('television.unsupported') %>" data-tv-error="<%= t('television.unavailable') %>">
+    <div class="tv-player-panel" data-tv-player-panel hidden>
+      <div class="tv-now"><strong data-tv-now></strong><button type="button" class="button" data-tv-stop><%= t("television.stop") %></button></div>
+      <video controls playsinline crossorigin="anonymous" preload="none" tabindex="0" data-tv-video hidden></video>
+      <div data-tv-embed-slot hidden></div>
+    </div>
+    <p class="notice is-error" role="status" data-tv-status hidden></p>
+    <ul class="tv-channel-list">
+      <% @streams.each do |stream| %>
+        <li><strong><%= stream[:name] %></strong><%= tag.button t("stremio.play"), type: "button", class: "button button-primary", data: { tv_stream: stream[:url], tv_mime: stream[:mime], tv_name: stream[:name] } %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

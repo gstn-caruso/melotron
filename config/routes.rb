@@ -1,5 +1,7 @@
 Rails.application.routes.draw do
   root "sessions#new"
+  get "stremio", to: "stremio#index", as: :stremio
+  get "stremio/:addon/:type/:imdb", to: "stremio#show", as: :stremio_title, constraints: { addon: /[1-9]\d{0,18}/, type: /movie|series/, imdb: /tt\d{7,12}/ }
   get "tv", to: "television#show", as: :tv
   get "inicio", to: "catalog#index", as: :catalog_home
   get "explorar", to: "catalog#legacy_browse", as: :legacy_browse
@@ -88,6 +90,9 @@ Rails.application.routes.draw do
   end
 
   get "administracion", to: "administration#show", as: :administration
+  get "administracion/stremio", to: "administration_stremio#index", as: :administration_stremio
+  post "administracion/stremio", to: "administration_stremio#create"
+  patch "administracion/stremio/:id", to: "administration_stremio#update", as: :administration_stremio_addon
   get "administracion/tv", to: "administration_television#index", as: :administration_tv
   post "administracion/tv", to: "administration_television#create"
   post "administracion/tv/investigacion", to: "administration_television#research", as: :administration_tv_research

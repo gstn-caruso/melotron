@@ -126,14 +126,14 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       get browse_path(tipo: "music"), headers: spanish
       assert_response :success
       assert_select "header.topbar" do
-        assert_select "a, button, input", count: 8
+        assert_select "a, button, input", count: 9
         assert_select "nav > a" do |links|
           assert_equal [
             browse_path(tipo: "movies", carpeta: "Películas"), browse_path(tipo: "series", carpeta: "Series"),
             browse_path(carpeta: "Documentales"), browse_path(tipo: "music", carpeta: "Música"), browse_path(tipo: "concerts", carpeta: "RECITALES"),
-            tv_path, catalog_search_path(anchor: "catalog-search")
+            stremio_path, tv_path, catalog_search_path(anchor: "catalog-search")
           ], links.map { |link| link["href"] }
-          assert_equal ["Películas", "Series", "Documentales", "Música", "RECITALES", "TV", ""], links.map(&:text)
+          assert_equal ["Películas", "Series", "Documentales", "Música", "RECITALES", "Stremio", "TV", ""], links.map(&:text)
         end
         assert_select 'a[aria-current="page"]', count: 1, text: "Música"
         assert_select 'a[href^=?]', legacy_browse_path, count: 0
@@ -205,7 +205,7 @@ class CatalogHomeTest < ActionDispatch::IntegrationTest
       post sign_in_path, params: { profile_id: profile.id }
       get catalog_search_path
       assert_select ".main-nav a:not([aria-label])" do |links|
-        assert_equal %w[Películas Series Documental Música Recitales TV], links.map(&:text)
+        assert_equal %w[Películas Series Documental Música Recitales Stremio TV], links.map(&:text)
       end
 
       get browse_path(carpeta: "Anime")

@@ -1,0 +1,12 @@
+<%= form_with model: addon, url: addon.persisted? ? administration_stremio_addon_path(addon) : administration_stremio_path, method: addon.persisted? ? :patch : :post, class: "tv-admin-form", namespace: "addon_#{addon.id || 'new'}" do |form| %>
+  <% if addon.errors.any? %><ul role="alert"><% addon.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul><% end %>
+  <%= form.label :name, t("stremio.admin.name") %>
+  <%= form.text_field :name, required: true, maxlength: 100 %>
+  <%= form.label :manifest_url, t("stremio.admin.manifest") %>
+  <%= form.url_field :manifest_url, required: true, placeholder: "https://addon.example.org/manifest.json" %>
+  <%= form.label :video_origin, t("stremio.admin.origin") %>
+  <%= form.url_field :video_origin, placeholder: "https://video.example.org" %>
+  <label><%= form.check_box :authorized %> <%= t("stremio.admin.authorize") %></label>
+  <label><%= form.check_box :enabled %> <%= t("stremio.admin.enable") %></label>
+  <%= form.submit t("stremio.admin.save"), class: "button button-primary" %>
+<% end %>

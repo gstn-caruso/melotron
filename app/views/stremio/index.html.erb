@@ -1,0 +1,57 @@
+<% content_for :title, "Stremio" %>
+<% content_for :catalog_surface, "true" %>
+<section class="settings-panel">
+  <h1>Stremio</h1>
+  <p><%= t("stremio.external") %></p>
+  <% if @addons.empty? %>
+    <p id="stremio-empty"><%= t("stremio.empty") %></p>
+  <% else %>
+    <h2><%= t("stremio.addons") %></h2>
+    <ul class="tv-channel-list">
+      <% @addons.each do |addon| %>
+        <li><%= link_to addon.name, stremio_path(addon: addon.id), class: "button", aria: { current: ("page" if @addon == addon) } %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= link_to t("stremio.admin.title"), administration_stremio_path, class: "button" if administration_allowed? %>
+  <% if @unavailable %><p role="alert"><%= t("stremio.unavailable") %></p><% end %>
+</section>
+<% if @addon %>
+  <section class="settings-panel">
+    <%= form_with url: stremio_path, method: :get, data: { turbo: false }, class: "tv-country-picker" do |form| %>
+      <%= form.hidden_field :addon, value: @addon.id %>
+      <%= form.label :tipo, t("stremio.catalog") %>
+      <%= form.select :tipo, [[t("stremio.movie"), "movie"], [t("stremio.series"), "series"]], {}, data: { remote_picker: true } %>
+      <%= form.label :imdb, "IMDb ID" %>
+      <%= form.text_field :imdb, placeholder: "tt1234567", pattern: "tt[0-9]{7,12}", required: true %>
+      <%= form.submit t("stremio.details"), class: "button" %>
+    <% end %>
+  </section>
+<% end %>
+<% if @addon && @catalogs.any? %>
+  <section class="settings-panel">
+    <h2><%= @addon.name %></h2>
+    <%= form_with url: stremio_path, method: :get, data: { turbo: false }, class: "tv-country-picker" do |form| %>
+      <%= form.hidden_field :addon, value: @addon.id %>
+      <%= form.label :catalogo, t("stremio.catalog") %>
+      <%= form.select :catalogo, options_for_select(@catalogs.map { |catalog| ["#{t("stremio.#{catalog[:type]}")} · #{catalog[:name]}#{" (#{t('stremio.search_required')})" if catalog[:required_search]}", "#{catalog[:type]}:#{catalog[:id]}"] }, params[:catalogo]), {}, data: { remote_picker: true } %>
+      <%= form.label :q, t("stremio.search") %>
+      <%= form.search_field :q, value: @query, maxlength: 100 %>
+      <%= form.submit t("stremio.consult"), class: "button button-primary" %>
+    <% end %>
+  </section>
+  <% if params[:catalogo].present? %>
+    <section class="settings-panel">
+      <h2><%= t("stremio.results") %></h2>
+      <% if @results.empty? %><p><%= t("stremio.no_results") %></p><% end %>
+      <div class="media-grid catalog-grid--compact" data-remote-grid>
+        <% @results.each do |item| %>
+          <%= link_to stremio_title_path(@addon.id, item["type"], item["id"]), class: "media-card media-poster", aria: { label: "#{item["name"]} · #{t("stremio.external_label")}" } do %>
+            <%= render layout: "shared/card_artwork", locals: { fallback_icon: :film, image_url: item["poster"] } do %><% end %>
+            <%= render layout: "shared/card_identity", locals: { title: item["name"], subtitle: [item["year"].presence, t("stremio.external_label")].compact.join(" · ") } do %><% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+<% end %>
