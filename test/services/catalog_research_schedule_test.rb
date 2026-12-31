@@ -190,6 +190,25 @@ class CatalogResearchScheduleTest < ActiveSupport::TestCase
     assert_nil attempt.reload.reviewed_at
   end
 
+  test "catalog reserves at most the last daily slot only for an actually ready automatic TV opportunity" do
+    television = Object.new
+    due = true
+    enqueue = []
+    television.define_singleton_method(:automatic_due?) { |now:| due }
+    schedule = CatalogResearchSchedule.new(source:MediaSource.new,inventory:Inventory.new(@seeds),
+      model_factory:->(seed){Model.new(seed,@calls,false)},sleeper:->(_){},television_schedule:-> { television },television_enqueue:-> { enqueue << :tv })
+    assert schedule.tick(now:@now)
+    assert_nil schedule.tick(now:@now+1.minute)
+    assert_equal :budget, schedule.last_outcome
+    assert_equal 1, @calls.size
+    assert_equal [:tv], enqueue
+    # A disabled, waiting or unavailable television job cannot reserve a slot.
+    due = false
+    assert schedule.tick(now:@now+2.minutes)
+    assert_equal 2, @calls.size
+    assert_nil schedule.tick(now:@now+3.minutes)
+  end
+
   private
 
   def scheduler(fail: false, cooldowns: CatalogResearchCooldowns.new(MediaSource.new))

@@ -3,13 +3,11 @@
 # must inspect and reset explicitly. The row itself is never blindly retried.
 class CatalogResearchSchedule
   TTL = 30.days
-  MAX_DAY = 120
-  DEFAULT_DAY = 24
-  MAX_HOUR = 20
   attr_reader :last_outcome
-  PREFIX = "entity:"
-  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) })
+  PREFIX = CatalogResearchAdmission::PREFIX
+  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) }, admission: CatalogResearchAdmission.new, television_schedule: -> { TelevisionResearchSchedule.new }, television_enqueue: -> { ResearchTelevisionChannelsJob.perform_later })
     @source, @inventory, @model_factory, @sleeper, @cooldowns = source, inventory, model_factory, sleeper, cooldowns
+    @admission, @television_schedule, @television_enqueue = admission, television_schedule, television_enqueue
   end
 
   def tick(now: Time.current)
@@ -18,9 +16,9 @@ class CatalogResearchSchedule
     CatalogProviderLookupLock.synchronize do
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
-      return if blocked?
+      return if @admission.blocked?
       @last_outcome = :budget
-      return unless budget_available?(now)
+      return unless catalog_slot_available?(now)
       @last_outcome = :idle
       return if refresh_director_relations(now)
       seed = due_seed(now)
@@ -42,11 +40,11 @@ class CatalogResearchSchedule
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
       row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
-      return unless row && !blocking_rows.where.not(id: row.id).exists? && !blocking_director_plans.exists?
+      return unless row && !@admission.blocked?(except_research_id: row.id)
       review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
       return unless row.reviewed_transport_attempt(review)
       @last_outcome = :budget
-      return unless budget_available?(now)
+      return unless catalog_slot_available?(now)
       @last_outcome = :idle
       seed = @inventory.seeds.find { |value| value.kind == kind && value.id == seed_id }
       return unless seed && @cooldowns.permits?(seed, now: now)
@@ -59,52 +57,33 @@ class CatalogResearchSchedule
 
   private
 
+  def catalog_slot_available?(now)
+    return false unless @admission.available?(now: now)
+    return true unless @admission.last_daily_slot?(now: now)
+
+    # Only reserve the final slot for an actually due, auto-enabled TV job
+    # that passed the bounded host readiness check. The TV job still claims
+    # from the same budget and revalidates under the provider lock.
+    return true unless @television_schedule.call.automatic_due?(now: now)
+
+    # Ensure the slot is actionable even if today's recurring TV opportunity
+    # happened before the host became ready. The TV job has its own queue
+    # concurrency key and rechecks all guards before claiming.
+    @television_enqueue.call
+    false
+  end
+
   def perform_seed(seed, now, review: nil)
-    # Respect provider pacing across the transition between ordinary metadata
-    # and the separate host process.
-    @sleeper.call(1.1)
-    begin
+    CatalogResearchPacing.around(sleeper: @sleeper) do
       result = PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
         signature: signature(seed), now: now, ttl: TTL, reviewed_transport_failure: review)
       @last_outcome = result ? :published : :failed
       result
-    ensure
-      @sleeper.call(1.1)
     end
-  end
-
-  def budget_available?(now)
-    attempts_since(now.utc.beginning_of_day) < daily_limit && attempts_since(now - 1.hour, cover_end: true) < MAX_HOUR
   end
 
   def rows
     PublicWorkResearch.where("input_signature LIKE ?", "#{PREFIX}%")
-  end
-
-  def blocked?
-    blocking_rows.exists? || blocking_director_plans.exists?
-  end
-
-  def blocking_rows
-    rows.where(state: "running")
-      .or(rows.where(state: "failed").where.not(seed_kind: "director"))
-      .or(rows.where(state: "failed", seed_kind: "director", blocking_failure: true))
-  end
-
-  def blocking_director_plans
-    DirectorRelationPlan.where(state: "running").or(DirectorRelationPlan.where(state: "failed", blocking_failure: true))
-  end
-
-  def attempts_since(since, cover_end: false)
-    # New general attempts are durable even across host restarts. Old general
-    # claims predating telemetry still count conservatively, without counting
-    # the same dossier twice.
-    ledger = PublicWorkResearchAttempt.all
-    legacy = rows.where.not(id: ledger.select(:public_work_research_id))
-    # Hourly admission happened somewhere between claim and finish; using
-    # both endpoints is conservative around a slow turn/window boundary.
-    current = cover_end ? ledger.where("started_at >= ? OR finished_at >= ?", since, since) : ledger.where("started_at >= ?", since)
-    current.count + legacy.where("attempted_at >= ?", since).count + DirectorRelationPlan.where("attempted_at >= ?", since).count
   end
 
   # Same bounded scheduler and provider lock, not one job per director.
@@ -120,16 +99,13 @@ class CatalogResearchSchedule
     end
     return false unless identity
 
-    result = DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    result = CatalogResearchPacing.around(sleeper: @sleeper) do
+      DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    end
     plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: identity.provider, person_id: identity.id)
     @last_outcome = :failed if plan&.state == "failed"
     @last_outcome = :published if result
     true
-  end
-
-  def daily_limit
-    requested = Integer(ENV.fetch("MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT", DEFAULT_DAY.to_s), exception: false)
-    requested&.between?(1, MAX_DAY) ? requested : 0
   end
 
   def signature(seed) = "#{PREFIX}#{seed.signature}"

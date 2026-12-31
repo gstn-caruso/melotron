@@ -2,19 +2,40 @@ class AdministrationTelevisionController < ApplicationController
   before_action :require_administration
 
   def index
-    @channel = TelevisionChannel.new
+    @candidate = candidate_for_review
+    @channel = @candidate&.existing_channel || TelevisionChannel.new(@candidate&.review_attributes || {})
     load_directory
   end
 
   def create
+    @candidate = candidate_for_review
     @channel = TelevisionChannel.new(channel_params)
     save_channel
   end
 
   def update
+    @candidate = candidate_for_review
     @channel = TelevisionChannel.find(params[:id])
     @channel.assign_attributes(channel_params)
     save_channel
+  end
+
+  def research
+    country = params[:country]
+    return head :unprocessable_entity unless TelevisionResearchSchedule.new.availability.countries.include?(country)
+
+    ResearchTelevisionChannelsJob.perform_later(country: country)
+    redirect_to administration_tv_path, status: :see_other
+  end
+
+  def dismiss_candidate
+    TelevisionChannelCandidate.find(params[:id]).dismiss!
+    redirect_to administration_tv_path, status: :see_other
+  end
+
+  def review_candidate
+    TelevisionChannelCandidate.find(params[:id]).reviewed!
+    redirect_to administration_tv_path, status: :see_other
   end
 
   private
@@ -28,7 +49,12 @@ class AdministrationTelevisionController < ApplicationController
   end
 
   def save_channel
-    if @channel.save
+    saved = TelevisionChannel.transaction do
+      result = @channel.save
+      @candidate&.register_if_matches!(@channel) if result
+      result
+    end
+    if saved
       redirect_to administration_tv_path, status: :see_other
     else
       load_directory
@@ -40,9 +66,26 @@ class AdministrationTelevisionController < ApplicationController
     render :index, status: :unprocessable_entity
   end
 
+  def candidate_for_review
+    id = Integer(params[:candidate_id].to_s, 10, exception: false)
+    TelevisionChannelCandidate.pending.find_by(id: id) if id&.positive?
+  end
+
   def load_directory
     @world = TelevisionMap.new
     @country_options = @world.options
     @channels = TelevisionChannel.order(:country, :name, :id)
+    availability = TelevisionResearchSchedule.new.availability
+    @research_status = availability.status
+    @research_countries = @country_options.select { |_, code| availability.countries.include?(code) }
+    @research_attempt = TelevisionResearchAttempt.order(id: :desc).first
+    candidates = TelevisionChannelCandidate.pending.order(id: :desc)
+    before = Integer(params[:before].to_s, 10, exception: false)
+    candidates = candidates.where(id: ...before) if before&.positive?
+    @research_candidates = candidates.limit(51).to_a
+    if @research_candidates.size > 50
+      @research_candidates.pop
+      @next_candidates = @research_candidates.last.id
+    end
   end
 end

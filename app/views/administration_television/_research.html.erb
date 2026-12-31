@@ -1,0 +1,27 @@
+<section class="settings-panel tv-admin-panel">
+  <h2><%= t("television.admin.research_title") %></h2>
+  <p><%= t("television.admin.research_help") %></p>
+  <% if @research_status == :available %>
+    <%= form_with url: administration_tv_research_path, method: :post, class: "tv-admin-form" do |form| %>
+      <div><%= form.label :country, t("television.country") %><%= form.select :country, @research_countries, {}, required: true %></div>
+      <%= form.submit t("television.admin.research_start"), class: "button button-primary" %>
+    <% end %>
+  <% else %>
+    <p class="muted"><%= t("television.admin.research_#{@research_status}") %></p>
+  <% end %>
+  <% if @research_attempt %>
+    <p><%= t("television.admin.research_last") %>: <%= @world.country(@research_attempt.country)&.name || @research_attempt.country %> · <%= t("television.admin.research_states.#{@research_attempt.state}") %> · <%= activity_date(@research_attempt.started_at, include_time: true) %></p>
+  <% end %>
+  <h3><%= t("television.admin.research_pending") %></h3>
+  <% @research_candidates.each do |candidate| %>
+    <article class="tv-research-candidate" data-provider="<%= candidate.provider %>">
+      <p><strong><%= candidate.name %></strong> · <%= @world.country(candidate.country)&.name || candidate.country %> · <%= t(candidate.video_reference? ? "television.admin.research_video" : "television.admin.research_channel") %></p>
+      <p class="muted"><%= candidate.official_url %></p>
+      <p><%= link_to t("television.admin.research_evidence"), candidate.source_url, rel: "noreferrer noopener", target: "_blank" %> · <%= link_to t("television.admin.research_provider"), candidate.provider_url, rel: "noreferrer noopener", target: "_blank" %> · <code><%= candidate.provider_id %></code></p>
+      <%= link_to t("television.admin.research_review"), administration_tv_path(candidate_id: candidate.id), class: "button" %>
+      <%= button_to t("television.admin.research_mark_reviewed"), review_administration_tv_candidate_path(candidate), method: :patch, class: "button" %>
+      <%= button_to t("television.admin.research_dismiss"), dismiss_administration_tv_candidate_path(candidate), method: :patch, class: "button" %>
+    </article>
+  <% end %>
+  <%= link_to t("television.admin.research_more"), administration_tv_path(before: @next_candidates), class: "button" if @next_candidates %>
+</section>

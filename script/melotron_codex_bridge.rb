@@ -30,6 +30,8 @@ provider = MelotronCodexSaga::AppServer.new(journal: journal, quota: quota, sect
   local_music_relations_pilot: ENV.fetch("MELOTRON_CODEX_LOCAL_MUSIC_RELATIONS_PILOT","").split(",").map(&:strip),
   director_relations_enabled: ENV["MELOTRON_CODEX_DIRECTOR_RELATIONS_VERIFIED"] == "1",
   director_relations_pilot: ENV.fetch("MELOTRON_CODEX_DIRECTOR_RELATIONS_PILOT", "").split(",").map(&:strip),
+  television_research_enabled: ENV["MELOTRON_CODEX_TV_RESEARCH_VERIFIED"] == "1",
+  television_research_countries: ENV.fetch("MELOTRON_CODEX_TV_RESEARCH_COUNTRIES", "").split(",").map(&:strip),
   director_research_pilot: ENV.fetch("MELOTRON_CODEX_DIRECTOR_RESEARCH_PILOT", "").split(",").map(&:strip))
 begin
   MelotronCodexSaga::BridgeServer.new(path: ENV["MELOTRON_CODEX_BRIDGE_SOCKET"], provider: provider, journal: journal).run

@@ -13,10 +13,15 @@ module MelotronCodexSaga
     end
 
     def generate(envelope)
+      submitted = false
       Timeout.timeout(@timeout, Unavailable) do
         raise Unavailable unless @path.is_a?(String) && @path.start_with?("/")
+        payload = JSON.generate(envelope) + "\n"
         socket = UNIXSocket.new(@path)
-        socket.write(JSON.generate(envelope) + "\n")
+        # Once any write may have begun, failure is indeterminate; never
+        # infer that no request was delivered from a transport exception.
+        submitted = true
+        socket.write(payload)
         response = Protocol.read_line(socket, Protocol::MAX_RESPONSE)
         if Protocol.exact_keys?(response, %w[error attempt uncertain cooldown]) && response["error"] == "entity_research_failed"
           cooldown = response["cooldown"]
@@ -32,8 +37,10 @@ module MelotronCodexSaga
       ensure
         socket&.close
       end
-    rescue IOError, SystemCallError, Timeout::Error, JSON::GeneratorError
-      raise Unavailable
+    rescue EntityResearchFailure, ProviderCooldown
+      raise
+    rescue Unavailable, IOError, SystemCallError, Timeout::Error, JSON::GeneratorError
+      raise(submitted ? Unavailable : NotSubmitted)
     end
   end
 end

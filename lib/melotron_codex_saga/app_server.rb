@@ -12,6 +12,7 @@ require_relative "screen_research_protocol"
 require_relative "entity_research_protocol"
 require_relative "local_music_relations_protocol"
 require_relative "director_relations_protocol"
+require_relative "television_research_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -361,7 +362,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, journal: nil, epoch_resolver: ->(client) { ServerEpoch.read(client) }, channel_factory: nil, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, television_research_enabled: false, television_research_countries: [], television_research_sources_factory: -> { TelevisionResearchSources.new }, journal: nil, epoch_resolver: ->(client) { ServerEpoch.read(client) }, channel_factory: nil, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -383,6 +384,9 @@ module MelotronCodexSaga
       @screen_research_enabled = screen_research_enabled
       @screen_research_pilot = ScreenResearchProtocol.pilot_ids(screen_research_pilot)
       @screen_research_sources_factory = screen_research_sources_factory
+      @television_research_enabled = television_research_enabled
+      @television_research_countries = TelevisionResearchProtocol.countries(television_research_countries)
+      @television_research_sources_factory = television_research_sources_factory
       @journal = journal
       @epoch_resolver = epoch_resolver
       @production_channel = channel_factory.nil?
@@ -485,6 +489,38 @@ module MelotronCodexSaga
       raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain))
     end
 
+    def television_research_allowed?(data)
+      @television_research_enabled && Protocol.exact_keys?(data, %w[country cursor known observed]) &&
+        @television_research_countries.include?(data["country"])
+    end
+
+    def television_research_ready_countries(data)
+      allowed = data.fetch("countries").select { |country| television_research_allowed?({"country"=>country,"cursor"=>nil,"known"=>[],"observed"=>nil}) }
+      return [] if allowed.empty? || !@journal
+      @journal.permit!
+      channel = @channel_factory.call
+      client = @client_factory.call(channel)
+      @quota.verify!(client)
+      @journal.reviewed_epoch?(@epoch_resolver.call(client)) ? allowed : []
+    rescue Unavailable, Timeout::Error, SystemCallError, IOError
+      []
+    ensure
+      channel&.close
+    end
+
+    def generate_television_research(data)
+      attempt = { "turn_started" => false, "tokens" => nil }
+      raise Unavailable unless television_research_allowed?(data)
+      research = TelevisionResearch.new(data, sources: @television_research_sources_factory.call)
+      contract = TelevisionResearchProtocol
+      result = generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract,
+        research: research, quota: @quota, attempt: attempt, before_turn: -> { research.prepare })
+      contract.validate_receipt(data, { "publication" => result, "attempt" => attempt })
+    rescue Unavailable => error
+      raise EntityResearchFailure.new(attempt, uncertain: attempt["turn_started"] && error.is_a?(Uncertain),
+        cooldown: (error if error.is_a?(ProviderCooldown)))
+    end
+
     def generate_entity_research(data)
       attempt = { "turn_started" => false, "tokens" => nil }
       raise Unavailable unless entity_research_allowed?(data)
@@ -506,7 +542,7 @@ module MelotronCodexSaga
 
     private
 
-    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil)
+    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil, before_turn: nil)
       raise Unavailable if @production_channel && !@journal
       @journal&.permit!
       channel = @channel_factory.call
@@ -515,6 +551,14 @@ module MelotronCodexSaga
       if @journal
         epoch = @epoch_resolver.call(client)
         @journal.verify_epoch!(epoch)
+      end
+      if before_turn
+        publication = before_turn.call
+        return contract.validate_result(data, publication) if publication
+        # Metadata preparation can take time; reverify immediately before
+        # opening the billable path rather than using the earlier snapshot.
+        quota.verify!(client)
+        @journal.verify_epoch!(@epoch_resolver.call(client)) if @journal
       end
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
         baseInstructions: (research ? contract::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_161200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_161300) do
   create_table "catalog_recommendations", force: :cascade do |t|
     t.integer "profile_id", null: false
     t.string "source_key", null: false
@@ -555,6 +555,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161200) do
     t.index ["seed_kind", "seed_id"], name: "index_public_work_researches_on_seed_kind_and_seed_id", unique: true
   end
 
+  create_table "television_channel_candidates", force: :cascade do |t|
+    t.string "country", null: false
+    t.string "qid", null: false
+    t.string "name", null: false
+    t.string "official_url", null: false
+    t.string "provider", null: false
+    t.string "provider_id", null: false
+    t.string "source_url", null: false
+    t.string "state", default: "pending", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country", "provider", "provider_id"], name: "index_tv_candidates_identity", unique: true
+  end
+
   create_table "television_channels", force: :cascade do |t|
     t.string "country", null: false
     t.string "name", null: false
@@ -569,6 +583,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161200) do
     t.datetime "updated_at", null: false
     t.index ["country", "official_url"], name: "index_television_channels_on_country_and_official_url", unique: true
     t.index ["seed_key"], name: "index_television_channels_on_seed_key", unique: true
+  end
+
+  create_table "television_research_attempts", force: :cascade do |t|
+    t.string "country", null: false
+    t.string "state", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.string "cursor_start"
+    t.string "cursor_next"
+    t.string "observation_digest"
+    t.json "observed_identities"
+    t.boolean "blocking_failure", default: false, null: false
+    t.boolean "turn_started"
+    t.json "tokens"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country", "cursor_start", "state", "id"], name: "index_tv_attempt_page_observation"
+    t.index ["country", "started_at"], name: "index_television_research_attempts_on_country_and_started_at"
+    t.index ["started_at"], name: "index_television_research_attempts_on_started_at"
   end
 
   create_table "track_listens", force: :cascade do |t|

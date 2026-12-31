@@ -1,9 +1,10 @@
+<% require Rails.root.join("lib/melotron_codex_saga/television_research_configuration"); tv_research = MelotronCodexSaga::TelevisionResearchConfiguration.new %>
 development: &queue
   dispatchers:
     - polling_interval: 1
       batch_size: 500
   workers:
-<% if ENV["MELOTRON_ENTITY_RESEARCH_ENABLED"] == "1" && ENV["MELOTRON_ENTITY_RESEARCH_SOCKET"].to_s.start_with?("/") %>
+<% if ENV["MELOTRON_ENTITY_RESEARCH_ENABLED"] == "1" && ENV["MELOTRON_ENTITY_RESEARCH_SOCKET"].to_s.start_with?("/") || tv_research.enabled? %>
     - queues: [default, solid_queue_recurring, mailers]
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
