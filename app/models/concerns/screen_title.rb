@@ -99,6 +99,23 @@ module ScreenTitle
     id if ImdbItems::ID.match?(id.to_s)
   end
 
+  # Official or explicitly confirmed title identities, not filename hints.
+  def verified_imdb_id
+    return unless kind.in?(%w[movie series])
+
+    id = official_imdb_match&.imdb_id || manually_confirmed_imdb_id
+    id if ImdbItems::ID.match?(id.to_s) && catalog_imdb_id == id
+  end
+
+  def verified_imdb_votes
+    id = verified_imdb_id
+    metadata = catalog_metadata_snapshot.source("imdb")
+    return unless id && metadata["input_id"] == id && metadata["match_identity"] == imdb_match_identity
+
+    votes = metadata["num_votes"]
+    votes if votes.is_a?(Integer) && votes.positive?
+  end
+
   # A current rating for an explicitly identified title does not establish
   # a verified title match. Bind the cached score to the current identity.
   def current_imdb_rating

@@ -19,6 +19,8 @@ class MediaController < ApplicationController
   end
 
   def art
+    return serve_cover_only if params[:cover_only] == "1"
+
     if params[:extra_thumbnail] == "1" || params[:video_preview] == "1"
       return head(:not_found) unless MediaItem::VIDEO_KINDS.include?(@item.kind)
 
@@ -260,6 +262,15 @@ class MediaController < ApplicationController
     else
       load_research_recommendations(@item)
     end
+  end
+
+  def serve_cover_only
+    return head(:not_found) unless visible_items.where(kind: "movie", id: @item.id).exists?
+
+    file = CatalogCoverArtwork.new(@item, source: source).path
+    file ? serve_file(file) : head(:not_found)
+  rescue Errno::ENOENT
+    head(:not_found)
   end
 
   def serve_poster(entry)

@@ -58,9 +58,7 @@ class VideoPreviewArtwork
     return unless @source.key == @entry.source_key && indexed_own_artwork?
 
     path = @source.file(@entry.artwork_path)
-    header = File.binread(path, 12)
-    path if header.start_with?("\x89PNG\r\n\x1A\n".b, "\xFF\xD8\xFF".b) ||
-      (header.start_with?("RIFF") && header.byteslice(8, 4) == "WEBP")
+    path if ArtworkImageSignature.valid?(path)
   rescue MediaSource::Unavailable, SystemCallError
     nil
   end
