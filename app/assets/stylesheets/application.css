@@ -232,8 +232,28 @@ img { display: block; width: 100%; }
 .media-card > :is(.card-heading, .card-meta, .card-description) { margin-inline: 3px; }
 .card-heading { display: flex; align-items: baseline; gap: 5px; margin-top: 8px; }
 .card-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; }
-.card-favorite-indicator { flex: none; color: var(--accent-text); }
-.card-favorite-indicator svg { vertical-align: -.12em; fill: currentColor; }
+.card-favorite-indicator {
+  position: absolute; z-index: 1; inset: 6px 6px auto auto; display: grid; place-items: center;
+  padding: 4px; border-radius: 4px; background: var(--surface); color: var(--accent-text); pointer-events: none;
+}
+.card-favorite-indicator svg { fill: currentColor; }
+.card-imdb-rating {
+  position: absolute; inset: auto auto 6px 6px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 5px; color: #fff; background: rgb(20 20 20 / 88%); border-radius: 4px;
+  font-size: 12px; line-height: 1.3;
+}
+.card-imdb-rating .imdb-mark { padding: 1px 3px; border-radius: 2px; font-size: 10px; }
+.card-heading:has(> .card-rating) { flex-wrap: wrap; }
+.card-heading:has(> .card-rating) > .card-title { flex: 1 1 min(6rem, 100%); }
+.card-rating { display: inline-flex; flex: none; align-self: flex-start; gap: 1px; margin-inline-start: auto; margin-top: 3px; color: var(--muted); }
+.card-rating-star { position: relative; display: block; width: 12px; height: 12px; }
+.card-rating-star svg { display: block; }
+.card-rating-star-fill { position: absolute; inset: 0 auto 0 0; width: var(--rating-fill); overflow: hidden; color: #f5c518; }
+.card-rating-star-fill svg { fill: currentColor; max-width: none; }
+@media (max-width: 600px) {
+  .card-rating { gap: 0; }
+  .card-rating-star, .card-rating-star svg { width: 10px; height: 10px; }
+}
 .concert-grid .card-title { white-space: normal; overflow-wrap: anywhere; }
 .card-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .media-poster .card-meta, .card-audio-meta { white-space: normal; overflow-wrap: anywhere; }

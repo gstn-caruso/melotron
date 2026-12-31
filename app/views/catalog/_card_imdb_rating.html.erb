@@ -1,0 +1,7 @@
+<%# locals: (score:) %>
+<% value = number_with_precision(score, precision: 1, strip_insignificant_zeros: true) %>
+<% label = t("community.card_imdb_rating", value: value) %>
+<span class="card-imdb-rating" role="img" aria-label="<%= label %>" title="<%= label %>">
+  <span class="imdb-mark" aria-hidden="true">IMDb</span>
+  <strong aria-hidden="true"><%= value %></strong>
+</span>

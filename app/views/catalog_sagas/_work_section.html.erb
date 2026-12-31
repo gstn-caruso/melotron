@@ -1,5 +1,6 @@
 <%# locals: (id:, title:, members:, navigation:, initial_focus: false) %>
 <% if members.present? %>
+  <% card_scores = MovieCardScores.new(members.map(&:entry), profile: current_profile) %>
   <section class="catalog-section" aria-labelledby="<%= id %>-title">
     <div class="section-head"><h2 id="<%= id %>-title"><%= title %></h2></div>
     <div class="media-grid" data-remote-grid>
@@ -13,7 +14,7 @@
             focus_prefix: (id == "saga-movie" ? id : "saga-supplementary") } %>
         <% end %>
         <%= render "catalog/card", entry: entry, show_posters: true, image_url: (member.role == "extra" ? extra_thumbnail_url(entry) : saga_artwork_url(entry)),
-          focus_first: initial_focus, entry_counter: index, simple_work: true, **options %>
+          focus_first: initial_focus, entry_counter: index, simple_work: true, card_scores: card_scores, **options %>
       <% end %>
     </div>
   </section>
