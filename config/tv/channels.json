@@ -1,0 +1,13 @@
+[
+  {"country":"AR","name":"Canal 7","official_url":"https://www.canal7.com.ar/vivo"},
+  {"country":"AR","name":"TN","official_url":"https://tn.com.ar/envivo/24hs/"},
+  {"country":"AR","name":"C5N","official_url":"https://www.c5n.com/vivo"},
+  {"country":"BR","name":"TV Brasil","official_url":"https://tvbrasil.ebc.com.br/webtv/"},
+  {"country":"CL","name":"TVN","official_url":"https://www.tvn.cl/en-vivo"},
+  {"country":"CL","name":"TV Chile","official_url":"https://www.tvn.cl/tvchile"},
+  {"country":"CL","name":"NTV","official_url":"https://www.tvn.cl/senal-ntv"},
+  {"country":"MX","name":"Canal Once","official_url":"https://www.canalonce.mx/en-vivo"},
+  {"country":"ES","name":"La 1 (RTVE)","official_url":"https://www.rtve.es/play/videos/directo/la-1/"},
+  {"country":"DE","name":"Das Erste (ARD)","official_url":"https://www.ardmediathek.de/live"},
+  {"country":"QA","name":"Al Jazeera English","official_url":"https://www.aljazeera.com/video/live"}
+]

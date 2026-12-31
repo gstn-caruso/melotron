@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
   root "sessions#new"
+  get "tv", to: "television#show", as: :tv
   get "inicio", to: "catalog#index", as: :catalog_home
   get "explorar", to: "catalog#legacy_browse", as: :legacy_browse
   direct :browse do |options|

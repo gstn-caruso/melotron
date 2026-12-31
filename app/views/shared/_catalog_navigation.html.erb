@@ -8,6 +8,7 @@
     <% links.each do |link| %>
       <%= navigation_link(link.section, link.name, browse_path(tipo: link.tab, carpeta: link.folder), navigation.active_section, current: category_context) %>
     <% end %>
+    <%= navigation_link("live-tv", t("television.title"), tv_path, navigation.active_section) %>
     <%= navigation_link("search", t("ui.search_hint"), catalog_search_path(anchor: "catalog-search"), navigation.active_section, symbol: :search) %>
   </nav>
 </header>

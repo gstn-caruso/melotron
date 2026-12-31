@@ -1,6 +1,7 @@
 class SitePage {
   #lifecycle = new AbortController();
   #leaveVideo;
+  #television;
 
   constructor(element, { music, autoplay, installation }) {
     this.element = element;
@@ -19,7 +20,9 @@ class SitePage {
     if (install) install.hidden = !installation;
 
     const video = element.querySelector("[data-video-view]");
-    music?.showPage(element.querySelector("[data-album-player]"), { video: Boolean(video), autoplay, signal });
+    const television = element.querySelector("[data-tv-player]");
+    music?.showPage(element.querySelector("[data-album-player]"), { video: Boolean(video || television), autoplay, signal });
+    if (television) this.#television = new TelevisionPlayer(television);
     if (video) this.#leaveVideo = this.#connectVideo(video, autoplay, signal);
   }
 
@@ -103,6 +106,7 @@ class SitePage {
     if (this.#lifecycle.signal.aborted) return;
 
     this.#leaveVideo?.();
+    this.#television?.disconnect();
     this.#lifecycle.abort();
   }
 }

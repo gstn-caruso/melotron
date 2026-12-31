@@ -17,8 +17,8 @@
     <% unless signed_in %>
       <meta name="turbo-visit-control" content="reload">
     <% end %>
-    <%= stylesheet_link_tag :application, "album_player", "video_player", "catalog_cards", "cinema", data: { turbo_track: "reload" } %>
-    <%= javascript_include_tag "adapted_playback", "progress_delivery", "playback_consumption", "playback_queue", "album_player", "video_player", "site_page", "discussion_rating", "application", defer: true, data: { turbo_track: "reload" } %>
+    <%= stylesheet_link_tag :application, "album_player", "video_player", "catalog_cards", "cinema", "television", data: { turbo_track: "reload" } %>
+    <%= javascript_include_tag "adapted_playback", "progress_delivery", "playback_consumption", "playback_queue", "album_player", "video_player", "television_player", "site_page", "discussion_rating", "application", defer: true, data: { turbo_track: "reload" } %>
     <%= javascript_include_tag "turbo.min", type: "module", data: { turbo_track: "reload" } %>
   </head>
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",

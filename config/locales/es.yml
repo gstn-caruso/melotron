@@ -961,3 +961,27 @@ es:
     research_note: Sólo investigación general con medición oficial persistida; excluye intentos sin datos y trabajos antiguos. No equivale al consumo total de la cuenta. No se contacta al proveedor.
     no_sample: Sin muestras
     unavailable: No disponible
+
+  television:
+    title: "TV"
+    subtitle: "Elegí un país y explorá sus señales."
+    country: "País"
+    choose: "Ver señales"
+    map_title: "Mapa mundial de televisión"
+    map_description: "Seleccioná un país en el mapa o usá el selector de países."
+    configured: "Con señales configuradas"
+    selected: "País seleccionado"
+    map_credit: "Natural Earth · límites cartográficos de referencia"
+    count:
+      one: "1 señal configurada"
+      other: "%{count} señales configuradas"
+    official: "Enlace oficial"
+    open_official: "Sitio oficial"
+    empty: "Todavía no hay señales configuradas para este país. Elegí otro país."
+    rights: "La disponibilidad depende de la emisora, tu ubicación y sus derechos de emisión. No todos los canales se reproducen dentro de Melotron."
+    configuration_problem: "Algunas señales de la configuración local no pudieron leerse."
+    direct: "Reproducción directa autorizada"
+    play: "Ver señal"
+    stop: "Detener"
+    unsupported: "Este navegador no admite el formato de la señal. Abrí el sitio oficial."
+    unavailable: "No se pudo abrir la señal. Puede haber una restricción regional o un problema de disponibilidad; consultá el sitio oficial."

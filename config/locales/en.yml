@@ -935,3 +935,27 @@ en:
     research_note: General research with persisted official measurement only; excludes attempts without data and older jobs. Not total account usage. No provider request is made.
     no_sample: No samples
     unavailable: Unavailable
+
+  television:
+    title: "TV"
+    subtitle: "Choose a country and explore its channels."
+    country: "Country"
+    choose: "View channels"
+    map_title: "World television map"
+    map_description: "Select a country on the map or use the country picker."
+    configured: "Configured channels"
+    selected: "Selected country"
+    map_credit: "Natural Earth · reference map boundaries"
+    count:
+      one: "1 configured channel"
+      other: "%{count} configured channels"
+    official: "Official link"
+    open_official: "Official website"
+    empty: "No channels are configured for this country yet. Choose another country."
+    rights: "Availability depends on the broadcaster, your location and broadcast rights. Not every channel plays inside Melotron."
+    configuration_problem: "Some locally configured channels could not be read."
+    direct: "Authorized direct playback"
+    play: "Watch channel"
+    stop: "Stop"
+    unsupported: "This browser does not support the stream format. Open the official website."
+    unavailable: "The stream could not be opened. It may be region-restricted or unavailable; check the official website."

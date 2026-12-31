@@ -1,0 +1,50 @@
+require "test_helper"
+
+class TelevisionTest < ActionDispatch::IntegrationTest
+  test "TV is a signed-in top-level section with a local world map and accessible country selection" do
+    get "/tv"
+    assert_redirected_to sign_in_path
+    profile = Profile.create!(name: "TV fixture")
+    post sign_in_path, params: { profile_id: profile.id }
+    get "/tv", headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "#nav-live-tv[href='/tv'][aria-current=page]", text: "TV"
+    assert_select "select[name=pais] option[value=AR][selected]", text: "Argentina"
+    assert_select "svg.tv-world-map a[href='/tv?pais=ES'] path"
+    assert_select ".tv-channel-list a[href='https://www.canal7.com.ar/vivo']", text: /sitio oficial/i
+    assert_select "iframe, video[src], source[src]", count: 0
+    get "/tv", params: { pais: "ES" }
+    assert_response :success
+    assert_select "#tv-country-title", text: "España"
+    assert_select ".tv-channel-list a[href='https://www.rtve.es/play/videos/directo/la-1/']"
+    assert_select ".tv-channel-list a[href='https://www.canal7.com.ar/vivo']", count: 0
+  end
+  test "empty country and malformed country remain honest; direct configuration never preloads" do
+    profile = Profile.create!(name: "TV fixture local")
+    post sign_in_path, params: { profile_id: profile.id }
+    get "/tv", params: { pais: "AQ" }, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select ".tv-empty", text: /no hay señales/
+    assert_select ".tv-channel-list", count: 0
+    get "/tv", params: { pais: ["AR", "ES"] }
+    assert_response :not_found
+    get "/tv", params: { pais: "ZZ" }
+    assert_response :not_found
+    local = Rails.root.join("storage/tv_channels.json")
+    refute local.exist?, "fixture worktree must not contain live TV configuration"
+    local.write([{ country: "AR", name: "Authorized fixture", official_url: "https://example.com/channel",
+      stream_url: "https://example.com/fixture.m3u8", authorized: true }].to_json)
+    get "/tv", params: { pais: "AR" }, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "button[data-tv-stream='https://example.com/fixture.m3u8'][data-tv-mime='application/vnd.apple.mpegurl']", text: "Ver señal"
+    assert_select "video[preload=none][hidden][src]", count: 0
+    assert_select "video[preload=none][hidden]", count: 1
+    assert_select "iframe, video[src], source[src], img[src^='https://']", count: 0
+    assert_select ".tv-channel-list a[href='https://example.com/channel'][rel='noopener noreferrer']"
+    get "/tv", params: { pais: "ES" }
+    assert_select "[data-tv-stream], video", count: 0
+  ensure
+    FileUtils.rm_f(local) if local
+  end
+
+end
