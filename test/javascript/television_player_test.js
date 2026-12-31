@@ -16,15 +16,21 @@ function fixture(support = "maybe") {
   const player = { hidden: true };
   const status = { hidden: true, textContent: "" };
   const title = { textContent: "" };
-  const stop = Object.assign(new EventTarget(), { hidden: true });
+  const stop = Object.assign(new EventTarget(), { hidden: true, focus: () => calls.push("stop focus") });
   const button = Object.assign(new EventTarget(), { dataset: { tvStream: "https://example.com/live.m3u8", tvMime: "application/vnd.apple.mpegurl", tvName: "Fixture" }, focus: () => calls.push("button") });
+  const frames = [];
+  const embedSlot = { hidden: true, append: (frame) => frames.push(frame) };
   const root = {
+    ownerDocument: { createElement: (tag) => {
+      assert.equal(tag, "iframe");
+      return { attrs: {}, setAttribute(key, value) { this.attrs[key] = value; }, focus() {}, remove() { this.removed = true; } };
+    } },
     dataset: { tvUnsupported: "Unsupported", tvError: "Unavailable" },
-    querySelector(selector) { return ({ "[data-tv-video]": video, "[data-tv-player-panel]": player, "[data-tv-status]": status, "[data-tv-now]": title, "[data-tv-stop]": stop })[selector]; },
+    querySelector(selector) { return ({ "[data-tv-video]": video, "[data-tv-player-panel]": player, "[data-tv-status]": status, "[data-tv-now]": title, "[data-tv-stop]": stop, "[data-tv-embed-slot]": embedSlot })[selector]; },
     querySelectorAll: () => [button]
   };
   const lifecycle = new Player(root);
-  return { lifecycle, video, player, status, title, stop, button, calls };
+  return { lifecycle, video, player, status, title, stop, button, calls, frames, embedSlot };
 }
 
 test("only explicit channel activation sets the native source; stopping frees it", () => {
@@ -69,4 +75,38 @@ test("failed live playback releases the source and navigation suppresses stale e
   await new Promise(setImmediate);
   assert.equal(f.video.src, "");
   assert.equal(f.status.hidden, true);
+});
+
+test("authorized embed is created only on explicit click, sandboxed and removed on switching or exit", () => {
+  const f = fixture();
+  delete f.button.dataset.tvStream;
+  delete f.button.dataset.tvMime;
+  f.button.dataset.tvEmbed = "gCNeDWCI0vo";
+  assert.equal(f.frames.length, 0);
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.video.src, "");
+  assert.equal(f.frames.length, 1);
+  const frame = f.frames[0];
+  assert.equal(frame.src, "https://www.youtube-nocookie.com/embed/gCNeDWCI0vo?autoplay=1&playsinline=1");
+  assert.equal(frame.attrs.sandbox, "allow-scripts allow-same-origin allow-presentation");
+  assert.equal(frame.attrs.referrerpolicy, "strict-origin-when-cross-origin");
+  assert.ok(!frame.attrs.sandbox.includes("allow-top-navigation"));
+  assert.equal(f.embedSlot.hidden, false);
+  f.button.dataset.tvEmbed = "hw4uHyct4vg";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(frame.removed, true);
+  assert.equal(f.frames.length, 2);
+  f.lifecycle.disconnect();
+  assert.equal(f.frames[1].removed, true);
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 2);
+});
+
+test("malformed embed identifier cannot create an iframe", () => {
+  const f = fixture();
+  f.button.dataset.tvEmbed = "https://untrusted.example/embed/abc";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 0);
+  assert.equal(f.video.src, "");
+  assert.equal(f.status.textContent, "Unavailable");
 });

@@ -1,7 +1,7 @@
 <% content_for :title, t("television.title") %>
 <% content_for :catalog_surface, "true" %>
-<% direct = @channels.any?(&:direct?) %>
-<section class="tv-section" aria-labelledby="tv-title" <%= tag.attributes(data: ({ tv_player: true, tv_unsupported: t("television.unsupported"), tv_error: t("television.unavailable") } if direct)) %>>
+<% playable = @channels.any?(&:playable?) %>
+<section class="tv-section" aria-labelledby="tv-title" <%= tag.attributes(data: ({ tv_player: true, tv_unsupported: t("television.unsupported"), tv_error: t("television.unavailable") } if playable)) %>>
   <header class="tv-heading">
     <div>
       <h1 id="tv-title"><%= t("television.title") %></h1>
@@ -23,7 +23,7 @@
           <% shape = country.path ? tag.path(d: country.path, "fill-rule" => "evenodd") : tag.circle(cx: country.point.first, cy: country.point.last, r: 3.5) %>
           <% if country.code %>
             <%= tag.a href: tv_path(pais: country.code), tabindex: "-1", aria: { label: country.name, current: ("true" if country == @country) },
-                class: class_names("tv-map-country", "has-channels": @directory.any_for?(country), selected: country == @country), data: { turbo: false } do %>
+                class: class_names("tv-map-country", "has-channels": @directory.any_for?(country), "can-play": @directory.any_playable_for?(country), selected: country == @country), data: { turbo: false } do %>
               <%= tag.title country.name %><%= shape %>
             <% end %>
           <% else %>
@@ -32,6 +32,7 @@
         <% end %>
       </svg>
       <figcaption>
+        <span class="tv-map-legend"><i class="can-play"></i><%= t("television.playable_map") %></span>
         <span class="tv-map-legend"><i></i><%= t("television.configured") %></span>
         <span class="tv-map-legend"><i class="selected"></i><%= t("television.selected") %></span>
         <span class="tv-map-source"><%= t("television.map_credit") %></span>
@@ -40,12 +41,14 @@
     <section class="tv-channel-panel" id="tv-channels" aria-labelledby="tv-country-title">
       <header>
         <h2 id="tv-country-title"><%= @country.name %></h2>
-        <p class="muted"><%= t("television.count", count: @channels.size) %></p>
+        <p class="muted"><%= t("television.count", count: @channels.size) %> · <%= t("television.integrated_count", count: @channels.count(&:playable?)) %></p>
       </header>
-      <% if direct %>
+      <% if playable %>
         <div class="tv-player-panel" data-tv-player-panel hidden>
           <div class="tv-now"><strong data-tv-now></strong><button type="button" class="button" data-tv-stop><%= t("television.stop") %></button></div>
           <video controls playsinline preload="none" tabindex="0" data-tv-video hidden></video>
+          <div data-tv-embed-slot hidden></div>
+          <p class="muted tv-player-note"><%= t("television.player_note") %></p>
         </div>
         <p class="notice is-error" role="status" data-tv-status hidden></p>
       <% end %>
@@ -53,10 +56,12 @@
         <ul class="tv-channel-list">
           <% @channels.each do |channel| %>
             <li>
-              <div><strong><%= channel.name %></strong><small><%= t(channel.direct? ? "television.direct" : "television.official") %></small></div>
+              <div><strong><%= channel.name %></strong><small><%= t(channel.direct? ? "television.direct" : (channel.embedded? ? "television.embedded" : "television.official")) %></small></div>
               <div class="tv-channel-actions">
                 <% if channel.direct? %>
                   <%= tag.button t("television.play"), type: "button", class: "button button-primary", data: { tv_stream: channel.stream_url, tv_mime: channel.mime_type, tv_name: channel.name }, aria: { label: "#{t('television.play')} · #{channel.name}" } %>
+                <% elsif channel.embedded? %>
+                  <%= tag.button t("television.play"), type: "button", class: "button button-primary", data: { tv_embed: channel.youtube_id, tv_name: channel.name }, aria: { label: "#{t('television.play')} · #{channel.name}" } %>
                 <% end %>
                 <%= link_to t("television.open_official"), channel.official_url, class: "button", target: "_blank", rel: "noopener noreferrer", data: { turbo: false },
                     aria: { label: "#{t('television.open_official')} · #{channel.name}" } %>

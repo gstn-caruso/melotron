@@ -14,7 +14,7 @@
     <link rel="icon" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <meta name="turbo-cache-control" content="no-cache">
-    <% unless signed_in %>
+    <% if !signed_in || controller_name == "television" %>
       <meta name="turbo-visit-control" content="reload">
     <% end %>
     <%= stylesheet_link_tag :application, "album_player", "video_player", "catalog_cards", "cinema", "television", data: { turbo_track: "reload" } %>
@@ -22,7 +22,7 @@
     <%= javascript_include_tag "turbo.min", type: "module", data: { turbo_track: "reload" } %>
   </head>
   <body <%= tag.attributes(class: signed_in ? "signed-in" : "signed-out",
-    data: { profile_id: (current_profile.id if signed_in), turbo: ("false" unless signed_in), turbo_prefetch: "false" }) %>>
+    data: { profile_id: (current_profile.id if signed_in), turbo: ("false" if !signed_in || controller_name == "television"), turbo_prefetch: "false" }) %>>
     <div data-site-page data-accent-style="<%= accent_style %>"
       <%= tag.attributes(class: class_names("catalog-detail-page": content_for?(:catalog_detail_page), "cinema-page": content_for?(:cinema_page), "catalog-surface": content_for?(:cinema_page) || content_for?(:catalog_surface), "flat-catalog-navigation": signed_in && !content_for?(:player_layout))) %>>
       <a class="skip-link" href="#contenido"><%= t("ui.skip") %></a>

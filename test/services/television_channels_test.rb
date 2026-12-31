@@ -22,6 +22,20 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
     assert_nil TelevisionChannel.from(row(official_url: "javascript:alert(1)"), map: map)
   end
 
+  test "embedded playback accepts only an explicitly authorized exact YouTube video ID" do
+    map = TelevisionMap.new
+    authorized = row(youtube_id: "hw4uHyct4vg", authorized: true)
+    channel = TelevisionChannel.from(authorized, map: map)
+    assert channel.embedded?
+    assert channel.playable?
+    refute channel.direct?
+    assert_nil TelevisionChannel.from(authorized.except("authorized"), map: map, local: true)
+    assert_nil TelevisionChannel.from(authorized.merge("stream_url" => "https://example.com/stream.m3u8"), map: map, local: true)
+    ["https://example.com/embed/hw4uHyct4vg", "bad/ID_here", "hw4uHyct4vg?autoplay=1", "hw4uHyct4vg\n"].each do |id|
+      assert_nil TelevisionChannel.from(authorized.merge("youtube_id" => id), map: map, local: true)
+    end
+  end
+
   test "directory keeps bundled verified links, validates local entries and rejects oversized or symlink input" do
     map = TelevisionMap.new
     Dir.mktmpdir do |root|
@@ -33,9 +47,9 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
         row(country: "ZZ")].to_json)
       directory = TelevisionChannels.new(map: map, bundled: bundled, local: local)
       assert directory.configuration_problem?
-      assert_equal ["Fixture channel", "Second"], directory.for(map.country("AR")).map(&:name)
-      refute directory.for(map.country("AR")).first.direct?
-      assert directory.for(map.country("AR")).last.direct?
+      assert_equal ["Second", "Fixture channel"], directory.for(map.country("AR")).map(&:name)
+      assert directory.for(map.country("AR")).first.direct?
+      refute directory.for(map.country("AR")).last.direct?
       local.write("")
       empty = TelevisionChannels.new(map: map, bundled: bundled, local: local)
       assert empty.configuration_problem?

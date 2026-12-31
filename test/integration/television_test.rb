@@ -13,11 +13,21 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "svg.tv-world-map a[href='/tv?pais=ES'] path"
     assert_select ".tv-channel-list a[href='https://www.canal7.com.ar/vivo']", text: /sitio oficial/i
     assert_select "iframe, video[src], source[src]", count: 0
+    assert_select "#nav-live-tv[data-turbo=false]"
+    assert_select "body[data-turbo=false]"
+    assert_select "button[data-tv-embed=hw4uHyct4vg]", text: "Ver señal"
+    assert_select ".tv-channel-list li", text: /No disponible para reproducir aquí/, count: 3
+    assert_includes response.headers["Content-Security-Policy"], "frame-src https://www.youtube-nocookie.com"
     get "/tv", params: { pais: "ES" }
     assert_response :success
     assert_select "#tv-country-title", text: "España"
     assert_select ".tv-channel-list a[href='https://www.rtve.es/play/videos/directo/la-1/']"
     assert_select ".tv-channel-list a[href='https://www.canal7.com.ar/vivo']", count: 0
+    assert_select "[data-tv-embed], iframe", count: 0
+    assert_includes response.headers["Content-Security-Policy"], "frame-src 'none'"
+    get "/tv", params: { pais: "QA" }
+    assert_select "button[data-tv-embed=gCNeDWCI0vo]"
+    assert_select "iframe", count: 0
   end
   test "empty country and malformed country remain honest; direct configuration never preloads" do
     profile = Profile.create!(name: "TV fixture local")
@@ -39,6 +49,8 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "button[data-tv-stream='https://example.com/fixture.m3u8'][data-tv-mime='application/vnd.apple.mpegurl']", text: "Ver señal"
     assert_select "video[preload=none][hidden][src]", count: 0
     assert_select "video[preload=none][hidden]", count: 1
+    assert_includes response.headers["Content-Security-Policy"], "media-src 'self' https://example.com"
+    assert_equal "frame-src https://www.youtube-nocookie.com", response.headers["Content-Security-Policy"].split(";").first
     assert_select "iframe, video[src], source[src], img[src^='https://']", count: 0
     assert_select ".tv-channel-list a[href='https://example.com/channel'][rel='noopener noreferrer']"
     get "/tv", params: { pais: "ES" }

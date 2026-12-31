@@ -20,9 +20,11 @@ class TelevisionChannels
     @channels_by_country = channels.values.group_by(&:country).freeze
   end
 
-  def for(country) = @channels_by_country.fetch(country.code, [])
+  def for(country) = @channels_by_country.fetch(country.code, []).sort_by { |channel| channel.playable? ? 0 : 1 }
 
   def any_for?(country) = @channels_by_country.key?(country.code)
+
+  def any_playable_for?(country) = @channels_by_country.fetch(country.code, []).any?(&:playable?)
 
   def configuration_problem? = @configuration_problem
 

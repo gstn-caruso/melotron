@@ -9,5 +9,6 @@
   {"country":"MX","name":"Canal Once","official_url":"https://www.canalonce.mx/en-vivo"},
   {"country":"ES","name":"La 1 (RTVE)","official_url":"https://www.rtve.es/play/videos/directo/la-1/"},
   {"country":"DE","name":"Das Erste (ARD)","official_url":"https://www.ardmediathek.de/live"},
-  {"country":"QA","name":"Al Jazeera English","official_url":"https://www.aljazeera.com/video/live"}
+  {"country":"QA","name":"Al Jazeera English","official_url":"https://www.aljazeera.com/video/live","youtube_id":"gCNeDWCI0vo","authorized":true},
+  {"country":"AR","name":"Crónica TV","official_url":"https://www.cronica.com.ar/cronicahd/no-te-pierdas-cronica-tv-en-vivo/","youtube_id":"hw4uHyct4vg","authorized":true}
 ]

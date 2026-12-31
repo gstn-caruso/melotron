@@ -5,18 +5,21 @@ class TelevisionPlayer {
   #generation = 0;
   #active = false;
   #button;
+  #iframe;
 
   constructor(root) {
     this.root = root;
     this.video = root.querySelector("[data-tv-video]");
     this.panel = root.querySelector("[data-tv-player-panel]");
+    this.embedSlot = root.querySelector("[data-tv-embed-slot]");
     this.status = root.querySelector("[data-tv-status]");
     this.title = root.querySelector("[data-tv-now]");
     const { signal } = this.#lifecycle;
-    root.querySelectorAll("[data-tv-stream]").forEach((button) => {
+    root.querySelectorAll("[data-tv-stream], [data-tv-embed]").forEach((button) => {
       button.addEventListener("click", () => this.play(button), { signal });
     });
-    root.querySelector("[data-tv-stop]").addEventListener("click", () => {
+    this.stopButton = root.querySelector("[data-tv-stop]");
+    this.stopButton.addEventListener("click", () => {
       this.stop();
       this.#button?.focus();
     }, { signal });
@@ -28,6 +31,10 @@ class TelevisionPlayer {
   play(button) {
     this.stop();
     this.#button = button;
+    if (button.dataset.tvEmbed) {
+      this.#embed(button);
+      return;
+    }
     if (!this.video.canPlayType(button.dataset.tvMime)) {
       this.#message(this.root.dataset.tvUnsupported);
       return;
@@ -50,6 +57,29 @@ class TelevisionPlayer {
     }
   }
 
+  #embed(button) {
+    const id = button.dataset.tvEmbed;
+    if (id.length !== 11 || !/^[A-Za-z0-9_-]{11}$/.test(id)) {
+      this.#message(this.root.dataset.tvError);
+      return;
+    }
+    const frame = this.root.ownerDocument.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+    frame.setAttribute("allow", "autoplay; fullscreen; picture-in-picture");
+    frame.setAttribute("allowfullscreen", "");
+    frame.setAttribute("tabindex", "0");
+    // YouTube requires the embedding origin; never forward the full page URL.
+    frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    frame.title = button.dataset.tvName;
+    frame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`;
+    this.#iframe = frame;
+    this.title.textContent = button.dataset.tvName;
+    this.panel.hidden = false;
+    this.embedSlot.hidden = false;
+    this.embedSlot.append(frame);
+    this.stopButton.focus();
+  }
+
   stop() {
     this.#generation += 1;
     const active = this.#active;
@@ -59,6 +89,9 @@ class TelevisionPlayer {
       this.video.removeAttribute("src");
       this.video.load();
     }
+    this.#iframe?.remove();
+    this.#iframe = undefined;
+    this.embedSlot.hidden = true;
     this.panel.hidden = true;
     this.video.hidden = true;
     this.status.hidden = true;
