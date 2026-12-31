@@ -258,3 +258,32 @@ test("a hidden exact movie return takes priority over browser history without a 
   });
   assert.deepEqual(calls, ["prevent", "saga"]);
 });
+
+
+test("explicit native TV selection never submits on change, Escape reaches confirmation and OK submits once", () => {
+  const calls = [], listeners = {};
+  let open = false;
+  const submit = {
+    matches: selector => selector === "a[href], button:not(:disabled), summary",
+    getClientRects: () => [{}], closest: () => null,
+    focus: () => { document.activeElement = submit; calls.push("focus submit"); },
+    scrollIntoView: () => calls.push("scroll"), click: () => picker.form.requestSubmit()
+  };
+  const picker = {
+    id: "tv-country", form: { requestSubmit: () => calls.push("submit"), querySelector: () => submit },
+    matches: selector => selector === "select[data-remote-picker]" || (selector === "select:open" && open)
+  };
+  const document = { activeElement: picker, addEventListener: (type, callback) => { listeners[type] = callback; }, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null };
+  vm.runInNewContext(script, { document, navigator: {}, history: { state: {} }, location: { hash: "" }, window: { CSS: { supports: () => true }, matchMedia: () => ({ matches: false }), addEventListener() {} }, getComputedStyle: () => ({ visibility: "visible" }), progressStamps: () => () => 0 });
+  listeners.change({ target: picker });
+  const key = (key, repeat = false) => listeners.keydown({ key, repeat, preventDefault: () => calls.push("prevent") });
+  open = true; key("Escape"); key("ArrowDown"); key("Enter");
+  assert.deepEqual(calls, []);
+  open = false; key("ArrowDown"); key("Escape");
+  assert.deepEqual(calls, ["prevent", "focus submit", "scroll"]);
+  assert.equal(document.activeElement, submit);
+  key("OK");
+  assert.deepEqual(calls, ["prevent", "focus submit", "scroll", "prevent", "submit"]);
+  key("Select", true);
+  assert.deepEqual(calls, ["prevent", "focus submit", "scroll", "prevent", "submit", "prevent"]);
+});

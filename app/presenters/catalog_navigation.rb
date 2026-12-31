@@ -8,7 +8,9 @@ class CatalogNavigation
 
   def initialize(folders:, folder: nil, tab: nil, search: false, browsing: false, home_category: nil, saga_navigation: nil)
     @folders = folders
-    @active_section = if saga_navigation && folder.present? && tab.in?(%w[movies series])
+    @active_section = if tab == "live-tv"
+      "live-tv"
+    elsif saga_navigation && folder.present? && tab.in?(%w[movies series])
       link_for_folder(folder, tab: tab)&.section || section_for_saga(saga_navigation)
     elsif saga_navigation
       section_for_saga(saga_navigation)

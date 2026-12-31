@@ -1,0 +1,20 @@
+<% content_for :title, t("television.admin.title") %>
+<% content_for :catalog_surface, "true" %>
+<div class="administration-audit">
+  <div class="page-heading"><div><h1><%= t("television.admin.title") %></h1><p><%= t("television.admin.help") %></p></div></div>
+  <p><%= link_to t("administration.title"), administration_path, class: "button" %> <%= link_to t("television.title"), tv_path, class: "button", data: { turbo: false } %></p>
+  <section class="settings-panel tv-admin-panel">
+    <h2><%= t("television.admin.add") %></h2>
+    <%= render "form", channel: (@channel.new_record? ? @channel : TelevisionChannel.new) %>
+  </section>
+  <section class="catalog-section">
+    <div class="section-head"><h2><%= t("television.admin.channels") %></h2></div>
+    <% @channels.each do |entry| %>
+      <% channel = @channel.id == entry.id ? @channel : entry %>
+      <details class="settings-panel tv-admin-panel" <%= "open" if channel.errors.any? %>>
+        <summary><%= channel.name %> · <%= @world.country(channel.country)&.name || channel.country %> · <%= t(channel.enabled? ? "television.admin.active" : "television.admin.inactive") %></summary>
+        <%= render "form", channel: channel %>
+      </details>
+    <% end %>
+  </section>
+</div>

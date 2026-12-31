@@ -1,0 +1,47 @@
+.tv-section { display: grid; gap: 24px; }
+.tv-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+.tv-heading h1 { font-size: clamp(26px, 4vw, 40px); }
+.tv-heading p { margin-top: 6px; }
+.tv-country-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tv-country-picker select { font: inherit; min-height: 44px; max-width: min(100%, 280px); color: var(--text); background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; }
+.tv-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.tv-map-panel { margin: 0; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: color-mix(in srgb, var(--background) 76%, var(--surface)); }
+.tv-world-map { display: block; width: 100%; height: auto; }
+.tv-map-country { fill: #393e44; stroke: #171b20; stroke-width: .65; transition: fill .12s ease; }
+.tv-map-country.can-play { fill: color-mix(in srgb, var(--accent) 70%, #333b44); }
+a.tv-map-country { cursor: pointer; }
+a.tv-map-country:hover, .tv-map-country.selected { fill: var(--accent); stroke: var(--text); stroke-width: 1.2; }
+.tv-map-panel figcaption { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.tv-map-legend { display: inline-flex; gap: 5px; align-items: center; }
+.tv-map-legend i { width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 30%, #333b44); }
+.tv-map-legend i.can-play { background: color-mix(in srgb, var(--accent) 70%, #333b44); }
+.tv-map-legend i.selected { background: var(--accent); }
+.tv-map-source { margin-inline-start: auto; }
+.tv-channel-panel { min-width: 0; display: grid; gap: 12px; }
+.tv-channel-panel h2 { font-size: clamp(20px, 3vw, 29px); overflow-wrap: anywhere; }
+.tv-channel-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.tv-channel-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 8px; min-width: 0; }
+.tv-channel-list strong, .tv-channel-list small { display: block; overflow-wrap: anywhere; }
+.tv-channel-list small, .tv-rights { color: var(--muted); font-size: 13px; }
+.tv-channel-list .button { min-height: 44px; }
+.tv-empty { border: 1px dashed var(--border); border-radius: 8px; padding: 16px; color: var(--muted); }
+@media (max-width: 900px) { .tv-layout { grid-template-columns: minmax(0, 1fr); } .tv-map-source { margin-inline-start: 0; } }
+@media (prefers-reduced-motion: reduce) { .tv-map-country { transition: none; } }
+
+.tv-channel-actions, .tv-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tv-now { justify-content: space-between; margin-bottom: 8px; }
+.tv-player-panel { background: var(--surface); padding: 10px; border-radius: 8px; }
+.tv-player-panel video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 5px; }
+
+.tv-player-panel iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; border-radius: 5px; min-height: 200px; }
+.tv-player-note { margin-top: 8px; font-size: 12px; }
+
+.tv-external { border-top: 1px solid var(--border); padding-top: 12px; }
+.tv-external summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: 8px 0; }
+.tv-external p { margin-bottom: 10px; font-size: 13px; }
+.tv-admin-panel { display: block; margin-bottom: 12px; }
+.tv-admin-panel > summary { cursor: pointer; padding-block: 8px; font-weight: 600; }
+.tv-admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin-block: 12px; align-items: end; }
+.tv-admin-form label { display: inline-block; margin-bottom: 5px; }
+.tv-admin-form input:not([type=checkbox]):not([type=submit]), .tv-admin-form select { width: 100%; min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.tv-admin-form .notice { grid-column: 1 / -1; }

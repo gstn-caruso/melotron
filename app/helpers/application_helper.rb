@@ -65,10 +65,10 @@ module ApplicationHelper
     %w[sessions registrations].include?(controller_name)
   end
 
-  def navigation_link(section, label, url, active_section, symbol: nil, current: "page")
+  def navigation_link(section, label, url, active_section, symbol: nil, current: "page", turbo: nil)
     content = symbol ? icon(symbol, size: 24) : label
     link_to content, url, id: "nav-#{section}", class: "nav-link", title: (label if symbol),
-      aria: { label: (label if symbol), current: (current if section == active_section) }
+      aria: { label: (label if symbol), current: (current if section == active_section) }, data: ({ turbo: turbo } unless turbo.nil?)
   end
 
   def avatar_for(profile)

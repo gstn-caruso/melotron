@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
   root "sessions#new"
+  get "tv", to: "television#show", as: :tv
   get "inicio", to: "catalog#index", as: :catalog_home
   get "explorar", to: "catalog#legacy_browse", as: :legacy_browse
   direct :browse do |options|
@@ -87,6 +88,9 @@ Rails.application.routes.draw do
   end
 
   get "administracion", to: "administration#show", as: :administration
+  get "administracion/tv", to: "administration_television#index", as: :administration_tv
+  post "administracion/tv", to: "administration_television#create"
+  patch "administracion/tv/:id", to: "administration_television#update", as: :administration_tv_channel
   get "administracion/rendimiento", to: "administration#performance", as: :administration_performance
   get "administracion/metricas", to: "administration#metrics", as: :administration_metrics
   post "administracion/auditoria", to: "administration#audit", as: :audit_library
