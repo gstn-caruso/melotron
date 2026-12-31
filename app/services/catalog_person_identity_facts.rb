@@ -47,7 +47,12 @@ class CatalogPersonIdentityFacts
   def self.from(entity, identity:)
     return unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity &&
       entity.is_a?(Hash) && entity["id"] == identity.id && entity["claims"].is_a?(Hash) && !entity.key?("missing")
-    new(entity.fetch("claims")).facts
+    new(entity.fetch("claims")).facts(labels: entity["labels"])
+  end
+
+  def self.native_label_complete?(entity)
+    return false unless entity.is_a?(Hash) && entity["claims"].is_a?(Hash)
+    new(entity.fetch("claims")).native_label_complete?(entity["labels"])
   end
 
   def self.valid?(facts)
@@ -62,7 +67,7 @@ class CatalogPersonIdentityFacts
   end
 
   def self.native_name?(name)
-    name.is_a?(Hash) && name.keys.sort == %w[language property text] && name["property"] == "P1559" &&
+    name.is_a?(Hash) && (name.keys.sort == %w[language property text] || (name.keys.sort == %w[language property selection text] && name["selection"] == "label")) && name["property"] == "P1559" &&
       name["language"].is_a?(String) && LANGUAGE.match?(name["language"]) && name["text"].is_a?(String) &&
       name["text"].present? && name["text"].length <= 120 && !name["text"].match?(/[<>\p{Cc}\p{Cf}]|https?:\/\//i)
   end
@@ -100,12 +105,39 @@ class CatalogPersonIdentityFacts
     @claims = claims
   end
 
-  def facts
-    name = unique("P1559", "monolingualtext") do |value|
+  def native_candidates
+    values("P1559", "monolingualtext", value_type: "monolingualtext").map do |value|
       next unless value.is_a?(Hash)
       fact = { "property" => "P1559", "language" => value["language"], "text" => value["text"] }
       fact if self.class.native_name?(fact)
-    end
+    end.uniq
+  end
+
+  def native_label_complete?(labels)
+    language = native_variant_language
+    return true unless language
+    return false unless labels.is_a?(Hash)
+    label = labels[language]
+    label.nil? || label.is_a?(Hash) && label["language"] == language && label["value"].is_a?(String)
+  end
+
+  def native_variant_language(candidates = native_candidates)
+    candidates.first.fetch("language") if candidates.size > 1 && candidates.none?(&:nil?) && candidates.pluck("language").uniq.one?
+  end
+
+  def native_name(labels)
+    candidates = native_candidates
+    return candidates.first if candidates.size == 1
+    language = native_variant_language(candidates)
+    return unless language && labels.is_a?(Hash)
+    label = labels[language]
+    return unless label.is_a?(Hash) && label["language"] == language
+    match = candidates.find { |candidate| candidate["text"] == label["value"] }
+    match&.merge("selection" => "label")
+  end
+
+  def facts(labels: nil)
+    name = native_name(labels)
     dates = DATE_PROPERTIES.filter_map do |event, property|
       date = unique(property, "time") { |value| date_fact(value, property) }
       [event, date] if date

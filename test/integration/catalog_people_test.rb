@@ -597,7 +597,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     profile = CatalogPersonProfile.new(identity)
     old_at = 2.hours.ago.change(usec: 0)
     facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
-    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i), at: old_at)
+    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i, "identity_facts_version" => 2), at: old_at)
     excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
     calls = []
     client = Object.new
@@ -659,7 +659,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     stale = { "qid" => "Q30", "code" => "US", "names" => { "es" => "Ciudadanía anterior" }, "property" => "P297", "relation" => "P27" }
     current = stale.merge("qid" => "Q10", "code" => "JP", "names" => { "es" => "País uno" })
     facts["citizenships"]["es"] << { "qid" => "Q10", "name" => "País uno" }
-    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => 91.days.ago.to_i,
+    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => old_at.to_i,
       "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
     assert_equal %w[US JP], profile.citizenship_flags.pluck("code")
     assert_nil profile.native_name
@@ -669,6 +669,8 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     client = Object.new
     native = { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value",
       "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => "架空人物" } } } }
+    alternate = native.deep_dup
+    alternate["mainsnak"]["datavalue"]["value"]["text"] = "架空人名"
     birth = { "rank" => "normal", "mainsnak" => { "property" => "P569", "datatype" => "time", "snaktype" => "value",
       "datavalue" => { "type" => "time", "value" => { "time" => "+1912-03-23T00:00:00Z", "precision" => 11,
         "timezone" => 0, "before" => 0, "after" => 0, "calendarmodel" => "http://www.wikidata.org/entity/Q1985727" } } } }
@@ -679,7 +681,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     client.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
       if params[:ids] == identity.id
-        { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P1559" => [native], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
+        { "entities" => { identity.id => { "id" => identity.id, "labels" => { "ja" => { "language" => "ja", "value" => "架空人物" } }, "claims" => { "P1559" => [native, alternate], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
       else
         { "entities" => { "Q10" => country.call("Q10", "JP", "País uno"), "Q20" => country.call("Q20", "AR", "País dos") } }
       end
@@ -687,9 +689,11 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     runner = -> { DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 1, seconds: 30) }
     assert_equal 1, runner.call.fetch(:person_profiles)
     assert_equal 1, calls.size
-    assert_equal "claims", calls.first.last.fetch(:props)
+    assert_equal "claims|labels", calls.first.last.fetch(:props)
     assert_equal identity.id, calls.first.last.fetch(:ids)
     assert_equal "架空人物", profile.native_name
+    assert_equal "label", profile.details.dig("identity_facts", "native_name", "selection")
+    assert_equal 2, profile.details.fetch("identity_facts_version")
     assert_equal "ja", profile.native_name_language
     assert_equal "23/03/1912", profile.life_date(event: :birth)
     assert_nil profile.life_date(event: :death)

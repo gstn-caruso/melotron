@@ -75,15 +75,17 @@ class CatalogPersonProfile
   end
 
   def identity_facts_due?(data = details, at: Time.current)
-    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i
+    data["identity_facts_checked_at"].to_i <= (at - 90.days).to_i ||
+      (!data.dig("identity_facts", "native_name") && data["identity_facts_version"] != 2)
   end
 
   # A change of P27 invalidates only facts about citizenships no longer
   # current. Previously verified facts for retained QIDs remain useful.
-  def with_identity_facts(profile, verified)
+  def with_identity_facts(profile, verified, native_label_complete: true)
     ids = Array(verified["citizenship_qids"])
     names = profile.fetch("citizenships", {}).transform_values { |countries| countries.select { |country| ids.include?(country.fetch("qid")) } }
     updated = profile.merge("identity_facts" => verified, "identity_facts_checked_at" => Time.current.to_i, "citizenships" => names)
+    updated = native_label_complete ? updated.merge("identity_facts_version" => 2) : updated.except("identity_facts_version")
     if profile.dig("identity_facts", "citizenship_qids") != verified["citizenship_qids"] || ids.empty?
       updated = updated.except("citizenship_flag_checked_at")
       updated["citizenship_flags"] = Array(profile["citizenship_flags"]).select { |flag| ids.include?(flag.fetch("qid")) } if profile.key?("citizenship_flags")
@@ -230,7 +232,7 @@ class CatalogPersonProfile
 
   def valid_manifest?(data)
     return false unless data.is_a?(Hash) && data["qid"] == @identity.id &&
-      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at citizenship_flags citizenship_flag_checked_at]).empty? &&
+      (data.keys - %w[qid checked_at descriptions citizenships portrait portrait_file portrait_retry_at portrait_retry_version biographies biography_checked_at identity_facts identity_facts_checked_at identity_facts_version citizenship_flags citizenship_flag_checked_at]).empty? &&
       data["checked_at"].is_a?(Integer) && data["checked_at"].positive? && data["checked_at"] <= 5.minutes.from_now.to_i
     return false unless localized?(data.fetch("descriptions", {})) { |text| text?(text, 180) } &&
       localized?(data.fetch("citizenships", {})) { |countries| countries.is_a?(Array) && countries.size <= 8 && countries.all? do |country|
@@ -247,6 +249,7 @@ class CatalogPersonProfile
             (!extract.key?("card") || (text?(extract["card"], 200) && extract["text"].include?(extract["card"])))
         end
     end
+    return false if data.key?("identity_facts_version") && (!data.key?("identity_facts") || data["identity_facts_version"] != 2)
     if data.key?("identity_facts") || data.key?("identity_facts_checked_at")
       checked = data["identity_facts_checked_at"]
       return false unless checked.is_a?(Integer) && checked.positive? && checked <= 5.minutes.from_now.to_i &&

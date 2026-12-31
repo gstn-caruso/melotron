@@ -98,7 +98,7 @@ class CatalogPersonProfilesImport
     if cache.biography_fresh?(profile) && profile["portrait_file"] && profile["portrait_retry_at"] <= Time.current.to_i
       return refresh_portrait(cache, profile)
     end
-    data = entity_data(identity.id, "descriptions|claims")
+    data = entity_data(identity.id, "descriptions|claims|labels")
     return false unless data
     descriptions = if data["descriptions"].is_a?(Hash)
       %w[es en].filter_map do |language|
@@ -110,11 +110,11 @@ class CatalogPersonProfilesImport
       profile.fetch("descriptions", {})
     end
     verified = CatalogPersonIdentityFacts.from(data, identity: identity)
-    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "identity_facts_version", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
     if verified
       # Clear previous citizenship labels immediately if the current P27 set
       # changed or is empty, before any subsequent provider request can defer.
-      facts = cache.with_identity_facts(facts, verified)
+      facts = cache.with_identity_facts(facts, verified, native_label_complete: CatalogPersonIdentityFacts.native_label_complete?(data))
     elsif !profile.key?("identity_facts")
       facts["citizenships"] = {}
     end
@@ -141,10 +141,10 @@ class CatalogPersonProfilesImport
   def enrich_identity_facts(identity, cache)
     profile = cache.details
     return false unless cache.biography_fresh?(profile) && cache.identity_facts_due?(profile)
-    data = entity_data(identity.id, "claims")
+    data = entity_data(identity.id, "claims|labels")
     verified = CatalogPersonIdentityFacts.from(data, identity: identity)
     return false unless verified
-    cache.store(cache.with_identity_facts(profile, verified), at: Time.at(profile.fetch("checked_at")))
+    cache.store(cache.with_identity_facts(profile, verified, native_label_complete: CatalogPersonIdentityFacts.native_label_complete?(data)), at: Time.at(profile.fetch("checked_at")))
   end
 
   def enrich_citizenship_flags(cache)
@@ -185,7 +185,9 @@ class CatalogPersonProfilesImport
   private
 
   def entity_data(qid, props)
-    response = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")
+    parameters = { action: "wbgetentities", ids: qid, props: props, format: "json" }
+    parameters[:languages] = "es|en" unless props.include?("labels")
+    response = @client.get(WIKIDATA, **parameters)
     return unless response.is_a?(Hash) && !response.key?("error") && response["entities"].is_a?(Hash)
     entity = response["entities"][qid]
     entity if entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing")
