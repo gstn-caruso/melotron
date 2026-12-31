@@ -1,4 +1,5 @@
 <%= form_with model: channel, url: channel.persisted? ? administration_tv_channel_path(channel) : administration_tv_path, class: "tv-admin-form", method: channel.persisted? ? :patch : :post, namespace: "channel_#{channel.id || 'new'}" do |form| %>
+  <%= hidden_field_tag :candidate_id, @candidate.id if @candidate && @channel == channel %>
   <% if channel.errors.any? %><p role="alert" class="notice is-error"><%= t("television.admin.invalid") %></p><% end %>
   <div><%= form.label :country, t("television.country") %><%= form.select :country, @country_options, { include_blank: true }, required: true %></div>
   <div><%= form.label :name, t("television.admin.name") %><%= form.text_field :name, required: true, maxlength: 100 %></div>

@@ -10,6 +10,10 @@ class CatalogResearchCooldowns
 
   def permits?(seed, now:)
     groups = seed.kind == "artist" ? %w[musicbrainz] : %w[wikidata wikipedia]
+    permits_groups?(groups, now: now)
+  end
+
+  def permits_groups?(groups, now:)
     data = read
     groups.none? { |group| data[group].is_a?(Integer) && data[group] > now.to_i }
   end

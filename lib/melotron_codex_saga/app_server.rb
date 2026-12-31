@@ -12,6 +12,7 @@ require_relative "screen_research_protocol"
 require_relative "entity_research_protocol"
 require_relative "local_music_relations_protocol"
 require_relative "director_relations_protocol"
+require_relative "television_research_protocol"
 
 module MelotronCodexSaga
   class AppServerChannel
@@ -361,7 +362,7 @@ module MelotronCodexSaga
     MODEL = "gpt-6-luna"
     EFFORT = "low"
 
-    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, journal: nil, epoch_resolver: ->(client) { ServerEpoch.read(client) }, channel_factory: nil, client_factory: ->(channel) { AppServerClient.new(channel) })
+    def initialize(quota:, section_enabled: false, section_surfaces: [], work_enabled: false, work_pilot: [], context_enabled: false, context_pilot: [], research_enabled: false, research_pilot: [], entity_research_enabled: false, entity_research_quota: nil, local_music_relations_enabled: false, local_music_relations_pilot: [], director_relations_enabled: false, director_relations_pilot: [], director_research_pilot: [], director_research_sources_factory: -> { DirectorResearchSources.new }, research_sources_factory: -> { MusicResearchSources.new }, screen_research_enabled: false, screen_research_pilot: [], screen_research_sources_factory: -> { ScreenResearchSources.new }, television_research_enabled: false, television_research_countries: [], television_research_sources_factory: -> { TelevisionResearchSources.new }, journal: nil, epoch_resolver: ->(client) { ServerEpoch.read(client) }, channel_factory: nil, client_factory: ->(channel) { AppServerClient.new(channel) })
       @quota = quota
       @section_enabled = section_enabled
       @section_surfaces = SectionProtocol.pilot_surfaces(section_surfaces)
@@ -383,6 +384,9 @@ module MelotronCodexSaga
       @screen_research_enabled = screen_research_enabled
       @screen_research_pilot = ScreenResearchProtocol.pilot_ids(screen_research_pilot)
       @screen_research_sources_factory = screen_research_sources_factory
+      @television_research_enabled = television_research_enabled
+      @television_research_countries = TelevisionResearchProtocol.countries(television_research_countries)
+      @television_research_sources_factory = television_research_sources_factory
       @journal = journal
       @epoch_resolver = epoch_resolver
       @production_channel = channel_factory.nil?
@@ -483,6 +487,24 @@ module MelotronCodexSaga
       generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract, attempt: attempt)
     rescue Unavailable => error
       raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain))
+    end
+
+    def television_research_allowed?(data)
+      @television_research_enabled && Protocol.exact_keys?(data, ["country"]) &&
+        @television_research_countries.include?(data["country"])
+    end
+
+    def generate_television_research(data)
+      attempt = { "turn_started" => false, "tokens" => nil }
+      raise Unavailable unless television_research_allowed?(data)
+      research = TelevisionResearch.new(data.fetch("country"), sources: @television_research_sources_factory.call)
+      contract = TelevisionResearchProtocol
+      result = generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract,
+        research: research, quota: @quota, attempt: attempt)
+      contract.validate_receipt(data, { "publication" => result, "attempt" => attempt })
+    rescue Unavailable => error
+      raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain),
+        cooldown: (error if error.is_a?(ProviderCooldown)))
     end
 
     def generate_entity_research(data)

@@ -3,11 +3,8 @@
 # must inspect and reset explicitly. The row itself is never blindly retried.
 class CatalogResearchSchedule
   TTL = 30.days
-  MAX_DAY = 120
-  DEFAULT_DAY = 24
-  MAX_HOUR = 20
   attr_reader :last_outcome
-  PREFIX = "entity:"
+  PREFIX = CatalogResearchAdmission::PREFIX
   def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) })
     @source, @inventory, @model_factory, @sleeper, @cooldowns = source, inventory, model_factory, sleeper, cooldowns
   end
@@ -18,9 +15,9 @@ class CatalogResearchSchedule
     CatalogProviderLookupLock.synchronize do
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
-      return if blocked?
+      return if CatalogResearchAdmission.new.blocked?
       @last_outcome = :budget
-      return unless budget_available?(now)
+      return unless CatalogResearchAdmission.new.available?(now: now)
       @last_outcome = :idle
       return if refresh_director_relations(now)
       seed = due_seed(now)
@@ -42,11 +39,11 @@ class CatalogResearchSchedule
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
       row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
-      return unless row && !blocking_rows.where.not(id: row.id).exists? && !blocking_director_plans.exists?
+      return unless row && !CatalogResearchAdmission.new.blocked?(except_research_id: row.id)
       review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
       return unless row.reviewed_transport_attempt(review)
       @last_outcome = :budget
-      return unless budget_available?(now)
+      return unless CatalogResearchAdmission.new.available?(now: now)
       @last_outcome = :idle
       seed = @inventory.seeds.find { |value| value.kind == kind && value.id == seed_id }
       return unless seed && @cooldowns.permits?(seed, now: now)
@@ -73,38 +70,8 @@ class CatalogResearchSchedule
     end
   end
 
-  def budget_available?(now)
-    attempts_since(now.utc.beginning_of_day) < daily_limit && attempts_since(now - 1.hour, cover_end: true) < MAX_HOUR
-  end
-
   def rows
     PublicWorkResearch.where("input_signature LIKE ?", "#{PREFIX}%")
-  end
-
-  def blocked?
-    blocking_rows.exists? || blocking_director_plans.exists?
-  end
-
-  def blocking_rows
-    rows.where(state: "running")
-      .or(rows.where(state: "failed").where.not(seed_kind: "director"))
-      .or(rows.where(state: "failed", seed_kind: "director", blocking_failure: true))
-  end
-
-  def blocking_director_plans
-    DirectorRelationPlan.where(state: "running").or(DirectorRelationPlan.where(state: "failed", blocking_failure: true))
-  end
-
-  def attempts_since(since, cover_end: false)
-    # New general attempts are durable even across host restarts. Old general
-    # claims predating telemetry still count conservatively, without counting
-    # the same dossier twice.
-    ledger = PublicWorkResearchAttempt.all
-    legacy = rows.where.not(id: ledger.select(:public_work_research_id))
-    # Hourly admission happened somewhere between claim and finish; using
-    # both endpoints is conservative around a slow turn/window boundary.
-    current = cover_end ? ledger.where("started_at >= ? OR finished_at >= ?", since, since) : ledger.where("started_at >= ?", since)
-    current.count + legacy.where("attempted_at >= ?", since).count + DirectorRelationPlan.where("attempted_at >= ?", since).count
   end
 
   # Same bounded scheduler and provider lock, not one job per director.
@@ -125,11 +92,6 @@ class CatalogResearchSchedule
     @last_outcome = :failed if plan&.state == "failed"
     @last_outcome = :published if result
     true
-  end
-
-  def daily_limit
-    requested = Integer(ENV.fetch("MELOTRON_ENTITY_RESEARCH_DAILY_LIMIT", DEFAULT_DAY.to_s), exception: false)
-    requested&.between?(1, MAX_DAY) ? requested : 0
   end
 
   def signature(seed) = "#{PREFIX}#{seed.signature}"

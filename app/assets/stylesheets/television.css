@@ -45,3 +45,6 @@ a.tv-map-country:hover, .tv-map-country.selected { fill: var(--accent); stroke: 
 .tv-admin-form label { display: inline-block; margin-bottom: 5px; }
 .tv-admin-form input:not([type=checkbox]):not([type=submit]), .tv-admin-form select { width: 100%; min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
 .tv-admin-form .notice { grid-column: 1 / -1; }
+
+.tv-research-candidate { padding-block: 12px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.tv-research-candidate form { display: inline-block; }

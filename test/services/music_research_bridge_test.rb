@@ -361,6 +361,57 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_equal 6, sources.calls.size
   end
 
+  test "TV job uses the same isolated bridge and official attempt receipt without exposing an active channel" do
+    row = {"country"=>"AR", "qid"=>"Q123", "name"=>"Fixture station", "official_url"=>"https://fixture.example/live",
+      "provider"=>"youtube_video", "provider_id"=>"abcdefghijk", "source_url"=>"https://www.wikidata.org/wiki/Q123"}
+    sources = Object.new
+    sources.define_singleton_method(:candidates) { |country| raise "wrong country" unless country == "AR"; [row] }
+    channel = Channel.new(callbacks:[callback("television_candidates",{},10), usage(TOKENS)],
+      selection:{"selection"=>["Q123:youtube_video:abcdefghijk"]})
+    provider = AppServer.new(quota:quota, television_research_enabled:true, television_research_countries:["AR"],
+      television_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    keys = %w[MELOTRON_TV_RESEARCH_ENABLED MELOTRON_TV_RESEARCH_SOCKET MELOTRON_TV_RESEARCH_COUNTRIES]
+    previous = ENV.to_h.slice(*keys)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir,"test.sock")
+      ENV.update("MELOTRON_TV_RESEARCH_ENABLED"=>"1","MELOTRON_TV_RESEARCH_SOCKET"=>path,"MELOTRON_TV_RESEARCH_COUNTRIES"=>"AR")
+      server = Thread.new { BridgeServer.new(path:path, provider:provider).run }
+      begin
+        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
+        assert ResearchTelevisionChannelsJob.perform_now(country:"AR")
+        attempt = TelevisionResearchAttempt.sole
+        assert_equal "completed", attempt.state
+        assert_equal TOKENS, attempt.tokens
+        assert_equal "pending", TelevisionChannelCandidate.sole.state
+        refute TelevisionChannel.exists?(official_url:row["official_url"])
+        start = channel.requests.find { |message| message[:method]=="thread/start" }.fetch(:params)
+        assert_equal ["television_candidates"], start.fetch(:dynamicTools).pluck(:name)
+        assert_equal "gpt-6.2-sol", start.fetch(:model)
+        refute start.fetch(:allowProviderModelFallback)
+        assert_equal 1, channel.requests.count { |message| message[:method]=="turn/start" }
+      ensure
+        server.kill
+        server.join
+      end
+    end
+  ensure
+    keys.each { |key| ENV[key]=previous[key] }
+  end
+
+  test "TV pilot refuses unconfigured countries and never borrows the entity null-secondary exception" do
+    data = TelevisionResearchProtocol.inventory(TelevisionResearchProtocol.request(country:"AR"))
+    denied = Channel.new(callbacks:[], selection:{"selection"=>[]}, secondary:nil)
+    permissive = IncludedQuota.new(account:"fake-account", verified:true, allow_reported_null_secondary:true)
+    app = AppServer.new(quota:quota, entity_research_quota:permissive, television_research_enabled:true,
+      television_research_countries:["AR"], channel_factory:-> { denied })
+    error = assert_raises(EntityResearchFailure) { app.generate_television_research(data) }
+    refute error.attempt.fetch("turn_started")
+    refute denied.requests.any? { |message| message[:method]=="thread/start" }
+    assert_raises(EntityResearchFailure) { app.generate_television_research({"country"=>"VE"}) }
+    disabled = AppServer.new(quota:quota, channel_factory:-> { raise "unexpected connection" })
+    assert_raises(EntityResearchFailure) { disabled.generate_television_research(data) }
+  end
+
   private
 
   def usage(counters, thread: "thread", turn: "turn")
