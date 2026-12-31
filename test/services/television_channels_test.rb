@@ -38,10 +38,13 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
 
   test "only an explicitly supported broadcaster embed provider is accepted" do
     map = TelevisionMap.new
-    authorized = row(official_embed: "camara", authorized: true)
+    authorized = row(country: "BR", name: "TV Câmara", official_url: "https://www.camara.leg.br/tv/como-sintonizar", official_embed: "camara", authorized: true)
     channel = TelevisionChannel.from(authorized, map: map)
     assert_equal "camara", channel.embed_provider
-    assert_equal "https://www2.camara.leg.br", channel.embed_origin
+    assert_equal "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html", channel.frame_source
+    assert_nil TelevisionChannel.from(authorized.merge("country" => "AR"), map: map, local: true)
+    brasil = row(country: "BR", name: "TV Brasil", official_url: "https://tvbrasil.ebc.com.br/webtv/", official_embed: "tvbrasil", authorized: true)
+    assert_equal "https://aovivo.ebc.com.br/embed-tvbrasil.html", TelevisionChannel.from(brasil, map: map).frame_source
     assert_nil TelevisionChannel.from(authorized.merge("official_embed" => "https://example.com/embed"), map: map, local: true)
     assert_nil TelevisionChannel.from(authorized.except("authorized"), map: map, local: true)
     assert_nil TelevisionChannel.from(authorized.merge("youtube_id" => "hw4uHyct4vg"), map: map, local: true)

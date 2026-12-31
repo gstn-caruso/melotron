@@ -123,3 +123,16 @@ test("explicit official TV Câmara provider loads only its documented fixed embe
   assert.equal(f.frames[0].removed, true);
   assert.equal(f.frames.length, 1);
 });
+
+test("TV Brasil direct official embed uses only the published fixed path", () => {
+  const f = fixture();
+  f.button.dataset.tvProvider = "tvbrasil";
+  f.button.dataset.tvEmbed = "tvbrasil";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 1);
+  assert.equal(f.frames[0].src, "https://aovivo.ebc.com.br/embed-tvbrasil.html");
+  f.button.dataset.tvProvider = "camara";
+  f.button.dispatchEvent(new Event("click"));
+  assert.equal(f.frames.length, 1);
+  assert.equal(f.frames[0].removed, true);
+});

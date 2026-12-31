@@ -60,9 +60,10 @@ class TelevisionPlayer {
   #embed(button) {
     const id = button.dataset.tvEmbed;
     const provider = button.dataset.tvProvider || "youtube";
+    const official = { camara: "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html", tvbrasil: "https://aovivo.ebc.com.br/embed-tvbrasil.html" };
     const source = provider === "youtube" && id.length === 11 && /^[A-Za-z0-9_-]{11}$/.test(id)
       ? `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1`
-      : provider === "camara" && id === "camara" ? "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html" : null;
+      : provider === id && Object.hasOwn(official, id) ? official[id] : null;
     if (!source) {
       this.#message(this.root.dataset.tvError);
       return;

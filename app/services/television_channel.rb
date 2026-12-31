@@ -3,7 +3,12 @@ require "uri"
 # A channel has an official destination, with an optional independently
 # authorized direct stream. Neither is requested by the Rails server.
 class TelevisionChannel < Data.define(:country, :name, :official_url, :stream_url, :mime_type, :youtube_id, :official_embed)
-  OFFICIAL_EMBEDS = { "camara" => "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html" }.freeze
+  OFFICIAL_EMBEDS = {
+    "camara" => { country: "BR", name: "TV Câmara", page: "https://www.camara.leg.br/tv/como-sintonizar",
+      player: "https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html" }.freeze,
+    "tvbrasil" => { country: "BR", name: "TV Brasil", page: "https://tvbrasil.ebc.com.br/webtv/",
+      player: "https://aovivo.ebc.com.br/embed-tvbrasil.html" }.freeze
+  }.freeze
   FORMATS = { ".m3u8" => "application/vnd.apple.mpegurl", ".mp4" => "video/mp4", ".webm" => "video/webm" }.freeze
 
   def self.from(row, map:, local: false)
@@ -20,7 +25,8 @@ class TelevisionChannel < Data.define(:country, :name, :official_url, :stream_ur
       return unless row["authorized"] == true && youtube_id.is_a?(String) && youtube_id.match?(/\A[A-Za-z0-9_-]{11}\z/)
     elsif row.key?("official_embed")
       official_embed = row["official_embed"]
-      return unless row["authorized"] == true && OFFICIAL_EMBEDS.key?(official_embed)
+      embed = OFFICIAL_EMBEDS[official_embed]
+      return unless row["authorized"] == true && embed && embed.values_at(:country, :name, :page) == [country.code, name, official.to_s]
     elsif row.key?("stream_url")
       return unless local && row["authorized"] == true
       stream = public_https(row["stream_url"])
@@ -51,9 +57,9 @@ class TelevisionChannel < Data.define(:country, :name, :official_url, :stream_ur
   def embed_provider = youtube_id.present? ? "youtube" : official_embed
   def embed_reference = youtube_id || official_embed
 
-  def embed_origin
-    return "https://www.youtube.com" if youtube_id.present?
-    "https://#{URI.parse(OFFICIAL_EMBEDS.fetch(official_embed)).host}" if official_embed
+  def frame_source
+    return "https://www.youtube.com/embed/" if youtube_id.present?
+    OFFICIAL_EMBEDS.fetch(official_embed).fetch(:player) if official_embed
   end
 
   def stream_origin = direct? ? "https://#{URI.parse(stream_url).host}" : nil

@@ -21,7 +21,7 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "details.tv-external:not([open])"
     assert_select "svg a.can-play[href='/tv?pais=AR']"
     assert_select "svg a.can-play[href='/tv?pais=ES']", count: 0
-    assert_includes response.headers["Content-Security-Policy"], "frame-src https://www.youtube.com"
+    assert_includes response.headers["Content-Security-Policy"], "frame-src https://www.youtube.com/embed/"
     get "/tv", params: { pais: "ES" }
     assert_response :success
     assert_select "#tv-country-title", text: "España"
@@ -35,10 +35,11 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     get "/tv", params: { pais: "BR" }
     assert_response :success
     assert_select ".tv-primary-list button[data-tv-provider=camara][data-tv-embed=camara]", text: "Ver señal"
-    assert_select ".tv-external-list a[href='https://tvbrasil.ebc.com.br/webtv/']"
+    assert_select ".tv-primary-list button[data-tv-provider=tvbrasil][data-tv-embed=tvbrasil]", text: "Ver señal"
+    assert_select ".tv-external-list a[href='https://tvbrasil.ebc.com.br/webtv/']", count: 0
     assert_select "svg a.can-play[href='/tv?pais=BR']"
     assert_select "iframe", count: 0
-    assert_equal "frame-src https://www2.camara.leg.br", response.headers["Content-Security-Policy"].split(";").first
+    assert_equal "frame-src https://aovivo.ebc.com.br/embed-tvbrasil.html https://www2.camara.leg.br/camaranoticias/tv/embedAoVivo.html", response.headers["Content-Security-Policy"].split(";").first
   end
   test "empty country and malformed country remain honest; direct configuration never preloads" do
     profile = Profile.create!(name: "TV fixture local")
@@ -61,7 +62,7 @@ class TelevisionTest < ActionDispatch::IntegrationTest
     assert_select "video[preload=none][hidden][src]", count: 0
     assert_select "video[preload=none][hidden]", count: 1
     assert_includes response.headers["Content-Security-Policy"], "media-src 'self' https://example.com"
-    assert_equal "frame-src https://www.youtube.com", response.headers["Content-Security-Policy"].split(";").first
+    assert_equal "frame-src https://www.youtube.com/embed/", response.headers["Content-Security-Policy"].split(";").first
     assert_select "iframe, video[src], source[src], img[src^='https://']", count: 0
     assert_select ".tv-channel-list a[href='https://example.com/channel'][rel='noopener noreferrer']"
     get "/tv", params: { pais: "ES" }

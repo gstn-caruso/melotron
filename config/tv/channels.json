@@ -2,7 +2,7 @@
   {"country":"AR","name":"Canal 7","official_url":"https://www.canal7.com.ar/vivo"},
   {"country":"AR","name":"TN","official_url":"https://tn.com.ar/envivo/24hs/"},
   {"country":"AR","name":"C5N","official_url":"https://www.c5n.com/vivo"},
-  {"country":"BR","name":"TV Brasil","official_url":"https://tvbrasil.ebc.com.br/webtv/"},
+  {"country":"BR","name":"TV Brasil","official_url":"https://tvbrasil.ebc.com.br/webtv/","official_embed":"tvbrasil","authorized":true},
   {"country":"CL","name":"TVN","official_url":"https://www.tvn.cl/en-vivo"},
   {"country":"CL","name":"TV Chile","official_url":"https://www.tvn.cl/tvchile"},
   {"country":"CL","name":"NTV","official_url":"https://www.tvn.cl/senal-ntv"},
