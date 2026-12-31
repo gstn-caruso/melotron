@@ -379,10 +379,10 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_response :success
-    assert_select "#home-directors a[href=?] img[src=?][alt=?]", link, media_art_path(popular, poster: 1, cache: 1), "Afiche de Faro"
+    assert_select "#home-directors a[href=?] img[src=?][alt=?]", link, media_art_path(popular, cover_only: 1), "Afiche de Faro"
     assert_select "#home-directors a[href=?] .card-title", link, text: "Fixture Director"
     assert_select "#home-directors a[href=?] .card-meta", link, count: 0
-    get media_art_path(popular, poster: 1, cache: 1)
+    get media_art_path(popular, cover_only: 1)
     assert_response :success
     assert_equal bytes, response.body.b
 
@@ -390,7 +390,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert profile.store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: bytes)
     get catalog_home_path
     assert_select "#home-directors a[href=?] img[src=?]", link, catalog_person_portrait_path(provider: identity.provider, id: identity.id)
-    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(popular, poster: 1, cache: 1), count: 0
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(popular, cover_only: 1), count: 0
   ensure
     Array(paths).each { |path| FileUtils.rm_f(path) }
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
@@ -411,17 +411,53 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     %w[A.png B.png].each { |file| File.binwrite(File.join(@root, file), bytes) }
     link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
     get catalog_home_path
-    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(first, cache: 1)
-    get media_art_path(first, cache: 1)
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(first, cover_only: 1)
+    get media_art_path(first, cover_only: 1)
     assert_response :success
     assert_equal bytes, response.body.b
     File.unlink(File.join(@root, "A.png"))
     get catalog_home_path
-    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(second, cache: 1)
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(second, cover_only: 1)
     File.unlink(File.join(@root, "B.png"))
     get catalog_home_path
     assert_select "#home-directors a[href=?] img", link, count: 0
     assert_select "#home-directors a[href=?] .card-fallback", link, count: 1
+  end
+
+  test "invalid artwork cannot win and a lost poster resource cannot deliver a cached video frame" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654326")
+    person = credit(identity.id, "Poster Director").merge("gender_claims" => ["Q6581072"])
+    invalid = @film
+    invalid.update!(artwork_path: "invalid.png", imdb_rating: 9)
+    valid = film("Valid cover", imdb_rating: 7)
+    [invalid, valid].each { |entry| entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [person] } }) }
+    bytes = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    poster = "#{CommercialPosters.destination(valid)}.webp"
+    FileUtils.mkdir_p(File.dirname(poster))
+    File.binwrite(poster, bytes)
+    frame = MediaFiles.new(valid, @source).send(:artifact_path, "backdrop.webp")
+    FileUtils.mkdir_p(frame.dirname)
+    frame.binwrite(bytes)
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    ["not an image", ""].each do |bad|
+      File.binwrite(File.join(@root, "invalid.png"), bad)
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_select "#home-directors a[href=?] img[alt=?]", link, "Afiche de Valid cover"
+    end
+    url = css_select("#home-directors a[href='#{link}'] img").sole["src"]
+    get url
+    assert_response :success
+    assert_equal bytes, response.body.b
+    File.unlink(poster)
+    get url
+    assert_response :not_found
+    File.binwrite(poster, bytes)
+    ProfileMoviePreferences.new(@profile).update!(valid, "hide")
+    get url
+    assert_response :not_found
+  ensure
+    FileUtils.rm_f(poster) if poster
+    FileUtils.rm_f(frame) if frame
   end
 
   test "daily job imports due director profiles within its existing optional bounded provider run" do
