@@ -120,7 +120,7 @@ class CatalogPersonIdentityFacts
     label.is_a?(Hash) && label["language"] == language && self.class.native_name?({ "property" => "P1559", "language" => language, "text" => label["value"] })
   end
 
-  def native_variant_language(candidates = native_candidates)
+  def native_variant_language(candidates)
     candidates.first.fetch("language") if candidates.size > 1 && candidates.none?(&:nil?) && candidates.pluck("language").uniq.one?
   end
 
@@ -133,6 +133,8 @@ class CatalogPersonIdentityFacts
     match = candidates.find { |candidate| candidate["text"] == label["value"] }
     match&.merge("selection" => "label")
   end
+
+  private :native_candidates, :native_label_complete?, :native_variant_language, :native_name
 
   def read(labels: nil)
     candidates = native_candidates
