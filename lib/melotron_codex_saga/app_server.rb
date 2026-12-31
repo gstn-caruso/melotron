@@ -490,12 +490,12 @@ module MelotronCodexSaga
     end
 
     def television_research_allowed?(data)
-      @television_research_enabled && Protocol.exact_keys?(data, %w[country cursor known]) &&
+      @television_research_enabled && Protocol.exact_keys?(data, %w[country cursor known observed]) &&
         @television_research_countries.include?(data["country"])
     end
 
     def television_research_ready_countries(data)
-      allowed = data.fetch("countries").select { |country| television_research_allowed?({"country"=>country,"cursor"=>nil,"known"=>[]}) }
+      allowed = data.fetch("countries").select { |country| television_research_allowed?({"country"=>country,"cursor"=>nil,"known"=>[],"observed"=>nil}) }
       return [] if allowed.empty? || !@journal
       @journal.permit!
       channel = @channel_factory.call

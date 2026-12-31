@@ -592,11 +592,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161300) do
     t.datetime "finished_at"
     t.string "cursor_start"
     t.string "cursor_next"
+    t.string "observation_digest"
+    t.json "observed_identities"
     t.boolean "blocking_failure", default: false, null: false
     t.boolean "turn_started"
     t.json "tokens"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["country", "cursor_start", "state", "id"], name: "index_tv_attempt_page_observation"
     t.index ["country", "started_at"], name: "index_television_research_attempts_on_country_and_started_at"
     t.index ["started_at"], name: "index_television_research_attempts_on_started_at"
   end

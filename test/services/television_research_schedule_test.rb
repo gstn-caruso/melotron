@@ -16,11 +16,14 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
     def automatic? = true
     def ready_countries(requested:) = requested.select { |country| allows?(country) }
     def allows?(country) = countries.include?(country)
-    def generate(country:, cursor:nil, known:[])
+    def generate(country:, cursor:nil, known:[], observed:nil)
       @calls << country
       raise @failure if @failure
       @attempt_metrics = {"turn_started"=>true,"tokens"=>nil}
-      {"candidates"=>@result.reject { |row| known.include?(MelotronCodexSaga::TelevisionResearchProtocol.provider_identity(row)) },"next_cursor"=>nil}
+      contract = MelotronCodexSaga::TelevisionResearchProtocol
+      observation = contract.observation({"stations"=>@result.pluck("qid").uniq.sort,"rows"=>@result,"next_cursor"=>nil})
+      data = {"known"=>known,"observed"=>observed}
+      {"candidates"=>@result.select { |row| contract.new_identity?(data,row) },"next_cursor"=>nil,"observation"=>observation}
     end
   end
 
@@ -102,20 +105,20 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
   test "durable cursor advances on a no-new result but not a failed transport" do
     model = Model.new(result:[])
     seen = []
-    model.define_singleton_method(:generate) do |country:,cursor:,known:|
+    model.define_singleton_method(:generate) do |country:,cursor:,known:,observed: nil|
       seen << [country,cursor,known]
       @attempt_metrics = {"turn_started"=>false,"tokens"=>nil}
-      {"candidates"=>[],"next_cursor"=>"Q4"}
+      {"candidates"=>[],"next_cursor"=>"Q4","observation"=>{"digest"=>"a"*64,"identities"=>[]}}
     end
     assert scheduler(model).tick(country:"AR",now:NOW)
     assert_equal "Q4", TelevisionResearchAttempt.sole.cursor_next
     original_known = seen.first.last
-    model.define_singleton_method(:generate) { |country:,cursor:,known:| seen << [country,cursor,known]; raise MelotronCodexSaga::NotSubmitted }
+    model.define_singleton_method(:generate) { |country:,cursor:,known:,observed: nil| seen << [country,cursor,known]; raise MelotronCodexSaga::NotSubmitted }
     refute scheduler(model).tick(country:"AR",now:NOW+8.days)
     assert_equal ["AR","Q4",original_known], seen.last
     assert_nil TelevisionResearchAttempt.last.cursor_next
-    model.define_singleton_method(:generate) do |country:,cursor:,known:|
-      seen << [country,cursor,known]; @attempt_metrics={"turn_started"=>false,"tokens"=>nil}; {"candidates"=>[],"next_cursor"=>nil}
+    model.define_singleton_method(:generate) do |country:,cursor:,known:,observed: nil|
+      seen << [country,cursor,known]; @attempt_metrics={"turn_started"=>false,"tokens"=>nil}; {"candidates"=>[],"next_cursor"=>nil,"observation"=>{"digest"=>"b"*64,"identities"=>[]}}
     end
     assert scheduler(model).tick(country:"AR",now:NOW+16.days)
     assert_equal ["AR","Q4",original_known], seen.last
@@ -136,6 +139,62 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
     assert_equal "*",ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml")).fetch("production").fetch("workers").sole.fetch("queues")
   ensure
     keys.each { |key| ENV[key] = old[key] }
+  end
+
+
+  test "complete rotation remembers unselected evidence beyond the recent global identity limit" do
+    pages = [0, 4, 8, 12].map do |offset|
+      stations = (offset...[offset+4,13].min).map { |i| "Q#{100+i}" }
+      rows = stations.flat_map do |qid|
+        index = qid.delete_prefix("Q").to_i
+        [0, 1, 2].map do |variant|
+          CANDIDATE.merge("qid"=>qid,"source_url"=>"https://www.wikidata.org/wiki/#{qid}",
+            "provider"=>variant==2 ? "youtube_channel" : "youtube_video",
+            "provider_id"=>variant==2 ? format("UC%022d",index) : format("tv%09d",index*3+variant))
+        end
+      end
+      {"stations"=>stations,"rows"=>rows,"next_cursor"=>offset==12 ? nil : stations.last}
+    end
+    source = Object.new
+    source.define_singleton_method(:page) { |_,cursor:| pages.fetch({nil=>0,"Q103"=>1,"Q107"=>2,"Q111"=>3}.fetch(cursor)) }
+    model = Model.new(result:[])
+    turns = []
+    model.define_singleton_method(:generate) do |country:,cursor:,known:,observed: nil|
+      data = {"country"=>country,"cursor"=>cursor,"known"=>known,"observed"=>observed}
+      research = TelevisionResearch.new(data,sources:source)
+      if (empty = research.prepare)
+        @attempt_metrics = {"turn_started"=>false,"tokens"=>nil}
+        empty
+      else
+        references = research.call("television_candidates",{}).map { |row| row.fetch("reference") }
+        turns << references
+        @attempt_metrics = {"turn_started"=>true,"tokens"=>nil}
+        research.publish("selection"=>references.first(8))
+      end
+    end
+    4.times { |index| assert scheduler(model).tick(country:"AR",now:NOW+index*8.days) }
+    assert_equal [12,12,12,3],turns.map(&:size)
+    assert_equal 27,TelevisionChannelCandidate.count
+    assert scheduler(model).tick(country:"AR",now:NOW+32.days)
+    assert_equal 4,turns.size
+    assert_equal false,TelevisionResearchAttempt.last.turn_started
+    assert_equal 12,TelevisionResearchAttempt.last.observed_identities.size
+    assert_equal "Q103",TelevisionResearchAttempt.last.cursor_next
+    # A failed next page neither replaces its prior observation nor advances the cursor.
+    previous = TelevisionResearchAttempt.where(cursor_start:"Q103",state:"completed").sole
+    failing = Model.new(result:[],failure:MelotronCodexSaga::NotSubmitted.new)
+    refute scheduler(failing).tick(country:"AR",now:NOW+40.days)
+    assert_nil TelevisionResearchAttempt.last.observation_digest
+    assert_nil TelevisionResearchAttempt.last.cursor_next
+    assert scheduler(model).tick(country:"AR",now:NOW+48.days)
+    assert_equal previous.observation_digest,TelevisionResearchAttempt.last.observation_digest
+    assert_equal 4,turns.size
+    assert scheduler(model).tick(country:"AR",now:NOW+56.days)
+    assert scheduler(model).tick(country:"AR",now:NOW+64.days)
+    pages.first["rows"][-2] = pages.first["rows"][-2].merge("provider_id"=>"newvideo001")
+    assert scheduler(model).tick(country:"AR",now:NOW+72.days)
+    assert_equal 5,turns.size
+    assert_equal ["Q103:youtube_video:newvideo001"],turns.last
   end
 
   test "unknown outcome blocks both schedulers; malformed publication never partially persists" do

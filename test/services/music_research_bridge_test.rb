@@ -388,9 +388,9 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     row = {"country"=>"AR","qid"=>"Q123","name"=>"Fixture station","official_url"=>"https://fixture.example/live",
       "provider"=>"youtube_video","provider_id"=>"abcdefghijk","source_url"=>"https://www.wikidata.org/wiki/Q123"}
     sources = Object.new
-    sources.define_singleton_method(:page) do |country,cursor:,known:|
+    sources.define_singleton_method(:page) do |country,cursor:|
       raise "wrong country" unless country=="AR"
-      {"rows"=>[row],"next_cursor"=>"Q999"}
+      {"stations"=>%w[Q123 Q4 Q5 Q999],"rows"=>[row],"next_cursor"=>"Q999"}
     end
     status = TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
     turn = TVResearchChannel.new(callbacks:[callback("television_candidates",{},10),usage(TOKENS)],
@@ -432,7 +432,7 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
   end
 
   test "TV readiness rejects secondary null, changed epoch and absent journal without writing or opening a thread" do
-    data = {"country"=>"AR","cursor"=>nil,"known"=>[]}
+    data = {"country"=>"AR","cursor"=>nil,"known"=>[],"observed"=>nil}
     denied = TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]},secondary:nil)
     permissive = IncludedQuota.new(account:"fake-account",verified:true,allow_reported_null_secondary:true)
     Dir.mktmpdir do |dir|
@@ -460,15 +460,17 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
 
   test "TV empty page advances without a thread or a new journal intent" do
     source=Object.new
-    source.define_singleton_method(:page){|country,cursor:,known:| {"rows"=>[],"next_cursor"=>"Q99"}}
+    source.define_singleton_method(:page){|country,cursor:| {"stations"=>%w[Q1 Q2 Q3 Q99],"rows"=>[],"next_cursor"=>"Q99"}}
     channel=TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
     Dir.mktmpdir do |dir|
       with_tv_journal(dir) do |journal,path|
         original=File.read(path)
         provider=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH},television_research_enabled:true,
           television_research_countries:["AR"],television_research_sources_factory:-> {source},channel_factory:-> {channel})
-        packet=provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[]})
-        assert_equal({"candidates"=>[],"next_cursor"=>"Q99"},packet.fetch("publication"))
+        packet=provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[],"observed"=>nil})
+        assert_equal [],packet.dig("publication","candidates")
+        assert_equal "Q99",packet.dig("publication","next_cursor")
+        assert_empty packet.dig("publication","observation","identities")
         assert_equal({"turn_started"=>false,"tokens"=>nil},packet.fetch("attempt"))
         refute channel.requests.any?{|msg|%w[thread/start turn/start].include?(msg[:method])}
         assert_equal original,File.read(path)
@@ -481,7 +483,7 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
       "provider_id"=>"abcdefghijk","source_url"=>"https://www.wikidata.org/wiki/Q123"}
     source=Object.new
     calls=[]
-    source.define_singleton_method(:page){|country,cursor:,known:|calls<<country;{"rows"=>[row],"next_cursor"=>"Q99"}}
+    source.define_singleton_method(:page){|country,cursor:|calls<<country;{"stations"=>%w[Q123 Q2 Q3 Q99],"rows"=>[row],"next_cursor"=>"Q99"}}
     channel=TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
     original_send=channel.method(:send_message)
     channel.define_singleton_method(:send_message) do |message|
@@ -495,13 +497,96 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
         previous=File.read(path)
         provider=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH},television_research_enabled:true,
           television_research_countries:["AR"],television_research_sources_factory:-> {source},channel_factory:-> {channel})
-        error=assert_raises(EntityResearchFailure){provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[]})}
+        error=assert_raises(EntityResearchFailure){provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[],"observed"=>nil})}
         assert_equal ["AR"],calls
         refute error.attempt.fetch("turn_started")
         refute channel.requests.any?{|msg|%w[thread/start turn/start].include?(msg[:method])}
         assert_equal previous,File.read(path)
       end
     end
+  end
+
+
+  test "TV status refuses exhausted host capacity without claiming a call or changing the journal" do
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        provider=Object.new
+        ready_calls=[]
+        provider.define_singleton_method(:television_research_ready_countries) { |data| ready_calls << data; data.fetch("countries") }
+        provider.define_singleton_method(:television_research_allowed?) { |_| true }
+        provider.define_singleton_method(:generate_television_research) do |data|
+          research=TelevisionResearch.new(data,sources:Object.new.tap do |source|
+            source.define_singleton_method(:page) { |_,cursor:| {"stations"=>[],"rows"=>[],"next_cursor"=>nil} }
+          end)
+          {"publication"=>research.prepare,"attempt"=>{"turn_started"=>false,"tokens"=>nil}}
+        end
+        bridge=BridgeServer.new(path:File.join(dir,"test.sock"),provider:provider,journal:journal)
+        status_request=TelevisionResearchProtocol.status_request(countries:["AR"])
+        original=File.binread(path)
+        3.times { assert_equal ["AR"], bridge_packet(bridge,status_request).dig("result","ready_countries") }
+        BridgeServer::MAX_CALLS_PER_HOUR.times do
+          assert bridge_packet(bridge,TelevisionResearchProtocol.request(country:"AR")).key?("result")
+        end
+        assert_equal [],bridge_packet(bridge,status_request).dig("result","ready_countries")
+        assert_equal 3,ready_calls.size
+        assert_equal "entity_research_failed",bridge_packet(bridge,TelevisionResearchProtocol.request(country:"AR"))["error"]
+        assert_equal original,File.binread(path)
+      end
+    end
+  end
+
+  test "an unexpected TV status failure leaves journal byte-for-byte unchanged and does not hold generation" do
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        provider=Object.new
+        provider.define_singleton_method(:television_research_ready_countries) { |_| nil.fetch("malformed") }
+        bridge=BridgeServer.new(path:File.join(dir,"test.sock"),provider:provider,journal:journal)
+        request=TelevisionResearchProtocol.status_request(countries:["AR"])
+        original=File.binread(path)
+        assert_equal "unavailable",bridge_packet(bridge,request)["error"]
+        assert_equal original,File.binread(path)
+        provider.define_singleton_method(:television_research_ready_countries) { |data| data.fetch("countries") }
+        assert_equal ["AR"],bridge_packet(bridge,request).dig("result","ready_countries")
+        assert_equal original,File.binread(path)
+      end
+    end
+  end
+
+
+  test "malformed account response through the actual AppServer readiness path cannot write a hold" do
+    broken=TVResearchChannel.new(callbacks:[],selection:{})
+    original_send=broken.method(:send_message)
+    broken.define_singleton_method(:send_message) do |message|
+      original_send.call(message)
+      @messages.last["result"] = nil if message[:method]=="account/rateLimits/read"
+    end
+    ready=TVResearchChannel.new(callbacks:[],selection:{})
+    channels=[broken,ready]
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        provider=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH},
+          television_research_enabled:true,television_research_countries:["AR"],channel_factory:-> {channels.shift})
+        bridge=BridgeServer.new(path:File.join(dir,"test.sock"),provider:provider,journal:journal)
+        request=TelevisionResearchProtocol.status_request(countries:["AR"])
+        original=File.binread(path)
+        packet=bridge_packet(bridge,request)
+        refute_includes Array(packet.dig("result","ready_countries")),"AR"
+        assert_equal original,File.binread(path)
+        assert_equal ["AR"],bridge_packet(bridge,request).dig("result","ready_countries")
+        assert_equal original,File.binread(path)
+        refute (broken.requests+ready.requests).any? { |msg| %w[thread/start turn/start].include?(msg[:method]) }
+      end
+    end
+  end
+
+  def bridge_packet(bridge, envelope)
+    left,right=UNIXSocket.pair
+    left.write(JSON.generate(envelope)+"\n")
+    bridge.handle(right)
+    JSON.parse(left.gets)
+  ensure
+    left&.close
+    right&.close
   end
 
   test "only a pre-write socket failure proves a request was not submitted" do

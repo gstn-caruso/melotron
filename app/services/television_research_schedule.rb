@@ -55,16 +55,17 @@ class TelevisionResearchSchedule
   def perform(country, now)
     contract = MelotronCodexSaga::TelevisionResearchProtocol
     cursor = TelevisionResearchAttempt.where(country:country,state:"completed").order(id: :desc).pick(:cursor_next)
+    observed = TelevisionResearchAttempt.last_observation(country:country,cursor:cursor)
     known = known_references(country)
-    data = contract.inventory(contract.request(country:country,cursor:cursor,known:known))
+    data = contract.inventory(contract.request(country:country,cursor:cursor,known:known,observed:observed))
     attempt = TelevisionResearchAttempt.create!(country: country, state: "running", started_at: now, cursor_start: cursor)
-    result = @model.generate(country:country,cursor:cursor,known:known)
+    result = @model.generate(country:country,cursor:cursor,known:known,observed:observed)
     received = true
     publication = contract.validate_result(data,result)
     map = TelevisionMap.new
     TelevisionChannelCandidate.transaction do
       publication.fetch("candidates").each { |row| TelevisionChannelCandidate.record!(row, map: map) }
-      attempt.finish!(state: "completed", metrics: @model.attempt_metrics, cursor_next: publication["next_cursor"], now: Time.current)
+      attempt.finish!(state: "completed", metrics: @model.attempt_metrics, cursor_next: publication["next_cursor"], observation: publication.fetch("observation"), now: Time.current)
     end
     true
   rescue MelotronCodexSaga::Unavailable, ActiveRecord::RecordInvalid => error

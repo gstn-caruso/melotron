@@ -7,11 +7,14 @@ class CreateTelevisionResearch < ActiveRecord::Migration[8.1]
       t.datetime :finished_at
       t.string :cursor_start
       t.string :cursor_next
+      t.string :observation_digest
+      t.json :observed_identities
       t.boolean :blocking_failure, null: false, default: false
       t.boolean :turn_started
       t.json :tokens
       t.timestamps
       t.index [:country, :started_at]
+      t.index [:country, :cursor_start, :state, :id], name: "index_tv_attempt_page_observation"
       t.index :started_at
     end
     create_table :television_channel_candidates do |t|

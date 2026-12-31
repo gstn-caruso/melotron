@@ -76,16 +76,7 @@ module MelotronCodexSaga
       envelope = Timeout.timeout(REQUEST_TIMEOUT, Unavailable) { Protocol.read_line(connection, Protocol::MAX_REQUEST) }
       raise Unavailable unless envelope.is_a?(Hash)
       if envelope["kind"] == "television_research_status"
-        data = TelevisionResearchProtocol.status_inventory(envelope)
-        ready = if @provider.respond_to?(:television_research_ready_countries) && !@blocked && journal_permits?
-          Timeout.timeout(4, Unavailable) { @provider.television_research_ready_countries(data) }
-        else
-          []
-        end
-        result = {"version"=>TelevisionResearchProtocol::VERSION,"ready_countries"=>ready}
-        TelevisionResearchProtocol.validate_status(data, result)
-        write_response(connection, "result"=>result)
-        return
+        return television_status(connection,envelope)
       end
       contract = case envelope["kind"]
       when "saga_editorial" then Protocol
@@ -186,6 +177,32 @@ module MelotronCodexSaga
     end
 
     private
+
+    def television_status(connection,envelope)
+      data = TelevisionResearchProtocol.status_inventory(envelope)
+      ready = if @provider.respond_to?(:television_research_ready_countries) && !@blocked && journal_permits? && capacity_available?
+        Timeout.timeout(4, Unavailable) { @provider.television_research_ready_countries(data) }
+      else
+        []
+      end
+      result = {"version"=>TelevisionResearchProtocol::VERSION,"ready_countries"=>ready}
+      TelevisionResearchProtocol.validate_status(data, result)
+      write_response(connection, "result"=>result)
+    rescue StandardError
+      # A read-only advisory failure never becomes a durable generation hold.
+      begin
+        write_error(connection)
+      rescue StandardError
+        nil
+      end
+    end
+
+    def capacity_available?
+      @mutex.synchronize do
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        @attempts.count { |attempt| now - attempt < 3600 } < MAX_CALLS_PER_HOUR
+      end
+    end
 
     def journal_permits?
       !@journal || @journal.permit!
