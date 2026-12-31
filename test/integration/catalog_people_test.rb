@@ -181,18 +181,23 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     lead = cast.call("Q9001", "A Lead")
     second = cast.call("Q9002", "B Lead")
     tied = [cast.call("Q9003", "C Actor"), cast.call("Q9004", "D Actor")]
-    @film.record_catalog_metadata("wikidata", { "credits" => { "cast" => [lead, second, *tied, lead] } })
+    below = (6..11).map { |index| cast.call("Q900#{index}", "Z Below #{index}") }
+    @film.record_catalog_metadata("wikidata", { "credits" => { "cast" => [lead, second, *tied, lead, *below] } })
     @other.record_catalog_metadata("wikidata", { "credits" => { "cast" => [lead, second, *tied] } })
     film("Third casting").record_catalog_metadata("wikidata", { "credits" => { "cast" => [lead, second] } })
     @series.record_catalog_metadata("wikidata", { "credits" => { "cast" => [lead], "director" => [cast.call("Q9005", "Series director")] } })
-    [@outside, @unavailable, @stale].each do |entry|
-      entry.record_catalog_metadata("wikidata", { "credits" => { "cast" => [cast.call("Q9006", "Excluded")] } })
+    [@outside, @unavailable, @stale].each_with_index do |entry, index|
+      entry.record_catalog_metadata("wikidata", { "credits" => { "cast" => [below[index]] } })
     end
     @stale.update!(title: "Stale casting identity")
     episode = MediaItem.create!(source_key: @source.key, kind: "episode", category: "Series", title: "Episode fixture", relative_path: "Series/Horizonte/S01E01.mp4", search_text: "episode", byte_size: 1, file_modified_at: Time.current, scan_token: "test")
-    episode.record_catalog_metadata("wikidata", { "credits" => { "cast" => [cast.call("Q9006", "Excluded")] } })
-    @names_only.record_catalog_metadata("wikidata", { "credits" => { "cast" => [cast.call("Q9006", "Excluded")] } })
+    episode.record_catalog_metadata("wikidata", { "credits" => { "cast" => [below[3]] } })
+    @names_only.record_catalog_metadata("wikidata", { "credits" => { "cast" => [below[4]] } })
     @names_only.store_manual_metadata!("credits" => { "cast" => [{ "name" => "No verified identity" }] })
+    people = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_cast
+    assert_equal({ "Q9001" => 4, "Q9002" => 3, "Q9003" => 2, "Q9004" => 2 }, people.to_h { |person| [person.identity.id, person.count] })
+    assert_includes people.first.work_refs, ["series", @series.id]
+    refute people[1].work_refs.any? { |kind, _| kind == "series" }
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_response :success
     assert_select "#home-cast-title", text: "Actuación"
@@ -200,11 +205,41 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
       css_select("#home-cast a.media-card").map { |link| link["href"] }
     assert_select "#home-directors a[href=?]", catalog_person_path(provider: "wikidata", id: "Q9005", rol: "director"), count: 0
     assert_select "#home-cast .card-meta", count: 0
+    @series.store_manual_metadata!("credits" => { "cast" => [second] })
+    get catalog_home_path
+    assert_equal catalog_person_path(provider: "wikidata", id: "Q9002", rol: "cast"), css_select("#home-cast a.media-card").first["href"]
+    @series.store_manual_metadata!("credits" => { "cast" => [lead] })
+    ProfileMoviePreferences.new(@profile).update!(@other, "hide")
+    get catalog_home_path
+    below_link = catalog_person_path(provider: "wikidata", id: below.last.dig("person", "id"), rol: "cast")
+    assert_select "#home-cast a[href=?]", below_link, count: 1
+    ProfileMoviePreferences.new(@profile).update!(@other, "restore")
+    get catalog_home_path
+    assert_select "#home-cast a[href=?]", below_link, count: 0
     get catalog_person_path(provider: "wikidata", id: "Q9001", rol: "cast")
     assert_response :success
     assert_select "#person-cast-title"
     assert_select "#person-director-title", count: 0
     assert_select ".media-card", count: 4
+    ProfileMoviePreferences.new(@profile).update!(@film, "hide")
+    get catalog_person_path(provider: "wikidata", id: "Q9001", rol: "cast")
+    assert_select ".media-card", count: 3
+    assert_select ".media-card[href=?]", media_item_path(@film), count: 0
+    ProfileMoviePreferences.new(@profile).update!(@film, "restore")
+    get catalog_person_path(provider: "wikidata", id: "Q9001", rol: "cast")
+    assert_select ".media-card", count: 4
+  end
+
+  test "a movie and a root series with the same numeric ID count as different works" do
+    person = credit("Q987654380", "Actor fixture")
+    movie = film("Same numeric ID", id: 987654380)
+    series = MediaCollection.create!(id: movie.id, source_key: @source.key, kind: "series", category: "Series",
+      relative_path: "Series/Same ID", title: "Same ID", search_text: "same id", scan_token: "test")
+    [movie, series].each { |entry| entry.record_catalog_metadata("wikidata", { "credits" => { "cast" => [person] } }) }
+    people = CatalogPeople.new(items: MediaItem.in_source(@source), collections: CatalogGroup.in_source(@source)).featured_cast
+    assert_equal "Q987654380", people.first.identity.id
+    assert_equal 2, people.first.count
+    assert_equal Set[["movie", movie.id], ["series", movie.id]], people.first.work_refs
   end
 
   test "home excludes hidden films, stale evidence, name-only and unrelated role, keeping distinct homonyms" do
@@ -448,6 +483,15 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal bytes, response.body.b
     File.unlink(File.join(@root, "Series.png"))
+    @series.update!(artwork_path: nil)
+    episode = MediaItem.create!(source_key: @source.key, media_collection: @series, kind: "episode", category: "Series", title: "Episode fixture", relative_path: "Series/Horizonte/S01E01.mp4", search_text: "fixture", byte_size: 1, file_modified_at: Time.current, scan_token: "test")
+    frame = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    frame_path = MediaFiles.new(episode, @source).send(:artifact_path, "art.webp")
+    FileUtils.mkdir_p(frame_path.dirname)
+    File.binwrite(frame_path, frame)
+    get collection_art_path(@series, poster: 1, cache: 1)
+    assert_response :success
+    assert_equal frame, response.body.b
     get url
     assert_response :not_found
     get catalog_home_path
@@ -455,6 +499,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "#home-cast a[href=?] .card-fallback", link, count: 1
     image = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
     File.binwrite(File.join(@root, "Series.png"), bytes)
+    @series.update!(artwork_path: "Series.png")
     assert CatalogPersonProfile.new(identity).store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" },
       "identity_facts" => { "citizenship_qids" => ["Q10"] }, "identity_facts_checked_at" => Time.current.to_i,
       "citizenship_flags" => [{ "qid" => "Q10", "code" => "JP", "names" => { "es" => "País A" }, "property" => "P297", "relation" => "P27" }] }, image: image)
@@ -463,6 +508,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "#home-cast a[href=?] .person-flag[title='País A'][aria-hidden=true]", link, text: "🇯🇵"
     assert_select "#home-cast a[href=?] img[src=?]", other_link, url
   ensure
+    FileUtils.rm_f(frame_path) if frame_path
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
   end
 
@@ -992,6 +1038,57 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", actor.id)) if actor
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "daily shared person cap rotates failed attempts durably across different runs and modes" do
+    isolate_featured_people
+    identities = %w[Q987654371 Q987654372 Q987654373 Q987654374]
+    credits = identities.map.with_index { |qid, index| credit(qid, "Person #{index}") }
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credits[0]], "cast" => [credits[0], credits[1]] } })
+    @other.store_manual_metadata!("credits" => { "director" => [credits[2]], "cast" => [credits[3]] })
+    calls = []
+    durable_attempts = []
+    checkpoint = Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json")
+    fail_transport = false
+    client = Object.new
+    client.define_singleton_method(:get) do |_, **params|
+      calls << params[:ids]
+      durable_attempts << JSON.parse(checkpoint.read).dig("person_profiles", "after", "0")
+      raise CatalogMetadataClient::Unavailable.new("fixture failure", status: 500) if fail_transport
+      { "entities" => {} } # explicitly malformed/missing person response: stays due
+    end
+    runner = ->(cap) do
+      time = 0.0
+      budget = CatalogLookupBudget.new(client: client, limits: { "wikidata" => cap }, total_limit: cap,
+        seconds: 30, monotonic: -> { time }, sleeper: ->(delay) { time += delay })
+      DailyCatalogEnrichment.new(@source, budget: budget).call(person_profiles: true)
+    end
+    assert_equal 0, runner.call(5).fetch(:person_profiles)
+    assert_equal identities.first(2), calls
+    first_cursor = JSON.parse(checkpoint.read).fetch("person_profiles")
+    assert CatalogPersonProfileSchedule.valid_checkpoint?(first_cursor)
+    DailyCatalogEnrichment.new(@source, client: client).call(music_only: true, requests: 1)
+    assert_equal first_cursor, JSON.parse(checkpoint.read).fetch("person_profiles")
+    DailyCatalogEnrichment.new(@source, client: client).call(person_portrait_retry: ["Q999999999"], requests: 1, seconds: 30)
+    assert_equal first_cursor, JSON.parse(checkpoint.read).fetch("person_profiles")
+    DailyCatalogEnrichment.new(@source, client: client).call(album_id: 987654374, requests: 1)
+    assert_equal first_cursor, JSON.parse(checkpoint.read).fetch("person_profiles")
+    DailyCatalogEnrichment.new(@source, client: client).call(requests: 1)
+    assert_equal first_cursor, JSON.parse(checkpoint.read).fetch("person_profiles")
+    assert_equal 0, runner.call(1).fetch(:person_profiles)
+    assert_equal identities.first(3), calls
+    fail_transport = true
+    assert_equal 0, runner.call(1).fetch(:person_profiles)
+    assert_equal identities, calls
+    assert_nil CatalogPersonProfile.new(ScreenPersonIdentity.parse("provider" => "wikidata", "id" => identities.last)).details["checked_at"]
+    fail_transport = false
+    assert_equal 0, runner.call(1).fetch(:person_profiles)
+    assert_equal identities + [identities.first], calls
+    assert_equal calls, durable_attempts
+    assert_operator checkpoint.size, :<, 4096
+  ensure
+    FileUtils.rm_f(checkpoint) if checkpoint
+    Array(identities).each { |qid| FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", qid)) }
   end
 
   test "featured profile enrichment interleaves distinct people across roles and never duplicates a shared identity" do

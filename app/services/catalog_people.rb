@@ -20,9 +20,9 @@ class CatalogPeople
     works = roles.index_with { [] }
     scopes.each do |scope|
       candidates(scope, identity).find_each(batch_size: 100) do |entry|
-        credits = entry.catalog_details.fetch(:credits)
+        sources = entry.imported_metadata
         works.each do |role, entries|
-          person = credits.fetch(role).find { |credit| ScreenPersonIdentity.from_credit(credit) == identity }
+          person = entry.screen_credits(role, sources: sources).find { |credit| ScreenPersonIdentity.from_credit(credit) == identity }
           next unless person
 
           name ||= person.fetch("name")
