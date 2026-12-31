@@ -350,6 +350,116 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
   end
 
+  test "director without portrait displays the best known verified visible work poster and serves its bytes" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654323")
+    person = credit(identity.id, "Fixture Director").merge("gender_claims" => ["Q6581072"])
+    popular = @film
+    lower = film("Lower rated popularity")
+    no_poster = film("No poster")
+    hidden = film("Hidden")
+    unrelated = @other
+    stale = @stale
+    [[popular, 100, 7.0], [lower, 70, 9.0], [no_poster, 500, 9.0],
+      [hidden, 1000, 9.0], [unrelated, 900, 9.0], [stale, 800, 9.0]].each_with_index do |(entry, votes, rating), index|
+      entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+        entry == unrelated ? credit("Q987654324", "Fixture Director") : person] } })
+      imdb = "tt#{1234567 + index}"
+      entry.create_imdb_title_match!(imdb_id: imdb, media_identity: entry.imdb_match_identity, rating: rating)
+      entry.reload.record_catalog_metadata("imdb", { "match_identity" => entry.imdb_match_identity, "num_votes" => votes }, input_id: imdb)
+    end
+    stale.update!(title: "Retitled")
+    ProfileMoviePreferences.new(@profile).update!(hidden, "hide")
+    bytes = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    paths = [popular, lower, hidden, unrelated, stale].map do |entry|
+      path = "#{CommercialPosters.destination(entry)}.webp"
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, bytes)
+      path
+    end
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "#home-directors a[href=?] img[src=?][alt=?]", link, media_art_path(popular, cover_only: 1), "Afiche de Faro"
+    assert_select "#home-directors a[href=?] .card-title", link, text: "Fixture Director"
+    assert_select "#home-directors a[href=?] .card-meta", link, count: 0
+    get media_art_path(popular, cover_only: 1)
+    assert_response :success
+    assert_equal bytes, response.body.b
+
+    profile = CatalogPersonProfile.new(identity)
+    assert profile.store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: bytes)
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, catalog_person_portrait_path(provider: identity.provider, id: identity.id)
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(popular, cover_only: 1), count: 0
+  ensure
+    Array(paths).each { |path| FileUtils.rm_f(path) }
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
+  test "missing or invalid poster evidence falls back deterministically to an existing directed sidecar" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654325")
+    person = credit(identity.id, "Sidecar Director").merge("gender_claims" => ["Q6581072"])
+    missing = @film
+    first = film("A first", artwork_path: "A.png", imdb_id: "tt1234567", imdb_rating: 7.5)
+    second = film("B second", artwork_path: "B.png", imdb_id: "tt1234568", imdb_rating: 7.5)
+    missing.update!(artwork_path: "missing.png", imdb_id: "tt1234569", imdb_rating: 9)
+    [first, second, missing].each { |entry| entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [person] } }) }
+    # A vote count associated with a different IMDb identity cannot outrank
+    # another work. Equal actual ratings use title then local ID.
+    second.record_catalog_metadata("imdb", { "match_identity" => second.imdb_match_identity, "num_votes" => 1000 }, input_id: "tt9999999")
+    bytes = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUO0AAAAASUVORK5CYII=").b
+    %w[A.png B.png].each { |file| File.binwrite(File.join(@root, file), bytes) }
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(first, cover_only: 1)
+    get media_art_path(first, cover_only: 1)
+    assert_response :success
+    assert_equal bytes, response.body.b
+    File.unlink(File.join(@root, "A.png"))
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(second, cover_only: 1)
+    File.unlink(File.join(@root, "B.png"))
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img", link, count: 0
+    assert_select "#home-directors a[href=?] .card-fallback", link, count: 1
+  end
+
+  test "invalid artwork cannot win and a lost poster resource cannot deliver a cached video frame" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654326")
+    person = credit(identity.id, "Poster Director").merge("gender_claims" => ["Q6581072"])
+    invalid = @film
+    invalid.update!(artwork_path: "invalid.png", imdb_rating: 9)
+    valid = film("Valid cover", imdb_rating: 7)
+    [invalid, valid].each { |entry| entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [person] } }) }
+    bytes = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    poster = "#{CommercialPosters.destination(valid)}.webp"
+    FileUtils.mkdir_p(File.dirname(poster))
+    File.binwrite(poster, bytes)
+    frame = MediaFiles.new(valid, @source).send(:artifact_path, "backdrop.webp")
+    FileUtils.mkdir_p(frame.dirname)
+    frame.binwrite(bytes)
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    ["not an image", ""].each do |bad|
+      File.binwrite(File.join(@root, "invalid.png"), bad)
+      get catalog_home_path, headers: { "Accept-Language" => "es" }
+      assert_select "#home-directors a[href=?] img[alt=?]", link, "Afiche de Valid cover"
+    end
+    url = css_select("#home-directors a[href='#{link}'] img").sole["src"]
+    get url
+    assert_response :success
+    assert_equal bytes, response.body.b
+    File.unlink(poster)
+    get url
+    assert_response :not_found
+    File.binwrite(poster, bytes)
+    ProfileMoviePreferences.new(@profile).update!(valid, "hide")
+    get url
+    assert_response :not_found
+  ensure
+    FileUtils.rm_f(poster) if poster
+    FileUtils.rm_f(frame) if frame
+  end
+
   test "daily job imports due director profiles within its existing optional bounded provider run" do
     identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654322")
     @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "New director").merge("gender_claims" => ["Q6581072"])] } })
@@ -597,7 +707,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     profile = CatalogPersonProfile.new(identity)
     old_at = 2.hours.ago.change(usec: 0)
     facts = { "descriptions" => { "es" => "Directora" }, "citizenships" => { "es" => [{ "name" => "País", "qid" => "Q3" }] } }
-    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i), at: old_at)
+    assert profile.store(facts.merge("identity_facts" => {}, "identity_facts_checked_at" => old_at.to_i, "identity_facts_version" => 2), at: old_at)
     excerpt = "La persona dirigió obras independientes durante su primera etapa en el cine. Con sus películas posteriores exploró el conflicto entre tradición y modernidad."
     calls = []
     client = Object.new
@@ -659,16 +769,19 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     stale = { "qid" => "Q30", "code" => "US", "names" => { "es" => "Ciudadanía anterior" }, "property" => "P297", "relation" => "P27" }
     current = stale.merge("qid" => "Q10", "code" => "JP", "names" => { "es" => "País uno" })
     facts["citizenships"]["es"] << { "qid" => "Q10", "name" => "País uno" }
-    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => 91.days.ago.to_i,
-      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => 91.days.ago.to_i), at: old_at)
+    assert profile.store(facts.merge("identity_facts" => { "citizenship_qids" => %w[Q10 Q30] }, "identity_facts_checked_at" => old_at.to_i,
+      "citizenship_flags" => [stale, current], "citizenship_flag_checked_at" => old_at.to_i), at: old_at)
     assert_equal %w[US JP], profile.citizenship_flags.pluck("code")
     assert_nil profile.native_name
     assert_empty profile.life_dates
-    assert profile.identity_facts_due?
+    assert profile.native_label_due?
     calls = []
+    labels = nil
     client = Object.new
     native = { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value",
       "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => "架空人物" } } } }
+    alternate = native.deep_dup
+    alternate["mainsnak"]["datavalue"]["value"]["text"] = "架空人名"
     birth = { "rank" => "normal", "mainsnak" => { "property" => "P569", "datatype" => "time", "snaktype" => "value",
       "datavalue" => { "type" => "time", "value" => { "time" => "+1912-03-23T00:00:00Z", "precision" => 11,
         "timezone" => 0, "before" => 0, "after" => 0, "calendarmodel" => "http://www.wikidata.org/entity/Q1985727" } } } }
@@ -679,7 +792,7 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     client.define_singleton_method(:get) do |url, **params|
       calls << [url, params]
       if params[:ids] == identity.id
-        { "entities" => { identity.id => { "id" => identity.id, "claims" => { "P1559" => [native], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
+        { "entities" => { identity.id => { "id" => identity.id, "labels" => labels, "claims" => { "P1559" => [native, alternate], "P569" => [birth], "P27" => [citizenship.call("Q10"), citizenship.call("Q20")] } } } }
       else
         { "entities" => { "Q10" => country.call("Q10", "JP", "País uno"), "Q20" => country.call("Q20", "AR", "País dos") } }
       end
@@ -687,10 +800,10 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     runner = -> { DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 1, seconds: 30) }
     assert_equal 1, runner.call.fetch(:person_profiles)
     assert_equal 1, calls.size
-    assert_equal "claims", calls.first.last.fetch(:props)
+    assert_equal "claims|labels", calls.first.last.fetch(:props)
     assert_equal identity.id, calls.first.last.fetch(:ids)
-    assert_equal "架空人物", profile.native_name
-    assert_equal "ja", profile.native_name_language
+    assert_nil profile.native_name
+    assert profile.native_label_due?
     assert_equal "23/03/1912", profile.life_date(event: :birth)
     assert_nil profile.life_date(event: :death)
     assert_equal old_at.to_i, profile.details.fetch("checked_at")
@@ -708,8 +821,16 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_equal ["País uno", "País dos"], profile.citizenships(locale: "es")
     assert_equal facts.except("citizenships"), profile.details.slice(*facts.except("citizenships").keys)
     refute profile.citizenship_flag_due?
+    assert profile.native_label_due?
+    labels = { "ja" => { "language" => "ja", "value" => "架空人物" } }
+    assert_equal 1, runner.call.fetch(:person_profiles)
+    assert_equal 3, calls.size
+    assert_equal "架空人物", profile.native_name
+    assert_equal "label", profile.details.dig("identity_facts", "native_name", "selection")
+    assert_equal 2, profile.details.fetch("identity_facts_version")
+    assert_equal "ja", profile.native_name_language
+    refute profile.native_label_due?
     assert_equal 0, runner.call.fetch(:person_profiles)
-    assert_equal 2, calls.size
     get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-directors .director-card .director-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
     assert_select "#home-directors .director-card .director-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
@@ -720,7 +841,37 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select ".person-native-name", text: "架空人物"
     assert_select ".person-life-date", text: "Nacimiento: 23/03/1912"
     assert_select ".person-life-date", count: 1
-    assert_equal 2, calls.size
+    assert_equal 3, calls.size
+  ensure
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+    FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))
+  end
+
+  test "full import with malformed labels does not repeat the person lookup in the same run" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654327")
+    @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "Full profile fixture").merge("gender_claims" => ["Q6581072"])] } })
+    profile = CatalogPersonProfile.new(identity)
+    native = ->(text) { { "rank" => "normal", "mainsnak" => { "property" => "P1559", "datatype" => "monolingualtext", "snaktype" => "value", "datavalue" => { "type" => "monolingualtext", "value" => { "language" => "ja", "text" => text } } } } }
+    citizenship = { "rank" => "normal", "mainsnak" => { "property" => "P27", "datatype" => "wikibase-item", "snaktype" => "value", "datavalue" => { "type" => "wikibase-entityid", "value" => { "id" => "Q10", "entity-type" => "item" } } } }
+    code = { "rank" => "normal", "mainsnak" => { "property" => "P297", "datatype" => "external-id", "snaktype" => "value", "datavalue" => { "type" => "string", "value" => "JP" } } }
+    calls = []
+    client = Object.new
+    client.define_singleton_method(:get) do |_, **params|
+      calls << params
+      if params[:ids] == "Q10"
+        { "entities" => { "Q10" => { "id" => "Q10", "labels" => { "es" => { "value" => "País" } }, "claims" => { "P297" => [code] } } } }
+      else
+        { "entities" => { identity.id => { "id" => identity.id, "labels" => { "ja" => nil }, "claims" => { "P1559" => [native.call("架空人"), native.call("架空仁")], "P27" => [citizenship] }, "descriptions" => { "es" => { "value" => "Directora" } }, "sitelinks" => {} } } }
+      end
+    end
+    DailyCatalogEnrichment.new(@source, client: client).call(person_profiles: true, requests: 3, seconds: 30)
+    assert_equal [identity.id, "Q10"], calls.reject { |call| call[:props] == "sitelinks" }.pluck(:ids)
+    assert_equal ["JP"], profile.citizenship_flags.pluck("code")
+    refute profile.citizenship_flag_due?
+    refute profile.identity_facts_due?
+    assert profile.native_label_due?
+    assert_nil profile.native_name
+    assert_equal "Directora", profile.description(locale: "es")
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
     FileUtils.rm_f(Rails.root.join("storage", "catalog-enrichment-#{@source.key}.json"))

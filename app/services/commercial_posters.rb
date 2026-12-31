@@ -28,10 +28,7 @@ class CommercialPosters
   end
 
   def self.verified_imdb_id(entry)
-    return unless %w[movie series].include?(entry.kind)
-
-    id = entry.official_imdb_match&.imdb_id || entry.manually_confirmed_imdb_id
-    id if ImdbItems::ID.match?(id.to_s) && entry.catalog_imdb_id == id
+    entry.verified_imdb_id
   end
 
   # Existing global cache files keep their legacy lookup. New scoped imports

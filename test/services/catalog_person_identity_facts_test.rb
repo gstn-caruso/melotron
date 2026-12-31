@@ -40,6 +40,55 @@ class CatalogPersonIdentityFactsTest < ActiveSupport::TestCase
     assert_empty facts("P1559" => [native_claim("Injected\u202eText")])
   end
 
+  test "exact current same-language label selects one attested native spelling without guessing" do
+    claims = { "P1559" => [native_claim("架空人"), native_claim("架空仁")] }
+    entity = { "id" => identity.id, "claims" => claims,
+      "labels" => { "ja" => { "language" => "ja", "value" => "架空仁" } } }
+    result = CatalogPersonIdentityFacts.from(entity, identity: identity)
+    assert_equal({ "property" => "P1559", "selection" => "label", "language" => "ja", "text" => "架空仁" }, result.fetch("native_name"))
+    assert CatalogPersonIdentityFacts.valid?(result)
+    wrong = entity.deep_dup
+    wrong["labels"]["ja"]["value"] = "Otro nombre"
+    assert_empty CatalogPersonIdentityFacts.from(wrong, identity: identity)
+    wrong["labels"]["ja"] = { "language" => "en", "value" => "架空人" }
+    assert_empty CatalogPersonIdentityFacts.from(wrong, identity: identity)
+    mixed = entity.merge("claims" => { "P1559" => [native_claim("架空仁"), native_claim("Other", language: "en")] })
+    assert_empty CatalogPersonIdentityFacts.from(mixed, identity: identity)
+    historical = entity.merge("claims" => { "P1559" => [native_claim("架空人"), native_claim("架空仁", qualifiers: { "P582" => [] })] })
+    assert_empty CatalogPersonIdentityFacts.from(historical, identity: identity)
+    direct = entity.merge("claims" => { "P1559" => [native_claim("架空人", rank: "preferred"), native_claim("架空仁")] })
+    assert_equal "架空人", CatalogPersonIdentityFacts.from(direct, identity: identity).dig("native_name", "text")
+  end
+
+  test "a missing label response does not make an unresolved variant fresh for ninety days" do
+    entity = { "id" => identity.id, "claims" => { "P1559" => [native_claim("架空人"), native_claim("架空仁")] } }
+    Dir.mktmpdir do |root|
+      profile = CatalogPersonProfile.new(identity, root: Pathname.new(root))
+      old = { "descriptions" => { "es" => "Directora" }, "biographies" => {}, "biography_checked_at" => Time.current.to_i, "identity_facts" => {}, "identity_facts_checked_at" => Time.current.to_i }
+      assert profile.store(old)
+      assert profile.native_label_due?
+      assert_equal 2, profile.enrichment_priority
+      facts = CatalogPersonIdentityFacts.from(entity, identity: identity)
+      refute CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: false))
+      assert profile.native_label_due?
+      assert_equal "Directora", profile.description(locale: "es")
+      [nil, "", {}, { "language" => "ja", "value" => nil }, { "language" => "ja", "value" => " " }, { "language" => "ja", "value" => "abc\u202Edef" }, { "language" => "ja", "value" => "a" * 121 }].each do |label|
+        entity["labels"] = { "ja" => label }
+        refute CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      end
+      entity["labels"] = { "ja" => { "language" => "ja", "value" => "別人" } }
+      assert CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      assert_empty CatalogPersonIdentityFacts.read(entity, identity: identity).facts
+      entity["labels"] = {}
+      assert CatalogPersonIdentityFacts.read(entity, identity: identity).native_label_complete
+      assert profile.store(profile.with_identity_facts(profile.details, facts, native_label_complete: true))
+      refute profile.native_label_due?
+      assert_nil profile.enrichment_priority
+      assert_nil profile.native_name
+    end
+  end
+
   test "ambiguous, imprecise, future, contradictory or non Gregorian dates are omitted" do
     assert_empty facts("P569" => [time_claim("P569", "+1912-02-30T00:00:00Z")])
     assert_empty facts("P569" => [time_claim("P569", "+1912-01-01T00:00:00Z", calendar: "Q1985786")])

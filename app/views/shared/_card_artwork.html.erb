@@ -1,6 +1,6 @@
-<%# locals: (fallback_icon:, image_url:, decode_hint: "async") %>
+<%# locals: (fallback_icon:, image_url:, decode_hint: "async", image_alt: "") %>
 <div class="card-image">
   <span class="card-fallback"><%= icon(fallback_icon, size: 28) %></span>
-  <%= image_tag image_url, alt: "", loading: "lazy", decoding: decode_hint, data: { hide_on_error: true } if image_url.present? %>
+  <%= image_tag image_url, alt: image_alt, loading: "lazy", decoding: decode_hint, data: { hide_on_error: true } if image_url.present? %>
   <%= yield %>
 </div>

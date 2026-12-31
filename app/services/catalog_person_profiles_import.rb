@@ -21,15 +21,17 @@ class CatalogPersonProfilesImport
     imported = 0
     pending = directors.filter_map.with_index do |director, rank|
       profile = @cache_factory.call(director.identity)
-      [director.identity, profile.biography_fresh? ? 1 : 0, rank] unless profile.fresh? && !profile.biography_due? && !profile.identity_facts_due? && !profile.citizenship_flag_due?
+      priority = profile.enrichment_priority
+      [director.identity, priority, rank] if priority
     end
     # New biographies cannot be starved by recurring portrait-only failures.
     pending.sort_by { |_, priority, rank| [priority, rank] }.first(MAX_PEOPLE).each do |identity, _, _|
       break unless @client.available?("wikidata")
       profile = @cache_factory.call(identity)
       needs_full_profile = !profile.fresh?
+      needs_identity_facts = profile.identity_facts_due?
       changed = needs_full_profile && import(identity)
-      if @client.available?("wikidata") && profile.biography_fresh? && profile.identity_facts_due?
+      if !needs_full_profile && needs_identity_facts && @client.available?("wikidata") && profile.biography_fresh?
         changed = enrich_identity_facts(identity, profile) || changed
       end
       if !needs_full_profile && @client.available?("wikidata") && profile.biography_fresh? && !profile.identity_facts_due? && profile.citizenship_flag_due?
@@ -37,6 +39,12 @@ class CatalogPersonProfilesImport
       end
       if @client.available?("wikidata") && @client.available?("wikipedia") && profile.biography_fresh? && profile.biography_due?
         changed = enrich_biography(identity, profile) || changed
+      end
+      # A native variant may remain unresolved even after valid P27/date
+      # evidence. Retry it after independent due fields, on a later pass
+      # if the person was already fetched this time.
+      if !needs_full_profile && !needs_identity_facts && @client.available?("wikidata") && profile.biography_fresh? && profile.native_label_due?
+        changed = enrich_identity_facts(identity, profile) || changed
       end
       imported += 1 if changed
     end
@@ -98,7 +106,7 @@ class CatalogPersonProfilesImport
     if cache.biography_fresh?(profile) && profile["portrait_file"] && profile["portrait_retry_at"] <= Time.current.to_i
       return refresh_portrait(cache, profile)
     end
-    data = entity_data(identity.id, "descriptions|claims")
+    data = entity_data(identity.id, "descriptions|claims|labels")
     return false unless data
     descriptions = if data["descriptions"].is_a?(Hash)
       %w[es en].filter_map do |language|
@@ -109,12 +117,13 @@ class CatalogPersonProfilesImport
     else
       profile.fetch("descriptions", {})
     end
-    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
-    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
+    evidence = CatalogPersonIdentityFacts.read(data, identity: identity)
+    verified = evidence&.facts
+    facts = profile.slice("biographies", "biography_checked_at", "identity_facts", "identity_facts_checked_at", "identity_facts_version", "portrait_retry_version", "citizenships", "citizenship_flags", "citizenship_flag_checked_at").merge("descriptions" => descriptions)
     if verified
       # Clear previous citizenship labels immediately if the current P27 set
       # changed or is empty, before any subsequent provider request can defer.
-      facts = cache.with_identity_facts(facts, verified)
+      facts = cache.with_identity_facts(facts, verified, native_label_complete: evidence.native_label_complete)
     elsif !profile.key?("identity_facts")
       facts["citizenships"] = {}
     end
@@ -140,11 +149,12 @@ class CatalogPersonProfilesImport
 
   def enrich_identity_facts(identity, cache)
     profile = cache.details
-    return false unless cache.biography_fresh?(profile) && cache.identity_facts_due?(profile)
-    data = entity_data(identity.id, "claims")
-    verified = CatalogPersonIdentityFacts.from(data, identity: identity)
+    return false unless cache.biography_fresh?(profile) && (cache.identity_facts_due?(profile) || cache.native_label_due?(profile))
+    data = entity_data(identity.id, "claims|labels")
+    evidence = CatalogPersonIdentityFacts.read(data, identity: identity)
+    verified = evidence&.facts
     return false unless verified
-    cache.store(cache.with_identity_facts(profile, verified), at: Time.at(profile.fetch("checked_at")))
+    cache.store(cache.with_identity_facts(profile, verified, native_label_complete: evidence.native_label_complete), at: Time.at(profile.fetch("checked_at")))
   end
 
   def enrich_citizenship_flags(cache)
@@ -185,7 +195,9 @@ class CatalogPersonProfilesImport
   private
 
   def entity_data(qid, props)
-    response = @client.get(WIKIDATA, action: "wbgetentities", ids: qid, props: props, languages: "es|en", format: "json")
+    parameters = { action: "wbgetentities", ids: qid, props: props, format: "json" }
+    parameters[:languages] = "es|en" unless props.include?("labels")
+    response = @client.get(WIKIDATA, **parameters)
     return unless response.is_a?(Hash) && !response.key?("error") && response["entities"].is_a?(Hash)
     entity = response["entities"][qid]
     entity if entity.is_a?(Hash) && entity["id"] == qid && !entity.key?("missing")

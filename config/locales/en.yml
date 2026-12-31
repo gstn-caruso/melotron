@@ -249,6 +249,7 @@ en:
     person_birth: "Born"
     person_death: "Died"
     person_citizenships: "Citizenship"
+    person_work_poster: "Poster for %{title}"
     person_details_and_credits: View person details and credits
     person_local_works: "Works available in your library"
     featured: Featured from your library

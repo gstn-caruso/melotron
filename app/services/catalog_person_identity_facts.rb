@@ -3,6 +3,7 @@ require "date"
 # Exact, current public Wikidata claims, without inferring a native script or
 # a date component that the provider did not establish. No name searching.
 class CatalogPersonIdentityFacts
+  Read = Data.define(:facts, :native_label_complete)
   CALENDAR = "Q1985727".freeze # Gregorian
   DATE_PROPERTIES = { "birth" => "P569", "death" => "P570" }.freeze
   LANGUAGE = /\A[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}\z/
@@ -44,10 +45,12 @@ class CatalogPersonIdentityFacts
       flag["names"].is_a?(Hash) && flag["names"].any? && (flag["names"].keys - %w[es en]).empty? && flag["names"].values.all? { |name| flag_name?(name) }
   end
 
-  def self.from(entity, identity:)
+  def self.from(entity, identity:) = read(entity, identity: identity)&.facts
+
+  def self.read(entity, identity:)
     return unless identity&.provider == "wikidata" && ScreenPersonIdentity.parse(identity.attributes) == identity &&
       entity.is_a?(Hash) && entity["id"] == identity.id && entity["claims"].is_a?(Hash) && !entity.key?("missing")
-    new(entity.fetch("claims")).facts
+    new(entity.fetch("claims")).read(labels: entity["labels"])
   end
 
   def self.valid?(facts)
@@ -62,7 +65,7 @@ class CatalogPersonIdentityFacts
   end
 
   def self.native_name?(name)
-    name.is_a?(Hash) && name.keys.sort == %w[language property text] && name["property"] == "P1559" &&
+    name.is_a?(Hash) && (name.keys.sort == %w[language property text] || (name.keys.sort == %w[language property selection text] && name["selection"] == "label")) && name["property"] == "P1559" &&
       name["language"].is_a?(String) && LANGUAGE.match?(name["language"]) && name["text"].is_a?(String) &&
       name["text"].present? && name["text"].length <= 120 && !name["text"].match?(/[<>\p{Cc}\p{Cf}]|https?:\/\//i)
   end
@@ -100,18 +103,49 @@ class CatalogPersonIdentityFacts
     @claims = claims
   end
 
-  def facts
-    name = unique("P1559", "monolingualtext") do |value|
+  def native_candidates
+    values("P1559", "monolingualtext", value_type: "monolingualtext").map do |value|
       next unless value.is_a?(Hash)
       fact = { "property" => "P1559", "language" => value["language"], "text" => value["text"] }
       fact if self.class.native_name?(fact)
-    end
+    end.uniq
+  end
+
+  def native_label_complete?(labels, candidates)
+    language = native_variant_language(candidates)
+    return true unless language
+    return false unless labels.is_a?(Hash)
+    return true unless labels.key?(language)
+    label = labels[language]
+    label.is_a?(Hash) && label["language"] == language && self.class.native_name?({ "property" => "P1559", "language" => language, "text" => label["value"] })
+  end
+
+  def native_variant_language(candidates)
+    candidates.first.fetch("language") if candidates.size > 1 && candidates.none?(&:nil?) && candidates.pluck("language").uniq.one?
+  end
+
+  def native_name(labels, candidates)
+    return candidates.first if candidates.size == 1
+    language = native_variant_language(candidates)
+    return unless language && labels.is_a?(Hash)
+    label = labels[language]
+    return unless label.is_a?(Hash) && label["language"] == language
+    match = candidates.find { |candidate| candidate["text"] == label["value"] }
+    match&.merge("selection" => "label")
+  end
+
+  private :native_candidates, :native_label_complete?, :native_variant_language, :native_name
+
+  def read(labels: nil)
+    candidates = native_candidates
+    name = native_name(labels, candidates)
     dates = DATE_PROPERTIES.filter_map do |event, property|
       date = unique(property, "time") { |value| date_fact(value, property) }
       [event, date] if date
     end.to_h
     dates = {} unless self.class.consistent?(dates)
-    { "native_name" => name, "life_dates" => dates.presence, "citizenship_qids" => citizenship_qids.presence }.compact
+    facts = { "native_name" => name, "life_dates" => dates.presence, "citizenship_qids" => citizenship_qids.presence }.compact
+    Read.new(facts: facts, native_label_complete: native_label_complete?(labels, candidates))
   end
 
   def citizenship_qids
