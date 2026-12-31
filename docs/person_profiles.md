@@ -1,4 +1,4 @@
-# Perfiles públicos de dirección
+# Perfiles públicos de dirección y actuación
 
 Inicio ordena Dirección por cantidad de películas visibles con créditos Wikidata efectivos; Actuación cuenta películas y series raíz visibles (no episodios). Cada sección selecciona los primeros tres puestos y conserva todos los empates en el tercero. Se agrupa a las personas por QID exacto, no por género, nombre ni personaje, y se cuenta una obra una sola vez por persona y rol. El refresco existente conserva los créditos y las correcciones manuales.
 

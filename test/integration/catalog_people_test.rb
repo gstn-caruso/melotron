@@ -455,9 +455,12 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     assert_select "#home-cast a[href=?] .card-fallback", link, count: 1
     image = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
     File.binwrite(File.join(@root, "Series.png"), bytes)
-    assert CatalogPersonProfile.new(identity).store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: image)
-    get catalog_home_path
+    assert CatalogPersonProfile.new(identity).store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" },
+      "identity_facts" => { "citizenship_qids" => ["Q10"] }, "identity_facts_checked_at" => Time.current.to_i,
+      "citizenship_flags" => [{ "qid" => "Q10", "code" => "JP", "names" => { "es" => "País A" }, "property" => "P297", "relation" => "P27" }] }, image: image)
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
     assert_select "#home-cast a[href=?] img[src=?]", link, catalog_person_portrait_path(provider: "wikidata", id: identity.id)
+    assert_select "#home-cast a[href=?] .person-flag[title='País A'][aria-hidden=true]", link, text: "🇯🇵"
     assert_select "#home-cast a[href=?] img[src=?]", other_link, url
   ensure
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
@@ -922,9 +925,9 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     refute profile.native_label_due?
     assert_equal 0, runner.call.fetch(:person_profiles)
     get catalog_home_path, headers: { "Accept-Language" => "es" }
-    assert_select "#home-directors .director-card .director-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
-    assert_select "#home-directors .director-card .director-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
-    assert_select "#home-directors .director-card .director-flags .sr-only", count: 2
+    assert_select "#home-directors .director-card .person-flag[title='País dos'][aria-hidden=true]", text: "🇦🇷"
+    assert_select "#home-directors .director-card .person-flag[title='País uno'][aria-hidden=true]", text: "🇯🇵"
+    assert_select "#home-directors .director-card .person-flags .sr-only", count: 2
     assert_select "#home-directors .director-card .person-native-name, #home-directors .director-card .person-life-date, #home-directors .director-card .person-description", count: 0
     assert_select "#home-directors .director-card .card-meta", count: 0
     get catalog_person_path(provider: "wikidata", id: identity.id), headers: { "Accept-Language" => "es" }

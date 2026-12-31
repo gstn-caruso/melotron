@@ -18,9 +18,9 @@
             <%= render layout: "shared/card_identity", locals: { title: person.name } do %>
               <% flags = biography.citizenship_flags(facts) %>
               <% if flags.any? %>
-                <span class="director-flags">
+                <span class="person-flags">
                   <% flags.each do |flag| %>
-                    <%= tag.span citizenship_flag_emoji(flag.fetch("code")), class: "director-flag", title: flag.fetch("name"), aria: { hidden: true } %>
+                    <%= tag.span citizenship_flag_emoji(flag.fetch("code")), class: "person-flag", title: flag.fetch("name"), aria: { hidden: true } %>
                     <span class="sr-only"><%= t("catalog.person_citizenships") %>: <%= flag.fetch("name") %></span>
                   <% end %>
                 </span>
