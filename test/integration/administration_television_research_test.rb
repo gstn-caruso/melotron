@@ -73,9 +73,11 @@ class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
     post sign_in_path, params:{profile_id:@admin.id,password:"synthetic-pass"}
     get administration_tv_path(candidate_id:@candidate.id)
     assert_response :success
-    assert_select 'input[name="television_channel[youtube_id]"][value=abcdefghijk]'
-    assert_select 'input[type=checkbox][name="television_channel[authorized]"][checked]', count:0
-    assert_select 'input[type=checkbox][name="television_channel[enabled]"][checked]', count:0
+    assert_select "form[action=?]", administration_tv_path, count:1 do
+      assert_select 'input[name="television_channel[youtube_id]"][value=abcdefghijk]'
+      assert_select 'input[type=checkbox][name="television_channel[authorized]"][checked]', count:0
+      assert_select 'input[type=checkbox][name="television_channel[enabled]"][checked]', count:0
+    end
     assert_no_difference "TelevisionChannel.count" do
       post administration_tv_path, params:{candidate_id:@candidate.id,television_channel:@candidate.review_attributes}
       assert_response :unprocessable_entity
