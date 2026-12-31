@@ -2,22 +2,33 @@
 # uncertain work remains a durable global admission blocker.
 class TelevisionResearchSchedule
   TTL = 7.days
+  Availability = Data.define(:status, :countries)
 
   def initialize(model: TelevisionResearchModel.new, admission: CatalogResearchAdmission.new, cooldowns: CatalogResearchCooldowns.new(MediaSource.new))
     @model, @admission, @cooldowns = model, admission, cooldowns
   end
 
+  # Read-only advisory state for the administrator. The actual job repeats
+  # every admission check while holding the shared provider lock.
+  def availability(now: Time.current)
+    return Availability.new(:blocked, []) if @admission.blocked?
+    return Availability.new(:disabled, []) unless @model.enabled?
+    return Availability.new(:budget, []) unless @admission.available?(now: now)
+    return Availability.new(:cooldown, []) unless @cooldowns.permits_groups?(["wikidata"], now: now)
+    return Availability.new(:waiting, []) if TelevisionResearchAttempt.where("started_at >= ?", now.utc.beginning_of_day).exists?
+
+    allowed = @model.countries.select { |code| @model.allows?(code) }
+    last_attempts = TelevisionResearchAttempt.where(country: allowed).group(:country).maximum(:started_at)
+    due = allowed.reject { |code| last_attempts[code] && last_attempts[code] > now - TTL }
+      .sort_by { |code| [last_attempts[code]&.to_i || 0, code] }
+    Availability.new(due.empty? ? :waiting : :available, due.freeze)
+  end
+
   def tick(country: nil, now: Time.current)
     return false unless @model.enabled?
     CatalogProviderLookupLock.synchronize do
-      return false if @admission.blocked? || !@admission.available?(now: now)
-      return false unless @cooldowns.permits_groups?(["wikidata"], now: now)
-      return false if TelevisionResearchAttempt.where("started_at >= ?", now.utc.beginning_of_day).exists?
-
-      due = @model.countries.select do |code|
-        @model.allows?(code) && !TelevisionResearchAttempt.where(country: code).where("started_at > ?", now - TTL).exists?
-      end
-      selected = country || due.min_by { |code| [TelevisionResearchAttempt.where(country: code).maximum(:started_at)&.to_i || 0, code] }
+      due = availability(now: now).countries
+      selected = country || due.first
       return false unless due.include?(selected)
 
       perform(selected, now)

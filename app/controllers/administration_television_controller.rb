@@ -22,7 +22,7 @@ class AdministrationTelevisionController < ApplicationController
 
   def research
     country = params[:country]
-    return head :unprocessable_entity unless TelevisionResearchModel.enabled? && TelevisionResearchModel.countries.include?(country) && !CatalogResearchAdmission.new.blocked?
+    return head :unprocessable_entity unless TelevisionResearchSchedule.new.availability.countries.include?(country)
 
     ResearchTelevisionChannelsJob.perform_later(country: country)
     redirect_to administration_tv_path, status: :see_other
@@ -73,10 +73,9 @@ class AdministrationTelevisionController < ApplicationController
     @world = TelevisionMap.new
     @country_options = @world.options
     @channels = TelevisionChannel.order(:country, :name, :id)
-    @research_enabled = TelevisionResearchModel.enabled?
-    @research_blocked = CatalogResearchAdmission.new.blocked?
-    configured_countries = TelevisionResearchModel.countries
-    @research_countries = @country_options.select { |_, code| configured_countries.include?(code) }
+    availability = TelevisionResearchSchedule.new.availability
+    @research_status = availability.status
+    @research_countries = @country_options.select { |_, code| availability.countries.include?(code) }
     @research_attempt = TelevisionResearchAttempt.order(id: :desc).first
     candidates = TelevisionChannelCandidate.pending.order(id: :desc)
     before = Integer(params[:before].to_s, 10, exception: false)

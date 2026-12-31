@@ -40,6 +40,17 @@ class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a spent daily TV opportunity does not enqueue another job" do
+    post sign_in_path,params:{profile_id:@admin.id,password:"synthetic-pass"}
+    TelevisionResearchAttempt.create!(country:"VE",state:"completed",started_at:Time.current,finished_at:Time.current)
+    assert_no_enqueued_jobs only: ResearchTelevisionChannelsJob do
+      post administration_tv_research_path,params:{country:"AR"}
+      assert_response :unprocessable_entity
+    end
+    get administration_tv_path
+    assert_select "form[action=?]",administration_tv_research_path,count:0
+  end
+
   test "global uncertain research blocks manual launch and existing channel review does not change configuration" do
     post sign_in_path, params:{profile_id:@admin.id,password:"synthetic-pass"}
     channel = TelevisionChannel.create!(country:"AR",name:"Existing official",official_url:@candidate.official_url,enabled:false)

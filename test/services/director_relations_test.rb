@@ -114,13 +114,13 @@ class DirectorRelationsTest < ActionDispatch::IntegrationTest
     refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
     refute DirectorRelationPlan.last.blocking_failure?
     refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
-    refute CatalogResearchSchedule.new(source: @source).send(:blocked?)
+    refute CatalogResearchAdmission.new.blocked?
 
     DirectorRelationPlan.last.update!(state: "idle", attempted_at: nil)
     fake.define_singleton_method(:generate) { |_| raise MelotronCodexSaga::Unavailable }
     refute DirectorRelationPlan.refresh(source: @source, identity: @identity, model: fake)
     assert DirectorRelationPlan.last.blocking_failure?
-    assert CatalogResearchSchedule.new(source: @source).send(:blocked?)
+    assert CatalogResearchAdmission.new.blocked?
   end
 
   test "GET reads selected IDs and director evidence without materializing irrelevant catalogue records" do

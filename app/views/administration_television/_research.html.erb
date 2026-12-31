@@ -1,15 +1,13 @@
 <section class="settings-panel tv-admin-panel">
   <h2><%= t("television.admin.research_title") %></h2>
   <p><%= t("television.admin.research_help") %></p>
-  <% if @research_blocked %>
-    <p class="muted"><%= t("television.admin.research_blocked") %></p>
-  <% elsif @research_enabled %>
+  <% if @research_status == :available %>
     <%= form_with url: administration_tv_research_path, method: :post, class: "tv-admin-form" do |form| %>
       <div><%= form.label :country, t("television.country") %><%= form.select :country, @research_countries, {}, required: true %></div>
       <%= form.submit t("television.admin.research_start"), class: "button button-primary" %>
     <% end %>
   <% else %>
-    <p class="muted"><%= t("television.admin.research_disabled") %></p>
+    <p class="muted"><%= t("television.admin.research_#{@research_status}") %></p>
   <% end %>
   <% if @research_attempt %>
     <p><%= t("television.admin.research_last") %>: <%= @world.country(@research_attempt.country)&.name || @research_attempt.country %> · <%= t("television.admin.research_states.#{@research_attempt.state}") %> · <%= activity_date(@research_attempt.started_at, include_time: true) %></p>
