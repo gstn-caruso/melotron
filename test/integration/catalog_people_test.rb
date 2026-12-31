@@ -350,6 +350,80 @@ class CatalogPeopleTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
   end
 
+  test "director without portrait displays the best known verified visible work poster and serves its bytes" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654323")
+    person = credit(identity.id, "Fixture Director").merge("gender_claims" => ["Q6581072"])
+    popular = @film
+    lower = film("Lower rated popularity")
+    no_poster = film("No poster")
+    hidden = film("Hidden")
+    unrelated = @other
+    stale = @stale
+    [[popular, 100, 7.0], [lower, 70, 9.0], [no_poster, 500, 9.0],
+      [hidden, 1000, 9.0], [unrelated, 900, 9.0], [stale, 800, 9.0]].each_with_index do |(entry, votes, rating), index|
+      entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [
+        entry == unrelated ? credit("Q987654324", "Fixture Director") : person] } })
+      imdb = "tt#{1234567 + index}"
+      entry.create_imdb_title_match!(imdb_id: imdb, media_identity: entry.imdb_match_identity, rating: rating)
+      entry.reload.record_catalog_metadata("imdb", { "match_identity" => entry.imdb_match_identity, "num_votes" => votes }, input_id: imdb)
+    end
+    stale.update!(title: "Retitled")
+    ProfileMoviePreferences.new(@profile).update!(hidden, "hide")
+    bytes = Base64.decode64("UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoQABgAPm0skUWkIqGYBABABsSgB2AAEDYAAP75Hdv//kB//kB//kB//ID//iF3sgMAAA==").b
+    paths = [popular, lower, hidden, unrelated, stale].map do |entry|
+      path = "#{CommercialPosters.destination(entry)}.webp"
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, bytes)
+      path
+    end
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    get catalog_home_path, headers: { "Accept-Language" => "es" }
+    assert_response :success
+    assert_select "#home-directors a[href=?] img[src=?][alt=?]", link, media_art_path(popular, poster: 1, cache: 1), "Afiche de Faro"
+    assert_select "#home-directors a[href=?] .card-title", link, text: "Fixture Director"
+    assert_select "#home-directors a[href=?] .card-meta", link, count: 0
+    get media_art_path(popular, poster: 1, cache: 1)
+    assert_response :success
+    assert_equal bytes, response.body.b
+
+    profile = CatalogPersonProfile.new(identity)
+    assert profile.store({ "portrait" => { "author" => "Fixture", "license" => "CC BY-SA 4.0", "file" => "Example.png" } }, image: bytes)
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, catalog_person_portrait_path(provider: identity.provider, id: identity.id)
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(popular, poster: 1, cache: 1), count: 0
+  ensure
+    Array(paths).each { |path| FileUtils.rm_f(path) }
+    FileUtils.rm_rf(Rails.root.join("storage", "person-profiles", identity.id)) if identity
+  end
+
+  test "missing or invalid poster evidence falls back deterministically to an existing directed sidecar" do
+    identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654325")
+    person = credit(identity.id, "Sidecar Director").merge("gender_claims" => ["Q6581072"])
+    missing = @film
+    first = film("A first", artwork_path: "A.png", imdb_id: "tt1234567", imdb_rating: 7.5)
+    second = film("B second", artwork_path: "B.png", imdb_id: "tt1234568", imdb_rating: 7.5)
+    missing.update!(artwork_path: "missing.png", imdb_id: "tt1234569", imdb_rating: 9)
+    [first, second, missing].each { |entry| entry.record_catalog_metadata("wikidata", { "credits" => { "director" => [person] } }) }
+    # A vote count associated with a different IMDb identity cannot outrank
+    # another work. Equal actual ratings use title then local ID.
+    second.record_catalog_metadata("imdb", { "match_identity" => second.imdb_match_identity, "num_votes" => 1000 }, input_id: "tt9999999")
+    bytes = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUO0AAAAASUVORK5CYII=").b
+    %w[A.png B.png].each { |file| File.binwrite(File.join(@root, file), bytes) }
+    link = catalog_person_path(provider: identity.provider, id: identity.id, rol: "director")
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(first, cache: 1)
+    get media_art_path(first, cache: 1)
+    assert_response :success
+    assert_equal bytes, response.body.b
+    File.unlink(File.join(@root, "A.png"))
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img[src=?]", link, media_art_path(second, cache: 1)
+    File.unlink(File.join(@root, "B.png"))
+    get catalog_home_path
+    assert_select "#home-directors a[href=?] img", link, count: 0
+    assert_select "#home-directors a[href=?] .card-fallback", link, count: 1
+  end
+
   test "daily job imports due director profiles within its existing optional bounded provider run" do
     identity = ScreenPersonIdentity.parse("provider" => "wikidata", "id" => "Q987654322")
     @film.record_catalog_metadata("wikidata", { "credits" => { "director" => [credit(identity.id, "New director").merge("gender_claims" => ["Q6581072"])] } })

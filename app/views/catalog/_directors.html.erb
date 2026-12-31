@@ -3,13 +3,18 @@
     <div class="section-head"><h2 id="home-directors-title"><%= t("home.directors") %></h2></div>
     <div class="media-grid" data-remote-grid>
       <% directors.each do |director| %>
-        <% biography = CatalogPersonProfile.new(director.identity) %>
-        <% facts = biography.details %>
-        <% portrait = biography.portrait(facts) %>
+        <% biography, facts = director.biography, director.facts %>
+        <% if director.portrait %>
+          <% image_url = catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) %>
+        <% elsif director.poster %>
+          <% image_url = media_art_path(director.poster.entry, **director.poster.route_params) %>
+        <% else %>
+          <% image_url = nil %>
+        <% end %>
         <div class="media-card-shell director-card">
           <%= link_to catalog_person_path(provider: director.identity.provider, id: director.identity.id, rol: "director"), class: "media-card media-poster", title: t("catalog.person_details_and_credits") do %>
             <%= render layout: "shared/card_artwork", locals: { fallback_icon: :user,
-              image_url: (catalog_person_portrait_path(provider: director.identity.provider, id: director.identity.id) if portrait) } do %><% end %>
+              image_url: image_url, image_alt: director.poster ? t("catalog.person_work_poster", title: director.poster.entry.display_title) : "" } do %><% end %>
             <%= render layout: "shared/card_identity", locals: { title: director.name } do %>
               <% flags = biography.citizenship_flags(facts) %>
               <% if flags.any? %>

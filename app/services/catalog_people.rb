@@ -1,5 +1,7 @@
 class CatalogPeople
-  Director = Data.define(:identity, :name, :count)
+  Director = Data.define(:identity, :name, :work_ids) do
+    def count = work_ids.size
+  end
   # Wikidata P21: male/trans man and female/trans woman. Never infer
   # membership from a name or expose the claims in rendered cards.
   DIRECTOR_GENDERS = [
@@ -80,7 +82,7 @@ class CatalogPeople
         next unless identity
 
         selected.add(filmographies.fetch(identity))
-        Director.new(identity, names.fetch(identity), filmographies.fetch(identity).size)
+        Director.new(identity, names.fetch(identity), filmographies.fetch(identity).freeze)
       end
     end
   end
