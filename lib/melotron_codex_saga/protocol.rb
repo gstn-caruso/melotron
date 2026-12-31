@@ -3,6 +3,7 @@ require "time"
 
 module MelotronCodexSaga
   class Unavailable < StandardError; end
+  class NotSubmitted < Unavailable; end
   class Uncertain < Unavailable; end
   class UnverifiedQuotaWindow < Unavailable; end
 

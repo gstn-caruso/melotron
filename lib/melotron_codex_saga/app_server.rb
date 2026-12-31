@@ -490,20 +490,34 @@ module MelotronCodexSaga
     end
 
     def television_research_allowed?(data)
-      @television_research_enabled && Protocol.exact_keys?(data, ["country"]) &&
+      @television_research_enabled && Protocol.exact_keys?(data, %w[country cursor known]) &&
         @television_research_countries.include?(data["country"])
+    end
+
+    def television_research_ready_countries(data)
+      allowed = data.fetch("countries").select { |country| television_research_allowed?({"country"=>country,"cursor"=>nil,"known"=>[]}) }
+      return [] if allowed.empty? || !@journal
+      @journal.permit!
+      channel = @channel_factory.call
+      client = @client_factory.call(channel)
+      @quota.verify!(client)
+      @journal.reviewed_epoch?(@epoch_resolver.call(client)) ? allowed : []
+    rescue Unavailable, Timeout::Error, SystemCallError, IOError
+      []
+    ensure
+      channel&.close
     end
 
     def generate_television_research(data)
       attempt = { "turn_started" => false, "tokens" => nil }
       raise Unavailable unless television_research_allowed?(data)
-      research = TelevisionResearch.new(data.fetch("country"), sources: @television_research_sources_factory.call)
+      research = TelevisionResearch.new(data, sources: @television_research_sources_factory.call)
       contract = TelevisionResearchProtocol
       result = generate_request(data, model: contract::MODEL, effort: contract::EFFORT, contract: contract,
-        research: research, quota: @quota, attempt: attempt)
+        research: research, quota: @quota, attempt: attempt, before_turn: -> { research.prepare })
       contract.validate_receipt(data, { "publication" => result, "attempt" => attempt })
     rescue Unavailable => error
-      raise EntityResearchFailure.new(attempt, uncertain: error.is_a?(Uncertain),
+      raise EntityResearchFailure.new(attempt, uncertain: attempt["turn_started"] && error.is_a?(Uncertain),
         cooldown: (error if error.is_a?(ProviderCooldown)))
     end
 
@@ -528,7 +542,7 @@ module MelotronCodexSaga
 
     private
 
-    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil)
+    def generate_request(data, model:, effort:, contract:, research: nil, quota: @quota, attempt: nil, before_turn: nil)
       raise Unavailable if @production_channel && !@journal
       @journal&.permit!
       channel = @channel_factory.call
@@ -537,6 +551,14 @@ module MelotronCodexSaga
       if @journal
         epoch = @epoch_resolver.call(client)
         @journal.verify_epoch!(epoch)
+      end
+      if before_turn
+        publication = before_turn.call
+        return contract.validate_result(data, publication) if publication
+        # Metadata preparation can take time; reverify immediately before
+        # opening the billable path rather than using the earlier snapshot.
+        quota.verify!(client)
+        @journal.verify_epoch!(@epoch_resolver.call(client)) if @journal
       end
       response = client.request("thread/start", ephemeral: true, isolatedDynamicTools: true, dynamicTools: (research ? research.tools : []), environments: [],
         baseInstructions: (research ? contract::SECURITY : Protocol::SECURITY), developerInstructions: "Devolvé únicamente el JSON solicitado.",

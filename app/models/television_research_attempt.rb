@@ -7,9 +7,9 @@ class TelevisionResearchAttempt < ApplicationRecord
   validates :country, format: { with: /\A[A-Z]{2}\z/ }
   validate :valid_metrics
 
-  def finish!(state:, metrics:, blocking_failure: false, now: Time.current)
+  def finish!(state:, metrics:, blocking_failure: false, cursor_next: nil, now: Time.current)
     details = metrics ? MelotronCodexSaga::EntityResearchTelemetry.validate!(metrics) : {}
-    update!(state: state, finished_at: now, blocking_failure: blocking_failure, turn_started: details["turn_started"], tokens: details["tokens"])
+    update!(state: state, finished_at: now, cursor_next: cursor_next, blocking_failure: blocking_failure, turn_started: details["turn_started"], tokens: details["tokens"])
   end
 
   private

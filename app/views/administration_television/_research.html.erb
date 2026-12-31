@@ -19,6 +19,7 @@
       <p class="muted"><%= candidate.official_url %></p>
       <p><%= link_to t("television.admin.research_evidence"), candidate.source_url, rel: "noreferrer noopener", target: "_blank" %> · <%= link_to t("television.admin.research_provider"), candidate.provider_url, rel: "noreferrer noopener", target: "_blank" %> · <code><%= candidate.provider_id %></code></p>
       <%= link_to t("television.admin.research_review"), administration_tv_path(candidate_id: candidate.id), class: "button" %>
+      <%= button_to t("television.admin.research_mark_reviewed"), review_administration_tv_candidate_path(candidate), method: :patch, class: "button" %>
       <%= button_to t("television.admin.research_dismiss"), dismiss_administration_tv_candidate_path(candidate), method: :patch, class: "button" %>
     </article>
   <% end %>

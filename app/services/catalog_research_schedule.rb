@@ -5,8 +5,9 @@ class CatalogResearchSchedule
   TTL = 30.days
   attr_reader :last_outcome
   PREFIX = CatalogResearchAdmission::PREFIX
-  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) })
+  def initialize(source:, inventory: CatalogResearchInventory.new(source), model_factory: ->(seed) { CatalogEntityResearchModel.new(seed, source: source) }, cooldowns: CatalogResearchCooldowns.new(source), sleeper: ->(seconds) { sleep(seconds) }, admission: CatalogResearchAdmission.new, television_schedule: -> { TelevisionResearchSchedule.new }, television_enqueue: -> { ResearchTelevisionChannelsJob.perform_later })
     @source, @inventory, @model_factory, @sleeper, @cooldowns = source, inventory, model_factory, sleeper, cooldowns
+    @admission, @television_schedule, @television_enqueue = admission, television_schedule, television_enqueue
   end
 
   def tick(now: Time.current)
@@ -15,9 +16,9 @@ class CatalogResearchSchedule
     CatalogProviderLookupLock.synchronize do
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
-      return if CatalogResearchAdmission.new.blocked?
+      return if @admission.blocked?
       @last_outcome = :budget
-      return unless CatalogResearchAdmission.new.available?(now: now)
+      return unless catalog_slot_available?(now)
       @last_outcome = :idle
       return if refresh_director_relations(now)
       seed = due_seed(now)
@@ -39,11 +40,11 @@ class CatalogResearchSchedule
       return unless MediaSource.new.key == @source.key
       @last_outcome = :blocked
       row = rows.find_by(seed_kind: kind, seed_id: seed_id, state: "failed")
-      return unless row && !CatalogResearchAdmission.new.blocked?(except_research_id: row.id)
+      return unless row && !@admission.blocked?(except_research_id: row.id)
       review = { attempt_id: attempt_id, expected_total_tokens: expected_total_tokens, diagnostic: diagnostic }
       return unless row.reviewed_transport_attempt(review)
       @last_outcome = :budget
-      return unless CatalogResearchAdmission.new.available?(now: now)
+      return unless catalog_slot_available?(now)
       @last_outcome = :idle
       seed = @inventory.seeds.find { |value| value.kind == kind && value.id == seed_id }
       return unless seed && @cooldowns.permits?(seed, now: now)
@@ -56,17 +57,28 @@ class CatalogResearchSchedule
 
   private
 
+  def catalog_slot_available?(now)
+    return false unless @admission.available?(now: now)
+    return true unless @admission.last_daily_slot?(now: now)
+
+    # Only reserve the final slot for an actually due, auto-enabled TV job
+    # that passed the bounded host readiness check. The TV job still claims
+    # from the same budget and revalidates under the provider lock.
+    return true unless @television_schedule.call.automatic_due?(now: now)
+
+    # Ensure the slot is actionable even if today's recurring TV opportunity
+    # happened before the host became ready. The TV job has its own queue
+    # concurrency key and rechecks all guards before claiming.
+    @television_enqueue.call
+    false
+  end
+
   def perform_seed(seed, now, review: nil)
-    # Respect provider pacing across the transition between ordinary metadata
-    # and the separate host process.
-    @sleeper.call(1.1)
-    begin
+    CatalogResearchPacing.around(sleeper: @sleeper) do
       result = PublicWorkResearch.refresh(kind: seed.kind, seed_id: seed.id, model: @model_factory.call(seed),
         signature: signature(seed), now: now, ttl: TTL, reviewed_transport_failure: review)
       @last_outcome = result ? :published : :failed
       result
-    ensure
-      @sleeper.call(1.1)
     end
   end
 
@@ -87,7 +99,9 @@ class CatalogResearchSchedule
     end
     return false unless identity
 
-    result = DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    result = CatalogResearchPacing.around(sleeper: @sleeper) do
+      DirectorRelationPlan.refresh(source: @source, identity: identity, model: model, now: now)
+    end
     plan = DirectorRelationPlan.find_by(source_key: @source.key, provider: identity.provider, person_id: identity.id)
     @last_outcome = :failed if plan&.state == "failed"
     @last_outcome = :published if result

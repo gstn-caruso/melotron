@@ -361,55 +361,166 @@ class MusicResearchBridgeTest < ActiveSupport::TestCase
     assert_equal 6, sources.calls.size
   end
 
-  test "TV job uses the same isolated bridge and official attempt receipt without exposing an active channel" do
-    row = {"country"=>"AR", "qid"=>"Q123", "name"=>"Fixture station", "official_url"=>"https://fixture.example/live",
-      "provider"=>"youtube_video", "provider_id"=>"abcdefghijk", "source_url"=>"https://www.wikidata.org/wiki/Q123"}
+  class TVResearchChannel < Channel
+    def receive
+      sleep(10) if @messages.empty?
+      super
+    end
+  end
+
+  TV_EPOCH = {"pid"=>11,"boot_id"=>"12345678-1234-1234-1234-123456789abc","start_ticks"=>1024}.freeze
+
+  def with_tv_journal(directory)
+    path = File.join(directory,"turns.jsonl")
+    observations = [0,2].map do |offset|
+      {"epoch"=>TV_EPOCH,"observed_at"=>Time.utc(2026,12,30,20,30,offset).iso8601,"active_turns"=>0,
+        "queued_requests"=>0,"pending_requests"=>0,"in_flight_requests"=>1}
+    end
+    header = {"event"=>"reviewed_start","version"=>1,"historical"=>nil,"admissions_paused_attested"=>true,"observations"=>observations}
+    File.open(path,File::WRONLY|File::CREAT|File::EXCL,0o600){|file|file.puts(header.to_json)}
+    journal = DurableTurnJournal.new(path)
+    yield journal,path
+  ensure
+    journal&.close
+  end
+
+  test "TV job checks host without a turn, then uses the isolated bridge and exact attempt receipt" do
+    row = {"country"=>"AR","qid"=>"Q123","name"=>"Fixture station","official_url"=>"https://fixture.example/live",
+      "provider"=>"youtube_video","provider_id"=>"abcdefghijk","source_url"=>"https://www.wikidata.org/wiki/Q123"}
     sources = Object.new
-    sources.define_singleton_method(:candidates) { |country| raise "wrong country" unless country == "AR"; [row] }
-    channel = Channel.new(callbacks:[callback("television_candidates",{},10), usage(TOKENS)],
+    sources.define_singleton_method(:page) do |country,cursor:,known:|
+      raise "wrong country" unless country=="AR"
+      {"rows"=>[row],"next_cursor"=>"Q999"}
+    end
+    status = TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
+    turn = TVResearchChannel.new(callbacks:[callback("television_candidates",{},10),usage(TOKENS)],
       selection:{"selection"=>["Q123:youtube_video:abcdefghijk"]})
-    provider = AppServer.new(quota:quota, television_research_enabled:true, television_research_countries:["AR"],
-      television_research_sources_factory: -> { sources }, channel_factory: -> { channel })
+    channels = [status,turn]
     keys = %w[MELOTRON_TV_RESEARCH_ENABLED MELOTRON_TV_RESEARCH_SOCKET MELOTRON_TV_RESEARCH_COUNTRIES]
     previous = ENV.to_h.slice(*keys)
     Dir.mktmpdir do |dir|
-      path = File.join(dir,"test.sock")
-      ENV.update("MELOTRON_TV_RESEARCH_ENABLED"=>"1","MELOTRON_TV_RESEARCH_SOCKET"=>path,"MELOTRON_TV_RESEARCH_COUNTRIES"=>"AR")
-      server = Thread.new { BridgeServer.new(path:path, provider:provider).run }
-      begin
-        Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
-        assert ResearchTelevisionChannelsJob.perform_now(country:"AR")
-        attempt = TelevisionResearchAttempt.sole
-        assert_equal "completed", attempt.state
-        assert_equal TOKENS, attempt.tokens
-        assert_equal "pending", TelevisionChannelCandidate.sole.state
-        refute TelevisionChannel.exists?(official_url:row["official_url"])
-        start = channel.requests.find { |message| message[:method]=="thread/start" }.fetch(:params)
-        assert_equal ["television_candidates"], start.fetch(:dynamicTools).pluck(:name)
-        assert_equal "gpt-6.2-sol", start.fetch(:model)
-        refute start.fetch(:allowProviderModelFallback)
-        assert_equal 1, channel.requests.count { |message| message[:method]=="turn/start" }
-      ensure
-        server.kill
-        server.join
+      with_tv_journal(dir) do |journal,journal_path|
+        provider = AppServer.new(quota:quota, journal:journal, epoch_resolver:->(_){TV_EPOCH}, television_research_enabled:true,
+          television_research_countries:["AR"], television_research_sources_factory:-> {sources}, channel_factory:-> {channels.shift || raise("unexpected channel")})
+        path = File.join(dir,"test.sock")
+        ENV.update("MELOTRON_TV_RESEARCH_ENABLED"=>"1","MELOTRON_TV_RESEARCH_SOCKET"=>path,"MELOTRON_TV_RESEARCH_COUNTRIES"=>"AR")
+        server = Thread.new {BridgeServer.new(path:path,provider:provider,journal:journal).run}
+        begin
+          Timeout.timeout(2){sleep 0.01 until File.socket?(path)&&(File.stat(path).mode&0o777)==0o600}
+          assert ResearchTelevisionChannelsJob.perform_now(country:"AR")
+          attempt = TelevisionResearchAttempt.sole
+          assert_equal "completed",attempt.state
+          assert_equal TOKENS,attempt.tokens
+          assert_equal "Q999",attempt.cursor_next
+          assert_equal "pending",TelevisionChannelCandidate.sole.state
+          refute TelevisionChannel.exists?(official_url:row["official_url"])
+          refute status.requests.any?{|message| %w[thread/start turn/start].include?(message[:method])}
+          start = turn.requests.find{|message|message[:method]=="thread/start"}.fetch(:params)
+          assert_equal ["television_candidates"],start.fetch(:dynamicTools).pluck(:name)
+          assert_equal "gpt-6.2-sol",start.fetch(:model)
+          refute start.fetch(:allowProviderModelFallback)
+          assert_equal 1,turn.requests.count{|message|message[:method]=="turn/start"}
+          assert_equal %w[reviewed_start intent ack terminal],File.readlines(journal_path).map{|line|JSON.parse(line)["event"]}
+        ensure
+          server.kill
+          server.join
+        end
       end
     end
   ensure
-    keys.each { |key| ENV[key]=previous[key] }
+    keys.each{|key|ENV[key]=previous[key]}
   end
 
-  test "TV pilot refuses unconfigured countries and never borrows the entity null-secondary exception" do
-    data = TelevisionResearchProtocol.inventory(TelevisionResearchProtocol.request(country:"AR"))
-    denied = Channel.new(callbacks:[], selection:{"selection"=>[]}, secondary:nil)
-    permissive = IncludedQuota.new(account:"fake-account", verified:true, allow_reported_null_secondary:true)
-    app = AppServer.new(quota:quota, entity_research_quota:permissive, television_research_enabled:true,
-      television_research_countries:["AR"], channel_factory:-> { denied })
-    error = assert_raises(EntityResearchFailure) { app.generate_television_research(data) }
-    refute error.attempt.fetch("turn_started")
-    refute denied.requests.any? { |message| message[:method]=="thread/start" }
-    assert_raises(EntityResearchFailure) { app.generate_television_research({"country"=>"VE"}) }
-    disabled = AppServer.new(quota:quota, channel_factory:-> { raise "unexpected connection" })
-    assert_raises(EntityResearchFailure) { disabled.generate_television_research(data) }
+  test "TV readiness rejects secondary null, changed epoch and absent journal without writing or opening a thread" do
+    data = {"country"=>"AR","cursor"=>nil,"known"=>[]}
+    denied = TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]},secondary:nil)
+    permissive = IncludedQuota.new(account:"fake-account",verified:true,allow_reported_null_secondary:true)
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        state=File.read(path)
+        app=AppServer.new(quota:quota,entity_research_quota:permissive,journal:journal,epoch_resolver:->(_){TV_EPOCH},
+          television_research_enabled:true,television_research_countries:["AR"],channel_factory:-> {denied})
+        assert_empty app.television_research_ready_countries({"countries"=>["AR"]})
+        error=assert_raises(EntityResearchFailure){app.generate_television_research(data)}
+        refute error.attempt.fetch("turn_started")
+        refute denied.requests.any?{|msg|msg[:method]=="thread/start"}
+        assert_equal state,File.read(path)
+        changed=TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
+        app=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH.merge("start_ticks"=>2048)},
+          television_research_enabled:true,television_research_countries:["AR"],channel_factory:-> {changed})
+        assert_empty app.television_research_ready_countries({"countries"=>["AR"]})
+        refute changed.requests.any?{|msg|msg[:method]=="thread/start"}
+        assert_equal state,File.read(path)
+      end
+    end
+    disabled=AppServer.new(quota:quota,channel_factory:-> {raise("unexpected connection")})
+    assert_empty disabled.television_research_ready_countries({"countries"=>["AR"]})
+    assert_raises(EntityResearchFailure){disabled.generate_television_research(data)}
+  end
+
+  test "TV empty page advances without a thread or a new journal intent" do
+    source=Object.new
+    source.define_singleton_method(:page){|country,cursor:,known:| {"rows"=>[],"next_cursor"=>"Q99"}}
+    channel=TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        original=File.read(path)
+        provider=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH},television_research_enabled:true,
+          television_research_countries:["AR"],television_research_sources_factory:-> {source},channel_factory:-> {channel})
+        packet=provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[]})
+        assert_equal({"candidates"=>[],"next_cursor"=>"Q99"},packet.fetch("publication"))
+        assert_equal({"turn_started"=>false,"tokens"=>nil},packet.fetch("attempt"))
+        refute channel.requests.any?{|msg|%w[thread/start turn/start].include?(msg[:method])}
+        assert_equal original,File.read(path)
+      end
+    end
+  end
+
+  test "TV rechecks quota after public preflight and does not start a turn if it became unknown" do
+    row={"country"=>"AR","qid"=>"Q123","name"=>"Fixture","official_url"=>"https://fixture.example","provider"=>"youtube_video",
+      "provider_id"=>"abcdefghijk","source_url"=>"https://www.wikidata.org/wiki/Q123"}
+    source=Object.new
+    calls=[]
+    source.define_singleton_method(:page){|country,cursor:,known:|calls<<country;{"rows"=>[row],"next_cursor"=>"Q99"}}
+    channel=TVResearchChannel.new(callbacks:[],selection:{"selection"=>[]})
+    original_send=channel.method(:send_message)
+    channel.define_singleton_method(:send_message) do |message|
+      if message[:method]=="account/rateLimits/read" && @requests.any?{|request|request[:method]=="account/rateLimits/read"}
+        @secondary=nil
+      end
+      original_send.call(message)
+    end
+    Dir.mktmpdir do |dir|
+      with_tv_journal(dir) do |journal,path|
+        previous=File.read(path)
+        provider=AppServer.new(quota:quota,journal:journal,epoch_resolver:->(_){TV_EPOCH},television_research_enabled:true,
+          television_research_countries:["AR"],television_research_sources_factory:-> {source},channel_factory:-> {channel})
+        error=assert_raises(EntityResearchFailure){provider.generate_television_research({"country"=>"AR","cursor"=>nil,"known"=>[]})}
+        assert_equal ["AR"],calls
+        refute error.attempt.fetch("turn_started")
+        refute channel.requests.any?{|msg|%w[thread/start turn/start].include?(msg[:method])}
+        assert_equal previous,File.read(path)
+      end
+    end
+  end
+
+  test "only a pre-write socket failure proves a request was not submitted" do
+    Dir.mktmpdir do |dir|
+      path=File.join(dir,"absent.sock")
+      assert_raises(NotSubmitted){BridgeClient.new(path:path,timeout:1).generate({"fixture"=>1})}
+      server=UNIXServer.new(path)
+      reader=Thread.new do
+        connection=server.accept
+        connection.gets
+      ensure
+        connection&.close
+      end
+      error=assert_raises(Unavailable){BridgeClient.new(path:path,timeout:1).generate({"fixture"=>1})}
+      refute error.is_a?(NotSubmitted)
+    ensure
+      reader&.join
+      server&.close
+    end
   end
 
   private

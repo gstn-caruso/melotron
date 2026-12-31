@@ -78,6 +78,12 @@ module MelotronCodexSaga
       true
     end
 
+    def reviewed_epoch?(epoch)
+      permit! && epoch == @reviewed_epoch
+    rescue Unavailable
+      false
+    end
+
     def verify_epoch!(epoch)
       permit!
       return true if epoch == @reviewed_epoch

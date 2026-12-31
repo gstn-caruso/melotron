@@ -3,7 +3,7 @@ require Rails.root.join("lib/melotron_codex_saga/television_research_protocol")
 class TelevisionChannelCandidate < ApplicationRecord
   Contract = MelotronCodexSaga::TelevisionResearchProtocol
   scope :pending, -> { where(state: "pending") }
-  validates :state, inclusion: { in: %w[pending dismissed registered] }
+  validates :state, inclusion: { in: %w[pending dismissed reviewed registered] }
   validate :valid_evidence
 
   def self.record!(row, map:)
@@ -30,6 +30,13 @@ class TelevisionChannelCandidate < ApplicationRecord
       (!video_reference? || channel.youtube_id == provider_id && channel.authorized?)
   end
 
+  def register_if_matches!(channel)
+    registered_by?(channel) && decide_pending!("registered")
+  end
+
+  def dismiss! = decide_pending!("dismissed")
+  def reviewed! = decide_pending!("reviewed")
+
   def review_attributes
     attributes.slice("country", "name", "official_url").merge("youtube_id" => (provider_id if video_reference?), "enabled" => false, "authorized" => false)
   end
@@ -39,6 +46,10 @@ class TelevisionChannelCandidate < ApplicationRecord
   end
 
   private
+
+  def decide_pending!(decision)
+    self.class.pending.where(id: id).update_all(state: decision, updated_at: Time.current) == 1
+  end
 
   def valid_evidence
     row = attributes.slice("country", "qid", "name", "official_url", "provider", "provider_id", "source_url")

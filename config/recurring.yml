@@ -1,3 +1,4 @@
+<% require Rails.root.join("lib/melotron_codex_saga/television_research_configuration"); tv_research = MelotronCodexSaga::TelevisionResearchConfiguration.new %>
 development: &recurring
 <% if ENV["MELOTRON_INCREMENTAL_SCAN_ENABLED"] == "1" %>
 <% scan_minutes = Integer(ENV.fetch("MELOTRON_INCREMENTAL_SCAN_MINUTES", "3"), exception: false); scan_minutes = 3 unless scan_minutes && (1..60).cover?(scan_minutes) %>
@@ -15,7 +16,7 @@ development: &recurring
     class: RecoverLocalMusicRelationsJob
     schedule: every 15 minutes
 <% end %>
-<% if ENV["MELOTRON_TV_RESEARCH_ENABLED"] == "1" && ENV["MELOTRON_TV_RESEARCH_AUTOMATIC"] == "1" && ENV["MELOTRON_TV_RESEARCH_SOCKET"].to_s.start_with?("/") %>
+<% if tv_research.automatic? %>
   research_television_channels:
     class: ResearchTelevisionChannelsJob
     schedule: every day at 09:00 UTC

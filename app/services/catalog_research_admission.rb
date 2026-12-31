@@ -10,6 +10,10 @@ class CatalogResearchAdmission
     attempts_since(now.utc.beginning_of_day) < daily_limit && attempts_since(now - 1.hour, cover_end: true) < MAX_HOUR
   end
 
+  def last_daily_slot?(now:)
+    daily_limit.positive? && attempts_since(now.utc.beginning_of_day) == daily_limit - 1
+  end
+
   def blocked?(except_research_id: nil)
     rows = blocking_rows
     rows = rows.where.not(id: except_research_id) if except_research_id

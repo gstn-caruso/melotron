@@ -91,6 +91,7 @@ Rails.application.routes.draw do
   get "administracion/tv", to: "administration_television#index", as: :administration_tv
   post "administracion/tv", to: "administration_television#create"
   post "administracion/tv/investigacion", to: "administration_television#research", as: :administration_tv_research
+  patch "administracion/tv/candidatos/:id/revisado", to: "administration_television#review_candidate", as: :review_administration_tv_candidate
   patch "administracion/tv/candidatos/:id/descartar", to: "administration_television#dismiss_candidate", as: :dismiss_administration_tv_candidate
   patch "administracion/tv/:id", to: "administration_television#update", as: :administration_tv_channel
   get "administracion/rendimiento", to: "administration#performance", as: :administration_performance

@@ -13,17 +13,19 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
     end
     attr_reader :countries
     def enabled? = true
+    def automatic? = true
+    def ready_countries(requested:) = requested.select { |country| allows?(country) }
     def allows?(country) = countries.include?(country)
-    def generate(country:)
+    def generate(country:, cursor:nil, known:[])
       @calls << country
       raise @failure if @failure
       @attempt_metrics = {"turn_started"=>true,"tokens"=>nil}
-      {"candidates"=>@result}
+      {"candidates"=>@result.reject { |row| known.include?(MelotronCodexSaga::TelevisionResearchProtocol.provider_identity(row)) },"next_cursor"=>nil}
     end
   end
 
   def scheduler(model)
-    TelevisionResearchSchedule.new(model: model)
+    TelevisionResearchSchedule.new(model: model, sleeper: ->(_seconds) {})
   end
 
   test "one country per day, pending review only, duplicate and administrator decisions are preserved" do
@@ -74,6 +76,65 @@ class TelevisionResearchScheduleTest < ActiveSupport::TestCase
     second = TelevisionChannelCandidate.record!(CANDIDATE.merge("qid"=>"Q456","source_url"=>"https://www.wikidata.org/wiki/Q456"),map:map)
     assert_equal first.id, second.id
     assert_equal "Q123", second.qid
+  end
+
+  test "host readiness must be proven and a definitely unsent connection failure does not hold other research" do
+    model = Model.new(result:[])
+    model.define_singleton_method(:ready_countries) { |requested:| [] }
+    assert_equal :host_unavailable, scheduler(model).availability(now:NOW).status
+    refute scheduler(model).tick(country:"AR",now:NOW)
+    assert_empty model.calls
+    assert_empty TelevisionResearchAttempt.all
+    unsent = Model.new(result:[],failure:MelotronCodexSaga::NotSubmitted.new)
+    refute scheduler(unsent).tick(country:"AR",now:NOW)
+    refute CatalogResearchAdmission.new.blocked?
+    assert_equal false, TelevisionResearchAttempt.sole.turn_started
+  end
+
+  test "provider spacing surrounds a failed attempt while lock is held" do
+    sleeps = []
+    model = Model.new(result:[],failure:MelotronCodexSaga::NotSubmitted.new)
+    schedule = TelevisionResearchSchedule.new(model:model,sleeper:->(seconds) { sleeps << seconds; assert_raises(CatalogProviderLookupLock::Busy){CatalogProviderLookupLock.synchronize{}} })
+    refute schedule.tick(country:"AR",now:NOW)
+    assert_equal [1.1,1.1], sleeps
+  end
+
+  test "durable cursor advances on a no-new result but not a failed transport" do
+    model = Model.new(result:[])
+    seen = []
+    model.define_singleton_method(:generate) do |country:,cursor:,known:|
+      seen << [country,cursor,known]
+      @attempt_metrics = {"turn_started"=>false,"tokens"=>nil}
+      {"candidates"=>[],"next_cursor"=>"Q4"}
+    end
+    assert scheduler(model).tick(country:"AR",now:NOW)
+    assert_equal "Q4", TelevisionResearchAttempt.sole.cursor_next
+    model.define_singleton_method(:generate) { |country:,cursor:,known:| seen << [country,cursor,known]; raise MelotronCodexSaga::NotSubmitted }
+    refute scheduler(model).tick(country:"AR",now:NOW+8.days)
+    assert_equal ["AR","Q4",[]], seen.last
+    assert_nil TelevisionResearchAttempt.last.cursor_next
+    model.define_singleton_method(:generate) do |country:,cursor:,known:|
+      seen << [country,cursor,known]; @attempt_metrics={"turn_started"=>false,"tokens"=>nil}; {"candidates"=>[],"next_cursor"=>nil}
+    end
+    assert scheduler(model).tick(country:"AR",now:NOW+16.days)
+    assert_equal ["AR","Q4",[]], seen.last
+    assert_nil TelevisionResearchAttempt.last.cursor_next
+  end
+
+  test "automatic recurrence and dedicated worker use the same validated configuration" do
+    keys = %w[MELOTRON_TV_RESEARCH_ENABLED MELOTRON_TV_RESEARCH_AUTOMATIC MELOTRON_TV_RESEARCH_SOCKET MELOTRON_TV_RESEARCH_COUNTRIES MELOTRON_ENTITY_RESEARCH_ENABLED]
+    old = ENV.to_h.slice(*keys)
+    ENV.update("MELOTRON_TV_RESEARCH_ENABLED"=>"1","MELOTRON_TV_RESEARCH_AUTOMATIC"=>"1","MELOTRON_TV_RESEARCH_SOCKET"=>"/fixture/socket","MELOTRON_TV_RESEARCH_COUNTRIES"=>"AR,VE","MELOTRON_ENTITY_RESEARCH_ENABLED"=>"0")
+    config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml")).fetch("production")
+    assert_equal "ResearchTelevisionChannelsJob",config.fetch("research_television_channels").fetch("class")
+    assert TelevisionResearchModel.enabled?
+    assert_equal "catalog_research",ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml")).fetch("production").fetch("workers").last.fetch("queues")
+    ENV["MELOTRON_TV_RESEARCH_COUNTRIES"]="AR,invalid"
+    refute TelevisionResearchModel.enabled?
+    refute ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml")).fetch("production").key?("research_television_channels")
+    assert_equal "*",ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml")).fetch("production").fetch("workers").sole.fetch("queues")
+  ensure
+    keys.each { |key| ENV[key] = old[key] }
   end
 
   test "unknown outcome blocks both schedulers; malformed publication never partially persists" do

@@ -29,8 +29,12 @@ class AdministrationTelevisionController < ApplicationController
   end
 
   def dismiss_candidate
-    candidate = TelevisionChannelCandidate.pending.find(params[:id])
-    candidate.update!(state: "dismissed")
+    TelevisionChannelCandidate.find(params[:id]).dismiss!
+    redirect_to administration_tv_path, status: :see_other
+  end
+
+  def review_candidate
+    TelevisionChannelCandidate.find(params[:id]).reviewed!
     redirect_to administration_tv_path, status: :see_other
   end
 
@@ -47,9 +51,7 @@ class AdministrationTelevisionController < ApplicationController
   def save_channel
     saved = TelevisionChannel.transaction do
       result = @channel.save
-      if result && @candidate&.registered_by?(@channel)
-        TelevisionChannelCandidate.pending.where(id: @candidate.id).update_all(state: "registered", updated_at: Time.current)
-      end
+      @candidate&.register_if_matches!(@channel) if result
       result
     end
     if saved

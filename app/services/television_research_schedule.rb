@@ -4,8 +4,8 @@ class TelevisionResearchSchedule
   TTL = 7.days
   Availability = Data.define(:status, :countries)
 
-  def initialize(model: TelevisionResearchModel.new, admission: CatalogResearchAdmission.new, cooldowns: CatalogResearchCooldowns.new(MediaSource.new))
-    @model, @admission, @cooldowns = model, admission, cooldowns
+  def initialize(model: TelevisionResearchModel.new, admission: CatalogResearchAdmission.new, cooldowns: CatalogResearchCooldowns.new(MediaSource.new), sleeper: ->(seconds) { sleep(seconds) })
+    @model, @admission, @cooldowns, @sleeper = model, admission, cooldowns, sleeper
   end
 
   # Read-only advisory state for the administrator. The actual job repeats
@@ -21,8 +21,12 @@ class TelevisionResearchSchedule
     last_attempts = TelevisionResearchAttempt.where(country: allowed).group(:country).maximum(:started_at)
     due = allowed.reject { |code| last_attempts[code] && last_attempts[code] > now - TTL }
       .sort_by { |code| [last_attempts[code]&.to_i || 0, code] }
-    Availability.new(due.empty? ? :waiting : :available, due.freeze)
+    return Availability.new(:waiting, []) if due.empty?
+    ready = @model.ready_countries(requested: due)
+    Availability.new(ready.empty? ? :host_unavailable : :available, ready.freeze)
   end
+
+  def automatic_due?(now:) = @model.automatic? && availability(now: now).status == :available
 
   def tick(country: nil, now: Time.current)
     return false unless @model.enabled?
@@ -31,7 +35,7 @@ class TelevisionResearchSchedule
       selected = country || due.first
       return false unless due.include?(selected)
 
-      perform(selected, now)
+      CatalogResearchPacing.around(sleeper: @sleeper) { perform(selected, now) }
     end
   rescue CatalogProviderLookupLock::Busy
     false
@@ -39,25 +43,40 @@ class TelevisionResearchSchedule
 
   private
 
+  def known_references(country)
+    contract = MelotronCodexSaga::TelevisionResearchProtocol
+    configured = TelevisionChannel.where(country:country).where.not(youtube_id:[nil,""]).order(id: :desc).limit(contract::MAX_KNOWN)
+      .pluck(:youtube_id).map { |id| "youtube_video:#{id}" }
+    candidates = TelevisionChannelCandidate.where(country:country).order(id: :desc).limit(contract::MAX_KNOWN)
+      .pluck(:provider,:provider_id).map { |provider,id| "#{provider}:#{id}" }
+    (configured + candidates).uniq.select { |reference| contract.known?([reference]) }.first(contract::MAX_KNOWN)
+  end
+
   def perform(country, now)
-    attempt = TelevisionResearchAttempt.create!(country: country, state: "running", started_at: now)
-    result = @model.generate(country: country)
+    contract = MelotronCodexSaga::TelevisionResearchProtocol
+    cursor = TelevisionResearchAttempt.where(country:country,state:"completed").order(id: :desc).pick(:cursor_next)
+    known = known_references(country)
+    data = contract.inventory(contract.request(country:country,cursor:cursor,known:known))
+    attempt = TelevisionResearchAttempt.create!(country: country, state: "running", started_at: now, cursor_start: cursor)
+    result = @model.generate(country:country,cursor:cursor,known:known)
     received = true
-    publication = MelotronCodexSaga::TelevisionResearchProtocol.validate_result({"country"=>country}, result)
+    publication = contract.validate_result(data,result)
     map = TelevisionMap.new
     TelevisionChannelCandidate.transaction do
       publication.fetch("candidates").each { |row| TelevisionChannelCandidate.record!(row, map: map) }
-      attempt.finish!(state: "completed", metrics: @model.attempt_metrics, now: Time.current)
+      attempt.finish!(state: "completed", metrics: @model.attempt_metrics, cursor_next: publication["next_cursor"], now: Time.current)
     end
     true
   rescue MelotronCodexSaga::Unavailable, ActiveRecord::RecordInvalid => error
-    uncertain = error.is_a?(MelotronCodexSaga::EntityResearchFailure) ? error.uncertain : !received
+    unsent = error.is_a?(MelotronCodexSaga::NotSubmitted)
+    uncertain = error.is_a?(MelotronCodexSaga::EntityResearchFailure) ? error.uncertain : !received && !unsent
     if error.is_a?(MelotronCodexSaga::EntityResearchFailure) && error.cooldown
       @cooldowns.remember(error.cooldown)
     elsif error.is_a?(MelotronCodexSaga::ProviderCooldown)
       @cooldowns.remember(error)
     end
-    attempt&.finish!(state: "failed", metrics: @model.attempt_metrics, blocking_failure: uncertain)
+    metrics = unsent ? {"turn_started"=>false,"tokens"=>nil} : @model.attempt_metrics
+    attempt&.finish!(state: "failed", metrics: metrics, blocking_failure: uncertain)
     false
   end
 end

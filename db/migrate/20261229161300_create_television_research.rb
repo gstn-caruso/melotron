@@ -5,6 +5,8 @@ class CreateTelevisionResearch < ActiveRecord::Migration[8.1]
       t.string :state, null: false
       t.datetime :started_at, null: false
       t.datetime :finished_at
+      t.string :cursor_start
+      t.string :cursor_next
       t.boolean :blocking_failure, null: false, default: false
       t.boolean :turn_started
       t.json :tokens

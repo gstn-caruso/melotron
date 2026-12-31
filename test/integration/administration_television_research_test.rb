@@ -1,4 +1,5 @@
 require "test_helper"
+require Rails.root.join("lib/melotron_codex_saga/bridge_server")
 
 class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
   setup do
@@ -7,13 +8,25 @@ class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
     @admin = Profile.create!(name:"Research admin fixture",password:"synthetic-pass")
     @viewer = Profile.create!(name:"Research viewer fixture")
     ENV.update("MELOTRON_ADMIN_PROFILE_IDS"=>@admin.id.to_s,"MELOTRON_TV_RESEARCH_ENABLED"=>"1","MELOTRON_TV_RESEARCH_SOCKET"=>"/fake/socket","MELOTRON_TV_RESEARCH_COUNTRIES"=>"AR,VE")
+    @bridge_dir = Dir.mktmpdir("tv-research-status")
+    path = File.join(@bridge_dir,"status.sock")
+    ENV["MELOTRON_TV_RESEARCH_SOCKET"]=path
+    @bridge_provider = Object.new
+    @bridge_provider.define_singleton_method(:television_research_ready_countries) { |data| data["countries"] & %w[AR VE] }
+    @bridge = Thread.new { MelotronCodexSaga::BridgeServer.new(path:path,provider:@bridge_provider).run }
+    Timeout.timeout(2) { sleep 0.01 until File.socket?(path) && (File.stat(path).mode & 0o777) == 0o600 }
     @candidate = TelevisionChannelCandidate.create!(country:"AR",qid:"Q123",name:"Candidate",official_url:"https://fixture.example/live",
       provider:"youtube_video",provider_id:"abcdefghijk",source_url:"https://www.wikidata.org/wiki/Q123")
     @lead = TelevisionChannelCandidate.create!(country:"VE",qid:"Q456",name:"Lead",official_url:"https://other.example",
       provider:"youtube_channel",provider_id:"UCabcdefghijklmnopqrstuv",source_url:"https://www.wikidata.org/wiki/Q456")
   end
 
-  teardown { @keys.each { |key| ENV[key] = @previous[key] } }
+  teardown do
+    @bridge&.kill
+    @bridge&.join
+    FileUtils.remove_entry(@bridge_dir) if @bridge_dir && File.directory?(@bridge_dir)
+    @keys.each { |key| ENV[key] = @previous[key] }
+  end
 
   test "administrator sees leads separately and schedules only a configured country" do
     post sign_in_path, params:{profile_id:@viewer.id}
@@ -38,6 +51,23 @@ class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
       post administration_tv_research_path,params:{country:"AR"}
       assert_response :unprocessable_entity
     end
+  end
+
+  test "absent, unknown or denied host readiness never enqueues a request" do
+    post sign_in_path,params:{profile_id:@admin.id,password:"synthetic-pass"}
+    @bridge_provider.define_singleton_method(:television_research_ready_countries) { |_| [] }
+    assert_no_enqueued_jobs only:ResearchTelevisionChannelsJob do
+      post administration_tv_research_path,params:{country:"AR"}
+      assert_response :unprocessable_entity
+    end
+    get administration_tv_path
+    assert_select "form[action=?]",administration_tv_research_path,count:0
+    ENV["MELOTRON_TV_RESEARCH_SOCKET"]=File.join(@bridge_dir,"absent.sock")
+    assert_no_enqueued_jobs only:ResearchTelevisionChannelsJob do
+      post administration_tv_research_path,params:{country:"AR"}
+      assert_response :unprocessable_entity
+    end
+    assert_empty TelevisionResearchAttempt.all
   end
 
   test "a spent daily TV opportunity does not enqueue another job" do
@@ -67,6 +97,20 @@ class AdministrationTelevisionResearchTest < ActionDispatch::IntegrationTest
     end
     get administration_tv_path
     assert_select "form[action=?]", administration_tv_research_path, count:0
+  end
+
+  test "corrected playback can be explicitly reviewed without falsely associating the candidate" do
+    post sign_in_path,params:{profile_id:@admin.id,password:"synthetic-pass"}
+    post administration_tv_path,params:{candidate_id:@candidate.id,television_channel:@candidate.review_attributes.merge("youtube_id"=>"zyxwvutsrqp","authorized"=>true)}
+    assert_redirected_to administration_tv_path
+    assert_equal "pending", @candidate.reload.state
+    patch review_administration_tv_candidate_path(@candidate)
+    assert_redirected_to administration_tv_path
+    assert_equal "reviewed", @candidate.reload.state
+    patch dismiss_administration_tv_candidate_path(@candidate)
+    assert_equal "reviewed", @candidate.reload.state
+    refute @candidate.register_if_matches!(TelevisionChannel.find_by!(official_url:@candidate.official_url))
+    refute @candidate.dismiss!
   end
 
   test "video review prepopulates but requires explicit authorization, never activates by itself" do

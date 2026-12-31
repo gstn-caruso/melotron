@@ -590,6 +590,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_161300) do
     t.string "state", null: false
     t.datetime "started_at", null: false
     t.datetime "finished_at"
+    t.string "cursor_start"
+    t.string "cursor_next"
     t.boolean "blocking_failure", default: false, null: false
     t.boolean "turn_started"
     t.json "tokens"

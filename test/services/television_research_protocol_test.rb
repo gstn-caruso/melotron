@@ -6,31 +6,66 @@ class TelevisionResearchProtocolTest < ActiveSupport::TestCase
 
   class Download
     attr_reader :queries
-    def initialize(rows)
-      @rows = rows
+    def initialize(*pages)
+      @pages = pages
       @queries = []
     end
     def query(sparql)
       @queries << sparql
-      {"results" => {"bindings" => @rows.map { |row| row.transform_values { |value| {"value" => value} } }}}
+      {"results" => {"bindings" => @pages.shift.map { |row| row.transform_values { |value| {"value" => value} } }}}
     end
   end
 
   test "a country-scoped tool returns references and publication preserves only sourced candidates" do
-    download = Download.new([
-      {"station" => "http://www.wikidata.org/entity/Q123", "stationLabel" => "Fixture TV", "official" => "https://fixture.example/tv", "video" => "abcdefghijk", "channel" => "UCabcdefghijklmnopqrstuv"},
-      {"station" => "http://www.wikidata.org/entity/Q456", "stationLabel" => "Private", "official" => "https://hidden.local/tv", "video" => "abcdefghijk"}
-    ])
-    research = TelevisionResearch.new("AR", sources: TelevisionResearchSources.new(download))
+    download = Download.new(
+      [{"station"=>"http://www.wikidata.org/entity/Q123"},{"station"=>"http://www.wikidata.org/entity/Q456"}],
+      [
+        {"station"=>"http://www.wikidata.org/entity/Q123","stationLabel"=>"Fixture TV","official"=>"https://fixture.example/tv","provider"=>"youtube_video","provider_id"=>"abcdefghijk"},
+        {"station"=>"http://www.wikidata.org/entity/Q123","stationLabel"=>"Fixture TV","official"=>"https://fixture.example/tv","provider"=>"youtube_channel","provider_id"=>"UCabcdefghijklmnopqrstuv"},
+        {"station"=>"http://www.wikidata.org/entity/Q456","stationLabel"=>"Private","official"=>"https://hidden.local/tv","provider"=>"youtube_video","provider_id"=>"zyxwvutsrqp"}
+      ])
+    research = TelevisionResearch.new({"country"=>"AR","cursor"=>nil,"known"=>[]}, sources: TelevisionResearchSources.new(download))
+    assert_nil research.prepare
     rows = research.call("television_candidates", {})
-    assert_equal 1, download.queries.size
+    assert_equal 2, download.queries.size
     assert_includes download.queries.first, 'wdt:P297 "AR"'
     assert_equal %w[youtube_video youtube_channel], rows.map { |row| row["provider"] }
     published = research.publish("selection" => [rows.first.fetch("reference")])
+    assert_nil published["next_cursor"]
     assert_equal [{"country"=>"AR", "qid"=>"Q123", "name"=>"Fixture TV", "official_url"=>"https://fixture.example/tv",
       "provider"=>"youtube_video", "provider_id"=>"abcdefghijk", "source_url"=>"https://www.wikidata.org/wiki/Q123"}], published["candidates"]
     assert_raises(Unavailable) { research.publish("selection" => ["Q999:youtube_video:badbadbad12"]) }
     assert_raises(Unavailable) { research.call("television_candidates", {}) }
+  end
+
+  test "bounded station pages advance past known evidence and rotate after the last page" do
+    stations = %w[Q1 Q2 Q3 Q4].map { |qid| {"station"=>"http://www.wikidata.org/entity/#{qid}"} }
+    candidate = {"station"=>"http://www.wikidata.org/entity/Q1","stationLabel"=>"Fixture","official"=>"https://fixture.example","provider"=>"youtube_video","provider_id"=>"abcdefghijk"}
+    second = candidate.merge("station"=>"http://www.wikidata.org/entity/Q5","provider_id"=>"zyxwvutsrqp")
+    download = Download.new(stations,[candidate],[{"station"=>"http://www.wikidata.org/entity/Q5"}],[second],stations,[candidate])
+    source = TelevisionResearchSources.new(download)
+    known = ["youtube_video:abcdefghijk"]
+    page = source.page("AR",cursor:nil,known:known)
+    assert_equal({"rows"=>[],"next_cursor"=>"Q4"},page)
+    query = download.queries[1]
+    assert_equal 4, query.scan("wdt:P1651").size
+    assert_equal 4, query.scan("wdt:P2397").size
+    assert_equal 4, query.scan('FILTER(?provider_id NOT IN ("abcdefghijk"))').size
+    assert_equal 4, query.scan("LIMIT 2").size
+    assert_equal 4, query.scan("LIMIT 1").size
+    later = source.page("AR",cursor:"Q4",known:known)
+    assert_nil later["next_cursor"]
+    assert_equal ["zyxwvutsrqp"],later["rows"].pluck("provider_id")
+    assert_equal({"rows"=>[],"next_cursor"=>"Q4"},source.page("AR",cursor:nil,known:known))
+    assert_includes download.queries[2], 'FILTER(STR(?station) > "http://www.wikidata.org/entity/Q4")'
+  end
+
+  test "no-new-evidence page returns a no-turn publication and advances cursor" do
+    source = Object.new
+    source.define_singleton_method(:page) { |country,cursor:,known:| {"rows"=>[],"next_cursor"=>"Q99"} }
+    research = TelevisionResearch.new({"country"=>"AR","cursor"=>"Q1","known"=>[]},sources:source)
+    assert_equal({"candidates"=>[],"next_cursor"=>"Q99"}, research.prepare)
+    assert_raises(Unavailable) { research.publish("selection"=>[]) }
   end
 
   test "input and output cannot supply arbitrary URL, country, iframe or provider" do
@@ -40,7 +75,7 @@ class TelevisionResearchProtocolTest < ActiveSupport::TestCase
       "provider"=>"youtube_video", "provider_id"=>"abcdefghijk", "source_url"=>"https://www.wikidata.org/wiki/Q123"}
     [{"country"=>"VE"}, {"official_url"=>"https://user:password@fixture.example"}, {"official_url"=>"https://fixture.example/?token=x"}, {"official_url"=>"https://fixture.example/live.m3u8"},
       {"provider"=>"iframe"}, {"provider_id"=>"https://evil.example/embed"}, {"source_url"=>"https://evil.example"}, {"stream_url"=>"https://evil.example/a.m3u8"}].each do |changes|
-      assert_raises(Unavailable) { TelevisionResearchProtocol.validate_result({"country"=>"AR"}, {"candidates"=>[valid.merge(changes)]}) }
+      assert_raises(Unavailable) { TelevisionResearchProtocol.validate_result({"country"=>"AR","cursor"=>nil,"known"=>[]}, {"candidates"=>[valid.merge(changes)],"next_cursor"=>nil}) }
     end
   end
 end
