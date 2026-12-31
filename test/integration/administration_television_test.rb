@@ -11,6 +11,9 @@ class AdministrationTelevisionTest < ActionDispatch::IntegrationTest
   teardown { ENV["MELOTRON_ADMIN_PROFILE_IDS"] = @previous_admins }
 
   test "only authenticated administrators can list and mutate channels" do
+    # Keep seeded rows, but isolate the country for the transition from no
+    # playable signals to one and back. The fixture transaction restores them.
+    TelevisionChannel.where(country: attributes.fetch(:country)).update_all(enabled: false)
     get administration_tv_path
     assert_redirected_to sign_in_path
     post sign_in_path, params: { profile_id: @viewer.id }

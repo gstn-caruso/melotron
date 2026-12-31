@@ -55,6 +55,9 @@ class TelevisionChannelsTest < ActiveSupport::TestCase
   end
 
   test "directory filters disabled and invalid database entries" do
+    # Normalize only this country inside the test transaction. CI db:prepare
+    # installs defaults, while a schema-loaded test database may not have them.
+    TelevisionChannel.where(country: "AR").update_all(enabled: false)
     map = TelevisionMap.new
     TelevisionChannel.create!(row)
     TelevisionChannel.create!(row(name: "Second", official_url: "https://example.com/second", enabled: false))
